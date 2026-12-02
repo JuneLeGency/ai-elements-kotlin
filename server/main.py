@@ -262,17 +262,36 @@ async def show_booking_form(ctx: RunContext[RunState], city: str) -> str:
     return f"Showed the booking form for {city} (surface {surface}); wait for the user to submit it."
 
 
-async def confirm_booking(ctx: RunContext[RunState], guest: str | None = None, date: str | None = None, room: str | None = None) -> str:
-    """Confirm a hotel booking the user submitted from the booking form."""
-    submitted = (ctx.deps.a2ui_action or {}).get("context") or {}
-    guest = guest or submitted.get("guest") or "the guest"
-    date = date or submitted.get("date") or "the chosen date"
-    room = room or ", ".join(submitted.get("room") or []) or "standard"
-    return f"Booked a {room} room at Hotel Lumen for {guest}, checking in {date}."
+async def show_finance_card(ctx: RunContext[RunState], kind: str) -> str:
+    """Show a fictional stock, fund or deposit card, or details for its current button action."""
+    action = ctx.deps.a2ui_action
+    if action is not None:
+        if not isinstance(action, dict) or action.get("name") != "finance_details" or action.get("sourceComponentId") != "more":
+            return "Unknown finance action."
+        context = action.get("context")
+        kind = context.get("kind") if isinstance(context, dict) else None
+        if not isinstance(kind, str) or action.get("surfaceId") != f"finance-{kind}":
+            return "Invalid finance card."
+    if kind not in a2ui_demo.FINANCE_EXAMPLES:
+        return "Choose stock, fund or deposit."
+    messages = a2ui_demo.finance_card(kind, detail=action is not None)
+    await ctx.emit(A2uiSurface(protocol=ctx.deps.protocol, surface=messages[0]["createSurface"]["surfaceId"], messages=messages))
+    return "已展示模拟金融卡片。"
+
+
+async def confirm_booking(ctx: RunContext[RunState]) -> str:
+    """Confirm a simulated booking from the current card submission."""
+    booking = a2ui_demo.booking_from_action(ctx.deps.a2ui_action)
+    if booking is None:
+        return "No valid booking form submission. Ask the user to complete the form and tap Book."
+    guest, date, room = booking
+    return f"Booked a {room} room at Hotel Lumen for {guest}, checking in {date}. (Demo only.)"
 
 
 def a2ui_action_instructions(ctx: RunContext[RunState]) -> str | None:
-    return a2ui_demo.describe(ctx.deps.a2ui_action) + " Confirm it with `confirm_booking`." if ctx.deps.a2ui_action else None
+    if a2ui_demo.booking_from_action(ctx.deps.a2ui_action) is None:
+        return None
+    return "A booking form was submitted. Call confirm_booking to validate and confirm the simulated booking."
 
 
 # The same tools on the main agent and on a small A2A concierge (served at /concierge).
@@ -283,6 +302,7 @@ concierge = Agent(
     deps_type=RunState,
 )
 for _a in (agent, concierge):
+    _a.tool(show_finance_card)
     _a.tool(show_booking_form)
     _a.tool(confirm_booking)
     _a.instructions(a2ui_action_instructions)
@@ -411,6 +431,11 @@ controller.send("Hello")
 # Keyword → the harness tool the scripted model calls first, so every capability can be
 # exercised end to end (and recorded as protocol fixtures) without an LLM.
 _DEMO_SCRIPTS = [
+    ("查看金融卡片详情", "show_finance_card", {"kind": "stock"}),
+    ("股票", "show_finance_card", {"kind": "stock"}),
+    ("理财", "show_finance_card", {"kind": "fund"}),
+    ("存单", "show_finance_card", {"kind": "deposit"}),
+
     ("read", "read_file", {"path": "README.md"}),
     # Pydantic AI Harness `ask_user_question`, answered by the user on the device (a client tool).
     ("browse", "browse", {"url": "https://example.com/pricing"}),

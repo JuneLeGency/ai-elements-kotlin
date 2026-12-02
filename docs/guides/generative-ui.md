@@ -85,3 +85,18 @@ surface for the whole stream, so what the user typed stays while more JSX arrive
 See every JSX sample, with its source, under [Generative UI](../components/generative-ui.md) in the
 component catalog. In the demo app, tap **Generative UI (JSX form)**: the offline agent answers
 with a JSX booking form.
+
+## From model output to an interactive card
+
+Keep ordinary model text in Markdown. For interactive UI, give the model a typed tool such as
+`show_booking_form(city)`. Implement the tool on the agent side as an adapter from business
+arguments to A2UI v1.0 messages. Send the messages through the existing AG-UI, AI SDK or A2A
+binding. The client renders the card and returns a standard A2UI action with the current field values.
+The demo's `confirm_booking` reads only that structured submission and validates it before returning
+a simulated confirmation. Telling the assistant to book a room in plain text cannot submit the form.
+
+In production, look up the issued surface in trusted session state, authorize the operation for the
+current user, validate all values server-side and deduplicate submissions before any external write.
+A surface ID and component ID supplied by the client are routing hints, not proof of authorization.
+
+With the reference server running in demo mode, send `股票卡片`, `理财卡片` or `银行存单卡` in separate turns. Tap **查看详情** to request a second A2UI card with the fictional quote range, holding value or maturity amount. These examples use fixed data and perform no financial transactions.

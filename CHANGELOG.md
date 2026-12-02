@@ -2,6 +2,11 @@
 
 ## 0.3.1 (unreleased)
 
+- Offline agent demo prompts now open fictional stock, investment and deposit cards with interactive details.
+
+- The A2UI booking demo validates structured card submissions before simulated confirmation.
+
+
 - Complete Chinese onboarding, protocol, harness, rendering and compatibility guides with the same
   executable examples as English. Installation Gradle snippets have one shared source; all 45
   page pairs are checked for example drift before the site builds.

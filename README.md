@@ -113,3 +113,5 @@ See [Testing](https://junelegency.github.io/ai-elements-kotlin/develop/testing/)
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). `harness-sandbox-proot` packages PRoot
 (GPL-2.0) as a separate executable with its own [NOTICE](harness/harness-sandbox-proot/NOTICE).
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+For interactive cards, see the [A2UI tool-to-card and action round trip](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card).

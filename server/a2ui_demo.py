@@ -12,6 +12,7 @@ with the official `a2ui-core` SDK. Each protocol carries them on its A2UI bindin
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 VERSION = "v1.0"
@@ -82,7 +83,60 @@ def action_from_a2a(message: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def describe(action: dict[str, Any]) -> str:
-    """The action for the model's instructions."""
-    ctx = action.get("context") or {}
-    return f"The user submitted '{action.get('name')}' on surface '{action.get('surfaceId')}' with {ctx}."
+def booking_from_action(action: object) -> tuple[str, str, str] | None:
+    """Validate the demo form submission at the business boundary."""
+    if not isinstance(action, dict) or action.get("name") != "book_hotel":
+        return None
+    surface = action.get("surfaceId")
+    if not isinstance(surface, str) or not surface.startswith("booking-") or action.get("sourceComponentId") != "book":
+        return None
+    context = action.get("context")
+    if not isinstance(context, dict):
+        return None
+    guest, check_in, room = (context.get(key) for key in ("guest", "date", "room"))
+    if not isinstance(guest, str) or not guest.strip() or len(guest) > 120:
+        return None
+    if not isinstance(check_in, str):
+        return None
+    try:
+        if date.fromisoformat(check_in).isoformat() != check_in:
+            return None
+    except ValueError:
+        return None
+    if not isinstance(room, list) or len(room) != 1 or room[0] not in ("standard", "deluxe", "suite"):
+        return None
+    return guest.strip(), check_in, room[0]
+
+
+# Fixed fictional records used by the offline agent. No customer or market data.
+FINANCE_EXAMPLES = {
+    "stock": ("股票 · 星河科技（DEMO）", "模拟行情 ¥42.80 · 较昨收 +¥0.80", "昨收 ¥42.00 · 今日区间 ¥41.90–43.20"),
+    "fund": ("理财 · 示例净值型产品", "单位净值 1.0320 · 模拟持有 1,000 份", "模拟持仓价值 ¥1,032.00 · 净值会波动"),
+    "deposit": ("银行存单 · 示例定期存款", "本金 ¥10,000 · 一年期 · 固定年利率 1.50%", "示例按单利计息：到期利息 ¥150.00，本息合计 ¥10,150.00"),
+}
+
+
+def finance_card(kind: str, *, detail: bool = False) -> list[dict[str, Any]]:
+    title, summary, explanation = FINANCE_EXAMPLES[kind]
+    surface = f"finance-{kind}" + ("-detail" if detail else "")
+    children = ["title", "summary", "notice", "details" if detail else "more"]
+    components = [
+        {"id": "root", "component": "Card", "child": "body"},
+        {"id": "body", "component": "Column", "children": children},
+        {"id": "title", "component": "Text", "text": title},
+        {"id": "summary", "component": "Text", "text": summary},
+        {"id": "notice", "component": "Text", "text": "虚构数据 · 仅供界面演示", "variant": "caption"},
+    ]
+    if detail:
+        components.append({"id": "details", "component": "Text", "text": explanation})
+    else:
+        components.extend([
+            {"id": "label", "component": "Text", "text": "查看详情"},
+            {"id": "more", "component": "Button", "child": "label", "action": {"event": {
+                "name": "finance_details", "userMessage": "查看金融卡片详情", "context": {"kind": kind},
+            }}},
+        ])
+    return [
+        {"version": VERSION, "createSurface": {"surfaceId": surface, "catalogId": BASIC_CATALOG}},
+        {"version": VERSION, "updateComponents": {"surfaceId": surface, "components": components}},
+    ]
