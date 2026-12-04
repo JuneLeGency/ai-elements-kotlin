@@ -49,11 +49,11 @@
 
 ## 环境要求
 
-- 经过消费工程验证的基线为 JDK 21、Gradle 9.8.0、AGP 9.4.1（内置 Kotlin 2.4.20）、`compileSdk` 37.2 和 Java 17 字节码。更旧的消费端工具链尚未认证。`ai-elements-a2a` 需要 [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring)。
-- 使用 Compose 和 Material 3 1.5（Expressive）。本库使用 AGP 9.4、Kotlin 2.4 和 Compose 1.13 构建。
+- 经过消费工程验证的基线为 JDK 21、Gradle 9.8.0、AGP 9.5.3、Kotlin 2.5.0、`compileSdk` 37.2 和 Java 17 字节码。更旧的消费端工具链尚未认证。`ai-elements-a2a` 需要 [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring)。
+- 使用 Compose 和 Material 3 1.5（Expressive）。本库使用 AGP 9.5.3、Kotlin 2.5.0 和 Compose 1.13.1 构建。
 - `harness-sandbox-proot` 从原生库目录运行 PRoot，因此必须解压原生库：`android { packaging { jniLibs.useLegacyPackaging = true } }`。
 
-Compose 1.13.0-alpha03 和 Material 3 1.5.0-alpha29 是预发布依赖，其传递依赖要求也适用于消费工程。AI Elements BOM 只对齐本库模块，不会对齐应用任意选择的 AndroidX 版本。参见 [API 稳定性](../develop/api-compatibility.md)。
+Compose UI 1.13.1 和 Material 3 1.5.0 均为稳定版。可选的 Google 渲染器使用 AndroidX A2UI 1.0.0-alpha03。AI Elements BOM 对齐本库模块，应用自行管理 AndroidX 版本。参见 [API 稳定性](../develop/api-compatibility.md)。
 
 新建 Compose 应用时，启用 Compose compiler 插件和 `buildFeatures.compose = true`，将 Java source/target compatibility 设为 17，并添加 `androidx.activity:activity-compose:1.13.0`。ViewModel 示例还使用 `androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0` 与 `androidx.lifecycle:lifecycle-runtime-compose:2.11.0`。
 

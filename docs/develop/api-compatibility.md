@@ -18,8 +18,7 @@ publication, not retroactively after consumers have adopted them.
 | `@ExperimentalNativeMermaidApi` | Native Mermaid is opt-in; its API and layout may change in a minor release |
 | `internal`, private declarations, demo/server implementation | Not a supported library interface |
 
-Material 3 and Compose dependencies currently include alpha versions. This does not exempt our
-own stable APIs from compatibility review. The supported consumer toolchain is listed in
+The optional Google renderer depends on AndroidX A2UI alpha libraries. Its public Kotlin API undergoes the same compatibility review. The supported consumer toolchain is listed in
 [Installation](../getting-started/installation.md); raising it or minSdk needs release review.
 The library is Android-only, not a Kotlin Multiplatform library.
 

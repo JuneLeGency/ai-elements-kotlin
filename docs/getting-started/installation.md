@@ -48,18 +48,16 @@ R8 rules ship with the libraries.
 
 ## Requirements
 
-- The tested consumer baseline is JDK 21, Gradle 9.8.0, AGP 9.4.1 (built-in Kotlin 2.4.20),
+- The tested consumer baseline is JDK 21, Gradle 9.8.0, AGP 9.5.3 and Kotlin 2.5.0,
   `compileSdk` 37.2 and Java 17 bytecode. Older consumer toolchains have not been certified. `ai-elements-a2a` needs
   [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring).
-- Compose with Material 3 1.5 (Expressive). The libraries are built with AGP 9.4, Kotlin 2.4 and
-  Compose 1.13.
+- Compose with Material 3 1.5 (Expressive). The libraries are built with AGP 9.5.3, Kotlin 2.5.0 and
+  Compose 1.13.1.
 - `harness-sandbox-proot` runs PRoot from the native library directory, so package native libraries
   extracted: `android { packaging { jniLibs.useLegacyPackaging = true } }`.
 
 
-Compose 1.13.0-alpha03 and Material 3 1.5.0-alpha29 are prerelease dependencies. Their transitive
-requirements apply to consumers too; the AI Elements BOM aligns our artifacts, not arbitrary
-versions of AndroidX chosen by an app. See [API stability](../develop/api-compatibility.md).
+Compose UI 1.13.1 and Material 3 1.5.0 are stable. The optional Google renderer uses AndroidX A2UI 1.0.0-alpha03. The AI Elements BOM aligns the library modules. Your app manages its AndroidX versions. See [API stability](../develop/api-compatibility.md).
 
 For a new Compose app, enable the Compose compiler plugin and `buildFeatures.compose = true`,
 set Java source/target compatibility to 17, and add `androidx.activity:activity-compose:1.13.0`.

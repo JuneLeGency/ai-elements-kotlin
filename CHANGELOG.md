@@ -1,16 +1,16 @@
 # Changelog
 
-## 0.3.1 (unreleased)
+## 0.4.0
 
-- Screen readers can identify the reasoning header as a button and read its expansion state.
+- Reasoning and subagent headers expose their expansion state to screen readers. Nested approvals remain individually actionable.
 - Question cards prevent duplicate submissions and clear typed alternatives when a single option is selected.
 
 - Shared step headers for reasoning, plans and tool calls. Added a model-scoped reasoning effort
   selector and opt-in OpenAI Responses effort requests.
-- AI SDK v7 WebSocket sends and explicit response replay, plus an optional source module for
-  AndroidX A2UI alpha03 and its v0.9 catalog.
+- AI SDK v7 WebSocket sends and explicit response replay, plus the optional `ai-elements-genui-google`
+  renderer for AndroidX A2UI alpha03 and its v0.9 catalog.
 
-- Development builds now use stable Compose UI 1.13.1 and Material 3 1.5.0, AGP 9.5.3,
+- The libraries now use stable Compose UI 1.13.1 and Material 3 1.5.0, AGP 9.5.3,
   Kotlin 2.5.0, AG-UI Kotlin 0.5.0, ACP 0.35.0, A2A Java 1.5.1.Final and Koog 1.4.0.
   The reference service uses the published A2UI 0.8.0 validator, emits the final
   `1.0` envelope version, and records AI SDK v7 HTTP booking fixtures.

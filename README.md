@@ -69,7 +69,7 @@ renderers and attachment loading without forking the components.
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.3.0"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core")
 }
@@ -77,7 +77,7 @@ dependencies {
 
 Add `google()` and `mavenCentral()` to your dependency repositories.
 See [Installation](https://junelegency.github.io/ai-elements-kotlin/getting-started/installation/) for all artifacts, minSdk, desugaring and the
-exact tested toolchain. Compose and Material 3 Expressive currently include alpha dependencies.
+exact tested toolchain. The UI uses Compose 1.13.1 and Material 3 1.5.0. The optional Google A2UI renderer depends on AndroidX A2UI 1.0.0-alpha03.
 Stable public APIs are preserved from the first public release, including 0.x; see the
 [compatibility policy](https://junelegency.github.io/ai-elements-kotlin/develop/api-compatibility/).
 

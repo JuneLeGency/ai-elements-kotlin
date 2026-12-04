@@ -67,7 +67,7 @@ UI 只依赖 ai-elements-chat，不依赖网络模块。主题、工具/数据 r
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.3.0"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core")
 }
@@ -75,7 +75,7 @@ dependencies {
 
 依赖仓库中添加 `google()` 和 `mavenCentral()`。
 [安装指南](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/installation/)列出所有模块、minSdk、desugaring 和实际验证的工具链。
-当前 Compose / Material 3 Expressive 包含 alpha 依赖。
+界面使用 Compose 1.13.1 和 Material 3 1.5.0。可选的 Google A2UI 渲染器依赖 AndroidX A2UI 1.0.0-alpha03。
 从首个公开版本起保留稳定 public API，0.x 同样适用，详见[兼容性承诺](https://junelegency.github.io/ai-elements-kotlin/zh/develop/api-compatibility/)。
 
 ## 组件效果

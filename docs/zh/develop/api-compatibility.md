@@ -13,7 +13,7 @@
 | `@ExperimentalNativeMermaidApi` | 原生 Mermaid 需 opt-in，API 和布局可在 minor 改变 |
 | `internal`、private、Demo / server 实现 | 不属于受支持的库接口 |
 
-Compose / Material 3 的 alpha 依赖不豁免本库的兼容审核。支持的消费工具链见 [安装](../getting-started/installation.md)，提高工具链或 minSdk 需发布审核。本库仅支持 Android，不是 Kotlin Multiplatform。
+可选的 Google 渲染器依赖 AndroidX A2UI 的 alpha 版本，其公开 Kotlin API 同样接受兼容性审核。支持的消费工具链见 [安装](../getting-started/installation.md)，提高工具链或 minSdk 需发布审核。本库仅支持 Android，不是 Kotlin Multiplatform。
 
 ## 已审核的模型决策
 
