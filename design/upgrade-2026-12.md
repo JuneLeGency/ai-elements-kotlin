@@ -91,5 +91,5 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | Chat | `queue_branch_checkpoint_dataPlan_runGraph` 通过，覆盖排队、分支和检查点 | 新增 Trace 布局下的长会话焦点 |
 | Questionnaire | `agUi_agentAsksAQuestion_answeredInTheApp` 与 MCP elicitation 用例通过，填写后服务端继续 | 小米平板 6S Pro 上六项组件回归通过，覆盖多选加文字、自由填写、同步双击、改选、表单校验和拒绝；控制器单测验证停止后清除问题 |
 | Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |
-| Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试 | 共用布局引入后的对照截图与语义树 |
+| Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试 | 小米平板已通过 Reasoning 标题展开、收起及正文可见性语义测试；其他 Trace 标题和对照截图待验收 |
 | 推理强度 | 官方模型说明与宿主注册能力共同驱动主聊天选择器；小米平板选择 high 后实际 HTTP 请求携带 reasoning.effort，切换 basic 后请求省略该字段。连续工具回合亦已验证 | 所测 HTTP 对端为设备内测试服务，未调用付费模型 |

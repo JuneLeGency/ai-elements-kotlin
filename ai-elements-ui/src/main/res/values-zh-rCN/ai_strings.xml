@@ -4,6 +4,8 @@
     <string name="ai_thought_moment">已思考片刻</string>
     <string name="ai_thought_seconds">已思考 %1$d 秒</string>
     <string name="ai_collapse">收起</string>
+    <string name="ai_expanded">已展开</string>
+    <string name="ai_collapsed">已收起</string>
     <string name="ai_expand">展开</string>
     <string name="ai_approve">允许</string>
     <string name="ai_deny">拒绝</string>

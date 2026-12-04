@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -226,6 +227,20 @@ class ElementsTest {
         compose.onNodeWithText("Write notes").assertExists()
         compose.onNodeWithText("data-state").assertExists()
         compose.onNodeWithText("Release").assertExists()
+    }
+
+    @Test fun reasoning_reportsExpansionStateAndRevealsDetail() {
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                dev.ai.elements.ui.chat.Reasoning(dev.ai.elements.core.model.ReasoningPart("step", "Check stock"))
+            }
+        }
+        compose.onNodeWithText("Check stock").assertDoesNotExist()
+        compose.onNode(hasStateDescription(s(R.string.ai_collapsed))).performClick()
+        compose.onNode(hasStateDescription(s(R.string.ai_expanded))).assertExists()
+        compose.onNodeWithText("Check stock").assertIsDisplayed()
+        compose.onNode(hasStateDescription(s(R.string.ai_expanded))).performClick()
+        compose.onNodeWithText("Check stock").assertDoesNotExist()
     }
 
     @Test fun question_multiSelect_submitsChosenIdsAndText() {

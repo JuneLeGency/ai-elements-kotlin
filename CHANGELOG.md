@@ -2,6 +2,7 @@
 
 ## 0.3.1 (unreleased)
 
+- Screen readers can identify the reasoning header as a button and read its expansion state.
 - Question cards prevent duplicate submissions and clear typed alternatives when a single option is selected.
 
 - Shared step headers for reasoning, plans and tool calls. Added a model-scoped reasoning effort

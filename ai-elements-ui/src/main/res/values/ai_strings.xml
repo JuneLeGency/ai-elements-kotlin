@@ -4,6 +4,8 @@
     <string name="ai_thought_moment">Thought for a moment</string>
     <string name="ai_thought_seconds">Thought for %1$ds</string>
     <string name="ai_collapse">Collapse</string>
+    <string name="ai_expanded">Expanded</string>
+    <string name="ai_collapsed">Collapsed</string>
     <string name="ai_expand">Expand</string>
     <string name="ai_approve">Approve</string>
     <string name="ai_deny">Deny</string>

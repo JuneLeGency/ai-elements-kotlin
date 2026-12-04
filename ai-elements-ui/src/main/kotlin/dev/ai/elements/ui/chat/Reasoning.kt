@@ -36,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.core.model.ReasoningPart
@@ -44,9 +47,7 @@ import dev.ai.elements.ui.theme.AiSize
 import dev.ai.elements.ui.theme.AiSpacing
 
 /**
- * Collapsible "thinking" block. Opens automatically while the model reasons
- * and collapses to "Thought for Ns" when it's done — like AI Elements'
- * `<Reasoning>`.
+ * Shows a reasoning summary. Users can expand the header to read the supplied text.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -55,6 +56,9 @@ fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
     val rotation by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
+    val expansionState = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
+    val toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand)
+
     // A quiet line, not a card: "Thinking…" while it streams, "Thought for 3s ›" after;
     // the thoughts open under a hairline rule (as the mainstream assistant apps show them).
     Column(modifier.fillMaxWidth().testTag("reasoning")) {
@@ -62,7 +66,8 @@ fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
             spacing = 6.dp,
             modifier = Modifier
                 .clip(MaterialTheme.shapes.small)
-                .clickable(enabled = part.text.isNotBlank()) { open = !open }
+                .semantics { if (part.text.isNotBlank()) stateDescription = expansionState }
+                .clickable(enabled = part.text.isNotBlank(), role = Role.Button, onClickLabel = toggleLabel) { open = !open }
                 .heightIn(min = 32.dp)
                 .padding(end = 4.dp),
         ) {
@@ -76,7 +81,7 @@ fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
             if (part.text.isNotBlank()) {
                 Icon(
                     AiIcons.ExpandMore,
-                    contentDescription = if (open) stringResource(R.string.ai_collapse) else stringResource(R.string.ai_expand),
+                    contentDescription = null,
                     tint = muted,
                     modifier = Modifier.size(18.dp).rotate(rotation),
                 )

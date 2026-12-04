@@ -192,7 +192,7 @@ import dev.ai.elements.ui.markdown.MermaidDiagram
 
 ## Reasoning
 
-The model's thinking: one quiet line that expands.
+The header shows the model’s reasoning status. When reasoning text is available, the header exposes its expanded or collapsed state to screen readers. Activate it to show or hide the text.
 
 ![Reasoning](../assets/components/reasoning.webp){ loading=lazy width="400" }
 

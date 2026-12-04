@@ -192,7 +192,7 @@ import dev.ai.elements.ui.markdown.MermaidDiagram
 
 ## 思考摘要 { #reasoning }
 
-用可展开的简洁条目展示模型返回的思考内容。
+标题显示模型的推理状态。有推理文字时，读屏软件可以读取标题的展开或收起状态，用户可以激活标题来显示或隐藏文字。
 
 ![思考摘要](../../assets/components/reasoning.webp){ loading=lazy width="400" }
 
