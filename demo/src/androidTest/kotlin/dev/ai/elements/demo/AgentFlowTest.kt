@@ -15,6 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -141,17 +145,25 @@ class AgentFlowTest {
     @Test
     fun toolApproval_approveRunsTool_denyDoesNot() {
         launchWith(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
+        fun awaitDecisionResult() {
+            // Let the streamed answer finish before Espresso synchronizes the animated chat.
+            val result = runBlocking { withTimeout(120_000) { model.chatState.first { !it.isBusy } } }
+            org.junit.Assert.assertNull(result.error)
+            awaitTurnEnd(20_000)
+        }
         send("Copy this to my clipboard")
         awaitConfirmation()
         compose.onNodeWithTag("approve").performClick()
-        awaitTurnEnd(20_000)
+        awaitDecisionResult()
         scrollTo(hasTestTag("tool-copy_to_clipboard"))
         compose.onNodeWithText(s(UiR.string.ai_tool_done)).assertExists()
 
         send("Copy that again to the clipboard")
         awaitConfirmation()
         compose.onNodeWithTag("deny").performClick()
-        compose.waitUntil(20_000) { compose.onAllNodesWithTag("regenerate").fetchSemanticsNodes().size == 1 }
+        awaitDecisionResult()
         scrollTo(hasText(s(UiR.string.ai_tool_denied)))
     }
 
