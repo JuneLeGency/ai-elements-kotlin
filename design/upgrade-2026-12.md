@@ -90,8 +90,8 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 
 | 上游模式 | 已验证的 Android 行为 | 仍需验证 |
 |---|---|---|
-| Subagent | `agUi_subAgentDelegation_rendersAsSubagent` 通过，委派显示为嵌套运行。小米平板验证自动展开、标题状态、独立审批节点与内层调用 ID 回传 | TalkBack 手势实际遍历顺序 |
-| Chat | `queue_branch_checkpoint_dataPlan_runGraph` 通过，覆盖排队、分支和检查点 | 新增 Trace 布局下的长会话焦点 |
+| Subagent | `agUi_subAgentDelegation_rendersAsSubagent` 通过，委派显示为嵌套运行。小米平板验证自动展开、标题状态、独立审批节点与内层调用 ID 回传。API 37 模拟器虚拟触屏右滑，TalkBack 依次聚焦任务、工具、拒绝、批准 | 小米平板同一路径的遍历顺序 |
+| Chat | `queue_branch_checkpoint_dataPlan_runGraph` 通过，覆盖排队、分支和检查点。API 37 上在 40 条历史消息之后遍历嵌套审批，追加新消息后焦点仍在可点击的批准按钮 | 小米平板同一路径的焦点保持 |
 | Questionnaire | `agUi_agentAsksAQuestion_answeredInTheApp` 与 MCP elicitation 用例通过，填写后服务端继续。小米平板 6S Pro 上六项组件回归通过，覆盖多选加文字、自由填写、同步双击、改选、表单校验和拒绝；控制器单测验证停止后清除问题 | 本轮所列问卷路径已验收 |
 | Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |
 | Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试。小米平板已通过 Reasoning 标题展开、收起及正文可见性语义测试。小米平板已重新采集并核对 reasoning、plan、tool-calls、sub-agents 四张图，圆角和嵌套审批完整显示。平板组件测试验证计划和工具各自的初始状态及点击后的展开、收起语义 | TalkBack 实际遍历随长会话检查 |
