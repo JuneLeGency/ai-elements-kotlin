@@ -92,4 +92,4 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | Questionnaire | `agUi_agentAsksAQuestion_answeredInTheApp` 与 MCP elicitation 用例通过，填写后服务端继续 | 取消、重复提交和自由填写的独立验收 |
 | Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |
 | Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试 | 共用布局引入后的对照截图与语义树 |
-| 推理强度 | Responses 连续工具请求携带选定 effort 的请求断言通过 | 主聊天模型能力来源、选项切换与真实请求联调 |
+| 推理强度 | 官方模型说明与宿主注册能力共同驱动主聊天选择器；小米平板选择 high 后实际 HTTP 请求携带 reasoning.effort，切换 basic 后请求省略该字段。连续工具回合亦已验证 | 所测 HTTP 对端为设备内测试服务，未调用付费模型 |

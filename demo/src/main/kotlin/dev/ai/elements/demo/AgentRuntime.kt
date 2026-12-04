@@ -58,11 +58,22 @@ class AgentRuntime(
 ) {
     // The OpenAI model list reports IDs; supported levels come from the provider's model card:
     // https://developers.openai.com/api/docs/models/gpt-5.2
+    private val effortCatalog = androidx.compose.runtime.mutableStateMapOf<Pair<String, String>, List<String>>(
+        ("https://api.openai.com/v1" to "gpt-5.2") to listOf("none", "low", "medium", "high", "xhigh"),
+        ("https://api.openai.com/v1" to "gpt-5.2-2025-12-11") to listOf("none", "low", "medium", "high", "xhigh"),
+    )
+
+    /** Register capabilities supplied by the operator of a compatible Responses endpoint. */
+    fun setSupportedEfforts(profile: ProviderProfile, levels: List<String>) {
+        require(profile.kind == ProviderKind.OPENAI_RESPONSES && profile.oauth == null)
+        require(levels.all { it.isNotBlank() })
+        effortCatalog[profile.baseUrl.trimEnd('/') to profile.model] = levels.distinct()
+    }
+
     fun supportedEfforts(profile: ProviderProfile): List<String> =
-        if (profile.kind == ProviderKind.OPENAI_RESPONSES && profile.oauth == null &&
-            profile.baseUrl.trimEnd('/') == "https://api.openai.com/v1" &&
-            profile.model in setOf("gpt-5.2", "gpt-5.2-2025-12-11") && !agents.settings.value.koogRuntime
-        ) listOf("none", "low", "medium", "high", "xhigh") else emptyList()
+        if (profile.kind == ProviderKind.OPENAI_RESPONSES && profile.oauth == null && !agents.settings.value.koogRuntime)
+            effortCatalog[profile.baseUrl.trimEnd('/') to profile.model].orEmpty()
+        else emptyList()
 
     private var effortSelection by androidx.compose.runtime.mutableStateOf<Pair<ProviderProfile, String>?>(null)
 
