@@ -10,10 +10,12 @@ From the repository root:
 ```bash
 tools/check-published-consumer.sh
 # Or validate a candidate version without publishing remotely:
-tools/check-published-consumer.sh 0.3.0
+tools/check-published-consumer.sh 0.4.0
+# After publication, resolve that release directly from Maven Central:
+tools/check-published-consumer.sh 0.4.0 central
 ```
 
-The script publishes to `build/consumer-repository`, then compiles and shrinks release apps:
+Local mode publishes to `build/consumer-repository`. Central mode reads the specified release from Maven Central. Both modes compile and shrink the consumer apps.
 
 | App | Purpose |
 |---|---|

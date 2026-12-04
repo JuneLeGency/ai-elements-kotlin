@@ -29,6 +29,7 @@ dependencies {
     implementation("io.github.junelegency:ai-elements-acp")
     implementation("io.github.junelegency:ai-elements-koog")
     implementation("io.github.junelegency:ai-elements-genui")
+    implementation("io.github.junelegency:ai-elements-genui-google")
     implementation("io.github.junelegency:ai-elements-mcp-apps")
     implementation("io.github.junelegency:ai-elements-notifications")
     implementation("io.github.junelegency:ai-elements-mermaid-native")
