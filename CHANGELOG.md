@@ -2,7 +2,7 @@
 
 ## 0.4.0
 
-- Reasoning and subagent headers expose their expansion state to screen readers. Nested approvals remain individually actionable.
+- Reasoning, subagent, tool and workflow cards expose their expansion state to screen readers. Nested approvals remain individually actionable.
 - Question cards prevent duplicate submissions and clear typed alternatives when a single option is selected.
 
 - Shared step headers for reasoning, plans and tool calls. Added a model-scoped reasoning effort

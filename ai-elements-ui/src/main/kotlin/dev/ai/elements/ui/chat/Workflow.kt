@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -172,11 +174,12 @@ private fun Collapsible(
 ) {
     var open by rememberSaveable(title) { mutableStateOf(true) }
     val rotation by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
+    val expansion = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
     Surface(
         onClick = { open = !open },
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { stateDescription = expansion },
     ) {
         // Same shape and rhythm as a tool call: one header line, then the items.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {

@@ -33,6 +33,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -84,11 +86,12 @@ fun ToolCall(
 
     // One line — icon, name, a preview of the arguments (or live progress), status — that opens
     // to the input and output, the way assistant apps list tool calls without taking the screen.
+    val expansion = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
     Surface(
         onClick = { open = !open },
         color = scheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().testTag("tool-${part.name}"),
+        modifier = modifier.fillMaxWidth().semantics { stateDescription = expansion }.testTag("tool-${part.name}"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             TraceHeader(8.dp, Modifier.heightIn(min = 24.dp)) {

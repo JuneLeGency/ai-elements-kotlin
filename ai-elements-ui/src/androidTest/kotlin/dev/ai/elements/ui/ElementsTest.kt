@@ -298,6 +298,23 @@ class ElementsTest {
         assertNull(answer?.text)
     }
 
+    @Test fun workflowAndToolReportTheirExpansionState() {
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                androidx.compose.foundation.layout.Column {
+                    dev.ai.elements.ui.chat.Plan("Review", "One step", emptyList())
+                    ToolCall(ToolPart("call", "lookup", ToolState.OUTPUT_AVAILABLE, "{}"))
+                }
+            }
+        }
+        val plan = compose.onNodeWithText("Review")
+        val tool = compose.onNodeWithTag("tool-lookup")
+        plan.assert(hasStateDescription(s(R.string.ai_expanded))).performClick()
+        plan.assert(hasStateDescription(s(R.string.ai_collapsed)))
+        tool.assert(hasStateDescription(s(R.string.ai_collapsed))).performClick()
+        tool.assert(hasStateDescription(s(R.string.ai_expanded)))
+    }
+
     @Test fun toolCall_approvalButtonsReportTheDecision() {
         val decisions = mutableListOf<Boolean>()
         compose.setContent {
