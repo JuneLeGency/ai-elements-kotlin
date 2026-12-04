@@ -81,3 +81,15 @@ action 回传当前表单值。示例中的 `confirm_booking` 读取并校验这
 并对重复提交去重。客户端传入的 surface ID 和组件 ID 只用于路由，不能作为授权依据。
 
 参考服务使用 demo 模型时，分别发送「股票卡片」「理财卡片」或「银行存单卡」。点「查看详情」后，Agent 根据卡片 action 返回对应的行情区间、持仓价值或到期本息。所有数值均为固定的虚构数据，点击只查询详情。
+
+## 选择渲染器
+
+v1.0 消息使用已有 genui 渲染器。协商为 v0.9 或 v0.9.1 的会话可使用独立源码模块
+`ai-elements-genui-google` 承载 AndroidX alpha03 Material catalog。在会话持有者中创建
+`GoogleCardSession(catalog)`，在其协程作用域中收集消息和出站操作，将收到的信封传给
+`receive`，通过 `GoogleCardSurfaces(session)` 显示。客户端事件通过已协商的传输回传。
+媒体加载和打开链接的策略由宿主提供。
+
+连接 AI SDK v7 WebSocket 服务时，把 ws/wss 地址传给 `UiMessageStreamBackend`。
+每轮工具交互建立一个连接，取消时发送 abort，断线会结束当前请求。服务端保留响应时，
+可调用 `resume(chatId)` 将回放数据归并到一条新的消息中。

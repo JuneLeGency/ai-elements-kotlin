@@ -2,6 +2,11 @@
 
 ## 0.3.1 (unreleased)
 
+- Shared step headers for reasoning, plans and tool calls. Added a model-scoped reasoning effort
+  selector and opt-in OpenAI Responses effort requests.
+- AI SDK v7 WebSocket sends and explicit response replay, plus an optional source module for
+  AndroidX A2UI alpha03 and its v0.9 catalog.
+
 - Development builds now use stable Compose UI 1.13.1 and Material 3 1.5.0, AGP 9.5.3,
   Kotlin 2.5.0, AG-UI Kotlin 0.5.0, ACP 0.35.0, A2A Java 1.5.1.Final and Koog 1.4.0.
   The reference service uses the published A2UI 0.8.0 validator, emits the final

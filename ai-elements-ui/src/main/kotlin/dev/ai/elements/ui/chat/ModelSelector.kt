@@ -155,3 +155,25 @@ private fun compactCount(n: Int): String = when {
     n >= 1_000 -> "${n / 1_000}K"
     else -> n.toString()
 }
+
+
+/** Offers only the reasoning levels advertised for the selected model. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ReasoningEffortSelector(
+    supported: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (supported.isEmpty()) return
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        supported.distinct().forEach { effort ->
+            androidx.compose.material3.FilterChip(
+                selected = effort == selected,
+                onClick = { onSelect(effort) },
+                label = { Text(effort) },
+            )
+        }
+    }
+}

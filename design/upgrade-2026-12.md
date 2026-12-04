@@ -71,3 +71,12 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | 4 | AI SDK v7 WebSocket | 按官方实现录制请求关联、流式回复、取消与断线 fixture，通过真实对端往返 | 待实现 |
 | 5 | Google Compose renderer | 独立可选工件按版本与 catalog 路由，0.9 系列卡片能编辑、点击并回传；v1.0 回归通过 | 待实现 |
 | 6 | 发布 | 推送后 CI 成功，发布版本与文档、BOM 对齐；从 Central 拉取已签名工件完成消费测试 | 待发布 |
+
+
+### 12 月 5 日执行结果
+
+- 小米平板 6S Pro（API 36）：AG-UI 和 AI SDK 金融卡片点击回归 2/2，每组覆盖股票、理财、存单。
+- AndroidX alpha03 可选模块：v0.9 表单填写 Jane，点击 Confirm 后校验 surfaceId、操作名称与字段值。API 37 模拟器和小米平板各通过一例。
+- Trace 共用步骤标题布局。推理强度通过模型作用域选择，Responses 工具循环的连续请求已断言保留 effort。
+- AI SDK 7.1.0 WebSocket：官方客户端样本回放、真实对端发送、显式恢复、无活动会话、乱序与断线测试通过。客户端按回合连接，尚未实现持久连接复用。
+- 基线 0424ba1 的 API 37 完整 Demo 回归：47 例，35 通过、9 跳过、3 失败。失败分别涉及 Compose 审批空闲等待、DocumentsUI 入口及依赖 CDN 的 MCP Apps 页面。发布仍待完整验证。

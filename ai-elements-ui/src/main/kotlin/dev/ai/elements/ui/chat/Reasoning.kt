@@ -58,9 +58,8 @@ fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
     // A quiet line, not a card: "Thinking…" while it streams, "Thought for 3s ›" after;
     // the thoughts open under a hairline rule (as the mainstream assistant apps show them).
     Column(modifier.fillMaxWidth().testTag("reasoning")) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        TraceHeader(
+            spacing = 6.dp,
             modifier = Modifier
                 .clip(MaterialTheme.shapes.small)
                 .clickable(enabled = part.text.isNotBlank()) { open = !open }

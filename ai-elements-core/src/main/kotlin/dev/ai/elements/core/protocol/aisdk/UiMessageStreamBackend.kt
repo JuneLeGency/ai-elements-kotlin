@@ -80,10 +80,28 @@ class UiMessageStreamBackend(
     private val maxRounds: Int = 8,
 ) : ChatBackend {
 
+    /** Replay the retained WebSocket response into a fresh assistant message for this chat ID. */
+    fun resume(chatId: String): Flow<ChatEvent> = flow {
+        require(isWebSocket) { "Resume requires a WebSocket endpoint" }
+        require(chatId.isNotBlank())
+        val parser = ChunkParser()
+        client.webSocketChunks(handshake(), buildJsonObject { put("id", chatId) }, resume = true).collect {
+            parser.parse(BackendJson.parseToJsonElement(it.data).jsonObject).forEach { event -> emit(event) }
+        }
+        if (!parser.failed) emit(ChatEvent.Finish)
+    }
+
+    private val isWebSocket get() = endpoint.startsWith("ws://") || endpoint.startsWith("wss://")
+
+    private fun requestUrl() = endpoint.replaceFirst(Regex("^ws"), "http").toHttpUrl().newBuilder()
+        .apply { if (model.isNotBlank()) addQueryParameter("model", model) }
+        .build().toString()
+
+    private fun handshake() = okhttp3.Request.Builder().url(requestUrl()).apply {
+        if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey")
+    }.build()
+
     override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
-        val url = endpoint.toHttpUrl().newBuilder()
-            .apply { if (model.isNotBlank()) addQueryParameter("model", model) }
-            .build().toString()
         val headers = mapOf("Authorization" to if (apiKey.isBlank()) "" else "Bearer $apiKey")
         // The reply as the server sees it, re-sent on every continuation.
         var reply = Message("assistant-${UUID.randomUUID()}", Role.ASSISTANT)
@@ -98,7 +116,13 @@ class UiMessageStreamBackend(
         repeat(maxRounds) { round ->
             val parser = ChunkParser()
             val messages = if (round == 0) history else history + reply
-            client.sse(jsonPost(url, requestBody(messages, approvals), headers), rawLines = true).collect { sse ->
+            val body = requestBody(messages, approvals)
+            val chunks = if (isWebSocket) {
+                client.webSocketChunks(handshake(), body)
+            } else {
+                client.sse(jsonPost(requestUrl(), body, headers), rawLines = true)
+            }
+            chunks.collect { sse ->
                 if (sse.event == "raw") {
                     parser.legacy.parse(sse.data).forEach { out.emit(it) }
                     return@collect

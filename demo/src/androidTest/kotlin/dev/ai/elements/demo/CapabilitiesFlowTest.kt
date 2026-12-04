@@ -162,7 +162,18 @@ class CapabilitiesFlowTest {
     }
 
     private fun financeCardsRoundTrip(kind: ProviderKind) {
-        launchWith(kind)
+        // Some device ROMs block instrumentation-originated background activity starts.
+        // Launch the configured test activity from the ADB shell on those devices.
+        if (InstrumentationRegistry.getArguments().getString("shellLaunch") == "true") {
+            resetDemoApp(ProviderProfile("finance-test", "Finance test", kind, server, ""))
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val component = android.content.ComponentName(context, MainActivity::class.java).flattenToShortString()
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("am start -W -n $component")
+            ).use { check(it.bufferedReader().readText().contains("Status: ok")) }
+        } else {
+            launchWith(kind)
+        }
         for ((prompt, card) in listOf("股票卡片" to "stock", "理财卡片" to "fund", "银行存单卡" to "deposit")) {
             // IME key events cannot represent arbitrary Unicode on all emulator keyboards.
             compose.onNodeWithTag("prompt-input").performTextReplacement(prompt)

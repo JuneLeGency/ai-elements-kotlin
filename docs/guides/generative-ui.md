@@ -100,3 +100,16 @@ current user, validate all values server-side and deduplicate submissions before
 A surface ID and component ID supplied by the client are routing hints, not proof of authorization.
 
 With the reference server running in demo mode, send `股票卡片`, `理财卡片` or `银行存单卡` in separate turns. Tap **查看详情** to request a second A2UI card with the fictional quote range, holding value or maturity amount. These examples use fixed data and perform no financial transactions.
+
+## Choosing a renderer
+
+Use the existing genui renderer for v1.0 messages. The optional source module
+`ai-elements-genui-google` hosts the AndroidX alpha03 Material catalog for a conversation
+negotiated as v0.9 or v0.9.1. Create one `GoogleCardSession(catalog)` in the conversation
+owner, collect its messages and outbound actions in that owner's coroutine scope, pass
+incoming envelopes to `receive`, and display `GoogleCardSurfaces(session)`. Route client
+events back through the negotiated transport. Media loading and URL opening are host policies.
+
+For AI SDK v7 WebSocket servers pass their ws/wss endpoint to `UiMessageStreamBackend`.
+Each tool round opens a connection. Cancellation sends an abort frame. A dropped connection
+fails the turn. To replay a retained response, collect `resume(chatId)` into a fresh message.

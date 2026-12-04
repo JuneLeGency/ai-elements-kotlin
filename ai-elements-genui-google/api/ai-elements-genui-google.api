@@ -1,0 +1,13 @@
+public final class dev/ai/elements/genui/google/GoogleCardSession {
+	public static final field $stable I
+	public fun <init> (Landroidx/a2ui/compose/ui/A2uiCatalog;)V
+	public final fun collectMessages (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getActions ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getSurfaces ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun receive (Ljava/lang/String;)V
+}
+
+public final class dev/ai/elements/genui/google/GoogleCardSessionKt {
+	public static final fun GoogleCardSurfaces (Ldev/ai/elements/genui/google/GoogleCardSession;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+

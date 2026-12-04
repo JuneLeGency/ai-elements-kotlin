@@ -378,6 +378,7 @@ public final class dev/ai/elements/ui/chat/ModelOption {
 
 public final class dev/ai/elements/ui/chat/ModelSelectorKt {
 	public static final fun ModelSelector (Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ReasoningEffortSelector (Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class dev/ai/elements/ui/chat/OpenInTarget {

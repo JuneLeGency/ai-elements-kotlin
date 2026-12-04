@@ -23,6 +23,7 @@ import dev.ai.elements.ui.chat.Agent
 import dev.ai.elements.ui.chat.AgentToolSpec
 import dev.ai.elements.ui.chat.ModelCapability
 import dev.ai.elements.ui.chat.ModelOption
+import dev.ai.elements.ui.chat.ReasoningEffortSelector
 import dev.ai.elements.ui.chat.ModelSelector
 import dev.ai.elements.ui.voice.Persona
 import dev.ai.elements.ui.voice.PersonaState
@@ -151,7 +152,13 @@ internal val NewGallerySamples: List<Pair<String, @Composable () -> Unit>> = lis
     },
     "Model selector" to {
         var model by remember { mutableStateOf("gpt-5.5") }
-        ModelSelector(SampleModels, model, onSelect = { model = it.id })
+        var effort by remember(model) { mutableStateOf<String?>(null) }
+        Column {
+            ModelSelector(SampleModels, model, onSelect = { model = it.id })
+            // Demo capability list. In an app this comes from the selected provider's metadata.
+            val supported = if (model == "gpt-5.5") listOf("low", "medium", "high") else emptyList()
+            ReasoningEffortSelector(supported, effort, onSelect = { effort = it })
+        }
     },
     "Question" to {
         var answer by remember { mutableStateOf<QuestionAnswer?>(null) }

@@ -91,7 +91,7 @@ fun ToolCall(
         modifier = modifier.fillMaxWidth().testTag("tool-${part.name}"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(min = 24.dp)) {
+            TraceHeader(8.dp, Modifier.heightIn(min = 24.dp)) {
                 // What kind of tool: a skill, a provider's (e.g. an MCP server's), or a plain function.
                 Icon(part.icon, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
                 ToolTitle(part)

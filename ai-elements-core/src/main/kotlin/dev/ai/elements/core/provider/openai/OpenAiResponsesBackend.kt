@@ -59,10 +59,18 @@ class OpenAiResponsesBackend(
     private val extraHeaders: Map<String, String> = emptyMap(),
 ) : ChatBackend {
 
-    override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
+    /** Apply a provider-supported reasoning effort to each request in this model's tool loop. */
+    fun withReasoningEffort(effort: String): ChatBackend {
+        require(effort.isNotBlank())
+        return ChatBackend { history -> stream(history, effort) }
+    }
+
+    override fun stream(history: List<Message>): Flow<ChatEvent> = stream(history, null)
+
+    private fun stream(history: List<Message>, effort: String?): Flow<ChatEvent> = flow {
         val input = history.inlineModelContext().filter { it.hasContent }.map { it.toInputItem() }.toMutableList()
         repeat(maxSteps) {
-            val output = streamStep(JsonArray(input))
+            val output = streamStep(JsonArray(input), effort)
             val calls = output.filter { it.str("type") == "function_call" }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)
@@ -87,9 +95,10 @@ class OpenAiResponsesBackend(
     }.flowOn(Dispatchers.IO)
 
     /** One model call; returns the completed output items. */
-    private suspend fun FlowCollector<ChatEvent>.streamStep(input: JsonArray): List<JsonObject> {
+    private suspend fun FlowCollector<ChatEvent>.streamStep(input: JsonArray, effort: String?): List<JsonObject> {
         val body = buildJsonObject {
             put("model", model)
+            if (effort != null) put("reasoning", buildJsonObject { put("effort", effort) })
             put("stream", true)
             put("store", false)
             putJsonArray("include") { add(JsonPrimitive("reasoning.encrypted_content")) }

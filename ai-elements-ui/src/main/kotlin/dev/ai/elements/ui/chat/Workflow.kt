@@ -180,7 +180,7 @@ private fun Collapsible(
     ) {
         // Same shape and rhythm as a tool call: one header line, then the items.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), modifier = Modifier.heightIn(min = 24.dp)) {
+            TraceHeader(AiSpacing.s, Modifier.heightIn(min = 24.dp)) {
                 Icon(icon, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                 ShimmerText(title, active = streaming, style = MaterialTheme.typography.labelLarge)
                 Text(

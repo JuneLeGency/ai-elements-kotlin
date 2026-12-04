@@ -127,7 +127,8 @@ class MoreProtocolsTest {
             data: {"type":"response.completed","response":{"usage":{"input_tokens":50,"output_tokens":3}}}
             """,
         )
-        val events = OpenAiResponsesBackend(base, "m", tools = BuiltinTools).events()
+        val events = OpenAiResponsesBackend(base, "m", tools = BuiltinTools).withReasoningEffort("low").events()
+        assertTrue(requests.all { it.contains(""""reasoning":{"effort":"low"}""") })
         assertTrue(events.contains(ChatEvent.ReasoningDelta("rs_1", "Need the tool.")))
         assertTrue(events.contains(ChatEvent.ToolOutput("call_1", "4")))
         assertEquals("Four.", events.text())

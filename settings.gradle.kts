@@ -48,3 +48,4 @@ include(":benchmark")
 
 include(":samples:pure-client")
 include(":samples:in-app-agent")
+include(":ai-elements-genui-google")
