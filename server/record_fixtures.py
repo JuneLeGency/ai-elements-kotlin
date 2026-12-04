@@ -172,7 +172,7 @@ def aisdk_a2ui() -> None:
     save("aisdk/hotel.sse", first)
     action = {"id": "u2", "role": "user", "parts": [
         {"type": "text", "text": "Book Hotel Lumen for Jane"},
-        {"type": "data-a2ui", "data": [{"version": "v1.0", "action": A2UI_ACTION}]},
+        {"type": "data-a2ui", "data": [{"version": "1.0", "action": A2UI_ACTION}]},
     ]}
     second = post("/api/chat", {"trigger": "submit-message", "id": "c1", "messages": [user, action]})
     save("aisdk/hotel-action.sse", second)

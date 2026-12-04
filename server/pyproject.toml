@@ -5,23 +5,20 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "a2a-sdk[http-server]>=1.1.5",
+    "a2a-sdk[http-server]>=1.4.0",
     "ag-ui-protocol>=1.0.0",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
     "openai>=3.13.0",
-    "pydantic-ai>=2.51.0",
-    "pydantic-ai-harness[acp,skills]>=0.36.0",
+    "pydantic-ai>=2.78.0",
+    "pydantic-ai-harness[acp,skills]>=0.78.0",
     "uvicorn[standard]>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
-    "a2ui-core",
+    "a2ui-core>=0.8.0",
 ]
-
-[tool.uv.sources]
-a2ui-core = { git = "https://github.com/google/A2UI", subdirectory = "python/a2ui_core" }
 
 # The lock file records where packages come from: pin the public index so it stays portable
 # (a machine's own mirror in uv.toml would otherwise end up in uv.lock).

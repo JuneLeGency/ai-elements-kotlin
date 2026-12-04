@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-VERSION = "v1.0"
+VERSION = "1.0"
 BASIC_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
 MEDIA_TYPE = "application/a2ui+json"
 A2A_EXTENSION = "https://a2ui.org/a2a-extension/a2ui/v1.0"

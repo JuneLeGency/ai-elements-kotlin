@@ -43,6 +43,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import HTMLResponse, Response
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic_ai import Agent, BinaryImage, CustomEvent, DeferredToolRequests, RunContext
+from pydantic_ai.capabilities import LocalWorkspace
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai_harness import FileSystem, Planning, Skills, SubAgent, SubAgents
 from pydantic_ai_harness import AskUser
@@ -133,7 +134,7 @@ writer = Agent(
     name="writer",
     description="Turns notes or findings into polished prose, release notes or diagrams.",
     instructions="Write the requested text. Load a skill first when one matches the task.",
-    capabilities=[Skills(SKILLS_DIR)],
+    capabilities=[LocalWorkspace(SKILLS_DIR, read_only=True), Skills(SKILLS_DIR)],
     deps_type=RunState,
 )
 
@@ -146,6 +147,7 @@ agent = Agent(
     deps_type=RunState,
     toolsets=[notes],
     capabilities=[
+        LocalWorkspace(WORKSPACE_DIR, read_only=True, path_authority={str(SKILLS_DIR): "operator"}),
         Planning(store_resolver=lambda ctx: ctx.deps.plan),
         SubAgents(agents=[SubAgent(researcher), SubAgent(writer)]),
         Skills(SKILLS_DIR),
@@ -614,7 +616,7 @@ async def chat(request: Request) -> Response:
         agent=agent,
         deps=RunState(protocol="vercel", a2ui_action=a2ui_demo.action_from_ui_messages(body)),
         model=resolve_model(model_name),
-        sdk_version=6,  # AI SDK 6: tool approval (human in the loop)
+        sdk_version=7,  # The v7 HTTP UI Message Stream retains the v6 wire format.
         allow_uploaded_files=True,  # image attachments arrive as data: URLs
         toolsets=[ask_user_client_tool],
         instructions=_ask_user.get_instructions(),

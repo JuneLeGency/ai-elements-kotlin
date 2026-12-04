@@ -20,7 +20,7 @@ import java.time.Instant
 /** A2UI protocol constants. */
 object A2ui {
     /** The protocol revision this renderer implements (A2UI v1.0). */
-    const val VERSION = "v1.0"
+    const val VERSION = "1.0"
 
     /** The Basic Catalog this renderer supports out of the box. */
     const val BASIC_CATALOG_ID = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
@@ -159,7 +159,7 @@ class A2uiState(
         val incoming = components.mapNotNull { it as? JsonObject }.filter { it.str("id") != null && it.str("component") != null }
         // Mixed catalogs must follow the surface's protocol version.
         val surfaceVersion = surface.catalogId?.let(registry::get)?.protocolVersion ?: A2ui.VERSION
-        incoming.firstOrNull { c -> c.str("catalogId")?.let(registry::get)?.let { it.protocolVersion != surfaceVersion } == true }?.let {
+        incoming.firstOrNull { c -> c.str("catalogId")?.let(registry::get)?.let { it.protocolVersion.removePrefix("v") != surfaceVersion.removePrefix("v") } == true }?.let {
             return listOf(error("VALIDATION_FAILED", surface.id, "Component '${it.str("id")}' uses catalog '${it.str("catalogId")}' of another protocol version"))
         }
         val candidate = surface.components.toMutableMap().apply { incoming.forEach { put(it.str("id")!!, it) } }

@@ -156,7 +156,7 @@ class A2uiTest {
         assertEquals(Json.parseToJsonElement("""{"email":"j@x.io","id":"123"}"""), action.context)
         assertEquals(Json.parseToJsonElement("""{"form":{"email":"j@x.io"}}"""), action.dataModel)
         val message = action.toMessage()
-        assertEquals("v1.0", message["version"]!!.jsonPrimitive.content)
+        assertEquals("1.0", message["version"]!!.jsonPrimitive.content)
         assertEquals(setOf("name", "surfaceId", "sourceComponentId", "timestamp", "context"), message["action"]!!.jsonObject.keys)
     }
 

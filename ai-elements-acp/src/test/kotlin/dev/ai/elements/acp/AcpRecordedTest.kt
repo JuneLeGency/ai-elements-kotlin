@@ -5,7 +5,10 @@ import com.agentclientprotocol.rpc.JsonRpcNotification
 import com.agentclientprotocol.rpc.JsonRpcRequest
 import com.agentclientprotocol.rpc.JsonRpcResponse
 import com.agentclientprotocol.rpc.RequestId
-import com.agentclientprotocol.rpc.decodeJsonRpcMessage
+import com.agentclientprotocol.rpc.JsonRpcSuccessResponse
+import com.agentclientprotocol.rpc.JsonRpcErrorResponse
+import com.agentclientprotocol.rpc.TransportFrame
+import com.agentclientprotocol.rpc.parseTransportFrame
 import com.agentclientprotocol.transport.BaseTransport
 import com.agentclientprotocol.transport.Transport
 import dev.ai.elements.core.chat.ChatEvent
@@ -151,7 +154,7 @@ class AcpRecordedTest {
         events.fold(Message("a1", Role.ASSISTANT, emptyList())) { m, e -> m.reduce(e, 0) }
 
     private fun selectedOption(sent: List<JsonRpcMessage>): String =
-        sent.filterIsInstance<JsonRpcResponse>().single().result!!.jsonObject["outcome"]!!.jsonObject["optionId"]!!.jsonPrimitive.content
+        sent.filterIsInstance<JsonRpcSuccessResponse>().single().result.jsonObject["outcome"]!!.jsonObject["optionId"]!!.jsonPrimitive.content
 
     /**
      * Plays the agent's side of a recording: each client request is answered by the next recorded
@@ -159,7 +162,7 @@ class AcpRecordedTest {
      * and an agent request waits for the client's answer.
      */
     private class ReplayTransport(recording: List<String>) : BaseTransport() {
-        private val script = ArrayDeque(recording.map(::decodeJsonRpcMessage))
+        private val script = ArrayDeque(recording.map { (parseTransportFrame(it) as TransportFrame.Single).message })
         private val executor = Executors.newSingleThreadExecutor()
         private var pending: RequestId? = null
         val sent = mutableListOf<JsonRpcMessage>()
@@ -168,7 +171,8 @@ class AcpRecordedTest {
             _state.value = Transport.State.STARTED
         }
 
-        override fun send(message: JsonRpcMessage) {
+        override fun send(frame: TransportFrame) {
+            val message = (frame as TransportFrame.Single).message
             sent += message
             when (message) {
                 is JsonRpcRequest -> { pending = message.id; executor.execute(::play) }
@@ -180,9 +184,10 @@ class AcpRecordedTest {
         private fun play() {
             while (script.isNotEmpty()) {
                 when (val next = script.removeFirst()) {
-                    is JsonRpcResponse -> { fireMessage(next.copy(id = pending!!)); return }
-                    is JsonRpcRequest -> { fireMessage(next); return }
-                    is JsonRpcNotification -> fireMessage(next)
+                    is JsonRpcSuccessResponse -> { fireFrame(TransportFrame.Single(next.copy(id = pending!!))); return }
+                    is JsonRpcErrorResponse -> { fireFrame(TransportFrame.Single(next.copy(id = pending!!))); return }
+                    is JsonRpcRequest -> { fireFrame(TransportFrame.Single(next)); return }
+                    is JsonRpcNotification -> fireFrame(TransportFrame.Single(next))
                 }
             }
         }

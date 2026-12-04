@@ -195,3 +195,8 @@ Bilingual documentation correction (2026-10-09): expand the Chinese user-facing 
 The booking reference flow validates the structured card action at the business boundary before
 simulated confirmation. Production authorization, server-owned surface state and idempotency belong
 to the integrating service.
+
+The [December upstream audit and upgrade plan](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) tracks stable Compose
+adoption, the shadcn/ui component migration, AI SDK v7 fixtures and the optional Google A2UI renderer evaluation.
+
+Development now uses stable Compose UI 1.13.1 and Material 3 1.5.0. The AG-UI and AI SDK v7 HTTP finance-card flows passed on an API 29 emulator: stock, fund and deposit detail actions were exercised on each transport.

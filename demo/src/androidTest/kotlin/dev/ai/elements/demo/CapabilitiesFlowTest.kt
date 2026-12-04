@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import android.content.Context
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -159,6 +160,32 @@ class CapabilitiesFlowTest {
             }.isSuccess
         }
     }
+
+    private fun financeCardsRoundTrip(kind: ProviderKind) {
+        launchWith(kind)
+        for ((prompt, card) in listOf("股票卡片" to "stock", "理财卡片" to "fund", "银行存单卡" to "deposit")) {
+            // IME key events cannot represent arbitrary Unicode on all emulator keyboards.
+            compose.onNodeWithTag("prompt-input").performTextReplacement(prompt)
+            compose.onNodeWithTag("send-button").performClick()
+            compose.waitUntil(60_000) {
+                runCatching { scrollTo("a2ui-surface-finance-$card") }.isSuccess
+            }
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
+            val details = hasTestTag("a2ui-more") and hasAnyAncestor(hasTestTag("a2ui-surface-finance-$card"))
+            compose.onNodeWithTag("conversation").performScrollToNode(details)
+            compose.onNode(details).performClick()
+            compose.waitUntil(60_000) {
+                runCatching { scrollTo("a2ui-surface-finance-$card-detail") }.isSuccess
+            }
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    @Test
+    fun agUi_financeCards_roundTrip() = financeCardsRoundTrip(ProviderKind.AG_UI)
+
+    @Test
+    fun aiSdk_financeCards_roundTrip() = financeCardsRoundTrip(ProviderKind.AGENT_SERVER)
 
     @Test
     fun agUi_a2uiForm_roundTrip() = a2uiBookingRoundTrip(ProviderKind.AG_UI)

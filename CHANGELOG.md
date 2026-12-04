@@ -2,6 +2,12 @@
 
 ## 0.3.1 (unreleased)
 
+- Development builds now use stable Compose UI 1.13.1 and Material 3 1.5.0, AGP 9.5.3,
+  Kotlin 2.5.0, AG-UI Kotlin 0.5.0, ACP 0.35.0, A2A Java 1.5.1.Final and Koog 1.4.0.
+  The reference service uses the published A2UI 0.8.0 validator, emits the final
+  `1.0` envelope version, and records AI SDK v7 HTTP booking fixtures.
+
+
 - Offline agent demo prompts now open fictional stock, investment and deposit cards with interactive details.
 
 - The A2UI booking demo validates structured card submissions before simulated confirmation.

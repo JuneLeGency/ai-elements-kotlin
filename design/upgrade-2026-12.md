@@ -1,0 +1,73 @@
+# 2026-12-04 技术升级方案
+
+基线为本地 main 的 7b30f2a。下表是候选版本，安装指南继续描述 Maven Central 已发布的 0.3.0。依赖坐标版本与线上消息协议版本分开管理。
+
+## 依赖盘点
+
+| 层 | 仓库固定版本 | 仓库源可取得的候选 | 迁移验收 |
+|---|---|---|---|
+| Android 界面 | Compose UI 1.13.0-alpha03 / Material 3 1.5.0-alpha29 | 1.13.1 / 1.5.0 稳定线 | 优先成组试升，验证 Expressive、输入框、长列表、字体缩放与平板布局 |
+| 构建 | AGP 9.4.1 / 内置 Kotlin 2.4.20 | AGP 9.5.3 / Kotlin 插件 2.5.0 | 单独核对 AGP 内置 Kotlin、Gradle wrapper 和 JDK；两个版本号不能直接配对 |
+| HTTP | OkHttp 5.5.0 / Ktor 3.6.0 | 5.5.1 / 3.6.2 | SSE 取消、断流、Android engine 依赖解析 |
+| 协议客户端 | AG-UI Kotlin 0.4.1 / ACP 0.30.1 / A2A Java 1.3.2.Final | 0.5.0 / 0.35.0 / 1.5.1.Final | 逐个升级；录制 interrupts/resume、权限选项、DataPart/旧版本协商 fixture |
+| 端侧运行时 | Koog 1.3.0 | 1.4.0 | 与 Ktor 协同验证，检查 BOM 消费工程和 R8 |
+| 参考 Agent | Pydantic AI 2.51.0 / Harness 0.36.0 | 2.78.0 / 0.78.0 | 在独立锁文件变更中验证工具调用、审批、子 Agent 和卡片回传 |
+| Python 协议 SDK | MCP 2.2.0 / A2A 1.1.5 / AG-UI 1.0.0 | 2.3.0 / 1.4.0 / 1.0.0 | 保留 MCP 会话回退与 A2A 0.3 对端测试 |
+| A2UI 校验器 | Git ec12ba91，包版本 0.1.2.dev386 | PyPI 同名包 0.8.0 | 先核对项目归属和 v1.0 Basic Catalog 导入路径，再重录；包名相同不足以换源 |
+
+版本来自 [Google Maven](https://maven.google.com/)、[Maven Central](https://central.sonatype.com/) 和 [PyPI](https://pypi.org/)，仅证明制品存在。并未将候选组合标记为经过消费测试的工具链。
+
+## AI Elements 组件对照
+
+旧官网列出 19 个聊天、15 个代码、6 个语音、7 个工作流及 2 个辅助入口。上游已迁至 shadcn/ui，新目录按交互模式和基础组件组织。项目的 65 个图册场景是使用示例，不能与上游入口数相减来计算缺失组件。[原目录](https://elements.ai-sdk.dev/components/attachments) · [官方逐项迁移表](https://ui.shadcn.com/docs/ai-elements)
+
+| 上游变化 | Kotlin 对应能力 | 决策 |
+|---|---|---|
+| Agent → Subagent、Conversation → Chat | Subagent、Chat 和 Conversation 已有公开入口 | 保留已有参数和调用方式 |
+| Question → Questionnaire | AskUser 和结构化输入 | 用多选、自由填写、取消及重复提交检查行为覆盖 |
+| Message Scroller | Conversation 已处理流式滚动 | 先验证阅读历史时保持位置、恢复跟随与 TalkBack |
+| Trace 统一 Reasoning、Tool、Plan 的步骤展示 | 已分别渲染推理、工具、计划及子任务 | 在 UI 模块内部提取共享步骤布局，保留专用审批交互和 renderer 扩展点 |
+| Model Selector 包含推理强度选择 | 当前可选择模型；本次未找到独立的推理强度选择器 | 作为新增候选，仅向明确支持该参数的 provider 展示，切换模型时清理失效选择 |
+| 上游未重建的 JSX、音频、工作流等 | 已有独立组件和示例 | 继续维护已发布 API，分别以 Android 用户场景决定优先级 |
+
+## 协议与渲染分层
+
+保留 chat 的消息与状态契约，core 和可选 backend 负责协议映射，ui 只依赖 chat。AI SDK 官方文档已进入 v7，包含 WebSocketChatTransport。先使用官方 SDK 录制 v7 HTTP 文本、工具审批和 data-a2ui 回合，对比现有 v5/v6 解析器，保留 v4 回退。WebSocket 涉及请求关联、取消与连接恢复，独立评估。[AI SDK UI](https://ai-sdk.dev/docs/reference/ai-sdk-ui)
+
+A2UI 官网已列 v1.0。先对齐正式版 schema、Basic Catalog 及官方样例与当前实现的差异。Google 的 Compose 工件截至 12 月 2 日为 1.0.0-alpha03，新增预览工具。工件版本不能证明支持相同线协议。建议先在独立实验模块接入 Google renderer，共用一套股票、理财、存单和酒店表单输入，核对 create/update/delete、输入保持、按钮事件和 action 返回值。只有版本与 catalog 明确匹配才交给对应 renderer。生产默认继续走已发布的 genui，避免两个状态处理器同时消费一张卡片。[A2UI](https://a2ui.org/) · [AndroidX 发布记录](https://developer.android.com/jetpack/androidx/releases/a2ui-compose)
+
+## 落地顺序
+
+1. 先补金融卡片 Android 点击验收。三种卡片的 AG-UI、AI SDK 服务端往返已通过，设备端触摸仍待验收。
+2. 单独升级 Compose 与 Material，运行 UI 单测、lint、API 基线、模拟器交互、独立 Maven 消费工程及 R8。对照原标签验证 0.3.0 消费代码。
+3. 协议 SDK 按 backend 分批升级，每批附真实 fixture 与 live test。通过后再扩展支持矩阵和中英文文档。
+4. Google renderer、Trace 和推理强度选择器分别验证。新增公共能力使用可选入口，任何已发布签名变化都需兼容性审查。若某一批不通过，仅回退该批依赖和适配变更。
+
+## 实施记录
+
+已在开发版本应用表中的 Android 与协议 SDK 候选，并重新解析 Python 锁文件。
+官方 PyPI a2ui-core 0.8.0 对消息信封要求字符串 `1.0`。参考服务和 Android
+action 生产端统一使用正式写法，接收端继续接受旧录制样本的 `v1.0`。
+AI SDK 参考服务启用 v7 HTTP 模式，酒店表单和 action fixture 已用新版参考服务重录。
+Google alpha03 官方模型源码列出的 SUPPORTED_VERSIONS 为 v0.9 和 v0.9.1，现有 v1.0
+卡片继续使用原 renderer。[官方模型源码包](https://dl.google.com/dl/android/maven2/androidx/a2ui/a2ui-model/1.0.0-alpha03/a2ui-model-1.0.0-alpha03-sources.jar)
+
+升级后在本机参考服务验证了酒店表单、三类金融卡片、文件读取、计划与技能调用。
+API 29 模拟器上两组金融卡片 instrumentation 用例均通过，各覆盖三种概览和点击详情。
+A2A live 4/4、ACP live 2/2（stdio 与 WebSocket）通过。API 37 模拟器出现启动 ANR，
+未用该环境作为设备验收依据。
+
+主工程 testDebugUnitTest、lintDebug、20 个发布模块 apiCheck、Demo 和测试 APK 构建通过。
+独立 Maven 消费工程的 ui-only、pure-client、in-app-agent、integrations 均完成
+assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 对通过一致性检查。
+
+## 剩余工作与验收
+
+| 顺序 | 工作 | 完成条件 | 状态 |
+|---|---|---|---|
+| 1 | 保存依赖升级基线 | 单测、ABI、lint 和四种独立消费构建通过，提交可单独回退 | 已验收 |
+| 2 | Android 回归 | API 37 完整 Demo instrumentation 输出实际通过、跳过和失败数；红米 API 26+ 运行金融交互测试 | 待验证 |
+| 3 | Trace 与推理强度 | reasoning、plan、tool 共用步骤布局；仅支持的模型显示强度选择，切换模型后请求值正确；旧签名通过 ABI 检查 | 待实现 |
+| 4 | AI SDK v7 WebSocket | 按官方实现录制请求关联、流式回复、取消与断线 fixture，通过真实对端往返 | 待实现 |
+| 5 | Google Compose renderer | 独立可选工件按版本与 catalog 路由，0.9 系列卡片能编辑、点击并回传；v1.0 回归通过 | 待实现 |
+| 6 | 发布 | 推送后 CI 成功，发布版本与文档、BOM 对齐；从 Central 拉取已签名工件完成消费测试 | 待发布 |
