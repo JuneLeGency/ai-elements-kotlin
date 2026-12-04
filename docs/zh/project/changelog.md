@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.4.0
+
+- 支持按模型能力选择推理强度，并将选择传入 OpenAI Responses 请求。
+- AI SDK v7 支持 WebSocket 流式响应与重放。
+- 新增可选的 Google AndroidX A2UI 渲染器，以及股票、理财、存单交互演示。
+- 改进推理、步骤和子 Agent 的读屏交互，并防止问卷重复提交。
+
+[发布说明与 Demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.0)
+
+## 0.3.0
+
 首发准备包括 API 稳定性约束、完整工具审批回调、组件文档、独立 Maven 消费验证，以及发布前的完整 CI。
 稳定 API 从首个公开版本起保留；实验性功能在使用前明确标注。
 

@@ -17,6 +17,8 @@ hide:
 [Get started](getting-started/installation.md){ .md-button .md-button--primary }
 [Explore components](components/index.md){ .md-button }
 
+[v0.4.0 · Demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.0)
+
 <div class="aie-facts"><span>65 illustrated examples</span><span>Android · minSdk 24 / 26</span><span>Apache 2.0</span><span>English · 简体中文</span></div>
 
 [中文文档](/ai-elements-kotlin/zh/) · [GitHub](https://github.com/JuneLeGency/ai-elements-kotlin) · [API reference](api/index.html)
