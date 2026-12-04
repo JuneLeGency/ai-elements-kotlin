@@ -6,6 +6,8 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.protocol.aisdk.UiMessageStreamBackend
 import java.io.IOException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -33,6 +35,9 @@ class WebSocketChatTest {
         val events = runBlocking { backend.stream(history("hello")).toList() }
         assertEquals(listOf("Hello"), events.filterIsInstance<ChatEvent.TextDelta>().map { it.delta })
         assertEquals(ChatEvent.Finish, events.last())
+        val cancelled = runBlocking { backend.stream(history("await-abort")).filterIsInstance<ChatEvent.TextDelta>().first().delta }
+        val acknowledgement = runBlocking { backend.stream(history("was-aborted:$cancelled")).toList() }
+        assertEquals("true", acknowledgement.filterIsInstance<ChatEvent.TextDelta>().single().delta)
         val replay = runBlocking { backend.resume("retained").toList() }
         assertEquals(listOf("retained"), replay.filterIsInstance<ChatEvent.TextDelta>().map { it.delta })
         assertEquals(listOf(ChatEvent.Finish), runBlocking { backend.resume("missing").toList() })

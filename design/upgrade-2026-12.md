@@ -66,10 +66,10 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | 顺序 | 工作 | 完成条件 | 状态 |
 |---|---|---|---|
 | 1 | 保存依赖升级基线 | 单测、ABI、lint 和四种独立消费构建通过，提交可单独回退 | 已验收 |
-| 2 | Android 回归 | API 37 完整 Demo instrumentation 输出实际通过、跳过和失败数；红米 API 26+ 运行金融交互测试 | 待验证 |
-| 3 | Trace 与推理强度 | reasoning、plan、tool 共用步骤布局；仅支持的模型显示强度选择，切换模型后请求值正确；旧签名通过 ABI 检查 | 待实现 |
-| 4 | AI SDK v7 WebSocket | 按官方实现录制请求关联、流式回复、取消与断线 fixture，通过真实对端往返 | 待实现 |
-| 5 | Google Compose renderer | 独立可选工件按版本与 catalog 路由，0.9 系列卡片能编辑、点击并回传；v1.0 回归通过 | 待实现 |
+| 2 | Android 回归 | API 37 完整 Demo instrumentation 输出实际通过、跳过和失败数；实机运行金融交互测试 | 平板通过，API 37 两项待修复 |
+| 3 | Trace 与推理强度 | reasoning、plan、tool 共用步骤布局；仅支持的模型显示强度选择，切换模型后请求值正确；旧签名通过 ABI 检查 | 已实现并通过专项测试 |
+| 4 | AI SDK v7 WebSocket | 按官方实现录制请求关联、流式回复、取消与断线 fixture，通过真实对端往返 | 已验证发送、显式回放、取消、乱序、断线 |
+| 5 | Google Compose renderer | 独立可选工件按版本与 catalog 路由，0.9 系列卡片能编辑、点击并回传；v1.0 回归通过 | 已添加独立工件，表单编辑和回传在两台设备通过 |
 | 6 | 发布 | 推送后 CI 成功，发布版本与文档、BOM 对齐；从 Central 拉取已签名工件完成消费测试 | 待发布 |
 
 

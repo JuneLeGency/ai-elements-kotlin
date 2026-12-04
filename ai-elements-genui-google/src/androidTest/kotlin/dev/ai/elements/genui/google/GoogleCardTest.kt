@@ -42,9 +42,9 @@ class GoogleCardTest {
             val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                 .filterIsInstance<ComponentActivity>().single()
             activity.setContent {
-            LaunchedEffect(session) { session.collectMessages() }
-            LaunchedEffect(session) { session.actions.collect { if (it is A2uiClientEventMessage) action.set(it) } }
-            GoogleCardSurfaces(session)
+                LaunchedEffect(session) { session.collectMessages() }
+                LaunchedEffect(session) { session.actions.collect { if (it is A2uiClientEventMessage) action.set(it) } }
+                GoogleCardSurfaces(session)
             }
         }
         session.receive("""{"version":"v0.9","createSurface":{"surfaceId":"form","catalogId":"${A2uiBasicCatalogV1.CatalogId}"}}""")
