@@ -45,6 +45,7 @@
 | [AssistantAvatar](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-assistant-avatar.html) | `ai-elements-ui` |
 | [AgentRunDialog](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
+| [ReasoningEffortSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
 | [PromptInput](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [Question](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |

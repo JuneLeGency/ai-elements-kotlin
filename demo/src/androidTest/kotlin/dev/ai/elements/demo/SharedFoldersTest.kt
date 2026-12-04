@@ -43,6 +43,8 @@ class SharedFoldersTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val folders get() = app.runtime.sharedFolders
 
+    private var testFolder: String? = null
+
     /** Run [command] through `sh` as the shell user (redirects and quotes work). */
     private fun shell(command: String): String {
         val (stdout, stdin) = instrumentation.uiAutomation.executeShellCommandRw("sh")
@@ -68,8 +70,10 @@ class SharedFoldersTest {
     @After
     fun cleanUp() {
         device.removeWatcher("saf-pixel-launcher-anr")
-        folders.folders.value.forEach { folders.remove(it.name) }
-        shell("rm -rf /sdcard/Documents/agent-share")
+        testFolder?.let { name ->
+            if (folders.folders.value.any { it.name == name }) folders.remove(name)
+            shell("rm -rf /sdcard/Documents/$name")
+        }
     }
 
     @Test
@@ -81,24 +85,27 @@ class SharedFoldersTest {
             android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.HARDWARE.contains("ranchu") ||
                 InstrumentationRegistry.getArguments().getString("deviceData") == "true",
         )
-        shell("mkdir -p /sdcard/Documents/agent-share/notes")
-        shell("echo buy milk > /sdcard/Documents/agent-share/notes/todo.txt")
+        val name = "agent-share-" + java.util.UUID.randomUUID().toString().take(8)
+        check(shell("mkdir /sdcard/Documents/$name && echo created").trim() == "created")
+        testFolder = name
+        shell("mkdir /sdcard/Documents/$name/notes")
+        shell("echo buy milk > /sdcard/Documents/$name/notes/todo.txt")
 
-        pickFolderInTheApp("agent-share")
-        assertEquals("agent-share", folders.folders.value.single().name)
+        pickFolderInTheApp(name)
+        assertTrue(folders.folders.value.any { it.name == name })
 
         val fs = FileSystem(File(app.cacheDir, "saf-ws"), approveChanges = false, mounts = { folders.mounts() })
-        assertEquals("/mnt/agent-share/notes/", fs.listDirectory("/mnt/agent-share"))
-        assertTrue(fs.readFile("/mnt/agent-share/notes/todo.txt").contains("1\tbuy milk"))
-        fs.editFile("/mnt/agent-share/notes/todo.txt", listOf("milk" to "eggs"))
-        fs.createDirectory("/mnt/agent-share/out")
-        fs.writeFile("/mnt/agent-share/out/report.md", "# Report\n")
-        assertEquals("/mnt/agent-share/notes/todo.txt:1:buy eggs", fs.searchFiles("eggs", "/mnt/agent-share"))
+        assertEquals("/mnt/$name/notes/", fs.listDirectory("/mnt/$name"))
+        assertTrue(fs.readFile("/mnt/$name/notes/todo.txt").contains("1\tbuy milk"))
+        fs.editFile("/mnt/$name/notes/todo.txt", listOf("milk" to "eggs"))
+        fs.createDirectory("/mnt/$name/out")
+        fs.writeFile("/mnt/$name/out/report.md", "# Report\n")
+        assertEquals("/mnt/$name/notes/todo.txt:1:buy eggs", fs.searchFiles("eggs", "/mnt/$name"))
 
         // The changes are real files in shared storage.
-        assertEquals("buy eggs\n", shell("cat /sdcard/Documents/agent-share/notes/todo.txt"))
-        assertEquals("# Report\n", shell("cat /sdcard/Documents/agent-share/out/report.md"))
-        assertTrue(fs.context()!!.contains("/mnt/agent-share"))
+        assertEquals("buy eggs\n", shell("cat /sdcard/Documents/$name/notes/todo.txt"))
+        assertEquals("# Report\n", shell("cat /sdcard/Documents/$name/out/report.md"))
+        assertTrue(fs.context()!!.contains("/mnt/$name"))
     }
 
     /** In the app: capabilities → Manage → On-device agent → "Add folder", then choose Documents/[name] in the system picker, as the user would. */
@@ -130,9 +137,9 @@ class SharedFoldersTest {
             clickText(Pattern.compile("(?i)use this folder"))
             clickText(Pattern.compile("(?i)allow"))
 
-            compose.waitUntil(15_000) { folders.folders.value.isNotEmpty() }
+            compose.waitUntil(15_000) { folders.folders.value.any { it.name == name } }
             compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag("folder-$name"))
-            return Uri.parse(folders.folders.value.single().uri)
+            return Uri.parse(folders.folders.value.single { it.name == name }.uri)
         } finally {
             scenario.close()
         }
