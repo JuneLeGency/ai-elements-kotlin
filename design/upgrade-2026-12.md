@@ -70,7 +70,7 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | 3 | Trace 与推理强度 | reasoning、plan、tool 共用步骤布局；仅支持的模型显示强度选择，切换模型后请求值正确；旧签名通过 ABI 检查 | 已实现并通过专项测试 |
 | 4 | AI SDK v7 WebSocket | 按官方实现录制请求关联、流式回复、取消与断线 fixture，通过真实对端往返 | 已验证发送、显式回放、取消、乱序、断线 |
 | 5 | Google Compose renderer | 独立可选工件按版本与 catalog 路由，0.9 系列卡片能编辑、点击并回传；v1.0 回归通过 | 已添加独立工件，表单编辑和回传在两台设备通过 |
-| 6 | 发布 | 推送后 CI 成功，发布版本与文档、BOM 对齐；从 Central 拉取已签名工件完成消费测试 | 待发布 |
+| 6 | 发布 | 推送后 CI 成功，发布版本与文档、BOM 对齐；从 Central 拉取已签名工件完成消费测试 | 0.4.0 已发布并验证 |
 
 
 ### 12 月 5 日执行结果
@@ -82,7 +82,7 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - 基线 0424ba1 的 API 37 完整 Demo 回归：47 例，35 通过、9 跳过、3 失败。失败分别涉及 Compose 审批空闲等待、DocumentsUI 入口及依赖 CDN 的 MCP Apps 页面。发布仍待完整验证。
 
 - 候选 860ea76 使用本地参考服务运行完整 API 37 Demo 套件，48 例中 39 通过、9 例按前置条件跳过、0 失败。批准与拒绝、系统文件夹选择、MCP Apps、金融卡片及流式滚动均已返回通过。
-- 从隔离 Maven 仓库解析 0.4.0 后，四个独立消费工程的 Debug、Release（R8）和 lintDebug 构建全部通过。集成工程也解析了 BOM 中的 Google 渲染器。Central 上正式坐标的验证在发布之后执行。
+- 从隔离 Maven 仓库解析 0.4.0 后，四个独立消费工程的 Debug、Release（R8）和 lintDebug 构建全部通过。集成工程也解析了 BOM 中的 Google 渲染器。GitHub Release v0.4.0 已附 Demo APK。Maven Central 的 BOM 签名与 21 个模块共 105 个文件的签名通过验证。四个独立消费工程从 Central 解析正式工件后，Debug、Release（R8）及 lintDebug 均通过。
 
 ### AI Elements 增量验收账本
 
