@@ -66,7 +66,7 @@ val GalleryCatalog: List<GallerySample> by lazy {
         sample("mermaid-class", "Mermaid · class", GalleryCategory.CONTENT, "A class diagram.", "MermaidDiagram(source)"),
         sample("mermaid-pie", "Mermaid · pie", GalleryCategory.CONTENT, "A pie chart.", "MermaidDiagram(source)"),
         sample("mermaid-streaming", "Mermaid · streaming", GalleryCategory.CONTENT, "A diagram still streaming: the source, until it is complete.", "MermaidDiagram(source, complete = false)"),
-        sample("reasoning", "Reasoning", GalleryCategory.CONTENT, "The model's thinking: one quiet line that expands.", "Reasoning(part)", "Reasoning"),
+        sample("reasoning", "Reasoning", GalleryCategory.CONTENT, "The header shows the model’s reasoning status. When reasoning text is available, the header exposes its expanded or collapsed state to screen readers. Activate it to show or hide the text.", "Reasoning(part)", "Reasoning"),
         sample("sources", "Sources", GalleryCategory.CONTENT, "The sources a reply used.", "Sources(sources)", "Sources"),
         sample("inline-citation", "Inline citation", GalleryCategory.CONTENT, "[n] markers in the text, linked to their sources.", "MarkdownContent(text, citations), InlineCitation(sources)", "InlineCitation"),
         // Tools and the agent's computer
@@ -78,7 +78,7 @@ val GalleryCatalog: List<GallerySample> by lazy {
         sample("agent", "Agent", GalleryCategory.TOOLS, "An agent's card: model, instructions, tools and output schema.", "Agent(name, model, instructions, tools, outputSchema)", "Agent"),
         // Human in the loop
         sample("confirmation", "Confirmation (tool approval)", GalleryCategory.HITL, "Approve or deny a tool call, with a reason or edited arguments.", "ToolCall(part, onApproval)", "Confirmation"),
-        sample("question", "Question", GalleryCategory.HITL, "A multiple-choice question from the agent.", "Question(prompt, options, multiple, onSubmit)"),
+        sample("question", "Question", GalleryCategory.HITL, "The agent can offer choices or accept a typed answer. In single-choice mode, typing replaces the selected option, and selecting an option clears the typed answer. In multiple-choice mode, both are submitted together. The card locks when the user submits.", "Question(prompt, options, multiple, onSubmit)"),
         sample("input-request", "Input request (form)", GalleryCategory.HITL, "A form the agent asks the user to fill, from a JSON Schema (AG-UI interrupts, MCP elicitation).", "InputRequestCard(request, onRespond)"),
         // Agent structure
         sample("plan", "Plan", GalleryCategory.STRUCTURE, "The agent's plan and the step it is on.", "Plan(title, description, steps)", "Plan"),

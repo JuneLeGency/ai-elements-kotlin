@@ -47,6 +47,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AssistantAvatar](../api/ai-elements-ui/dev.ai.elements.ui.chat/-assistant-avatar.html) | `ai-elements-ui` |
 | [AgentRunDialog](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
+| [ReasoningEffortSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
 | [PromptInput](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [Question](../api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |
