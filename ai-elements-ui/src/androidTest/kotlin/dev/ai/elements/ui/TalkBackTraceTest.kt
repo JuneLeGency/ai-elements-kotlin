@@ -33,7 +33,11 @@ import org.junit.Test
  * TraceGestures log marker to perform each swipe through its virtual touch screen.
  */
 class TalkBackTraceTest {
-    @Test fun nestedRunKeepsReadingFocusAsTheConversationGrows() {
+    @Test fun nestedRunKeepsReadingFocusAsTheConversationGrows() = checkFocus(walkToButton = true)
+
+    @Test fun focusedApprovalSurvivesConversationUpdate() = checkFocus(walkToButton = false)
+
+    private fun checkFocus(walkToButton: Boolean) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("talkback") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
@@ -82,24 +86,33 @@ class TalkBackTraceTest {
         }
         checkNotNull(header) { "Delegation header unavailable: ${label(automation.rootInActiveWindow).take(1800)}" }
         instrumentation.waitForIdleSync()
-        SystemClock.sleep(800)
-        assertTrue(header.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
-        SystemClock.sleep(400)
-        assertTrue("Starting focus: ${focusedLabel()}", "Research assistant" in focusedLabel())
-        val labels = mutableListOf<String>()
         val approve = context.getString(R.string.ai_approve)
-        for (step in 1..18) {
-            val previous = focusedLabel()
-            android.util.Log.i("TraceGestures", "TRACE_SWIPE $step")
-            val until = SystemClock.elapsedRealtime() + 5000
-            while (focusedLabel() == previous && SystemClock.elapsedRealtime() < until) SystemClock.sleep(60)
-            labels += focusedLabel()
-            if (labels.last().trim() == approve && focusedNode()?.isClickable == true) break
+        if (walkToButton) {
+            SystemClock.sleep(800)
+            assertTrue(header.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+            SystemClock.sleep(400)
+            assertTrue("Starting focus: ${focusedLabel()}", "Research assistant" in focusedLabel())
+            val labels = mutableListOf<String>()
+            for (step in 1..18) {
+                val previous = focusedLabel()
+                android.util.Log.i("TraceGestures", "TRACE_SWIPE $step")
+                val until = SystemClock.elapsedRealtime() + 5000
+                while (focusedLabel() == previous && SystemClock.elapsedRealtime() < until) SystemClock.sleep(60)
+                labels += focusedLabel()
+                if (labels.last().trim() == approve && focusedNode()?.isClickable == true) break
+            }
+            android.util.Log.i("TraceGestures", "Traversal: $labels")
+            val task = labels.indexOfFirst { "Check the report" in it }
+            val tool = labels.indexOfFirst { it.startsWith("Save report") }
+            assertTrue("Traversal: $labels", task >= 0 && tool > task && labels.last().trim() == approve && focusedNode()?.isClickable == true)
+        } else {
+            val button = nodes(automation.rootInActiveWindow).single {
+                it.isVisibleToUser && it.isClickable && label(it).trim() == approve
+            }
+            assertTrue(button.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+            SystemClock.sleep(400)
+            assertEquals(approve, focusedLabel().trim())
         }
-        android.util.Log.i("TraceGestures", "Traversal: $labels")
-        val task = labels.indexOfFirst { "Check the report" in it }
-        val tool = labels.indexOfFirst { "Save report" in it }
-        assertTrue("Traversal: $labels", task >= 0 && tool > task && labels.last().trim() == approve && focusedNode()?.isClickable == true)
         val anchor = focusedLabel()
         instrumentation.runOnMainSync {
             state.value = state.value.copy(messages = state.value.messages + Message("later", Role.ASSISTANT, listOf(TextPart("new", "Later update"))))
