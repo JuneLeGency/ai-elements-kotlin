@@ -453,7 +453,11 @@ private fun ChatPane(
         ProviderSheet(
             profiles = profiles,
             selectedId = provider.id,
-            onSelect = { viewModel.providers.select(it); providerSheet = false },
+            onSelect = { id ->
+                if (id != provider.id) viewModel.runtime.selectEffort(provider, null)
+                viewModel.providers.select(id)
+                providerSheet = false
+            },
             onManage = { providerSheet = false; onOpenSettings() },
             onDismiss = { providerSheet = false },
         )
@@ -574,10 +578,19 @@ private fun ModelChip(viewModel: ChatViewModel, provider: ProviderProfile) {
                 )
                 models.isEmpty() -> Text(stringResource(R.string.no_models), Modifier.padding(16.dp))
             }
+            dev.ai.elements.ui.chat.ReasoningEffortSelector(
+                supported = viewModel.runtime.supportedEfforts(provider),
+                selected = viewModel.runtime.selectedEffort(provider),
+                onSelect = { effort ->
+                    viewModel.runtime.selectEffort(provider, effort.takeUnless { it == viewModel.runtime.selectedEffort(provider) })
+                    open = false
+                },
+            )
             models.forEach { model ->
                 DropdownMenuItem(
                     text = { Text(model) },
                     onClick = {
+                        if (model != provider.model) viewModel.runtime.selectEffort(provider, null)
                         viewModel.providers.upsert(provider.copy(model = model))
                         open = false
                     },

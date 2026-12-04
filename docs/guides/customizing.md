@@ -70,3 +70,9 @@ add `ai-elements-mermaid-native` and provide `NativeMermaidRenderer` through
 `@OptIn(dev.ai.elements.mermaid.ExperimentalNativeMermaidApi::class)`.
 This opt-in is required because native layout and its interface remain experimental;
 the stable default renderer needs no such opt-in.
+
+In the demo chat, the model menu shows reasoning effort for the OpenAI Responses GPT-5.2
+model and its documented 2025-12-11 snapshot. The supported levels come from the
+[provider's model card](https://developers.openai.com/api/docs/models/gpt-5.2).
+Tap the selected level again to return to the provider default. Changing the model or provider
+in the chat clears the choice. Compatible proxies can advertise different capabilities.

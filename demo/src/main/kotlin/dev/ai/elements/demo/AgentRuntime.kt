@@ -1,5 +1,8 @@
 package dev.ai.elements.demo
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import dev.ai.elements.core.provider.openai.OpenAiResponsesBackend
 import dev.ai.elements.a2a.A2aAgent
 import dev.ai.elements.a2a.A2aBackend
 import dev.ai.elements.a2a.asSubAgent
@@ -53,6 +56,24 @@ class AgentRuntime(
     private val skills: SkillsRepository,
     private val appTools: List<AgentTool>,
 ) {
+    // The OpenAI model list reports IDs; supported levels come from the provider's model card:
+    // https://developers.openai.com/api/docs/models/gpt-5.2
+    fun supportedEfforts(profile: ProviderProfile): List<String> =
+        if (profile.kind == ProviderKind.OPENAI_RESPONSES && profile.oauth == null &&
+            profile.baseUrl.trimEnd('/') == "https://api.openai.com/v1" &&
+            profile.model in setOf("gpt-5.2", "gpt-5.2-2025-12-11") && !agents.settings.value.koogRuntime
+        ) listOf("none", "low", "medium", "high", "xhigh") else emptyList()
+
+    private var effortSelection by androidx.compose.runtime.mutableStateOf<Pair<ProviderProfile, String>?>(null)
+
+    fun selectedEffort(profile: ProviderProfile): String? =
+        effortSelection?.takeIf { it.first == profile && it.second in supportedEfforts(profile) }?.second
+
+    fun selectEffort(profile: ProviderProfile, effort: String?) {
+        require(effort == null || effort in supportedEfforts(profile))
+        effortSelection = effort?.let { profile to it }
+    }
+
     private val a2aAgents = mutableMapOf<String, A2aAgent>()
     private val acpAgents = mutableMapOf<String, AcpAgent>()
 
@@ -117,12 +138,19 @@ class AgentRuntime(
         }
     }
 
-    private fun modelOf(profile: ProviderProfile): ModelBinding = when {
-        profile.kind == ProviderKind.A2A -> ModelBinding { _, _, _ -> A2aBackend(a2aAgent(profile.baseUrl)) }
-        profile.kind == ProviderKind.ACP -> ModelBinding { _, _, approver -> AcpBackend(acpAgent(profile.baseUrl), approver) }
-        profile.usesTokens -> profile.model(tokens = providers.tokenSource(profile))
-        agents.settings.value.koogRuntime -> profile.koogModel(providers.apiKey(profile.id)) ?: profile.model(apiKey = providers.apiKey(profile.id))
-        else -> profile.model(apiKey = providers.apiKey(profile.id), agUiEventLog = agUiEventLog)
+    private fun modelOf(profile: ProviderProfile): ModelBinding {
+        val effort = selectedEffort(profile)
+        return when {
+            profile.kind == ProviderKind.A2A -> ModelBinding { _, _, _ -> A2aBackend(a2aAgent(profile.baseUrl)) }
+            profile.kind == ProviderKind.ACP -> ModelBinding { _, _, approver -> AcpBackend(acpAgent(profile.baseUrl), approver) }
+            profile.usesTokens -> profile.model(tokens = providers.tokenSource(profile))
+            effort != null -> ModelBinding { tools, instructions, approver ->
+                val backend = profile.createBackend(providers.apiKey(profile.id), tools, approver, instructions = instructions)
+                (backend as OpenAiResponsesBackend).withReasoningEffort(effort)
+            }
+            agents.settings.value.koogRuntime -> profile.koogModel(providers.apiKey(profile.id)) ?: profile.model(apiKey = providers.apiKey(profile.id))
+            else -> profile.model(apiKey = providers.apiKey(profile.id), agUiEventLog = agUiEventLog)
+        }
     }
 
     /** [serverSide]: only what the device alone can do (app tools, MCP); servers have their own clock, calculator and skills. */

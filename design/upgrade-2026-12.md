@@ -80,3 +80,16 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - Trace 共用步骤标题布局。推理强度通过模型作用域选择，Responses 工具循环的连续请求已断言保留 effort。
 - AI SDK 7.1.0 WebSocket：官方客户端样本回放、真实对端发送、显式恢复、无活动会话、乱序与断线测试通过。客户端按回合连接，尚未实现持久连接复用。
 - 基线 0424ba1 的 API 37 完整 Demo 回归：47 例，35 通过、9 跳过、3 失败。失败分别涉及 Compose 审批空闲等待、DocumentsUI 入口及依赖 CDN 的 MCP Apps 页面。发布仍待完整验证。
+
+### AI Elements 增量验收账本
+
+以下摘录自本地 API 37 Demo 套件的逐例结果。通过的用例只覆盖表中所述行为。
+
+| 上游模式 | 已验证的 Android 行为 | 仍需验证 |
+|---|---|---|
+| Subagent | `agUi_subAgentDelegation_rendersAsSubagent` 通过，委派显示为嵌套运行 | 嵌套内容的读屏顺序 |
+| Chat | `queue_branch_checkpoint_dataPlan_runGraph` 通过，覆盖排队、分支和检查点 | 新增 Trace 布局下的长会话焦点 |
+| Questionnaire | `agUi_agentAsksAQuestion_answeredInTheApp` 与 MCP elicitation 用例通过，填写后服务端继续 | 取消、重复提交和自由填写的独立验收 |
+| Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |
+| Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试 | 共用布局引入后的对照截图与语义树 |
+| 推理强度 | Responses 连续工具请求携带选定 effort 的请求断言通过 | 主聊天模型能力来源、选项切换与真实请求联调 |

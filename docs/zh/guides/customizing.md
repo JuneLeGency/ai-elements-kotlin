@@ -52,3 +52,7 @@ AiElementsTheme(colorScheme = brandColors, typography = brandType, shapes = bran
 默认 Mermaid 渲染器内置且可离线使用。要使用可选的原生渲染器，添加 `ai-elements-mermaid-native` 并通过 `LocalMermaidRenderer` 提供 `NativeMermaidRenderer`。引用它的 composable 需要 `@OptIn(dev.ai.elements.mermaid.ExperimentalNativeMermaidApi::class)`。
 
 原生布局及接口仍为实验性，因此需要 opt-in；稳定的默认渲染器不需要。
+
+Demo 主聊天页的模型菜单支持为官方 OpenAI Responses 的 GPT-5.2 和 2025-12-11 快照选择推理强度，
+可选值取自[官方模型说明](https://developers.openai.com/api/docs/models/gpt-5.2)。
+再次点击当前档位即可恢复服务端默认值。在聊天页切换模型或服务后会清除选择。兼容代理可以有不同的能力范围。
