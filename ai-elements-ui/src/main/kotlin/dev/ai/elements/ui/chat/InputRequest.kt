@@ -26,6 +26,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -59,6 +63,12 @@ import kotlinx.serialization.json.put
  */
 @Composable
 fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, modifier: Modifier = Modifier) {
+    var responded by rememberSaveable(request.id) { mutableStateOf(false) }
+    fun respond(response: InputResponse) {
+        if (responded) return
+        responded = true
+        onRespond(response)
+    }
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -73,6 +83,7 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
                     request.source?.let { Text(stringResource(R.string.ai_input_from, it), style = MaterialTheme.typography.bodySmall) }
                 }
             }
+            if (responded) return@Column
             val url = request.url
             val schema = request.schema
             when {
@@ -80,9 +91,9 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
                     val uriHandler = LocalUriHandler.current
                     Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Actions(
-                        onDecline = { onRespond(InputResponse.Decline) },
+                        onDecline = { respond(InputResponse.Decline) },
                         primary = stringResource(R.string.ai_input_done),
-                        onPrimary = { onRespond(InputResponse.Accept()) },
+                        onPrimary = { respond(InputResponse.Accept()) },
                     ) {
                         OutlinedButton(onClick = { uriHandler.openUri(url) }, modifier = Modifier.testTag("input-open-url")) {
                             Icon(AiIcons.OpenInNew, null, Modifier.size(18.dp))
@@ -90,8 +101,8 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
                         }
                     }
                 }
-                schema != null -> SchemaForm(schema, onSubmit = { onRespond(InputResponse.Accept(it)) }, onDecline = { onRespond(InputResponse.Decline) })
-                else -> Actions(onDecline = { onRespond(InputResponse.Decline) }, primary = stringResource(R.string.ai_submit), onPrimary = { onRespond(InputResponse.Accept()) })
+                schema != null -> SchemaForm(schema, onSubmit = { respond(InputResponse.Accept(it)) }, onDecline = { respond(InputResponse.Decline) })
+                else -> Actions(onDecline = { respond(InputResponse.Decline) }, primary = stringResource(R.string.ai_submit), onPrimary = { respond(InputResponse.Accept()) })
             }
         }
     }

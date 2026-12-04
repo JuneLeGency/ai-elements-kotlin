@@ -31,7 +31,7 @@ import dev.ai.elements.ui.chat.ToolCall
 
 ## Question
 
-A multiple-choice question from the agent.
+The agent can offer choices or accept a typed answer. In single-choice mode, typing replaces the selected option, and selecting an option clears the typed answer. In multiple-choice mode, both are submitted together. The card locks when the user submits.
 
 ![Question](../assets/components/question.webp){ loading=lazy width="400" }
 

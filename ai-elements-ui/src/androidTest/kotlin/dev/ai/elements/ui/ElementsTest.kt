@@ -248,13 +248,32 @@ class ElementsTest {
         assertEquals(QuestionAnswer(listOf("a", "t"), "iOS"), answer)
     }
 
+    @Test fun question_freeText_submitsOnceBeforeHostAcknowledgement() {
+        val answers = mutableListOf<QuestionAnswer>()
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                Question("Destination?", emptyList(), onSubmit = { answers += it })
+            }
+        }
+        compose.onNodeWithTag("question-other").performTextInput("  Kyoto  ")
+        val click = requireNotNull(compose.onNodeWithTag("question-submit").fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnIdle {
+            click()
+            click()
+        }
+        compose.onNodeWithTag("question-submit").assertDoesNotExist()
+        compose.onNodeWithTag("question-other").assertIsNotEnabled()
+        assertEquals(listOf(QuestionAnswer(emptyList(), "Kyoto")), answers)
+    }
+
     @Test fun question_singleSelect_replacesChoice() {
         var answer: QuestionAnswer? = null
         compose.setContent {
             AiElementsTheme(dynamicColor = false) {
-                Question("Pick one", listOf(QuestionOption("x", "X"), QuestionOption("y", "Y")), onSubmit = { answer = it }, allowOther = false)
+                Question("Pick one", listOf(QuestionOption("x", "X"), QuestionOption("y", "Y")), onSubmit = { answer = it })
             }
         }
+        compose.onNodeWithTag("question-other").performTextInput("Custom")
         compose.onNodeWithTag("question-option-x").performClick()
         compose.onNodeWithTag("question-option-y").performClick()
         compose.onNodeWithTag("question-submit").performClick()
@@ -297,9 +316,21 @@ class ElementsTest {
         compose.onNodeWithTag("input-option-seating-outdoor").performClick()
         compose.onNodeWithTag("input-field-remind_me").performClick()
         compose.onNodeWithTag("input-submit").assertIsEnabled().performClick()
-        compose.onNodeWithTag("input-decline").performClick()
+        compose.onNodeWithTag("input-decline").assertDoesNotExist()
         val expected = Json.parseToJsonElement("""{"party_size":4,"time":"19:30","seating":"outdoor","remind_me":false}""").jsonObject
-        assertEquals(listOf(InputResponse.Accept(expected), InputResponse.Decline), answers)
+        assertEquals(listOf(InputResponse.Accept(expected)), answers)
+    }
+
+    @Test fun inputRequest_declineResolvesOnlyOnce() {
+        val answers = mutableListOf<InputResponse>()
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                InputRequestCard(InputRequest("confirm", "Continue?"), onRespond = { answers += it })
+            }
+        }
+        compose.onNodeWithTag("input-decline").performClick()
+        compose.onNodeWithTag("input-submit").assertDoesNotExist()
+        assertEquals(listOf(InputResponse.Decline), answers)
     }
 
     /** A Pydantic AI Harness `ask_user_question` as its standard JSON Schema: options with meanings, and the user's own answer. */

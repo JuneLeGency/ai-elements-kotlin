@@ -60,11 +60,16 @@ fun Question(
     allowOther: Boolean = true,
     answered: QuestionAnswer? = null,
 ) {
-    var selected by rememberSaveable { mutableStateOf(answered?.selected.orEmpty()) }
-    var other by rememberSaveable { mutableStateOf(answered?.text.orEmpty()) }
-    val locked = answered != null
+    var selected by rememberSaveable(prompt) { mutableStateOf(answered?.selected.orEmpty()) }
+    var other by rememberSaveable(prompt) { mutableStateOf(answered?.text.orEmpty()) }
+    var submitted by rememberSaveable(prompt) { mutableStateOf(false) }
+    val locked = answered != null || submitted
     val canSubmit = !locked && (selected.isNotEmpty() || other.isNotBlank())
-    fun submit() { if (canSubmit) onSubmit(QuestionAnswer(selected, other.trim().ifEmpty { null })) }
+    fun submit() {
+        if (!canSubmit || submitted) return
+        submitted = true
+        onSubmit(QuestionAnswer(selected, other.trim().ifEmpty { null }))
+    }
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth().testTag("question")) {
         Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -77,8 +82,11 @@ fun Question(
             }
             Column(Modifier.padding(top = 4.dp).then(if (multiple) Modifier else Modifier.selectableGroup())) {
                 options.forEach { option ->
-                    val checked = option.id in selected
-                    val toggle = { selected = if (multiple) (if (checked) selected - option.id else selected + option.id) else listOf(option.id) }
+                    val checked = option.id in (answered?.selected ?: selected)
+                    val toggle = {
+                        if (!multiple) other = ""
+                        selected = if (multiple) (if (checked) selected - option.id else selected + option.id) else listOf(option.id)
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -102,7 +110,7 @@ fun Question(
             }
             if (allowOther) {
                 OutlinedTextField(
-                    value = other,
+                    value = answered?.text ?: if (answered == null) other else "",
                     onValueChange = { other = it; if (!multiple && it.isNotBlank()) selected = emptyList() },
                     enabled = !locked,
                     placeholder = { Text(stringResource(R.string.ai_other_answer)) },

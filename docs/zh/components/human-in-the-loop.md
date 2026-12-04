@@ -31,7 +31,7 @@ import dev.ai.elements.ui.chat.ToolCall
 
 ## 选择题 { #question }
 
-让 Agent 向用户提出单选或多选问题。
+Agent 可以提供选项，也可以让用户自己填写。单选时，输入文字会清除已选项，点选选项也会清除已填文字。多选时，选项和文字可以一起提交。提交后，卡片立即锁定。
 
 ![选择题](../../assets/components/question.webp){ loading=lazy width="400" }
 

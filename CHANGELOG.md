@@ -2,6 +2,8 @@
 
 ## 0.3.1 (unreleased)
 
+- Question cards prevent duplicate submissions and clear typed alternatives when a single option is selected.
+
 - Shared step headers for reasoning, plans and tool calls. Added a model-scoped reasoning effort
   selector and opt-in OpenAI Responses effort requests.
 - AI SDK v7 WebSocket sends and explicit response replay, plus an optional source module for

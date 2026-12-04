@@ -6,6 +6,8 @@ protocol change is verified against a real implementation.
 
 Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
+The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
+
 ## Positioning
 
 AI Elements for Kotlin is the **UI layer and protocol clients** for AI apps on Android, the Compose
