@@ -40,7 +40,7 @@ import dev.ai.elements.ui.chat.ToolCall
 | 依赖模块 | `ai-elements-ui` |
 | API 文档 | [ToolPartView](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-tool-part-view.html) |
 
-在上游设置 ToolKind.Delegation 和 subagent。ToolPartView 会选择委派视图并应用自定义 renderer；嵌套审批共用回调。
+在上游设置 ToolKind.Delegation 和 subagent。ToolPartView 会选择委派视图并应用自定义 renderer；嵌套审批共用回调。标题会向读屏软件报告展开或收起状态，嵌套审批保留独立操作。
 
 ```kotlin
 import androidx.compose.runtime.Composable

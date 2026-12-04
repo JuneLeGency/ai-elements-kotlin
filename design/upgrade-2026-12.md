@@ -87,7 +87,7 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 
 | 上游模式 | 已验证的 Android 行为 | 仍需验证 |
 |---|---|---|
-| Subagent | `agUi_subAgentDelegation_rendersAsSubagent` 通过，委派显示为嵌套运行 | 嵌套内容的读屏顺序 |
+| Subagent | `agUi_subAgentDelegation_rendersAsSubagent` 通过，委派显示为嵌套运行。小米平板验证自动展开、标题状态、独立审批节点与内层调用 ID 回传 | TalkBack 手势实际遍历顺序 |
 | Chat | `queue_branch_checkpoint_dataPlan_runGraph` 通过，覆盖排队、分支和检查点 | 新增 Trace 布局下的长会话焦点 |
 | Questionnaire | `agUi_agentAsksAQuestion_answeredInTheApp` 与 MCP elicitation 用例通过，填写后服务端继续。小米平板 6S Pro 上六项组件回归通过，覆盖多选加文字、自由填写、同步双击、改选、表单校验和拒绝；控制器单测验证停止后清除问题 | 本轮所列问卷路径已验收 |
 | Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |

@@ -151,7 +151,7 @@
     "package": "dev.ai.elements.ui.chat"
   },
   "sub-agents": {
-    "note": "Set kind=ToolKind.Delegation and subagent upstream. ToolPartView selects delegation rendering and applies custom renderers; nested approvals share the callback.",
+    "note": "Set kind=ToolKind.Delegation and subagent upstream. ToolPartView selects delegation rendering and applies custom renderers; nested approvals share the callback. The expandable header reports its state. Nested approvals remain separate actions.",
     "symbol": "ToolPartView",
     "artifact": "ai-elements-ui",
     "package": "dev.ai.elements.ui.chat"

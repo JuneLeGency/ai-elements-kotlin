@@ -170,7 +170,7 @@
     "sub-agents": {
       "title": "子 Agent",
       "summary": "展示委派任务及其嵌套执行过程。",
-      "note": "在上游设置 ToolKind.Delegation 和 subagent。ToolPartView 会选择委派视图并应用自定义 renderer；嵌套审批共用回调。"
+      "note": "在上游设置 ToolKind.Delegation 和 subagent。ToolPartView 会选择委派视图并应用自定义 renderer；嵌套审批共用回调。标题会向读屏软件报告展开或收起状态，嵌套审批保留独立操作。"
     },
     "agent-computer": {
       "title": "Agent 工作面板",

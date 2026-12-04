@@ -20,6 +20,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -734,7 +736,9 @@ class ElementsTest {
         compose.setContent {
             AiElementsTheme(dynamicColor = false) { ToolPartView(call, onToolApproval = { id, ok -> approvals += id to ok }) }
         }
-        compose.onNodeWithTag("subagent-researcher").assertExists()
+        compose.onNodeWithTag("subagent-researcher").assert(hasStateDescription(s(R.string.ai_expanded)))
+        // The task must remain its own readable node outside the clickable header.
+        compose.onNodeWithText(s(R.string.ai_approve)).assert(!hasAnyAncestor(hasTestTag("subagent-researcher")))
         // Opened by itself: the task and the nested confirmation are visible.
         compose.onNodeWithText("Save a note").assertExists()
         compose.onNodeWithText(s(R.string.ai_approve)).performClick()

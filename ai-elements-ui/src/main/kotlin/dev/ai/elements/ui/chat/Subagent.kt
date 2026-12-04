@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,13 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,15 +94,23 @@ fun Subagent(
     LaunchedEffect(needsApproval) { if (needsApproval) open = true }
     val scheme = MaterialTheme.colorScheme
 
+    val expansionState = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
+    val toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand)
     Surface(
-        onClick = { open = !open },
         color = scheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().testTag("subagent-$agentName"),
+        modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true },
     ) {
         // One line like a tool call — agent, what it is doing, status — opening to its run.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.heightIn(min = 24.dp)) {
+            TraceHeader(
+                spacing = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+                    .testTag("subagent-$agentName")
+                    .semantics { stateDescription = expansionState }
+                    .clickable(role = Role.Button, onClickLabel = toggleLabel) { open = !open }
+                    .heightIn(min = 48.dp),
+            ) {
                 Icon(AiIcons.SmartToy, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
                 Text(agentName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
                 Text(
@@ -114,7 +124,7 @@ fun Subagent(
                 StatusPill(part.state)
                 Icon(
                     AiIcons.ExpandMore,
-                    contentDescription = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand),
+                    contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp).rotate(if (open) 180f else 0f),
                 )
@@ -177,7 +187,7 @@ private fun TaskQuote(task: String) {
 @Composable
 private fun NestedRun(run: Message, onToolApproval: ((String, Boolean) -> Unit)?) {
     val rail = MaterialTheme.colorScheme.outlineVariant
-    Row(Modifier.height(IntrinsicSize.Min).semantics { contentDescription = "nested run" }) {
+    Row(Modifier.height(IntrinsicSize.Min).semantics { isTraversalGroup = true }) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(rail))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AiSpacing.s)) {

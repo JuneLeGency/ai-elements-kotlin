@@ -40,7 +40,7 @@ A delegated agent's run, nested in the call that started it.
 | Artifact | `ai-elements-ui` |
 | Reference | [ToolPartView](../api/ai-elements-ui/dev.ai.elements.ui.chat/-tool-part-view.html) |
 
-Set kind=ToolKind.Delegation and subagent upstream. ToolPartView selects delegation rendering and applies custom renderers; nested approvals share the callback.
+Set kind=ToolKind.Delegation and subagent upstream. ToolPartView selects delegation rendering and applies custom renderers; nested approvals share the callback. The expandable header reports its state. Nested approvals remain separate actions.
 
 ```kotlin
 import androidx.compose.runtime.Composable
