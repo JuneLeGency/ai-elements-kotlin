@@ -23,6 +23,7 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.ui.markdown.CitationLinks
 import dev.ai.elements.ui.markdown.MarkdownBlock
 import dev.ai.elements.ui.markdown.MarkdownStreaming
+import dev.ai.elements.ui.markdown.cachedMarkdownBlocks
 import dev.ai.elements.ui.markdown.markdownBlocks
 import dev.ai.elements.ui.theme.AiSize
 
@@ -118,7 +119,7 @@ internal fun assistantRows(message: Message): List<AssistantRow> {
         if (part is ToolPart) step++
         when (part) {
             is TextPart -> if (part.text.isNotBlank()) {
-                val blocks = markdownBlocks(part.text, sources)
+                val blocks = if (part.isStreaming) markdownBlocks(part.text, sources) else cachedMarkdownBlocks(part.text, sources)
                 blocks.forEachIndexed { i, block ->
                     val text = if (part.isStreaming && i == blocks.lastIndex) MarkdownStreaming.repairTail(block) else block
                     val first = rows.isEmpty()

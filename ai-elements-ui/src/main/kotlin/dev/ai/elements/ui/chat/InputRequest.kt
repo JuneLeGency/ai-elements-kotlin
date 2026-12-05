@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.ai.elements.core.chat.InputRequest
 import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiSpacing
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -72,11 +73,11 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth().testTag("input-request"),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.padding(AiSpacing.l), verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), verticalAlignment = Alignment.Top) {
                 Icon(AiIcons.HelpOutline, null, Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text(request.message, style = MaterialTheme.typography.titleSmall)
@@ -110,7 +111,11 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
 
 @Composable
 private fun Actions(onDecline: () -> Unit, primary: String, onPrimary: () -> Unit, enabled: Boolean = true, extra: @Composable () -> Unit = {}) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AiSpacing.s, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(AiSpacing.xs),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         extra()
         OutlinedButton(onClick = onDecline, modifier = Modifier.testTag("input-decline")) { Text(stringResource(R.string.ai_input_decline)) }
         Button(onClick = onPrimary, enabled = enabled, modifier = Modifier.testTag("input-submit")) { Text(primary) }
@@ -131,7 +136,7 @@ fun SchemaForm(schema: JsonObject, onSubmit: (JsonObject) -> Unit, onDecline: ()
     val fields = remember(schema) { SchemaField.all(schema) }
     val values = remember(schema) { mutableStateMapOf<String, Any>().apply { fields.forEach { f -> f.initial()?.let { put(f.name, it) } } } }
     val errors = fields.associate { it.name to it.error(values[it.name]) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
         fields.forEach { field -> Field(field, values[field.name], errors[field.name]) { values[field.name] = it } }
         Actions(
             onDecline = onDecline,
@@ -146,7 +151,7 @@ fun SchemaForm(schema: JsonObject, onSubmit: (JsonObject) -> Unit, onDecline: ()
 private fun Field(field: SchemaField, value: Any?, error: FieldError?, onChange: (Any) -> Unit) {
     val label = field.title + if (field.required) " *" else ""
     val tag = Modifier.testTag("input-field-${field.name}")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AiSpacing.xs)) {
         when (field.kind) {
             SchemaField.Kind.BOOLEAN -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -173,12 +178,12 @@ private fun Field(field: SchemaField, value: Any?, error: FieldError?, onChange:
                                 onValueChange = { onChange(SchemaField.Picked(other = it)) },
                                 placeholder = { Text(stringResource(R.string.ai_input_other)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("input-other-${field.name}"),
+                                modifier = Modifier.fillMaxWidth().padding(top = AiSpacing.xs).testTag("input-other-${field.name}"),
                             )
                         }
                     }
                 } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = tag) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), modifier = tag) {
                         field.options.forEach { option ->
                             FilterChip(
                                 selected = option.value in picked.selected,
@@ -228,7 +233,7 @@ private fun ChoiceRow(option: SchemaField.Option, selected: Boolean, single: Boo
             .testTag("input-option-$fieldName-${option.value}"),
     ) {
         if (single) RadioButton(selected = selected, onClick = null) else Checkbox(checked = selected, onCheckedChange = null)
-        Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+        Column(Modifier.padding(start = AiSpacing.s, top = AiSpacing.xs, bottom = AiSpacing.xs)) {
             Text(option.title, style = MaterialTheme.typography.bodyMedium)
             option.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

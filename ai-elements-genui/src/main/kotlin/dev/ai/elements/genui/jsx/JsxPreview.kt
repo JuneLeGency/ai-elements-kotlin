@@ -8,6 +8,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,8 @@ import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
 import dev.ai.elements.ui.chat.CodeBlockRenderer
 import dev.ai.elements.ui.markdown.CodeBlock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -52,11 +55,19 @@ fun JsxPreview(
             put("createSurface", buildJsonObject { put("surfaceId", SURFACE); put("sendDataModel", true); put("dataModel", bindings) })
         }) }
     }
-    remember(jsx, state) {
-        state.process(buildJsonObject {
-            put("version", A2ui.VERSION)
-            put("updateComponents", buildJsonObject { put("surfaceId", SURFACE); put("components", JsonArray(compiler.components(jsx))) })
-        })
+    LaunchedEffect(jsx, state, compiler) {
+        // Compile away from the UI thread. Only the newest source updates the live surface.
+        val update = withContext(Dispatchers.Default) {
+            val components = JsonArray(compiler.components(jsx))
+            buildJsonObject {
+                put("version", A2ui.VERSION)
+                put("updateComponents", buildJsonObject {
+                    put("surfaceId", SURFACE)
+                    put("components", components)
+                })
+            }
+        }
+        state.process(update)
     }
     state.surface(SURFACE)?.let { A2uiSurfaceView(it, modifier.testTag("jsx-preview"), catalog, onAction) }
 }

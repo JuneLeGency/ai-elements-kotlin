@@ -47,7 +47,7 @@
     <string name="size_small">小</string>
     <string name="size_medium">中</string>
     <string name="size_large">大</string>
-    <string name="agent_providers">代理服務</string>
+    <string name="agent_providers">連線</string>
     <string name="add">新增</string>
     <string name="custom_provider">自訂 %1$s</string>
     <string name="no_network_needed">無需連網</string>
@@ -244,4 +244,7 @@
     <string name="gallery_cat_voice">語音</string>
     <string name="gallery_cat_devtools">開發者工具</string>
     <string name="gallery_cat_workflow">工作流程</string>
+    <string name="connection_remote">連線至既有代理</string>
+    <string name="connection_model">在應用程式內執行代理</string>
+    <string name="connection_offline">離線體驗</string>
 </resources>

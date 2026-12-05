@@ -1,5 +1,7 @@
 package dev.ai.elements.ui.markdown
 
+import android.util.LruCache
+
 import dev.ai.elements.ui.chat.LocalAiElementsRenderers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +66,9 @@ fun MarkdownContent(
     citations: List<SourcePart> = emptyList(),
     streaming: Boolean = false,
 ) {
-    val blocks = remember(markdown, citations) { markdownBlocks(markdown, citations) }
+    val blocks = remember(markdown, citations, streaming) {
+        if (streaming) markdownBlocks(markdown, citations) else cachedMarkdownBlocks(markdown, citations)
+    }
     CitationLinks(citations) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
             blocks.forEachIndexed { index, block ->
@@ -73,6 +77,19 @@ fun MarkdownContent(
             }
         }
     }
+}
+
+private data class MarkdownBlocksKey(val markdown: String, val citations: List<SourcePart>)
+
+private val settledMarkdownBlocks = object : LruCache<MarkdownBlocksKey, List<String>>(256 * 1024) {
+    override fun sizeOf(key: MarkdownBlocksKey, value: List<String>): Int =
+        64 + key.markdown.length + key.citations.sumOf { it.url.length + (it.title?.length ?: 0) } +
+            value.sumOf { 24 + it.length }
+}
+
+internal fun cachedMarkdownBlocks(markdown: String, citations: List<SourcePart>): List<String> {
+    val key = MarkdownBlocksKey(markdown, citations.toList())
+    return settledMarkdownBlocks[key] ?: markdownBlocks(markdown, key.citations).also { settledMarkdownBlocks.put(key, it) }
 }
 
 /** Preprocess (citations, LaTeX, short inline code) and split Markdown into top-level blocks. */

@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiSize
+import dev.ai.elements.ui.theme.AiSpacing
 
 /** A choice in a [Question]; [id] is what [QuestionAnswer.selected] reports. */
 @Immutable
@@ -71,16 +73,16 @@ fun Question(
         onSubmit(QuestionAnswer(selected, other.trim().ifEmpty { null }))
     }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth().testTag("question")) {
-        Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                Icon(AiIcons.HelpOutline, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().testTag("question")) {
+        Column(Modifier.padding(vertical = AiSpacing.l), verticalArrangement = Arrangement.spacedBy(AiSpacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), modifier = Modifier.padding(horizontal = AiSpacing.l)) {
+                Icon(AiIcons.HelpOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(prompt, style = MaterialTheme.typography.titleSmall)
                     description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            Column(Modifier.padding(top = 4.dp).then(if (multiple) Modifier else Modifier.selectableGroup())) {
+            Column(Modifier.padding(top = AiSpacing.xs).then(if (multiple) Modifier else Modifier.selectableGroup())) {
                 options.forEach { option ->
                     val checked = option.id in (answered?.selected ?: selected)
                     val toggle = {
@@ -95,13 +97,13 @@ fun Question(
                                 if (multiple) Modifier.toggleable(checked, enabled = !locked, role = Role.Checkbox) { toggle() }
                                 else Modifier.selectable(checked, enabled = !locked, role = Role.RadioButton) { toggle() },
                             )
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 8.dp)
+                            .heightIn(min = AiSize.touchTarget)
+                            .padding(horizontal = AiSpacing.s)
                             .testTag("question-option-${option.id}"),
                     ) {
-                        if (multiple) Checkbox(checked, onCheckedChange = null, enabled = !locked, modifier = Modifier.padding(8.dp))
-                        else RadioButton(checked, onClick = null, enabled = !locked, modifier = Modifier.padding(8.dp))
-                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        if (multiple) Checkbox(checked, onCheckedChange = null, enabled = !locked, modifier = Modifier.padding(AiSpacing.s))
+                        else RadioButton(checked, onClick = null, enabled = !locked, modifier = Modifier.padding(AiSpacing.s))
+                        Column(Modifier.weight(1f).padding(vertical = AiSpacing.s)) {
                             Text(option.label, style = MaterialTheme.typography.bodyLarge)
                             option.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
@@ -117,11 +119,11 @@ fun Question(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submit() }),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("question-other"),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = AiSpacing.l).testTag("question-other"),
                 )
             }
             if (!locked) {
-                Button(onClick = ::submit, enabled = canSubmit, modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp, vertical = 4.dp).testTag("question-submit")) {
+                Button(onClick = ::submit, enabled = canSubmit, modifier = Modifier.align(Alignment.End).padding(start = AiSpacing.l, end = AiSpacing.l, top = AiSpacing.xs).testTag("question-submit")) {
                     Text(stringResource(R.string.ai_submit))
                 }
             }

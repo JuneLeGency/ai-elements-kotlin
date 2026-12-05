@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewOutcomeReceiver
+import androidx.webkit.WebViewStartUpConfig
+import androidx.webkit.WebViewStartUpResult
+import androidx.webkit.WebViewStartupException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +47,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,8 +59,33 @@ import androidx.compose.ui.viewinterop.AndroidView
 import dev.ai.elements.ui.R
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+
+// One startup per process. Awaiting it does not block Compose or create a WebView off the UI thread.
+private object InlineWebViewStartup {
+    private var completion: CompletableDeferred<Unit>? = null
+
+    @Synchronized
+    fun start(context: Context): CompletableDeferred<Unit> {
+        completion?.let { return it }
+        val result = CompletableDeferred<Unit>()
+        completion = result
+        WebViewCompat.startUpWebView(
+            context.applicationContext,
+            WebViewStartUpConfig.Builder(Dispatchers.IO.asExecutor()).build(),
+            object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
+                override fun onResult(value: WebViewStartUpResult) { result.complete(Unit) }
+                override fun onError(error: WebViewStartupException) { result.complete(Unit) }
+            },
+        )
+        return result
+    }
+}
 
 /**
  * A transparent WebView that renders a self-contained page (bundled JS such as
@@ -88,14 +121,24 @@ internal fun AutoHeightWebView(
 ) {
     BoxWithConstraints(modifier) {
         // Width is part of the key: a rotation or pane resize re-renders at the new width.
-        val key = "$cacheKey|${constraints.maxWidth}"
+        val density = LocalDensity.current
+        val key = "$cacheKey|${constraints.maxWidth}|${density.density}|${density.fontScale}"
         val timedOut = stringResource(R.string.ai_webview_timeout)
         val outdatedWebView = stringResource(R.string.ai_webview_outdated)
-        val cached = if (fitWidth) snapshotCache[key] else null
-        var snapshot by remember(key) { mutableStateOf(cached) }
-        var state by remember(key) {
-            mutableStateOf<RenderState>(heightCache[key]?.let { RenderState.Rendered(it) } ?: RenderState.Loading)
+        var snapshot by remember(key) {
+            val cached = if (fitWidth) snapshotCache[key] else null
+            if (fitWidth && Build.VERSION.SDK_INT >= 29) android.os.Trace.setCounter("Inline WebView snapshot hit", if (cached == null) 0L else 1L)
+            mutableStateOf(cached)
         }
+        val reservedHeight = remember(key) { heightCache[key]?.dp ?: placeholderHeight }
+        // A cached height stabilizes the layout, but the new WebView still has to paint.
+        var state by remember(key) { mutableStateOf<RenderState>(RenderState.Loading) }
+        var hasEnteredViewport by remember(key) { mutableStateOf(!fitWidth) }
+        var fullyVisible by remember(key) { mutableStateOf(false) }
+        val visibility = if (fitWidth) Modifier
+            .onVisibilityChanged(minFractionVisible = 0f) { if (it) hasEnteredViewport = true }
+            .onVisibilityChanged(minFractionVisible = 1f) { fullyVisible = it }
+        else Modifier
         val webView = remember(key) { arrayOfNulls<WebView>(1) }
         // Window bounds of the live WebView, clipped by every ancestor (the list viewport, panes).
         val host = remember(key) { arrayOfNulls<LayoutCoordinates>(1) }
@@ -114,12 +157,26 @@ internal fun AutoHeightWebView(
             return@BoxWithConstraints
         }
 
+        val context = LocalContext.current
+        var startupComplete by remember { mutableStateOf(false) }
+        LaunchedEffect(context) {
+            InlineWebViewStartup.start(context).await()
+            startupComplete = true
+        }
+        if (!startupComplete || !hasEnteredViewport) {
+            Box(
+                (if (fitWidth) Modifier.fillMaxWidth().height(reservedHeight) else Modifier.fillMaxSize()).then(visibility),
+                contentAlignment = Alignment.Center,
+            ) { LoadingIndicator(Modifier.size(40.dp)) }
+            return@BoxWithConstraints
+        }
+
         LaunchedEffect(key) {
             delay(RENDER_TIMEOUT_MS)
             if (state == RenderState.Loading) state = RenderState.Failed(timedOut)
         }
         val rendered = state as? RenderState.Rendered
-        if (fitWidth && rendered != null) {
+        if (fitWidth && rendered != null && fullyVisible) {
             LaunchedEffect(key, rendered) {
                 val view = webView[0] ?: return@LaunchedEffect
                 // Until it is captured (e.g. while scrolled partly out of view) the live WebView stays.
@@ -128,17 +185,36 @@ internal fun AutoHeightWebView(
                 var previous: ImageBitmap? = null
                 repeat(SNAPSHOT_ATTEMPTS) {
                     delay(SNAPSHOT_SETTLE_MS) // let the new height lay out and paint
+                    if (host[0]?.fullyVisibleRectInWindow() == null) {
+                        android.os.Trace.beginSection("Inline WebView snapshot clipped")
+                        android.os.Trace.endSection()
+                        previous = null
+                        return@repeat
+                    }
                     view.awaitVisualState()
                     val captured = if (Build.VERSION.SDK_INT >= 26) {
-                        host[0]?.fullyVisibleRectInWindow()?.let { view.pixelCopy(it) }
+                        delay(2 * FRAME_MS) // let the painted DOM reach the screen
+                        val rect = host[0]?.fullyVisibleRectInWindow()
+                        if (rect == null) null else {
+                            val pixels = view.pixelCopy(rect)
+                            // The window can move while PixelCopy is pending. Discard stale bounds.
+                            pixels.takeIf { host[0]?.fullyVisibleRectInWindow() == rect }
+                        }
                     } else {
                         view.capture()
                     }
-                    val settled = previous?.takeIf { captured != null && it.asAndroidBitmap().sameAs(captured.asAndroidBitmap()) }
+                    val prior = previous
+                    val settled = if (prior != null && captured != null) {
+                        withContext(Dispatchers.Default) {
+                            prior.takeIf { it.asAndroidBitmap().sameAs(captured.asAndroidBitmap()) }
+                        }
+                    } else null
                     previous = captured
                     val bitmap = settled
                     if (bitmap != null) {
+                        android.os.Trace.beginSection("Inline WebView snapshot ready")
                         snapshotCache.put(key, bitmap)
+                        android.os.Trace.endSection()
                         snapshot = bitmap
                         return@LaunchedEffect
                     }
@@ -153,12 +229,20 @@ internal fun AutoHeightWebView(
             return@BoxWithConstraints
         }
         Box(
-            modifier = (if (fitWidth) Modifier.fillMaxWidth().height(rendered?.heightDp?.dp ?: placeholderHeight) else Modifier.fillMaxSize())
+            modifier = (if (fitWidth) Modifier.fillMaxWidth().height(rendered?.heightDp?.dp ?: reservedHeight) else Modifier.fillMaxSize())
+                .then(visibility)
                 .onGloballyPositioned { host[0] = it },
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
-                factory = { context -> createWebView(context, html, fitWidth, key) { state = it }.also { webView[0] = it } },
+                factory = { context ->
+                    android.os.Trace.beginSection("Inline WebView create")
+                    try {
+                        createWebView(context, html, fitWidth, key) { state = it }.also { webView[0] = it }
+                    } finally {
+                        android.os.Trace.endSection()
+                    }
+                },
                 update = { view ->
                     if (view.tag != html) {
                         view.tag = html
@@ -271,14 +355,19 @@ private fun LayoutCoordinates.fullyVisibleRectInWindow(): Rect? {
 @RequiresApi(26)
 private suspend fun WebView.pixelCopy(rect: Rect): ImageBitmap? {
     val window = context.findActivity()?.window ?: return null
-    delay(2 * FRAME_MS) // let the painted DOM reach the screen
     val src = android.graphics.Rect(rect.left.roundToInt(), rect.top.roundToInt(), rect.right.roundToInt(), rect.bottom.roundToInt())
     if (src.width() <= 0 || src.height() <= 0) return null
     val bitmap = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)
     return suspendCancellableCoroutine { cont ->
         PixelCopy.request(
             window, src, bitmap,
-            { result -> if (cont.isActive) cont.resume(if (result == PixelCopy.SUCCESS) bitmap.asImageBitmap() else null) },
+            { result ->
+                if (result == PixelCopy.SUCCESS && cont.isActive) cont.resume(bitmap.asImageBitmap())
+                else {
+                    bitmap.recycle()
+                    if (cont.isActive) cont.resume(null)
+                }
+            },
             Handler(Looper.getMainLooper()),
         )
     }

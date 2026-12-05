@@ -27,6 +27,12 @@ class GalleryTest {
         org.junit.Assert.assertTrue(catalog.all { it.summary.isNotBlank() && it.api.isNotBlank() })
     }
 
+    @Test fun conversationPreviewIsVisibleDirectly() {
+        compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
+        compose.onNodeWithTag("gallery").performScrollToKey("conversation")
+        compose.onNodeWithTag("conversation").assertIsDisplayed()
+    }
+
     @Test fun filterShowsOneCategory_jsxFormSendsItsAction() {
         compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
         compose.onNodeWithTag("gallery-section-conversation").assertIsDisplayed()

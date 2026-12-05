@@ -38,6 +38,8 @@ AiElementsTheme(colorScheme = brandColors, typography = brandType, shapes = bran
 }
 ```
 
+Inline questions, input requests and approvals use the theme’s `medium` shape. In `Conversation`, agent input forms center within a 600 dp maximum, constrained by `maxContentWidth`. For standalone cards, use `Modifier.widthIn` to set the width for your layout.
+
 ## Links
 
 Web links in content (citations, sources, Markdown links, A2UI and MCP Apps links) open in a

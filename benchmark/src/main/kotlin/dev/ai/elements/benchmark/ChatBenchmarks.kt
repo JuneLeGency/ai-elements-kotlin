@@ -50,6 +50,29 @@ class ChatBenchmarks(private val compilation: CompilationMode) {
     }
 
     @Test
+    fun scrollComponentGalleryFirstPass() = measureGalleryPass(returnPass = false)
+
+    @Test
+    fun scrollComponentGalleryReturnPass() = measureGalleryPass(returnPass = true)
+
+    private fun measureGalleryPass(returnPass: Boolean) = rule.measureRepeated(
+        packageName = PACKAGE,
+        metrics = listOf(FrameTimingMetric()),
+        compilationMode = compilation,
+        iterations = 3,
+        setupBlock = {
+            killProcess()
+            startActivityAndWait()
+            openComponentGallery()
+            if (returnPass) scrollComponentGallery(androidx.test.uiautomator.Direction.UP)
+        },
+    ) {
+        scrollComponentGallery(
+            if (returnPass) androidx.test.uiautomator.Direction.DOWN else androidx.test.uiautomator.Direction.UP,
+        )
+    }
+
+    @Test
     fun streamLongAnswer() = rule.measureRepeated(
         packageName = PACKAGE,
         metrics = listOf(FrameTimingMetric()),

@@ -47,7 +47,7 @@
     <string name="size_small">小</string>
     <string name="size_medium">中</string>
     <string name="size_large">大</string>
-    <string name="agent_providers">智能体服务</string>
+    <string name="agent_providers">连接</string>
     <string name="add">添加</string>
     <string name="custom_provider">自定义 %1$s</string>
     <string name="no_network_needed">无需联网</string>
@@ -244,4 +244,7 @@
     <string name="gallery_cat_voice">语音</string>
     <string name="gallery_cat_devtools">开发者工具</string>
     <string name="gallery_cat_workflow">工作流</string>
+    <string name="connection_remote">连接已有智能体</string>
+    <string name="connection_model">在应用内运行智能体</string>
+    <string name="connection_offline">离线体验</string>
 </resources>

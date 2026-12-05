@@ -55,6 +55,13 @@ class JsxPreviewTest {
         instrumentation.uiAutomation.takeScreenshot()?.let { b -> File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
     }
 
+    private fun waitForText(text: String) {
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test
     fun streamingJsx_rendersProgressively_keepsInput_andDispatches() {
         val bindings = Json.parseToJsonElement("""{"city":"Kyoto","date":"May 3","nights":4,"note":""}""").jsonObject
@@ -70,14 +77,14 @@ class JsxPreviewTest {
             source = chunk
             compose.waitForIdle()
         }
-        compose.onNodeWithText("Trip to Kyoto", useUnmergedTree = true).assertExists()
+        waitForText("Trip to Kyoto")
         compose.onNodeWithText("Leaving May 3 · 4 nights", useUnmergedTree = true, substring = true).assertExists()
         // Type, then let more JSX arrive: the input survives the update.
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement("Late check-in")
         source = jsx.replace("</Card>", "<small>Prices include taxes</small></Card>")
         compose.waitForIdle()
         compose.onNodeWithText("Late check-in", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Prices include taxes", useUnmergedTree = true).assertExists()
+        waitForText("Prices include taxes")
         shot("preview")
         compose.onNodeWithText("Book", useUnmergedTree = true).performClick()
         assertEquals("book", actions.single().name)
@@ -96,7 +103,7 @@ class JsxPreviewTest {
                 }
             }
         }
-        compose.onNodeWithText("Hello from JSX", useUnmergedTree = true).assertExists()
+        waitForText("Hello from JSX")
         compose.onNodeWithTag("jsx-preview", useUnmergedTree = true).assertExists()
         shot("fence")
         compose.onNodeWithTag("jsx-code-toggle").performClick()

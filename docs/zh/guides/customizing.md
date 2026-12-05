@@ -33,6 +33,8 @@ AiElementsTheme(colorScheme = brandColors, typography = brandType, shapes = bran
 }
 ```
 
+对话内的问卷、输入请求和审批卡片使用主题的 `medium` 圆角。Agent 输入表单在 `Conversation` 内居中，宽度同时受 600 dp 和 `maxContentWidth` 限制。单独使用卡片时，可以通过 `Modifier.widthIn` 设置宽度。
+
 ## 链接
 
 引用、来源、Markdown、A2UI 和 MCP Apps 中的 Web 链接默认打开 [Custom Tab](https://developer.chrome.com/docs/android/custom-tabs)：在应用内显示用户的浏览器，使用主题颜色并支持返回聊天。`mailto:`、`tel:` 等 scheme 交给对应应用。所有组件通过 Compose 的 `LocalUriHandler` 打开链接，`AiElementsTheme` 将其设置为 `CustomTabsUriHandler`。

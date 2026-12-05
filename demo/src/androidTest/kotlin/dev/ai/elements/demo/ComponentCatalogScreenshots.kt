@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -25,7 +23,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.ai.elements.demo.ui.GalleryCard
+import dev.ai.elements.demo.ui.GallerySampleSection
 import dev.ai.elements.demo.ui.GalleryCatalog
 import dev.ai.elements.demo.ui.GallerySample
 import dev.ai.elements.ui.theme.AiElementsTheme
@@ -71,10 +69,10 @@ class ComponentCatalogScreenshots {
                     val layer = rememberGraphicsLayer()
                     captureLayer = layer
                     // Scroll measurement gives tall samples their complete natural height.
-                    // The recorded child layer includes both rounded ends, not just the viewport.
+                    // The recorded child layer includes the full sample and its edge padding.
                     Box(Modifier.verticalScroll(rememberScrollState())) {
-                        Box(Modifier.testTag("catalog-card").recordDocumentationLayer(layer).padding(24.dp)) {
-                            GalleryCard(sample.title, Modifier.width(400.dp).shadow(4.dp, MaterialTheme.shapes.extraLarge)) { sample.content() }
+                        Box(Modifier.testTag("catalog-card").recordDocumentationLayer(layer).padding(16.dp)) {
+                            GallerySampleSection(sample.title, Modifier.width(400.dp)) { sample.content() }
                         }
                     }
                 }

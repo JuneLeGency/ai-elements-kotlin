@@ -143,3 +143,21 @@ fun MacrobenchmarkScope.switchConversation() {
     checkNotNull(other) { "needs two conversations" }.click()
     settle()
 }
+
+
+fun MacrobenchmarkScope.openComponentGallery() {
+    val navigation = device.findObject(By.res("nav-components"))
+    if (navigation != null) {
+        navigation.click()
+    } else {
+        find("history-open").click()
+        find("drawer-components").click()
+    }
+    find("gallery")
+}
+
+fun MacrobenchmarkScope.scrollComponentGallery(direction: Direction) {
+    val gallery = find("gallery")
+    gallery.setGestureMargin(device.displayWidth / 6)
+    repeat(24) { gallery.swipe(direction, 0.8f) }
+}

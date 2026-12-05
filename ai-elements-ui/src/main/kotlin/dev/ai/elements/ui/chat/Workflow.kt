@@ -7,19 +7,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -38,11 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.theme.AiSpacing
@@ -111,19 +108,15 @@ fun Task(title: String, items: List<WorkflowStep>, modifier: Modifier = Modifier
 
 @Composable
 private fun TimelineStep(step: WorkflowStep, isLast: Boolean) {
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            StatusIcon(step.status)
-            if (!isLast) {
-                Box(
-                    Modifier
-                        .padding(vertical = 4.dp)
-                        .width(2.dp)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-            }
-        }
+    val railColor = MaterialTheme.colorScheme.outlineVariant
+    val rail = if (isLast) Modifier else Modifier.drawBehind {
+        val x = if (layoutDirection == LayoutDirection.Ltr) 9.dp.toPx() else size.width - 9.dp.toPx()
+        val start = 22.dp.toPx()
+        val end = size.height - 4.dp.toPx()
+        if (end > start) drawLine(railColor, Offset(x, start), Offset(x, end), strokeWidth = 2.dp.toPx())
+    }
+    Row(rail, horizontalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
+        StatusIcon(step.status)
         Column(Modifier.padding(bottom = if (isLast) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(step.label, style = MaterialTheme.typography.titleSmall)
             step.description?.let {

@@ -56,10 +56,10 @@ class CapabilitiesFlowTest {
     }
 
     private fun launchWith(kind: ProviderKind) {
-        // ACP agents are addressed by their WebSocket URL (the server's /acp).
-        val url = if (kind == ProviderKind.ACP) server.replaceFirst("http", "ws") + "/acp" else server
-        resetDemoApp(ProviderProfile("e2e-${kind.name.lowercase()}", "E2E ${kind.label}", kind, url, ""))
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val activity = ActivityScenario.launch(MainActivity::class.java)
+        scenario = activity
+        compose.connectRemoteAgent(activity, kind, server)
     }
 
     private fun send(prompt: String) {

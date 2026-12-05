@@ -529,6 +529,7 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
     val highlightedId = editingId
     val onEdit = { id: String -> editingId = id }
     var addMenu by remember { mutableStateOf(false) }
+    var addGroup by remember { mutableStateOf<ConnectionGroup?>(null) }
     val customName = stringResource(R.string.custom_provider)
     val noNetwork = stringResource(R.string.no_network_needed)
     val keySet = stringResource(R.string.key_set)
@@ -562,15 +563,26 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(stringResource(R.string.provider_list), Modifier.weight(1f))
                 Box {
-                    TextButton(onClick = { addMenu = true }, modifier = Modifier.padding(end = 8.dp)) {
+                    TextButton(onClick = { addGroup = null; addMenu = true }, modifier = Modifier.padding(end = 8.dp).testTag("add-connection")) {
                         Icon(DemoIcons.Add, null, Modifier.size(AiSize.compactIcon))
                         Text(stringResource(R.string.add), Modifier.padding(start = 4.dp))
                     }
                     DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                        ProviderKind.entries.filter { it != ProviderKind.MOCK }.forEach { kind ->
+                        val group = addGroup
+                        if (group == null) {
+                            listOf(ConnectionGroup.RemoteAgent, ConnectionGroup.InApp).forEach { choice ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(choice.title)) },
+                                    onClick = { addGroup = choice },
+                                    modifier = Modifier.testTag("add-connection-${choice.name}"),
+                                )
+                            }
+                        }
+                        ProviderKind.entries.filter { group != null && it.connectionGroup == group }.forEach { kind ->
                             DropdownMenuItem(
                                 text = { Text(kind.label) },
                                 leadingIcon = { Icon(kind.icon, null) },
+                                modifier = Modifier.testTag("add-provider-${kind.name}"),
                                 onClick = {
                                     addMenu = false
                                     val profile = ProviderProfile(
@@ -578,94 +590,92 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                                         name = String.format(customName, kind.label),
                                         kind = kind,
                                         baseUrl = when (kind) {
-                                            ProviderKind.AGENT_SERVER, ProviderKind.AG_UI, ProviderKind.A2A -> "http://10.0.2.2:8788"
-                                            ProviderKind.ACP -> "ws://10.0.2.2:8788/acp"
+                                            ProviderKind.OPENAI, ProviderKind.OPENAI_RESPONSES -> "https://api.openai.com/v1"
                                             ProviderKind.ANTHROPIC -> "https://api.anthropic.com"
                                             ProviderKind.GEMINI -> "https://generativelanguage.googleapis.com"
-                                            ProviderKind.OLLAMA -> "http://10.0.2.2:11434"
-                                            else -> "http://10.0.2.2:11434/v1"
+                                            else -> ""
                                         },
-                                        model = if (kind.serverSideAgent) "" else "qwen3:4b",
+                                        model = ProviderProfile.Presets.firstOrNull { it.kind == kind && it.id != "openrouter" }?.model.orEmpty(),
                                     )
                                     viewModel.providers.upsert(profile)
                                     onEdit(profile.id)
                                 },
                             )
                         }
-                        HorizontalDivider()
-                        Text(
-                            stringResource(R.string.sign_in_section),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                        OAuthProvider.entries.filter { !it.experimental || appearance.subscriptionSignIn }.forEach { provider ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sign_in_with, provider.label)) },
-                                leadingIcon = { Icon(DemoIcons.Login, null) },
-                                trailingIcon = if (provider.experimental) ({
-                                    Text(stringResource(R.string.experimental), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                                }) else null,
-                                modifier = Modifier.testTag("add-oauth-${provider.name.lowercase()}"),
-                                onClick = {
-                                    addMenu = false
-                                    val profile = ProviderProfile(
-                                        id = "oauth-${provider.name.lowercase()}-" + UUID.randomUUID().toString().take(6),
-                                        name = provider.label,
-                                        kind = provider.kind,
-                                        baseUrl = provider.baseUrl,
-                                        model = provider.defaultModel,
-                                        oauth = provider,
-                                    )
-                                    viewModel.providers.upsert(profile)
-                                    onEdit(profile.id)
-                                },
+                        if (group == ConnectionGroup.InApp) {
+                            HorizontalDivider()
+                            Text(
+                                stringResource(R.string.sign_in_section),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )
+                            OAuthProvider.entries.filter { !it.experimental || appearance.subscriptionSignIn }.forEach { provider ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sign_in_with, provider.label)) },
+                                    leadingIcon = { Icon(DemoIcons.Login, null) },
+                                    trailingIcon = if (provider.experimental) ({
+                                        Text(stringResource(R.string.experimental), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                    }) else null,
+                                    modifier = Modifier.testTag("add-oauth-${provider.name.lowercase()}"),
+                                    onClick = {
+                                        addMenu = false
+                                        val profile = ProviderProfile(
+                                            id = "oauth-${provider.name.lowercase()}-" + UUID.randomUUID().toString().take(6),
+                                            name = provider.label,
+                                            kind = provider.kind,
+                                            baseUrl = provider.baseUrl,
+                                            model = provider.defaultModel,
+                                            oauth = provider,
+                                        )
+                                        viewModel.providers.upsert(profile)
+                                        onEdit(profile.id)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        items(profiles, key = { it.id }) { profile ->
-            val tokenVersion by viewModel.providers.tokenVersion.collectAsStateWithLifecycle()
-            val hasKey = remember(profile.id, highlightedId, tokenVersion) {
-                if (profile.usesTokens) viewModel.providers.tokenStore(profile.id).load() != null
-                else viewModel.providers.apiKey(profile.id).isNotBlank()
-            }
-            ListItem(
-                selected = profile.id == highlightedId,
-                onClick = { onEdit(profile.id) },
-                supportingContent = {
-                    Text(
-                        buildString {
-                            append(if (profile.kind.label == profile.name) noNetwork else profile.kind.label)
-                            when {
-                                profile.oauth != null -> append(" · ").append(if (hasKey) signedInLabel else notSignedInLabel)
-                                profile.kind.needsKey -> append(" · ").append(if (hasKey) keySet else noKey)
+        ConnectionGroup.entries.forEach { group ->
+            val groupProfiles = profiles.filter { it.kind.connectionGroup == group }
+            if (groupProfiles.isNotEmpty()) {
+                item(key = group.name) { SectionHeader(stringResource(group.title)) }
+                items(groupProfiles, key = { it.id }) { profile ->
+                    val tokenVersion by viewModel.providers.tokenVersion.collectAsStateWithLifecycle()
+                    val hasKey = remember(profile.id, highlightedId, tokenVersion) {
+                        if (profile.usesTokens) viewModel.providers.tokenStore(profile.id).load() != null
+                        else viewModel.providers.apiKey(profile.id).isNotBlank()
+                    }
+                    ListItem(
+                        selected = profile.id == highlightedId,
+                        onClick = { onEdit(profile.id) },
+                        supportingContent = {
+                            Text(
+                                buildString {
+                                    append(if (profile.kind == ProviderKind.MOCK) noNetwork else profile.kind.label)
+                                    when {
+                                        profile.oauth != null -> append(" · ").append(if (hasKey) signedInLabel else notSignedInLabel)
+                                        profile.kind.needsKey -> append(" · ").append(if (hasKey) keySet else noKey)
+                                    }
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        leadingContent = {
+                            Icon(profile.kind.icon, null, tint = MaterialTheme.colorScheme.primary)
+                        },
+                        trailingContent = {
+                            if (profile.id == selectedId) {
+                                Icon(DemoIcons.CheckCircle, stringResource(R.string.active), tint = MaterialTheme.colorScheme.primary)
                             }
                         },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingContent = {
-                    Icon(profile.kind.icon, null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    if (profile.id == selectedId) {
-                        Icon(DemoIcons.CheckCircle, stringResource(R.string.active), tint = MaterialTheme.colorScheme.primary)
-                    }
-                },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("settings-provider-${profile.id}"),
-            ) { Text(profile.name) }
-        }
-        item {
-            Text(
-                stringResource(R.string.emulator_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("settings-provider-${profile.id}"),
+                    ) { Text(profile.name) }
+                }
+            }
         }
         item {
             ListItem(
@@ -681,6 +691,19 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
         }
     }
 }
+
+private enum class ConnectionGroup(val title: Int) {
+    RemoteAgent(R.string.connection_remote),
+    InApp(R.string.connection_model),
+    Offline(R.string.connection_offline),
+}
+
+private val ProviderKind.connectionGroup: ConnectionGroup
+    get() = when {
+        this == ProviderKind.MOCK -> ConnectionGroup.Offline
+        serverSideAgent -> ConnectionGroup.RemoteAgent
+        else -> ConnectionGroup.InApp
+    }
 
 /** A full-screen dialog on phones, a large centered one on wider windows. */
 @Composable

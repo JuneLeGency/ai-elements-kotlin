@@ -69,7 +69,7 @@ fun Confirmation(
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
         ConfirmationContent(title, description, onApprove, onDeny, Modifier.padding(16.dp), input, onDecide, withReason)

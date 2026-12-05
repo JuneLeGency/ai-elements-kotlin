@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +52,8 @@ import dev.ai.elements.ui.chat.rememberAgentComputerState
 import dev.ai.elements.ui.chat.rememberChat
 import dev.ai.elements.ui.markdown.CodeBlock
 import dev.ai.elements.ui.voice.VoiceMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -114,6 +117,17 @@ private fun samplePdf(): String {
     document.writeTo(out)
     document.close()
     return "data:application/pdf;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+}
+
+private val galleryPageImage by lazy(::pageScreenshot)
+private val galleryPdfData by lazy(::samplePdf)
+
+@Composable
+internal fun rememberGalleryMedia(load: () -> String): String? {
+    val value by produceState<String?>(null) {
+        value = withContext(Dispatchers.Default) { load() }
+    }
+    return value
 }
 
 private fun rawUrl(context: Context, name: String) = "android.resource://${context.packageName}/raw/$name"
@@ -255,21 +269,31 @@ internal val ExtraSamples: Map<String, @Composable () -> Unit> = mapOf<String, @
     },
     "Shimmer" to { ShimmerText("Thinking about your question…", style = MaterialTheme.typography.titleMedium) },
     "Agent's computer" to {
-        val page = remember { pageScreenshot() }
-        val message = remember(page) { computerRun(page) }
-        val computer = rememberAgentComputerState()
-        LaunchedEffect(Unit) { computer.open(message.id, step = 1) }
-        Box(Modifier.fillMaxWidth().height(520.dp)) { AgentComputerPanel(computer, message, Modifier.fillMaxSize()) }
+        val page = rememberGalleryMedia { galleryPageImage }
+        Box(Modifier.fillMaxWidth().height(520.dp)) {
+            if (page != null) {
+                val message = remember(page) { computerRun(page) }
+                val computer = rememberAgentComputerState()
+                LaunchedEffect(message.id) { computer.open(message.id, step = 1) }
+                AgentComputerPanel(computer, message, Modifier.fillMaxSize())
+            }
+        }
     },
     "Agent's computer · in a reply" to {
-        val page = remember { pageScreenshot() }
-        val messages = remember(page) { listOf(Message("g-cu", Role.USER, listOf(TextPart("u", "Add the Team plan to the README"))), computerRun(page)) }
-        Box(Modifier.fillMaxWidth().height(420.dp)) { Conversation(ChatState(messages = messages), Modifier.fillMaxSize()) }
+        val page = rememberGalleryMedia { galleryPageImage }
+        Box(Modifier.fillMaxWidth().height(420.dp)) {
+            if (page != null) {
+                val messages = remember(page) {
+                    listOf(Message("g-cu", Role.USER, listOf(TextPart("u", "Add the Team plan to the README"))), computerRun(page))
+                }
+                Conversation(ChatState(messages = messages), Modifier.fillMaxSize())
+            }
+        }
     },
     "Step views" to {
-        val page = remember { pageScreenshot() }
+        val page = rememberGalleryMedia { galleryPageImage }
         val steps = remember(page) {
-            val m = computerRun(page)
+            val m = computerRun(page.orEmpty())
             listOf(
                 AgentStep(m.parts[1] as ToolPart, listOf(m.parts[2] as FilePart)),
                 AgentStep(m.parts[3] as ToolPart, emptyList()),
@@ -277,7 +301,7 @@ internal val ExtraSamples: Map<String, @Composable () -> Unit> = mapOf<String, @
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            steps.forEach { step -> Box(Modifier.fillMaxWidth().height(200.dp)) { StepView(step, Modifier.fillMaxSize()) } }
+            steps.forEach { step -> Box(Modifier.fillMaxWidth().height(200.dp)) { if (page != null) StepView(step, Modifier.fillMaxSize()) } }
         }
     },
     "Input request (form)" to {
@@ -309,13 +333,17 @@ internal val ExtraSamples: Map<String, @Composable () -> Unit> = mapOf<String, @
         }
     },
     "Attachments" to {
-        val image = remember { pageScreenshot() }
-        var files by remember {
-            mutableStateOf(listOf(FilePart("g-a1", "image/png", image), FilePart("g-a2", "application/pdf", "", filename = "report.pdf")))
-        }
+        val image = rememberGalleryMedia { galleryPageImage }
+        var removedIds by remember { mutableStateOf(emptySet<String>()) }
+        val files = listOf(
+            FilePart("g-a1", "image/png", image.orEmpty(), filename = "pricing.png"),
+            FilePart("g-a2", "application/pdf", "", filename = "report.pdf"),
+        ).filterNot { it.id in removedIds }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AttachmentStrip(files, onRemove = { removed -> files = files - removed })
-            FileAttachment(FilePart("g-a3", "image/png", image), imageHeight = 140.dp)
+            AttachmentStrip(files, onRemove = { removed -> removedIds = removedIds + removed.id })
+            Box(Modifier.fillMaxWidth().height(140.dp)) {
+                if (image != null) FileAttachment(FilePart("g-a3", "image/png", image), imageHeight = 140.dp)
+            }
             Text("Tap the image to zoom, pan and rotate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     },
@@ -324,8 +352,8 @@ internal val ExtraSamples: Map<String, @Composable () -> Unit> = mapOf<String, @
         VideoAttachment(FilePart("g-v", "video/mp4", rawUrl(context, "sample_video"), filename = "screen-recording.mp4"))
     },
     "Document (PDF)" to {
-        val pdf = remember { samplePdf() }
-        DocumentAttachment(FilePart("g-pdf", "application/pdf", pdf, filename = "quarterly-report.pdf"))
+        val pdf = rememberGalleryMedia { galleryPdfData }
+        if (pdf != null) DocumentAttachment(FilePart("g-pdf", "application/pdf", pdf, filename = "quarterly-report.pdf"))
     },
     "Voice mode" to {
         var talking by remember { mutableStateOf(false) }

@@ -184,7 +184,7 @@ fun Conversation(
                                 InputRequestCard(
                                     request,
                                     onRespond = { onInputResponse(request.id, it) },
-                                    modifier = Modifier.padding(top = AiSpacing.l).widthIn(max = maxContentWidth),
+                                    modifier = Modifier.padding(top = AiSpacing.l).widthIn(max = minOf(maxContentWidth, 600.dp)),
                                 )
                             }
                         }

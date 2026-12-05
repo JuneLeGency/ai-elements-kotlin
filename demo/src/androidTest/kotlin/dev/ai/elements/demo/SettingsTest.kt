@@ -3,6 +3,9 @@ package dev.ai.elements.demo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
@@ -57,8 +60,53 @@ class SettingsTest {
         compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag("contrast-high"))
     }
 
+    @Test fun connectAgUiFromSettings() = connect(ProviderKind.AG_UI)
+    @Test fun connectAiSdkFromSettings() = connect(ProviderKind.AGENT_SERVER)
+    @Test fun connectA2aFromSettings() = connect(ProviderKind.A2A)
+    @Test fun connectAcpFromSettings() = connect(ProviderKind.ACP)
+
+    private fun connect(kind: ProviderKind) {
+        val server = InstrumentationRegistry.getArguments().getString("connectionTestServer")
+        assumeTrue("Pass connectionTestServer to exercise the settings connection flow", !server.isNullOrBlank())
+        val endpoint = requireNotNull(server)
+        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.connectRemoteAgent(requireNotNull(scenario), kind, endpoint)
+        compose.onNodeWithTag("prompt-input").performTextReplacement(if (kind == ProviderKind.ACP) "please plan" else "What is AG-UI?")
+        compose.onNodeWithTag("send-button").performClick()
+        scenario!!.hideKeyboard()
+        compose.awaitTurnEnd(60_000)
+        if (kind == ProviderKind.ACP) {
+            compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("data-plan"))
+        }
+    }
+
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.activityBack() {
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitForIdle()
+    }
+}
+
+
+/** Configure and activate a remote connection using the same entry point as the user. */
+internal fun androidx.compose.ui.test.junit4.ComposeTestRule.connectRemoteAgent(
+    scenario: ActivityScenario<MainActivity>,
+    kind: ProviderKind,
+    endpoint: String,
+) {
+    onNodeWithTag("capabilities-button").performClick()
+    onNodeWithTag("capabilities-manage").performClick()
+    onNodeWithTag("settings-list").performScrollToNode(hasTestTag("settings-${SettingsPage.PROVIDERS}"))
+    onNodeWithTag("settings-${SettingsPage.PROVIDERS}").performClick()
+    onNodeWithTag("add-connection").performClick()
+    onNodeWithTag("add-connection-RemoteAgent").performClick()
+    onNodeWithTag("add-provider-${kind.name}").performClick()
+    val url = if (kind == ProviderKind.ACP) endpoint.replaceFirst("http", "ws") + "/acp" else endpoint
+    onNodeWithTag("provider-base-url").performTextReplacement(url)
+    scenario.hideKeyboard()
+    onNodeWithTag("provider-use").performClick()
+    onNodeWithTag("provider-close").performClick()
+    repeat(3) {
+        if (onAllNodes(hasTestTag("prompt-input")).fetchSemanticsNodes().isEmpty()) scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
     }
 }

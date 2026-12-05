@@ -47,7 +47,7 @@
     <string name="size_small">小</string>
     <string name="size_medium">中</string>
     <string name="size_large">大</string>
-    <string name="agent_providers">エージェントプロバイダ</string>
+    <string name="agent_providers">接続</string>
     <string name="add">追加</string>
     <string name="custom_provider">カスタム %1$s</string>
     <string name="no_network_needed">ネットワーク不要</string>
@@ -244,4 +244,7 @@
     <string name="gallery_cat_voice">音声</string>
     <string name="gallery_cat_devtools">開発者ツール</string>
     <string name="gallery_cat_workflow">ワークフロー</string>
+    <string name="connection_remote">既存のエージェントに接続</string>
+    <string name="connection_model">アプリ内でエージェントを実行</string>
+    <string name="connection_offline">オフラインデモ</string>
 </resources>

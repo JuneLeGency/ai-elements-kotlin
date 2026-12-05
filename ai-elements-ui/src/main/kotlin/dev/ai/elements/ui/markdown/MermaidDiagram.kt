@@ -148,35 +148,30 @@ private fun MermaidWebView(code: String, fitWidth: Boolean, modifier: Modifier, 
     val dark = MaterialTheme.isDark
     val colors = MaterialTheme.colorScheme
     val sizing = LocalMermaidSizing.current
-    val cacheKey = "mermaid|$dark|$fitWidth|$sizing|$code"
-    val html = remember(cacheKey) {
-        buildHtml(
-            code = code,
-            dark = dark,
-            fitWidth = fitWidth,
-            sizing = sizing,
-            vars = mapOf(
-                "primaryColor" to colors.primaryContainer,
-                "primaryTextColor" to colors.onPrimaryContainer,
-                "primaryBorderColor" to colors.primary,
-                "secondaryColor" to colors.secondaryContainer,
-                "tertiaryColor" to colors.tertiaryContainer,
-                "lineColor" to colors.outline,
-                "textColor" to colors.onSurface,
-                "mainBkg" to colors.primaryContainer,
-                "nodeBorder" to colors.primary,
-                "clusterBkg" to colors.surfaceContainerHigh,
-                "actorBkg" to colors.primaryContainer,
-                "actorBorder" to colors.primary,
-                "actorTextColor" to colors.onPrimaryContainer,
-                "signalColor" to colors.onSurface,
-                "signalTextColor" to colors.onSurface,
-                "noteBkgColor" to colors.tertiaryContainer,
-                "noteTextColor" to colors.onTertiaryContainer,
-                "edgeLabelBackground" to colors.surfaceContainerLow,
-            ),
+    val palette = remember(colors) {
+        mapOf(
+        "primaryColor" to colors.primaryContainer,
+        "primaryTextColor" to colors.onPrimaryContainer,
+        "primaryBorderColor" to colors.primary,
+        "secondaryColor" to colors.secondaryContainer,
+        "tertiaryColor" to colors.tertiaryContainer,
+        "lineColor" to colors.outline,
+        "textColor" to colors.onSurface,
+        "mainBkg" to colors.primaryContainer,
+        "nodeBorder" to colors.primary,
+        "clusterBkg" to colors.surfaceContainerHigh,
+        "actorBkg" to colors.primaryContainer,
+        "actorBorder" to colors.primary,
+        "actorTextColor" to colors.onPrimaryContainer,
+        "signalColor" to colors.onSurface,
+        "signalTextColor" to colors.onSurface,
+        "noteBkgColor" to colors.tertiaryContainer,
+        "noteTextColor" to colors.onTertiaryContainer,
+        "edgeLabelBackground" to colors.surfaceContainerLow,
         )
     }
+    val cacheKey = "mermaid|$dark|$fitWidth|$sizing|$palette|$code"
+    val html = remember(cacheKey) { buildHtml(code, dark, fitWidth, sizing, palette) }
     AutoHeightWebView(
         html = html,
         cacheKey = cacheKey,

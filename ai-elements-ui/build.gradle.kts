@@ -28,6 +28,7 @@ composeCompiler {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.16.0")
     // Protocol-independent: the models and ChatController only, not the protocols or transports.
     api(project(":ai-elements-chat"))
 

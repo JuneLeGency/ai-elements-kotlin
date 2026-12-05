@@ -23,8 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
@@ -97,6 +98,9 @@ fun GalleryScreen(onBack: (() -> Unit)? = null) {
     var category by rememberSaveable { mutableStateOf<GalleryCategory?>(null) }
     val grid = rememberLazyStaggeredGridState()
     LaunchedEffect(category) { grid.scrollToItem(0) }
+    val sections = remember(category) {
+        GalleryCatalog.filter { category == null || it.category == category }.groupBy { it.category }
+    }
     Scaffold(containerColor = Color.Transparent, topBar = {
         Column {
             TopAppBar(
@@ -121,32 +125,59 @@ fun GalleryScreen(onBack: (() -> Unit)? = null) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(360.dp),
             state = grid,
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalItemSpacing = 16.dp,
             modifier = Modifier.fillMaxSize().padding(padding).testTag("gallery"),
         ) {
-            GalleryCatalog.filter { category == null || it.category == category }.groupBy { it.category }.forEach { (group, samples) ->
-                item(key = "section-${group.slug}", span = StaggeredGridItemSpan.FullLine) {
+            sections.forEach { (group, samples) ->
+                item(key = "section-${group.slug}", contentType = "heading", span = StaggeredGridItemSpan.FullLine) {
                     Text(
                         stringResource(group.label),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(top = 8.dp).testTag("gallery-section-${group.slug}"),
                     )
                 }
                 samples.forEach { sample ->
-                    item(key = sample.id) { GalleryCard(sample.title, Modifier.testTag("gallery-card-${sample.id}")) { sample.content() } }
+                    item(
+                        key = sample.id,
+                        contentType = sample.category,
+                        span = if (sample.id in wideGallerySamples) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane,
+                    ) {
+                        GallerySampleSection(
+                            sample.title,
+                            Modifier.testTag("gallery-card-${sample.id}").traceSampleLayout(sample.id),
+                        ) {
+                            sample.content()
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+private val wideGallerySamples = setOf("conversation", "agent-computer", "workflow-canvas")
+
+private fun Modifier.traceSampleLayout(id: String): Modifier = layout { measurable, constraints ->
+    android.os.Trace.beginSection("Gallery measure: $id")
+    val placeable = try {
+        measurable.measure(constraints)
+    } finally {
+        android.os.Trace.endSection()
+    }
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+}
+
 @Composable
-internal fun GalleryCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, shape = MaterialTheme.shapes.extraLarge, tonalElevation = 1.dp, modifier = modifier) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+internal fun GallerySampleSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             content()
         }
     }
@@ -346,7 +377,10 @@ internal val BaseSamples: Map<String, @Composable () -> Unit> = listOf<Pair<Stri
         )
     },
     "Image" to {
-        FileAttachment(FilePart("g-img", "image/png", SampleImageDataUrl), imageHeight = 160.dp)
+        val image = rememberGalleryMedia { SampleImageDataUrl }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(160.dp)) {
+            if (image != null) FileAttachment(FilePart("g-img", "image/png", image), imageHeight = 160.dp)
+        }
     },
     "Branch" to {
         var version by remember { mutableStateOf(1) }
