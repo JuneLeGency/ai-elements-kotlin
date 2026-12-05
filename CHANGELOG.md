@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Update the default Alpine minirootfs to 3.24.4 for arm64 and x86_64. Existing installations retain their packages and use their current rootfs until explicitly reset.
+
 ## 0.4.0
 
 - Reasoning, subagent, tool and workflow cards expose their expansion state to screen readers. Nested approvals remain individually actionable.

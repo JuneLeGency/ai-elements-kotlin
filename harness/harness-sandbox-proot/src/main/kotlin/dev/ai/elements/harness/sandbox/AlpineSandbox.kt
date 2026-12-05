@@ -22,18 +22,18 @@ import java.security.MessageDigest
 /** A pinned root filesystem image. */
 data class RootfsImage(val name: String, val url: String, val sha256: String) {
     companion object {
-        /** Alpine Linux 3.24.2 minirootfs for arm64 (~4 MB). */
+        /** Alpine Linux 3.24.4 minirootfs for arm64 (~4 MB). */
         val ALPINE_AARCH64 = RootfsImage(
-            "Alpine Linux 3.24.2 (aarch64)",
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.2-aarch64.tar.gz",
-            "9bf70a7f18ea44094cbb5f70c58f9af129c8214745743db0e68e5502cc2ce773",
+            "Alpine Linux 3.24.4 (aarch64)",
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz",
+            "4b14c18f7e90a063b61462ea1462a5732c154bf6adad594974fe6487cd98a8de",
         )
 
-        /** Alpine Linux 3.24.2 minirootfs for x86_64 (emulators, Chromebooks). */
+        /** Alpine Linux 3.24.4 minirootfs for x86_64 (emulators, Chromebooks). */
         val ALPINE_X86_64 = RootfsImage(
-            "Alpine Linux 3.24.2 (x86_64)",
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-minirootfs-3.24.2-x86_64.tar.gz",
-            "c5ca053cfe1d85c5b96dff8b9bc57045f7f184a30ffb6b65776409ca90388677",
+            "Alpine Linux 3.24.4 (x86_64)",
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/alpine-minirootfs-3.24.4-x86_64.tar.gz",
+            "cdaa38cb8de3537967ee5b6c9b6cd00cc962da2b018e6eea48696bb274923012",
         )
 
         /** The image for this device's primary ABI; null where PRoot is not bundled. */

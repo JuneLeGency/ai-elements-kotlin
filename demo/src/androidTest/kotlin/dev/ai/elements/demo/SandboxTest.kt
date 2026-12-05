@@ -21,24 +21,29 @@ class SandboxTest {
 
     @Test
     fun alpineSandbox_runsCommands_andSharesTheWorkspace() = runBlocking<Unit> {
-        // The bundled PRoot and root filesystem are arm64 (phones, tablets, Apple-silicon emulators);
-        // x86_64 emulators list arm64 too, through binary translation, which cannot run PRoot.
-        org.junit.Assume.assumeTrue("The Alpine sandbox needs an arm64 device", android.os.Build.SUPPORTED_ABIS.first() == "arm64-v8a")
-        val workspace = File(context.filesDir, "sandbox-test-workspace").apply { deleteRecursively(); mkdirs() }
-        val sandbox = AlpineSandbox(context, workspace)
-        val shell = Shell(sandbox, defaultTimeoutSeconds = 120.0)
+        val abi = android.os.Build.SUPPORTED_ABIS.first()
+        org.junit.Assume.assumeTrue(abi == "arm64-v8a" || abi == "x86_64")
+        val workspace = File(context.cacheDir, "sandbox-test-workspace").apply { deleteRecursively(); mkdirs() }
+        val home = kotlin.io.path.createTempDirectory(context.cacheDir.toPath(), "sandbox-test-rootfs-").toFile()
+        try {
+            val sandbox = AlpineSandbox(context, workspace, home = home)
+            val shell = Shell(sandbox, defaultTimeoutSeconds = 120.0)
 
-        val uname = shell.runCommand("uname -m && cat /etc/alpine-release && apk --version")
-        assertTrue(uname, uname.contains("aarch64") && uname.contains("3.24") && uname.contains("apk-tools"))
-        assertEquals(AlpineSandbox.State.Ready, sandbox.state.value)
+            val uname = shell.runCommand("uname -m && cat /etc/alpine-release && apk --version")
+            val architecture = if (abi == "arm64-v8a") "aarch64" else "x86_64"
+            assertTrue(uname, uname.contains(architecture) && uname.contains("3.24.4") && uname.contains("apk-tools"))
+            assertEquals(AlpineSandbox.State.Ready, sandbox.state.value)
 
-        // Files written in the sandbox are the app's workspace files, and vice versa.
-        shell.runCommand("echo from-linux > /workspace/hello.txt")
-        assertEquals("from-linux\n", File(workspace, "hello.txt").readText())
-        File(workspace, "data.csv").writeText("a,b\n1,2\n")
-        assertEquals("[stdout]\n2\n", shell.runCommand("wc -l < data.csv | tr -d ' '"))
+            // Files written in the sandbox are the app's workspace files, and vice versa.
+            shell.runCommand("echo from-linux > /workspace/hello.txt")
+            assertEquals("from-linux\n", File(workspace, "hello.txt").readText())
+            File(workspace, "data.csv").writeText("a,b\n1,2\n")
+            assertEquals("[stdout]\n2\n", shell.runCommand("wc -l < data.csv | tr -d ' '"))
 
-        val failed = shell.runCommand("ls /nonexistent")
-        assertTrue(failed, failed.contains("[exit code: 1]"))
+            val failed = shell.runCommand("ls /nonexistent")
+            assertTrue(failed, failed.contains("[exit code: 1]"))
+        } finally {
+            home.deleteRecursively()
+        }
     }
 }
