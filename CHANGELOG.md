@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- Group Demo connections by where the agent runs, with separate paths for remote agents, in-app agents and offline exploration.
+- Refine card shapes and spacing. The Demo component gallery keeps inline previews and caps sample widths on large windows, with narrow-pane keyboard navigation coverage.
+- Start inline WebView rendering asynchronously, reuse validated snapshots, and compile JSX off the main thread while preserving form input. Reuse completed Markdown preprocessing and simplify reasoning timeline layout.
+- Add cold first-pass and return-pass gallery benchmarks. Device measurements still show missed frame deadlines during fast scrolling.
+
 ## 0.4.1
 
 - Update the default Alpine minirootfs to 3.24.4 for arm64 and x86_64. Existing installations retain their packages and use their current rootfs until explicitly reset.

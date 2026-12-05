@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,33 +124,38 @@ fun GalleryScreen(onBack: (() -> Unit)? = null) {
             }
         }
     }) { padding ->
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(360.dp),
-            state = grid,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalItemSpacing = 16.dp,
-            modifier = Modifier.fillMaxSize().padding(padding).testTag("gallery"),
-        ) {
-            sections.forEach { (group, samples) ->
-                item(key = "section-${group.slug}", contentType = "heading", span = StaggeredGridItemSpan.FullLine) {
-                    Text(
-                        stringResource(group.label),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 8.dp).testTag("gallery-section-${group.slug}"),
-                    )
-                }
-                samples.forEach { sample ->
-                    item(
-                        key = sample.id,
-                        contentType = sample.category,
-                        span = if (sample.id in wideGallerySamples) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane,
-                    ) {
-                        GallerySampleSection(
-                            sample.title,
-                            Modifier.testTag("gallery-card-${sample.id}").traceSampleLayout(sample.id),
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Adaptive(360.dp),
+                state = grid,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = 16.dp,
+                modifier = Modifier.widthIn(max = 1440.dp).fillMaxSize().testTag("gallery"),
+            ) {
+                sections.forEach { (group, samples) ->
+                    item(key = "section-${group.slug}", contentType = "heading", span = StaggeredGridItemSpan.FullLine) {
+                        Text(
+                            stringResource(group.label),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 8.dp).testTag("gallery-section-${group.slug}"),
+                        )
+                    }
+                    samples.forEach { sample ->
+                        item(
+                            key = sample.id,
+                            contentType = sample.category,
+                            span = if (sample.id in wideGallerySamples) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane,
                         ) {
-                            sample.content()
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                GallerySampleSection(
+                                    sample.title,
+                                    Modifier.widthIn(max = if (sample.id in wideGallerySamples) 960.dp else 480.dp)
+                                        .testTag("gallery-card-${sample.id}").traceSampleLayout(sample.id),
+                                ) {
+                                    sample.content()
+                                }
+                            }
                         }
                     }
                 }
