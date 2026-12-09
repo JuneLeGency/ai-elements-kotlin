@@ -161,6 +161,31 @@ class CapabilitiesFlowTest {
         }
     }
 
+    private fun reportTaskRoundTrip(kind: ProviderKind) {
+        launchWith(kind)
+        send("Report task demo")
+        fun reveal(text: String, action: Boolean = false) {
+            val match = if (action) hasTestTag("a2ui-task-step-action") and hasText(text) else hasText(text)
+            compose.waitUntil(60_000) {
+                runCatching { compose.onNodeWithTag("conversation").performScrollToNode(match) }.isSuccess
+            }
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
+            if (action) compose.onNode(match).performClick()
+            else compose.onNode(match).assertExists()
+        }
+        reveal("Sample export interrupted")
+        reveal(context.getString(dev.ai.elements.genui.R.string.genui_task_retry), action = true)
+        reveal("Exported 2 sample records")
+        reveal(context.getString(dev.ai.elements.genui.R.string.genui_task_continue), action = true)
+        reveal("Sample review confirmed")
+    }
+
+    @Test
+    fun agUi_reportTask_retryAndReview() = reportTaskRoundTrip(ProviderKind.AG_UI)
+
+    @Test
+    fun aiSdk_reportTask_retryAndReview() = reportTaskRoundTrip(ProviderKind.AGENT_SERVER)
+
     private fun financeCardsRoundTrip(kind: ProviderKind) {
         // Some device ROMs block instrumentation-originated background activity starts.
         // Launch the configured test activity from the ADB shell on those devices.

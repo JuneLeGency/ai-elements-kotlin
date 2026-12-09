@@ -7,6 +7,7 @@ import dev.ai.elements.demo.data.speech
 import dev.ai.elements.ui.chat.LocalAiElementsRenderers
 import dev.ai.elements.ui.chat.AiElementsRenderers
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
+import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.A2uiAction
 import dev.ai.elements.mcpapps.McpAppActions
@@ -98,7 +99,7 @@ class MainActivity : ComponentActivity() {
                         val send: (A2uiAction) -> Unit = { viewModel.sendA2uiAction(it) }
                         AiElementsRenderers(
                             data = mapOf(
-                                DataPart.A2UI to a2uiRenderer(onAction = send),
+                                DataPart.A2UI to a2uiRenderer(catalogs = listOf(A2uiPresentationCatalog), onAction = send),
                                 DataPart.MCP_APP to mcpApps,
                             ),
                             codeBlocks = mapOf("jsx" to jsxCodeBlocks(send), "tsx" to jsxCodeBlocks(send)),

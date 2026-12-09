@@ -69,6 +69,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.response_types import DataChunk, FileChunk, MessageMetadataChunk, SourceUrlChunk
 
 import a2ui_demo
+import a2ui_tasks
 from a2a.types import AgentExtension, AgentSkill
 from a2a_agent import a2a_routes
 from starlette.routing import Mount
@@ -111,6 +112,7 @@ class RunState:
     sources: int = 0
     # The A2UI user action that started this run, if any (see a2ui_demo.py).
     a2ui_action: dict | None = None
+    a2ui_session: str = ""
     # ACP: the session's client connection and id, for `session/update`s (see acp_agent.py).
     acp: tuple | None = None
 
@@ -287,6 +289,16 @@ async def show_finance_card(ctx: RunContext[RunState], kind: str) -> str:
     return "已展示模拟金融卡片。"
 
 
+async def show_report_task(ctx: RunContext[RunState]) -> str:
+    """Run or advance the demo report workflow for a client with the presentation catalog."""
+    messages = a2ui_tasks.task_response((ctx.deps.protocol, ctx.deps.a2ui_session), ctx.deps.a2ui_action)
+    if not messages:
+        return "This report action is unavailable. Open a fresh report task to continue."
+    surface = messages[0]["createSurface"]["surfaceId"]
+    await ctx.emit(A2uiSurface(protocol=ctx.deps.protocol, surface=surface, messages=messages))
+    return "The sample report card has been updated."
+
+
 async def confirm_booking(ctx: RunContext[RunState]) -> str:
     """Confirm a simulated booking from the current card submission."""
     booking = a2ui_demo.booking_from_action(ctx.deps.a2ui_action)
@@ -298,6 +310,8 @@ async def confirm_booking(ctx: RunContext[RunState]) -> str:
 
 def a2ui_action_instructions(ctx: RunContext[RunState]) -> str | None:
     action = ctx.deps.a2ui_action
+    if isinstance(action, dict) and action.get("name") in a2ui_tasks.ACTIONS:
+        return "Call show_report_task to handle the current report action."
     if isinstance(action, dict) and action.get("name") in ("finance_details", "finance_review", "finance_confirm"):
         return "Call show_finance_card to handle the current finance card action."
     if a2ui_demo.booking_from_action(action) is None:
@@ -317,6 +331,9 @@ for _a in (agent, concierge):
     _a.tool(show_booking_form)
     _a.tool(confirm_booking)
     _a.instructions(a2ui_action_instructions)
+
+
+agent.tool(show_report_task)
 
 
 # A tiny local knowledge base, so citations work offline and deterministically.
@@ -442,6 +459,9 @@ controller.send("Hello")
 # Keyword → the harness tool the scripted model calls first, so every capability can be
 # exercised end to end (and recorded as protocol fixtures) without an LLM.
 _DEMO_SCRIPTS = [
+    ("report task demo", "show_report_task", {}),
+    ("retry report export", "show_report_task", {}),
+    ("confirm report review", "show_report_task", {}),
     ("核对到期方式", "show_finance_card", {"kind": "deposit"}),
     ("确认到期方式", "show_finance_card", {"kind": "deposit"}),
     ("查看金融卡片详情", "show_finance_card", {"kind": "stock"}),
@@ -625,7 +645,11 @@ async def chat(request: Request) -> Response:
     return await VercelAIAdapter.dispatch_request(
         request,
         agent=agent,
-        deps=RunState(protocol="vercel", a2ui_action=a2ui_demo.action_from_ui_messages(body)),
+        deps=RunState(
+            protocol="vercel",
+            a2ui_action=a2ui_demo.action_from_ui_messages(body),
+            a2ui_session=body["id"] if isinstance(body.get("id"), str) else "",
+        ),
         model=resolve_model(model_name),
         sdk_version=7,  # The v7 HTTP UI Message Stream retains the v6 wire format.
         allow_uploaded_files=True,  # image attachments arrive as data: URLs
@@ -646,7 +670,11 @@ async def acp_websocket(websocket: WebSocket) -> None:
 async def agui(request: Request) -> Response:
     model_name = request.query_params.get("model") or DEFAULT_MODEL
     body = await request.json()
-    deps = RunState(protocol="agui", a2ui_action=a2ui_demo.action_from_agui(body))
+    deps = RunState(
+        protocol="agui",
+        a2ui_action=a2ui_demo.action_from_agui(body),
+        a2ui_session=body["threadId"] if isinstance(body.get("threadId"), str) else "",
+    )
     return await AGUIAdapter.dispatch_request(request, agent=agent, deps=deps, model=resolve_model(model_name))
 
 
