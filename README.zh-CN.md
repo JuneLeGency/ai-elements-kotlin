@@ -67,7 +67,7 @@ UI 只依赖 ai-elements-chat，不依赖网络模块。主题、工具/数据 r
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.2"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core")
 }

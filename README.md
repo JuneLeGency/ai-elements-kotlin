@@ -69,7 +69,7 @@ renderers and attachment loading without forking the components.
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.2"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core")
 }

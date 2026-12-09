@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Update the bundled x86_64 PRoot to fix Alpine command execution on Android 15 emulators.
+
 ## 0.4.2
 
 - Group Demo connections by where the agent runs, with separate paths for remote agents, in-app agents and offline exploration.
