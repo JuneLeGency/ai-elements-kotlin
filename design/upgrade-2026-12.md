@@ -119,3 +119,4 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - 主干 AGenUI 对标批次的远程原生生成式 UI 7/7 通过。Demo 套件仅在剪贴板拒绝后的通用会话 UI 标记等待中失败；等待时控制器已退出忙碌状态。测试改为直接断言剪贴板工具的实际成功或拒绝状态，并保留界面结果检查。
 - 后续发布使用插件的 `mavenCentralDeploymentValidation=PUBLISHED`，让 GitHub Release 等待 Central 部署进入 PUBLISHED。新配置的 Gradle 发布任务图已通过 dry run，本次已发布的 v0.4.3 标签不变。
 - 从 GitHub v0.4.3 下载的公开 APK 通过 Android 签名校验，并在 API 35 模拟器上成功安装和冷启动到 `MainActivity`。安装后的包版本为 0.4.3、versionCode 7。
+- 主干 `b7cc247` 的远程 CI 和 Pages 均通过。仪器报告 111 例，94 通过、17 跳过、0 失败。随后含任务与预约流程的 `36a12cb` 在本地 API 35 全套测试中 116 例，99 通过、17 跳过、0 失败。新预约、任务两种协议的四个实际点击用例和剪贴板允许/拒绝均通过。生成式 UI 本地总数取模拟器 TestRunner 的原始记录，同机工作区的 XML 随后被小米 12 附件定向测试替换。
