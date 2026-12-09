@@ -258,4 +258,5 @@
     <string name="playground_action">最後のアクション</string>
     <string name="playground_invalid">有効な JSON オブジェクト、配列または JSONL を入力してください。</string>
     <string name="playground_import_failed">ファイルを読み込めないか、65536 文字を超えています。</string>
+    <string name="a2ui_pdf_read_failed">読み取り可能な 4 MB 以下の PDF を選択してください。</string>
 </resources>

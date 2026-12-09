@@ -1,6 +1,12 @@
 package dev.ai.elements.demo
 
 import android.app.Application
+import android.net.Uri
+import android.widget.Toast
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.demo.data.pdfAttachment
+import dev.ai.elements.genui.a2ui.A2uiAction
+import dev.ai.elements.genui.a2ui.toDataParts
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ai.elements.core.auth.OAuthProvider
@@ -87,7 +93,32 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun respondToInput(requestId: String, response: InputResponse) = chat.respondToInput(requestId, response)
 
     /** A user's action on an agent-sent A2UI surface, back to the agent over the provider's protocol. */
-    fun sendA2uiAction(action: dev.ai.elements.genui.a2ui.A2uiAction): Boolean = chat.send(action)
+    fun sendA2uiAction(action: A2uiAction): Boolean = chat.send(action)
+
+    private data class PendingPdf(val action: A2uiAction, val conversation: String, val provider: ProviderProfile)
+    private var pendingPdf: PendingPdf? = null
+
+    internal fun beginA2uiPdf(action: A2uiAction): Boolean {
+        val provider = providers.selected
+        if (provider.kind !in setOf(ProviderKind.AG_UI, ProviderKind.AGENT_SERVER) || pendingPdf != null) return false
+        pendingPdf = PendingPdf(action, conversationId.value, provider)
+        return true
+    }
+
+    internal fun finishA2uiPdf(uri: Uri?) {
+        val request = pendingPdf ?: return
+        pendingPdf = null
+        if (uri == null) return
+        viewModelScope.launch {
+            val file = demo.pdfAttachment(uri)
+            if (request.conversation != conversationId.value || request.provider != providers.selected) return@launch
+            if (file == null) {
+                Toast.makeText(demo, R.string.a2ui_pdf_read_failed, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            chat.send(request.action.userMessage ?: request.action.name, listOf(file), request.action.toDataParts())
+        }
+    }
     fun stop() = chat.stop()
     fun selectVersion(messageId: String, index: Int) = chat.selectVersion(messageId, index)
     fun restoreCheckpoint(messageId: String) = chat.restoreCheckpoint(messageId)

@@ -40,3 +40,38 @@ suspend fun Context.imageAttachment(uri: Uri, maxPx: Int = 1024): FilePart? = wi
         )
     }.getOrNull()
 }
+
+internal const val PdfMimeType = "application/pdf"
+private const val MaxPdfBytes = 4 * 1024 * 1024
+
+/** Read only the document the user selected in the system picker. */
+internal suspend fun Context.pdfAttachment(uri: Uri): FilePart? = withContext(Dispatchers.IO) {
+    try {
+        val bytes = contentResolver.openInputStream(uri)?.use { input ->
+            ByteArrayOutputStream().use { output ->
+                val buffer = ByteArray(8 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MaxPdfBytes) return@withContext null
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        } ?: return@withContext null
+        if (bytes.size < 5 || String(bytes, 0, 5, Charsets.US_ASCII) != "%PDF-") return@withContext null
+        val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf(String::isNotBlank)
+        FilePart(
+            id = UUID.randomUUID().toString(),
+            mediaType = PdfMimeType,
+            url = "data:$PdfMimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP),
+            filename = name,
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}

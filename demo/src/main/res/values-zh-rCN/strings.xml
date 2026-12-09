@@ -258,4 +258,5 @@
     <string name="playground_action">最近一次动作</string>
     <string name="playground_invalid">请输入有效的 JSON 对象、数组或 JSONL 消息。</string>
     <string name="playground_import_failed">文件无法读取，或超过 65536 个字符。</string>
+    <string name="a2ui_pdf_read_failed">请选择可读取且不超过 4 MB 的 PDF。</string>
 </resources>

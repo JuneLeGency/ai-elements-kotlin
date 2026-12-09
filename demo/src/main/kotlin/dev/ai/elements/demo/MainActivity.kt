@@ -19,6 +19,8 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.result.contract.ActivityResultContracts
+import dev.ai.elements.demo.data.PdfMimeType
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -46,6 +48,17 @@ import dev.ai.elements.ui.theme.AiElementsTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ChatViewModel by viewModels()
+    private val pickA2uiPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        viewModel.finishA2uiPdf(uri)
+    }
+
+    private fun onA2uiAction(action: A2uiAction) {
+        if (action.name != "attach_supporting_pdf") {
+            viewModel.sendA2uiAction(action)
+        } else if (viewModel.beginA2uiPdf(action)) {
+            pickA2uiPdf.launch(arrayOf(PdfMimeType))
+        }
+    }
 
     // Android 12 and below: apply the in-app language (13+ does it natively).
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLocale.wrap(newBase))
@@ -96,7 +109,7 @@ class MainActivity : ComponentActivity() {
                 }
                 McpAppsHost({ id -> viewModel.mcpServers.client(id) }, appActions) { mcpApps ->
                     val renderers = remember(viewModel, mcpApps) {
-                        val send: (A2uiAction) -> Unit = { viewModel.sendA2uiAction(it) }
+                        val send: (A2uiAction) -> Unit = ::onA2uiAction
                         AiElementsRenderers(
                             data = mapOf(
                                 DataPart.A2UI to a2uiRenderer(catalogs = listOf(A2uiPresentationCatalog), onAction = send),

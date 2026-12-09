@@ -4,6 +4,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import android.content.Context
+import android.content.ContentValues
+import android.graphics.pdf.PdfDocument
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.util.UUID
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -11,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -170,6 +180,59 @@ class CapabilitiesFlowTest {
             }.isSuccess
         }
     }
+
+    private fun supportingPdfRoundTrip(kind: ProviderKind) {
+        assumeTrue("Pass attachmentPicker=true on an English Android test device",
+            Build.VERSION.SDK_INT >= 29 && InstrumentationRegistry.getArguments().getString("attachmentPicker") == "true")
+        val resolver = context.contentResolver
+        val filename = "sample-support-${UUID.randomUUID().toString().take(8)}.pdf"
+        val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+        }))
+        try {
+            val document = PdfDocument()
+            try {
+                val page = document.startPage(PdfDocument.PageInfo.Builder(100, 100, 1).create())
+                document.finishPage(page)
+                checkNotNull(resolver.openOutputStream(uri)).use(document::writeTo)
+            } finally {
+                document.close()
+            }
+            launchWith(kind)
+            send("Supporting PDF demo")
+            compose.waitUntil(60_000) { runCatching { scrollTo("a2ui-attach") }.isSuccess }
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
+            val picker = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            val control = compose.onNodeWithTag("a2ui-attach")
+            control.performClick()
+            check(picker.wait(Until.hasObject(By.pkg("com.google.android.documentsui").depth(0)), 10_000))
+            picker.pressBack()
+            compose.onNodeWithText("Supporting PDF received").assertDoesNotExist()
+            scrollTo("a2ui-attach")
+            control.performClick()
+            val file = By.text(filename)
+            if (!picker.wait(Until.hasObject(file), 3_000)) {
+                picker.findObject(By.desc("Show roots"))?.click()
+                checkNotNull(picker.wait(Until.findObject(By.text("Downloads")), 10_000)).click()
+            }
+            checkNotNull(picker.wait(Until.findObject(file), 15_000)).click()
+            val receipt = hasText("Supporting PDF received")
+            compose.waitUntil(60_000) {
+                runCatching { compose.onNodeWithTag("conversation").performScrollToNode(receipt) }.isSuccess
+            }
+            compose.onNode(receipt).assertExists()
+        } finally {
+            resolver.delete(uri, null, null)
+        }
+    }
+
+    @Test
+    fun agUi_supportingPdf_pickerAndReceipt() = supportingPdfRoundTrip(ProviderKind.AG_UI)
+
+    @Test
+    fun aiSdk_supportingPdf_pickerAndReceipt() = supportingPdfRoundTrip(ProviderKind.AGENT_SERVER)
 
     private fun appointmentRoundTrip(kind: ProviderKind) {
         launchWith(kind)

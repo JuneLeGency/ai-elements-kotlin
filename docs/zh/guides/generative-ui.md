@@ -123,3 +123,5 @@ v1.0 渲染器支持规范中的 `@path`、`@call`、`@checks`、`@catalogId` �
 要体验预约的真实回传，通过 AG-UI 或 AI SDK 连接参考 Agent，发送 `Appointment demo`。选择时段后可以先核对、返回改选，也可以确认并查看回执。服务端使用先前已核对的选择，拒绝来自旧卡片的、已过期或重复的动作。演示使用虚构时段，整个流程为模拟预约。
 
 `SourceList` 用于展示 HTTPS 来源链接，每条包含 URL 和可选标题。`AttachmentPreview` 支持远程 PDF 和常见图片。用户点「预览文件」后才通过宿主的 `LocalFileLoader` 读取；读取失败或宿主未返回文件时会显示重试。需要用户补充附件时，可用标准 `Button` 动作请宿主打开文件选择器。
+
+要体验卡片请求附件，通过 AG-UI 或 AI SDK 向参考 Agent 发送 `Supporting PDF demo`。「Choose and send PDF」会打开 Android 文件选择器。取消可留在当前卡片，也可以选择不超过 4 MB 的测试 PDF 来查看回执。文件使用标准附件格式，与 A2UI 动作一起发送。参考服务验证 PDF 文件头和大小，且不保存文件内容。

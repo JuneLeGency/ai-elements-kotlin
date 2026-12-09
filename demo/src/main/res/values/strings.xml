@@ -260,4 +260,5 @@
     <string name="playground_action">Last action</string>
     <string name="playground_invalid">Enter a valid JSON object, array, or JSONL stream.</string>
     <string name="playground_import_failed">The file could not be read or exceeds 64 Ki characters.</string>
+    <string name="a2ui_pdf_read_failed">Choose a readable PDF no larger than 4 MB.</string>
 </resources>

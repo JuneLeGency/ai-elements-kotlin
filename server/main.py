@@ -69,6 +69,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.response_types import DataChunk, FileChunk, MessageMetadataChunk, SourceUrlChunk
 
 import a2ui_appointments
+import a2ui_attachments
 import a2ui_demo
 import a2ui_tasks
 from a2a.types import AgentExtension, AgentSkill
@@ -114,6 +115,7 @@ class RunState:
     # The A2UI user action that started this run, if any (see a2ui_demo.py).
     a2ui_action: dict | None = None
     a2ui_session: str = ""
+    a2ui_received_pdf: bool = False
     # ACP: the session's client connection and id, for `session/update`s (see acp_agent.py).
     acp: tuple | None = None
 
@@ -309,6 +311,15 @@ async def show_sample_appointment(ctx: RunContext[RunState]) -> str:
     return "The sample appointment card has been updated."
 
 
+async def show_attachment_request(ctx: RunContext[RunState]) -> str:
+    """Request a supporting PDF or acknowledge a PDF received through the current A2UI action."""
+    messages = a2ui_attachments.attachment_surface(ctx.deps.a2ui_action, ctx.deps.a2ui_received_pdf)
+    if not messages:
+        return "No supporting PDF was received. Choose a PDF from the request card."
+    await ctx.emit(A2uiSurface(protocol=ctx.deps.protocol, surface=messages[0]["createSurface"]["surfaceId"], messages=messages))
+    return "The supporting document card has been updated."
+
+
 async def confirm_booking(ctx: RunContext[RunState]) -> str:
     """Confirm a simulated booking from the current card submission."""
     booking = a2ui_demo.booking_from_action(ctx.deps.a2ui_action)
@@ -320,6 +331,8 @@ async def confirm_booking(ctx: RunContext[RunState]) -> str:
 
 def a2ui_action_instructions(ctx: RunContext[RunState]) -> str | None:
     action = ctx.deps.a2ui_action
+    if isinstance(action, dict) and action.get("name") == a2ui_attachments.ACTION:
+        return "Call show_attachment_request to acknowledge the supporting PDF action."
     if isinstance(action, dict) and action.get("name") in a2ui_appointments.ACTIONS:
         return "Call show_sample_appointment to handle the current appointment action."
     if isinstance(action, dict) and action.get("name") in a2ui_tasks.ACTIONS:
@@ -347,6 +360,7 @@ for _a in (agent, concierge):
 
 agent.tool(show_report_task)
 agent.tool(show_sample_appointment)
+agent.tool(show_attachment_request)
 
 
 # A tiny local knowledge base, so citations work offline and deterministically.
@@ -472,6 +486,8 @@ controller.send("Hello")
 # Keyword → the harness tool the scripted model calls first, so every capability can be
 # exercised end to end (and recorded as protocol fixtures) without an LLM.
 _DEMO_SCRIPTS = [
+    ("supporting pdf demo", "show_attachment_request", {}),
+    ("send supporting pdf", "show_attachment_request", {}),
     ("appointment demo", "show_sample_appointment", {}),
     ("review sample appointment", "show_sample_appointment", {}),
     ("edit sample appointment", "show_sample_appointment", {}),
@@ -659,12 +675,15 @@ async def chat(request: Request) -> Response:
         yield MessageMetadataChunk(message_metadata={"usage": {"inputTokens": u.input_tokens, "outputTokens": u.output_tokens}})
 
     body = await request.json()
+    action = a2ui_demo.action_from_ui_messages(body)
     return await VercelAIAdapter.dispatch_request(
         request,
         agent=agent,
         deps=RunState(
             protocol="vercel",
-            a2ui_action=a2ui_demo.action_from_ui_messages(body),
+            a2ui_action=action,
+            a2ui_received_pdf=isinstance(action, dict) and action.get("name") == a2ui_attachments.ACTION
+            and a2ui_attachments.supplied_pdf(body, "vercel"),
             a2ui_session=body["id"] if isinstance(body.get("id"), str) else "",
         ),
         model=resolve_model(model_name),
@@ -687,9 +706,12 @@ async def acp_websocket(websocket: WebSocket) -> None:
 async def agui(request: Request) -> Response:
     model_name = request.query_params.get("model") or DEFAULT_MODEL
     body = await request.json()
+    action = a2ui_demo.action_from_agui(body)
     deps = RunState(
         protocol="agui",
-        a2ui_action=a2ui_demo.action_from_agui(body),
+        a2ui_action=action,
+        a2ui_received_pdf=isinstance(action, dict) and action.get("name") == a2ui_attachments.ACTION
+        and a2ui_attachments.supplied_pdf(body, "agui"),
         a2ui_session=body["threadId"] if isinstance(body.get("threadId"), str) else "",
     )
     return await AGUIAdapter.dispatch_request(request, agent=agent, deps=deps, model=resolve_model(model_name))
