@@ -118,3 +118,4 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - v0.4.3 正式工件已在 Maven Central 可用。按 0.4.3 发布清单下载的 107 个文件全部通过既定公钥验签。四个独立工程从 Central 解析正式 BOM 和 AAR，Debug、Release（R8）和 `lintDebug` 全部通过。首次 Gradle 解析发生临时 TLS 握手失败，第二次以相同 Maven Central URL 通过。
 - 主干 AGenUI 对标批次的远程原生生成式 UI 7/7 通过。Demo 套件仅在剪贴板拒绝后的通用会话 UI 标记等待中失败；等待时控制器已退出忙碌状态。测试改为直接断言剪贴板工具的实际成功或拒绝状态，并保留界面结果检查。
 - 后续发布使用插件的 `mavenCentralDeploymentValidation=PUBLISHED`，让 GitHub Release 等待 Central 部署进入 PUBLISHED。新配置的 Gradle 发布任务图已通过 dry run，本次已发布的 v0.4.3 标签不变。
+- 从 GitHub v0.4.3 下载的公开 APK 通过 Android 签名校验，并在 API 35 模拟器上成功安装和冷启动到 `MainActivity`。安装后的包版本为 0.4.3、versionCode 7。
