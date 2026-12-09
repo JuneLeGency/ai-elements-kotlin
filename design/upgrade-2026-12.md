@@ -96,3 +96,16 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 | Message Scroller | `followsBottom_holdsStillWhenScrolledUp_resumesOnJump` 与 `accessibilityScrollDuringStream_isNotFoughtBack` 通过 | 真机 TalkBack 手势 |
 | Trace | 计划状态、工具审批、拒绝理由及子 Agent 均有独立测试。小米平板已通过 Reasoning 标题展开、收起及正文可见性语义测试。小米平板已重新采集并核对 reasoning、plan、tool-calls、sub-agents 四张图，圆角和嵌套审批完整显示。平板组件测试验证计划和工具各自的初始状态及点击后的展开、收起语义 | TalkBack 实际遍历随长会话检查 |
 | 推理强度 | 官方模型说明与宿主注册能力共同驱动主聊天选择器；小米平板选择 high 后实际 HTTP 请求携带 reasoning.effort，切换 basic 后请求省略该字段。连续工具回合亦已验证 | 所测 HTTP 对端为设备内测试服务，未调用付费模型 |
+
+### 12 月 10 日正式工件复核
+
+- GitHub v0.4.2 已发布，指向 `0919120`。
+- `tools/check-published-consumer.sh 0.4.2 central` 在指定本机 Android SDK 后运行到依赖解析，因无法找到 0.4.2 BOM 而失败。同一 Central 端点直接请求 0.4.2 和 0.4.1 BOM 均返回 HTTP 404，0.4.0 BOM 返回 HTTP 200。0.4.2 的 Central 发布及独立消费验收仍待完成。
+- [v0.4.2 发布运行](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/47505736718) 已触发。`checks / ui-tests` 的端到端测试步骤以退出码 1 失败，依赖它的 `release` job 被跳过，未执行 Maven Central 上传。公开注释未列出具体失败用例。
+- 本地使用 v0.4.2 标签快照在 API 36 模拟器复测。原生生成式 UI 4/4、Google A2UI 1/1 已通过。通知套件 3 例中 1 例失败，断言为 `hasPromotableCharacteristics()`，该分支只在 API 36 及以上执行，无法解释原 API 35 发布 CI 的失败。Compose UI 40 例中 37 通过、3 跳过。Gradle 因通知失败退出，Demo 套件未开始。随后建立了与 CI 同用 API 35、Google APIs 和 Pixel 6 配置的本地模拟器（本机 arm64，CI x86_64），从同一标签运行完整连接测试并保留各模块结果。
+- API 35 本地复测结束，`connectedDebugAndroidTest` 和结果验证器均通过。102 例中 86 通过、16 按前置条件跳过、0 失败。Demo 54 例中 41 通过、13 跳过，两个流式滚动用例、子 Agent 委派和问卷往返通过。以脚本模型参考服务运行，未复现原 x86_64 CI 失败。
+- v0.4.2 标签的隔离 Maven 仓库验证通过。`tools/check-published-consumer.sh 0.4.2 local` 用发布坐标解析 BOM 和 AAR，四个独立消费工程的 Debug、经 R8 的 Release 和 `lintDebug` 全部通过。正式工件仍需在 Maven Central 可用后单独复验。
+- GitHub 登录恢复后下载了 0.4.1 和 0.4.2 的原始 CI 测试报告。两个标签的 x86_64 API 35 都在 `SandboxTest.alpineSandbox_runsCommands_andSharesTheWorkspace` 首次执行外部命令时报告 `/bin/sh: can't fork: Function not implemented`。0.4.2 的报告仅此一例失败，arm64 API 35 同一用例通过。0.4.2 的公开 API 基线检查通过。仍需解决发布门禁中的沙箱故障。
+- v0.4.0 的绿色 x86_64 CI 未执行 Alpine 沙箱用例，当时设备筛选只允许 arm64。现有报告无法证明 3.24.2 的 x86_64 运行正常，也无法单独归因于 3.24.4。已准备 v0.4.2 的原始测试 APK，继续用 x86_64 API 35 实跑单个沙箱用例。
+- Ubuntu KVM 的 x86_64 API 35 Pixel 6 已复现发布 CI 的单项失败。对照测试仅将测试注入的镜像从 3.24.4 改为 3.24.2，两次都在同一断言处返回 `can't fork: Function not implemented`。镜像降级不能修复该故障。
+- 在相同 Ubuntu API 35 x86_64 模拟器和 Alpine 3.24.4 镜像上，用 Termux PRoot v5.1.107.104 重建 x86_64 可执行工件后，原沙箱测试由失败转为 1/1 通过，覆盖外部命令、管道和工作区双向访问。源码固定到对应提交，项目保留 arm64 已验收的二进制。

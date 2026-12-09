@@ -10,15 +10,17 @@
 # and where to get the corresponding source.
 set -euo pipefail
 
-PROOT_COMMIT=d4d2a19081c3c07f75250e4ce2980b9fa2f5720f
 TALLOC_VERSION=2.4.3
 ABI="${1:-arm64-v8a}"
 case "$ABI" in
   arm64-v8a)
+    PROOT_COMMIT=d4d2a19081c3c07f75250e4ce2980b9fa2f5720f
     ARCH=aarch64; TRIPLE=aarch64-linux-android
     TALLOC_STATIC_SHA256=a2f3bb400395520cc1380626907e61ec59bd072ec2209fbff9bf21e167c5be2e
     TALLOC_SHA256=ac81ad623d74c209718b9f3acb2dd702cc8a88c431e820d212229910b4db29da ;;
   x86_64)
+    # Termux PRoot v5.1.107.104 fixes child process creation on Android x86_64.
+    PROOT_COMMIT=c0b2d098469a64a88c0a7e240b1a1dc252988cdb
     ARCH=x86_64; TRIPLE=x86_64-linux-android
     TALLOC_STATIC_SHA256=4e8a8cb13a8b36eb95d0b8aca08c77a17e095d7b902a72b70327b29e097abdc9
     TALLOC_SHA256=7ca2eaae2e53b28228a01301bc410b62845403d6317c25b8e0a7f40681de0628 ;;
