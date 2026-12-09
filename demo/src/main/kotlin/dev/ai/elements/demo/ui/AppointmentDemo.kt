@@ -26,6 +26,7 @@ import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -34,6 +35,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 private const val AppointmentSurface = "appointment-demo"
+private const val AppointmentPageSize = 2
 private val AppointmentExtensions = listOf(A2uiPresentationCatalog)
 private val AppointmentCatalog = A2uiCatalog.Basic.extend(
     id = "https://junelegency.github.io/ai-elements-kotlin/catalogs/appointment-demo-v1",
@@ -86,6 +88,8 @@ private val appointmentOptions = listOf(
 private class AppointmentFlow {
     val state = A2uiState(AppointmentCatalog, AppointmentExtensions)
     private var filter = "all"
+    private var query = ""
+    private var page = 0
     private var option: AppointmentOption? = null
     private var slot: String? = null
     private var step = Step.Browse
@@ -95,6 +99,7 @@ private class AppointmentFlow {
     init {
         state.process(envelope("createSurface") {
             put("catalogId", AppointmentCatalog.id)
+            putJsonObject("dataModel") { put("query", "") }
         })
         render()
     }
@@ -105,13 +110,20 @@ private class AppointmentFlow {
         when (action.name) {
             "filter" -> if (step == Step.Browse && value in setOf("all", "online", "onsite")) {
                 filter = value ?: return
-                if (option !in visibleOptions()) {
-                    option = null
-                    slot = null
-                }
+                resetResults()
+            }
+            "search" -> if (step == Step.Browse) {
+                query = value.orEmpty().trim()
+                resetResults()
+            }
+            "clear_search" -> if (step == Step.Browse) {
+                clearSearch()
+            }
+            "page" -> if (step == Step.Browse) {
+                page = value?.toIntOrNull()?.takeIf { it in 0 until pageCount(matchingOptions().size) } ?: return
             }
             "select" -> if (step == Step.Browse) {
-                option = visibleOptions().firstOrNull { it.id == value } ?: return
+                option = pageOptions(matchingOptions()).firstOrNull { it.id == value } ?: return
                 slot = null
             }
             "slot" -> if (step == Step.Browse && value in option?.slots.orEmpty()) slot = value
@@ -122,6 +134,7 @@ private class AppointmentFlow {
                 option = null
                 slot = null
                 filter = "all"
+                clearSearch()
                 step = Step.Browse
             }
             else -> return
@@ -129,16 +142,43 @@ private class AppointmentFlow {
         render()
     }
 
-    private fun visibleOptions() = when (filter) {
-        "online" -> appointmentOptions.filter { it.id == "online" }
-        "onsite" -> appointmentOptions.filter { it.id != "online" }
-        else -> appointmentOptions
+    private fun matchingOptions() = appointmentOptions.filter { option ->
+        val matchesFilter = when (filter) {
+            "online" -> option.id == "online"
+            "onsite" -> option.id != "online"
+            else -> true
+        }
+        matchesFilter && (option.name.contains(query, ignoreCase = true) ||
+            option.location.contains(query, ignoreCase = true) ||
+            option.slots.any { it.contains(query, ignoreCase = true) })
+    }
+
+    private fun pageCount(size: Int): Int = ((size + AppointmentPageSize - 1) / AppointmentPageSize).coerceAtLeast(1)
+
+    private fun pageOptions(options: List<AppointmentOption>) =
+        options.drop(page * AppointmentPageSize).take(AppointmentPageSize)
+
+    private fun resetResults() {
+        page = 0
+        if (option !in matchingOptions()) {
+            option = null
+            slot = null
+        }
+    }
+
+    private fun clearSearch() {
+        query = ""
+        state.process(envelope("updateDataModel") { put("path", "/query"); put("value", "") })
+        resetResults()
     }
 
     private fun render() {
         val components = AppointmentComponents()
         when (step) {
-            Step.Browse -> components.browse(visibleOptions(), option, slot, filter)
+            Step.Browse -> {
+                val matches = matchingOptions()
+                components.browse(pageOptions(matches), option, slot, filter, page, pageCount(matches.size), query.isNotEmpty())
+            }
             Step.Review, Step.Receipt -> components.summary(checkNotNull(option), checkNotNull(slot), step == Step.Receipt)
         }
         state.process(envelope("updateComponents") { put("components", JsonArray(components.nodes)) })
@@ -148,27 +188,56 @@ private class AppointmentFlow {
 private class AppointmentComponents {
     val nodes = mutableListOf<JsonObject>()
 
-    fun browse(options: List<AppointmentOption>, selected: AppointmentOption?, slot: String?, filter: String) {
+    fun browse(
+        options: List<AppointmentOption>,
+        selected: AppointmentOption?,
+        slot: String?,
+        filter: String,
+        page: Int,
+        pages: Int,
+        hasQuery: Boolean,
+    ) {
         node("root", "ListDetail") { put("list", "results"); put("detail", "detail") }
-        card("results", listOf("results_title", "filters", "comparison") + options.map { "option_${it.id}" })
+        val filterControls = listOf("results_title", "query", "search", "filters") + if (hasQuery) listOf("clear_search") else emptyList()
+        val resultContent = if (options.isEmpty()) listOf("empty_results") else listOf("comparison") + options.map { "option_${it.id}" }
+        card("results", filterControls + resultContent + if (pages > 1) listOf("pager") else emptyList())
         text("results_title", "Find an appointment", "h3")
+        node("query", "TextField") {
+            put("label", "Search appointments")
+            putJsonObject("value") { put("@path", "/query") }
+        }
+        button("search", "Search", "search", JsonObject(mapOf("@path" to JsonPrimitive("/query"))))
+        if (hasQuery) button("clear_search", "Clear search", "clear_search")
         val filters = linkedMapOf("all" to "All", "onsite" to "In person", "online" to "Online")
         column("filters", filters.keys.map { "filter_$it" })
-        filters.forEach { (id, label) -> button("filter_$id", label, "filter", id, primary = id == filter) }
-        text("comparison", "Compare location and available times", "caption")
+        filters.forEach { (id, label) -> button("filter_$id", label, "filter", JsonPrimitive(id), primary = id == filter) }
+        if (options.isEmpty()) text("empty_results", "No matching appointments")
+        else text("comparison", "Compare location and available times", "caption")
+        if (pages > 1) {
+            node("pager", "Row") {
+                put("children", JsonArray(buildList {
+                    if (page > 0) add(JsonPrimitive("previous_page"))
+                    add(JsonPrimitive("page_number"))
+                    if (page < pages - 1) add(JsonPrimitive("next_page"))
+                }))
+            }
+            text("page_number", "Page ${page + 1} of $pages", "caption")
+            if (page > 0) button("previous_page", "Previous page", "page", JsonPrimitive(page - 1))
+            if (page < pages - 1) button("next_page", "Next page", "page", JsonPrimitive(page + 1))
+        }
         options.forEach {
             val id = "option_${it.id}"
             card(id, listOf("${id}_title", "${id}_location", "${id}_times", "${id}_select"))
             text("${id}_title", it.name, "h4")
             text("${id}_location", "Location · ${it.location}")
             text("${id}_times", it.slots.joinToString(" · ", prefix = "Available · "), "caption")
-            button("${id}_select", "View ${it.name}", "select", it.id, primary = it == selected)
+            button("${id}_select", "View ${it.name}", "select", JsonPrimitive(it.id), primary = it == selected)
         }
         if (selected == null) {
             val previews = options.map { "preview_${it.id}" }
             card("detail", listOf("detail_title", "detail_hint", "option_previews"))
             text("detail_title", "Appointment details", "h3")
-            text("detail_hint", "Choose a result to see available times.")
+            text("detail_hint", if (options.isEmpty()) "Try a different search or filter." else "Choose a result to see available times.")
             node("option_previews", "Carousel") {
                 put("@catalogId", A2uiPresentationCatalog.id)
                 put("children", JsonArray(previews.map(::JsonPrimitive)))
@@ -184,7 +253,7 @@ private class AppointmentComponents {
         text("detail_title", selected.name, "h3")
         text("detail_location", selected.location)
         text("times_title", "Choose a time", "caption")
-        selected.slots.forEachIndexed { index, time -> button("slot_$index", time, "slot", time, primary = time == slot) }
+        selected.slots.forEachIndexed { index, time -> button("slot_$index", time, "slot", JsonPrimitive(time), primary = time == slot) }
         if (slot != null) button("review", "Review appointment", "review", primary = true)
     }
 
@@ -217,7 +286,7 @@ private class AppointmentComponents {
             else -> value
         }); if (variant == "caption") put("variant", variant) }
 
-    private fun button(id: String, label: String, event: String, value: String? = null, primary: Boolean = false) {
+    private fun button(id: String, label: String, event: String, value: JsonElement? = null, primary: Boolean = false) {
         text("${id}_label", label)
         node(id, "Button") {
             put("child", "${id}_label")

@@ -135,6 +135,32 @@ class GalleryTest {
         compose.onNodeWithText("View Central studio").assertExists()
     }
 
+    @Test fun appointmentPaginatesAndRecoversFromEmptySearch() {
+        compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
+        compose.onNodeWithTag("gallery-appointment-demo").performClick()
+        fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+        compose.onNodeWithText("Page 1 of 2").assertExists()
+        click("View Central studio")
+        click("Tue 10:00")
+        click("Next page")
+        compose.onNodeWithText("View Online consultation").assertExists()
+        compose.onNodeWithText("View Central studio").assertDoesNotExist()
+        compose.onNodeWithText("Review appointment").assertExists()
+        click("Previous page")
+        compose.onNodeWithText("Page 1 of 2").assertExists()
+        compose.onNodeWithText("Review appointment").assertExists()
+
+        compose.onNodeWithTag("a2ui-query").performScrollTo().performTextReplacement("unmatched venue")
+        click("Search")
+        compose.onNodeWithText("No matching appointments").assertExists()
+        compose.onNodeWithText("Review appointment").assertDoesNotExist()
+        click("Clear search")
+        compose.onNodeWithText("View Central studio").assertExists()
+        compose.onNodeWithText("No matching appointments").assertDoesNotExist()
+        compose.onNodeWithText("Demo appointment confirmed").assertDoesNotExist()
+    }
+
     @Test fun financeCatalogRendersAndAppliesAnActionUpdate() {
         compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
         compose.onNodeWithTag("gallery-finance-demo").performClick()

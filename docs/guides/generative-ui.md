@@ -120,7 +120,7 @@ To try a server round trip, connect the Demo to the reference Agent via AG-UI or
 
 ### Appointment workflow
 
-Open **Components → Booking** for an example of filtering results, comparing location and availability, selecting a time, reviewing the selection, and confirming it. The demo assembles cards with Basic Catalog components and adds a `ListDetail` layout extension using `A2uiCatalog.Basic.extend`. At 640 dp of available content width, the results and details sit side by side. On smaller panes, they stack. The simulated flow handles actions locally and updates the same A2UI surface.
+Open **Components → Booking** for an example of searching, filtering and paging through results, comparing location and availability, selecting a time, reviewing it, and confirming. Paging keeps the selected time. If a changed search excludes that appointment, the selection clears. The demo assembles cards with Basic Catalog components and adds a `ListDetail` layout extension using `A2uiCatalog.Basic.extend`. At 640 dp of available content width, the results and details sit side by side. On smaller panes, they stack. The simulated flow handles actions locally and updates the same A2UI surface.
 
 ### Carousel catalog
 

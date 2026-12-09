@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add search, empty states and selection-preserving pagination to the appointment gallery.
+
 - Let reference Agent cards request a PDF through Android’s picker and acknowledge receipt over AG-UI or AI SDK.
 
 - Send AG-UI user attachments as standard image, document, audio or video content parts.
