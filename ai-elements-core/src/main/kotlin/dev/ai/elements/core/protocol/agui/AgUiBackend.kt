@@ -49,14 +49,13 @@ import dev.ai.elements.core.http.jsonPost
 import dev.ai.elements.core.http.sse
 import dev.ai.elements.core.http.str
 import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolKind
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
-import dev.ai.elements.core.model.hasContent
-import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.modelContext
 import dev.ai.elements.core.protocol.withConventions
 import kotlinx.coroutines.NonCancellable
@@ -281,24 +280,39 @@ internal fun Message.a2uiAction(): JsonObject? =
         .flatMap { (it.data as? JsonArray).orEmpty() }
         .firstNotNullOfOrNull { (it as? JsonObject)?.get("action") as? JsonObject }
 
-internal fun Message.toAgUi(): List<JsonObject> = when (role) {
-    Role.USER -> if (!hasContent) emptyList() else listOf(buildJsonObject {
-        put("id", id)
-        put("role", "user")
-        if (images.isEmpty()) put("content", text) else putJsonArray("content") {
-            if (text.isNotBlank()) addJsonObject { put("type", "text"); put("text", text) }
-            images.forEach { image ->
-                addJsonObject {
-                    put("type", "image")
-                    putJsonObject("source") {
-                        val data = image.base64Data
-                        if (data != null) { put("type", "data"); put("value", data) } else { put("type", "url"); put("value", image.url) }
-                        put("mimeType", image.mediaType)
-                    }
-                }
-            }
+/** AG-UI UserMessage uses modality-specific content and a typed data or URL source. */
+private fun FilePart.toAgUiContent(): JsonObject? {
+    val bytes = base64Data
+    val remoteUrl = url.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+    val value = bytes ?: remoteUrl ?: return null
+    val type = when (mediaType.substringBefore('/').lowercase()) {
+        "image" -> "image"
+        "audio" -> "audio"
+        "video" -> "video"
+        else -> "document"
+    }
+    return buildJsonObject {
+        put("type", type)
+        putJsonObject("source") {
+            put("type", if (bytes == null) "url" else "data")
+            put("value", value)
+            put("mimeType", mediaType)
         }
-    })
+    }
+}
+
+internal fun Message.toAgUi(): List<JsonObject> = when (role) {
+    Role.USER -> {
+        val attachments = parts.filterIsInstance<FilePart>().mapNotNull(FilePart::toAgUiContent)
+        if (text.isBlank() && attachments.isEmpty()) emptyList() else listOf(buildJsonObject {
+            put("id", id)
+            put("role", "user")
+            if (attachments.isEmpty()) put("content", text) else putJsonArray("content") {
+                if (text.isNotBlank()) addJsonObject { put("type", "text"); put("text", text) }
+                attachments.forEach { add(it) }
+            }
+        })
+    }
     Role.ASSISTANT -> {
         val calls = parts.filterIsInstance<ToolPart>().filter { it.state != ToolState.INPUT_STREAMING }
         val content = parts.filterIsInstance<TextPart>().joinToString("\n\n") { it.text }

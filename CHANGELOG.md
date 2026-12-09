@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Send AG-UI user attachments as standard image, document, audio or video content parts.
 - Add native A2UI source links and user-initiated attachment previews.
 
 - Add a reference appointment flow with server-validated selection, editing, confirmation and receipts.
