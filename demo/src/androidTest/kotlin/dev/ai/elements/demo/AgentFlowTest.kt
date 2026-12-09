@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -25,6 +25,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R as UiR
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -71,7 +73,7 @@ class AgentFlowTest {
     }
 
     private fun send(prompt: String) {
-        compose.onNodeWithTag("prompt-input").performClick().performTextInput(prompt)
+        compose.onNodeWithTag("prompt-input").performTextReplacement(prompt)
         compose.onNodeWithTag("send-button").performClick()
         scenario?.hideKeyboard() // a tablet's keyboard would move the cards the test taps next
         compose.waitForIdle()
@@ -99,9 +101,10 @@ class AgentFlowTest {
     /** The offline agent's scripted browser run: each step on the agent's computer, with screenshots. */
     @Test
     fun offlineAgent_browsesAndShowsTheAgentComputer() {
-        assumeTrue("needs the internet", runCatching { (java.net.URL("https://example.com").openConnection() as java.net.HttpURLConnection).responseCode == 200 }.getOrDefault(false))
+        val page = "$agentServer/browser-test"
+        assumeTrue("browser fixture not reachable at $page", reachable(page))
         launchWith(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
-        send(s(R.string.sugg_browse_prompt))
+        send(s(R.string.sugg_browse_prompt).replace("https://example.com", page))
         awaitTurnEnd(120_000)
         scrollTo(hasTestTag("agent-computer-card"))
         compose.onNodeWithTag("agent-computer-card").performClick()
@@ -154,15 +157,15 @@ class AgentFlowTest {
             awaitTurnEnd(20_000)
         }
         send("Copy this to my clipboard")
-        awaitConfirmation()
-        compose.onNodeWithTag("approve").performClick()
+        awaitConfirmation(model)
+        compose.onNodeWithTag("approve", useUnmergedTree = true).performClick()
         awaitDecisionResult()
         scrollTo(hasTestTag("tool-copy_to_clipboard"))
         compose.onNodeWithText(s(UiR.string.ai_tool_done)).assertExists()
 
         send("Copy that again to the clipboard")
-        awaitConfirmation()
-        compose.onNodeWithTag("deny").performClick()
+        awaitConfirmation(model)
+        compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
         awaitDecisionResult()
         scrollTo(hasText(s(UiR.string.ai_tool_denied)))
     }
@@ -209,9 +212,20 @@ class AgentFlowTest {
         scrollTo(hasTestTag("tool-calculate") or hasTestTag("tool-get_current_time"))
     }
 
-    /** The Confirmation sits inside the clickable tool card, whose semantics merge it. */
-    private fun awaitConfirmation() = compose.waitUntil(20_000) {
-        compose.onAllNodesWithTag("confirmation", useUnmergedTree = true).fetchSemanticsNodes().size == 1
+    /** Wait for the requested tool before searching the virtualized conversation for its controls. */
+    private fun awaitConfirmation(model: ChatViewModel) {
+        runBlocking {
+            withTimeout(20_000) {
+                model.chatState.first { state ->
+                    state.messages.lastOrNull()?.parts?.filterIsInstance<ToolPart>()?.any {
+                        it.name == "copy_to_clipboard" && it.state == ToolState.APPROVAL_REQUESTED
+                    } == true
+                }
+            }
+        }
+        compose.onNodeWithTag("conversation", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("confirmation"))
+        compose.onNodeWithTag("confirmation", useUnmergedTree = true).assertExists()
     }
 
     private fun fetch(url: String): String {
