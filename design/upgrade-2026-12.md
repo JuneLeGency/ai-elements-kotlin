@@ -113,3 +113,8 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - API 37 模拟器已启用真实 TalkBack 服务，由虚拟触屏发送双指向下滑动。流式滚动测试确认离开底部后当前段落位置保持稳定，点击「滚动到最新」恢复跟随，1/1 通过。用 `talkbackScroll=true` 可复跑同一路径；物理平板手势仍待单独验收。
 - v0.4.3 第一次发布运行的 x86_64 沙箱用例已通过。Demo 54 例中 39 通过、13 跳过、2 失败，两个失败分别是离线浏览结束和审批弹窗等待超时。其他四个库模块无失败。首次失败的 XML 已留存，发布流程按原门禁重跑。
 - 主干的离线浏览测试改用参考服务提供的固定页面，继续覆盖真实 WebView 导航、链接点击和截图。剪贴板审批测试先等待控制器发出实际审批状态，再定位虚拟列表里的按钮，依旧分别点击允许和拒绝。API 35 定向复测 2/2 通过、0 跳过。本次测试变更在 v0.4.3 标签之后提交。
+- v0.4.3 第二轮发布的 x86_64 API 35 报告共 102 例，86 通过、16 跳过、0 失败。原先失败的 Alpine 沙箱、离线浏览和审批用例均通过，推理强度 HTTP 请求及无障碍滚动行为也通过。全套发布门禁已通过，已进入发布 job。
+- [GitHub v0.4.3](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) 已正式发布。下载公开 APK 后核对为 `dev.ai.elements.demo`、versionName 0.4.3、versionCode 7。Central Portal 接收自动发布部署并进入 publishing，初次检查公开 BOM 仍为 404，继续等待正式工件可用。
+- v0.4.3 正式工件已在 Maven Central 可用。按 0.4.3 发布清单下载的 107 个文件全部通过既定公钥验签。四个独立工程从 Central 解析正式 BOM 和 AAR，Debug、Release（R8）和 `lintDebug` 全部通过。首次 Gradle 解析发生临时 TLS 握手失败，第二次以相同 Maven Central URL 通过。
+- 主干 AGenUI 对标批次的远程原生生成式 UI 7/7 通过。Demo 套件仅在剪贴板拒绝后的通用会话 UI 标记等待中失败；等待时控制器已退出忙碌状态。测试改为直接断言剪贴板工具的实际成功或拒绝状态，并保留界面结果检查。
+- 后续发布使用插件的 `mavenCentralDeploymentValidation=PUBLISHED`，让 GitHub Release 等待 Central 部署进入 PUBLISHED。新配置的 Gradle 发布任务图已通过 dry run，本次已发布的 v0.4.3 标签不变。

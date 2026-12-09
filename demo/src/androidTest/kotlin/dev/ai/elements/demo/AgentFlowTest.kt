@@ -150,23 +150,23 @@ class AgentFlowTest {
         launchWith(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
         lateinit var model: ChatViewModel
         requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
-        fun awaitDecisionResult() {
-            // Let the streamed answer finish before Espresso synchronizes the animated chat.
+        fun awaitDecisionResult(expected: ToolState) {
             val result = runBlocking { withTimeout(120_000) { model.chatState.first { !it.isBusy } } }
             org.junit.Assert.assertNull(result.error)
-            awaitTurnEnd(20_000)
+            val tool = result.messages.last().parts.filterIsInstance<ToolPart>().single { it.name == "copy_to_clipboard" }
+            org.junit.Assert.assertEquals(expected, tool.state)
         }
         send("Copy this to my clipboard")
         awaitConfirmation(model)
         compose.onNodeWithTag("approve", useUnmergedTree = true).performClick()
-        awaitDecisionResult()
+        awaitDecisionResult(ToolState.OUTPUT_AVAILABLE)
         scrollTo(hasTestTag("tool-copy_to_clipboard"))
         compose.onNodeWithText(s(UiR.string.ai_tool_done)).assertExists()
 
         send("Copy that again to the clipboard")
         awaitConfirmation(model)
         compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
-        awaitDecisionResult()
+        awaitDecisionResult(ToolState.OUTPUT_DENIED)
         scrollTo(hasText(s(UiR.string.ai_tool_denied)))
     }
 
