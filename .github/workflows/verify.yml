@@ -73,6 +73,7 @@ jobs:
         working-directory: server
         run: |
           uv sync
+          uv run python -m unittest discover -s testing -p 'test_*.py'
           nohup uv run uvicorn main:app --host 0.0.0.0 --port 8788 > ../server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8788/health && break; sleep 2; done
           curl --fail http://127.0.0.1:8788/health
