@@ -234,35 +234,37 @@ class CapabilitiesFlowTest {
     @Test
     fun aiSdk_supportingPdf_pickerAndReceipt() = supportingPdfRoundTrip(ProviderKind.AGENT_SERVER)
 
-    private fun appointmentRoundTrip(kind: ProviderKind) {
-        launchWith(kind)
-        lateinit var model: ChatViewModel
-        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
-
+    private fun awaitSettledCard(model: ChatViewModel, expected: String): String {
         fun surfaces(state: ChatState) = state.messages.asReversed().asSequence()
             .flatMap { it.parts.filterIsInstance<DataPart>() }
             .filter { it.name == DataPart.A2UI }
             .flatMap { (it.data as? JsonArray).orEmpty() }
             .mapNotNull { (it as? JsonObject)?.get("createSurface") as? JsonObject }
 
-        fun title(surface: JsonObject): String? = (surface["components"] as? JsonArray).orEmpty()
+        fun contents(surface: JsonObject) = (surface["components"] as? JsonArray).orEmpty()
             .filterIsInstance<JsonObject>()
-            .firstOrNull { (it["id"] as? JsonPrimitive)?.contentOrNull == "title" }
-            ?.let { (it["text"] as? JsonPrimitive)?.contentOrNull }
+            .flatMap { node -> listOfNotNull((node["text"] as? JsonPrimitive)?.contentOrNull,
+                (node["detail"] as? JsonPrimitive)?.contentOrNull) }
 
-        fun awaitCard(expected: String): String {
-            val state = runBlocking {
-                withTimeoutOrNull(60_000) { model.chatState.first { !it.isBusy && surfaces(it).any { card -> title(card) == expected } } }
+        val state = runBlocking {
+            withTimeoutOrNull(60_000) {
+                model.chatState.first { !it.isBusy && surfaces(it).any { card -> expected in contents(card) } }
             }
-            val observed = model.chatState.value
-            checkNotNull(state) {
-                "A2UI card '$expected' missing from conversation state. Status: ${observed.status}; " +
-                    "error: ${observed.error}; received A2UI titles: ${surfaces(observed).mapNotNull(::title).toList()}"
-            }
-            val card = surfaces(state).first { title(it) == expected }
-            val id = requireNotNull((card["surfaceId"] as? JsonPrimitive)?.contentOrNull)
-            return "a2ui-surface-$id".also(::scrollTo)
         }
+        val observed = model.chatState.value
+        checkNotNull(state) {
+            "A2UI card '$expected' missing from conversation state. Status: ${observed.status}; " +
+                "error: ${observed.error}; received A2UI text: ${surfaces(observed).flatMap(::contents).toList()}"
+        }
+        val card = surfaces(state).first { expected in contents(it) }
+        val id = requireNotNull((card["surfaceId"] as? JsonPrimitive)?.contentOrNull)
+        return "a2ui-surface-$id".also(::scrollTo)
+    }
+
+    private fun appointmentRoundTrip(kind: ProviderKind) {
+        launchWith(kind)
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
 
         fun clickControl(surface: String, nodeName: String) {
             val control = hasTestTag("a2ui-$nodeName") and hasAnyAncestor(hasTestTag(surface))
@@ -271,16 +273,16 @@ class CapabilitiesFlowTest {
         }
 
         send("Appointment demo")
-        val selecting = awaitCard("Choose a sample appointment")
+        val selecting = awaitSettledCard(model, "Choose a sample appointment")
         scrollTo("a2ui-review")
         compose.onNodeWithTag("a2ui-review").assertIsNotEnabled()
         val slot = hasText("Central studio · Tuesday 10:00") and hasAnyAncestor(hasTestTag(selecting))
         compose.onNodeWithTag("conversation").performScrollToNode(slot)
         compose.onNode(slot).performClick()
         clickControl(selecting, "review")
-        val reviewing = awaitCard("Review your appointment")
+        val reviewing = awaitSettledCard(model, "Review your appointment")
         clickControl(reviewing, "confirm")
-        val receipt = awaitCard("Sample appointment confirmed")
+        val receipt = awaitSettledCard(model, "Sample appointment confirmed")
         compose.onNode(hasText("Sample appointment confirmed") and hasAnyAncestor(hasTestTag(receipt))).assertExists()
     }
 
@@ -292,20 +294,24 @@ class CapabilitiesFlowTest {
 
     private fun reportTaskRoundTrip(kind: ProviderKind) {
         launchWith(kind)
-        send("Report task demo")
-        fun reveal(text: String, action: Boolean = false) {
-            val match = if (action) hasTestTag("a2ui-task-step-action") and hasText(text) else hasText(text)
-            compose.waitUntil(60_000) {
-                runCatching { compose.onNodeWithTag("conversation").performScrollToNode(match) }.isSuccess
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
+
+        fun reveal(text: String, actionLabel: Int? = null) {
+            val card = hasAnyAncestor(hasTestTag(awaitSettledCard(model, text)))
+            val detail = card and hasText(text)
+            compose.onNodeWithTag("conversation").performScrollToNode(detail)
+            compose.onNode(detail).assertExists()
+            if (actionLabel != null) {
+                val control = card and hasTestTag("a2ui-task-step-action") and hasText(context.getString(actionLabel))
+                compose.onNodeWithTag("conversation").performScrollToNode(control)
+                compose.onNode(control).assertIsEnabled().performClick()
             }
-            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
-            if (action) compose.onNode(match).performClick()
-            else compose.onNode(match).assertExists()
         }
-        reveal("Sample export interrupted")
-        reveal(context.getString(dev.ai.elements.genui.R.string.genui_task_retry), action = true)
-        reveal("Exported 2 sample records")
-        reveal(context.getString(dev.ai.elements.genui.R.string.genui_task_continue), action = true)
+
+        send("Report task demo")
+        reveal("Sample export interrupted", dev.ai.elements.genui.R.string.genui_task_retry)
+        reveal("Exported 2 sample records", dev.ai.elements.genui.R.string.genui_task_continue)
         reveal("Sample review confirmed")
     }
 

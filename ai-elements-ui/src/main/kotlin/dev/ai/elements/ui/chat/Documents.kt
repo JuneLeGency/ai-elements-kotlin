@@ -60,7 +60,10 @@ import androidx.core.content.FileProvider
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.icons.AiIcons
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -115,10 +118,16 @@ suspend fun openExternally(context: Context, file: FilePart, loader: FileLoader)
 
 /** Renders PDF pages with the platform `PdfRenderer` (one page at a time: it is not thread-safe). */
 private class PdfPages(file: File) : AutoCloseable {
-    private val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    private val renderer = PdfRenderer(descriptor)
+    private val renderer = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).let { descriptor ->
+        try {
+            PdfRenderer(descriptor)
+        } catch (failure: Exception) {
+            descriptor.close()
+            throw failure
+        }
+    }
     private val lock = Mutex()
-    val count: Int get() = renderer.pageCount
+    val count: Int = renderer.pageCount
 
     suspend fun render(index: Int, widthPx: Int): ImageBitmap = lock.withLock {
         withContext(Dispatchers.IO) {
@@ -131,10 +140,9 @@ private class PdfPages(file: File) : AutoCloseable {
         }
     }
 
-    override fun close() {
-        renderer.close()
-        descriptor.close()
-    }
+    suspend fun closeWhenIdle() = lock.withLock { close() }
+
+    override fun close() = renderer.close()
 }
 
 /**
@@ -152,7 +160,9 @@ fun DocumentAttachment(file: FilePart, modifier: Modifier = Modifier) {
         if (!file.isPdf) return@produceState
         value = runCatching {
             val local = localFile(context, file, loader) ?: return@runCatching null
-            PdfPages(local).use { pages -> pages.render(0, 480) to pages.count }
+            withContext(Dispatchers.IO) {
+                PdfPages(local).use { pages -> pages.render(0, 480) to pages.count }
+            }
         }.onFailure { android.util.Log.w("AiElements", "PDF preview of ${file.filename ?: file.mediaType} failed", it) }.getOrNull()
     }
     Surface(
@@ -208,9 +218,19 @@ fun PdfViewerDialog(file: FilePart, onDismiss: () -> Unit) {
     val loader = LocalFileLoader.current
     val scope = rememberCoroutineScope()
     val pages by produceState<PdfPages?>(null, file.url) {
-        value = runCatching { localFile(context, file, loader)?.let(::PdfPages) }
-            .onFailure { android.util.Log.w("AiElements", "PDF viewer for ${file.filename ?: file.mediaType} failed", it) }.getOrNull()
-        awaitDispose { value?.close() }
+        var opened: PdfPages? = null
+        try {
+            val local = localFile(context, file, loader) ?: return@produceState
+            withContext(Dispatchers.IO) { opened = PdfPages(local) }
+            value = opened
+            awaitCancellation()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.w("AiElements", "PDF viewer for ${file.filename ?: file.mediaType} failed", failure)
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { opened?.closeWhenIdle() }
+        }
     }
     var scale by remember { mutableFloatStateOf(1f) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
