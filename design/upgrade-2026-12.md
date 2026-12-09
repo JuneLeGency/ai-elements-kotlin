@@ -109,3 +109,5 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - v0.4.0 的绿色 x86_64 CI 未执行 Alpine 沙箱用例，当时设备筛选只允许 arm64。现有报告无法证明 3.24.2 的 x86_64 运行正常，也无法单独归因于 3.24.4。已准备 v0.4.2 的原始测试 APK，继续用 x86_64 API 35 实跑单个沙箱用例。
 - Ubuntu KVM 的 x86_64 API 35 Pixel 6 已复现发布 CI 的单项失败。对照测试仅将测试注入的镜像从 3.24.4 改为 3.24.2，两次都在同一断言处返回 `can't fork: Function not implemented`。镜像降级不能修复该故障。
 - 在相同 Ubuntu API 35 x86_64 模拟器和 Alpine 3.24.4 镜像上，用 Termux PRoot v5.1.107.104 重建 x86_64 可执行工件后，原沙箱测试由失败转为 1/1 通过，覆盖外部命令、管道和工作区双向访问。源码固定到对应提交，项目保留 arm64 已验收的二进制。
+- v0.4.3（`e0bf60e`）已推送；[发布运行](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/48351871256) 的标签校验已通过。隔离 Maven 仓库中的 0.4.3 候选四个独立消费工程均通过 Debug、Release（R8）与 `lintDebug`。正式 Central 消费验收安排在发布运行成功之后。
+- API 37 模拟器已启用真实 TalkBack 服务，由虚拟触屏发送双指向下滑动。流式滚动测试确认离开底部后当前段落位置保持稳定，点击「滚动到最新」恢复跟随，1/1 通过。用 `talkbackScroll=true` 可复跑同一路径；物理平板手势仍待单独验收。

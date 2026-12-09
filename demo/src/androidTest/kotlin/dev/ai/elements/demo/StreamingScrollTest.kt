@@ -1,10 +1,14 @@
 package dev.ai.elements.demo
 
+import android.app.UiAutomation
 import android.content.Context
+import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,6 +24,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import dev.ai.elements.ui.R as UiR
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import org.junit.After
@@ -154,7 +159,19 @@ class StreamingScrollTest {
 
     @Test
     fun accessibilityScrollDuringStream_isNotFoughtBack() {
+        val manualTalkBack = InstrumentationRegistry.getArguments().getString("talkbackScroll") == "true"
+        if (manualTalkBack) {
+            InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            check(context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) {
+                "Enable TalkBack before running the touch exploration check"
+            }
+        }
         startLongStream()
+        if (manualTalkBack) {
+            verifyTalkBackScroll()
+            return
+        }
         // D. A non-touch scroll (TalkBack, keyboard, app code) must stop following too.
         compose.onNodeWithTag("conversation").performScrollToIndex(0)
         repeat(8) {
@@ -165,4 +182,30 @@ class StreamingScrollTest {
             )
         }
     }
+
+    private fun verifyTalkBackScroll() {
+        val latestDescription = s(UiR.string.ai_scroll_to_latest)
+        fun jumpVisible() = compose.onAllNodes(hasContentDescription(latestDescription))
+            .fetchSemanticsNodes().isNotEmpty()
+        Log.i("ScrollGestures", "SCROLL_READY: swipe down with two fingers inside the conversation")
+        pumpUntil(20_000) { jumpVisible() || !streaming() }
+        assertTrue("Expected the gesture to move away from the bottom while streaming", jumpVisible() && streaming())
+        pump(600)
+        val visible = viewport()
+        val anchor = checkNotNull(
+            compose.onAllNodesWithText("Section ", substring = true).fetchSemanticsNodes()
+                .firstOrNull { it.boundsInRoot.top / density() >= visible.top && it.boundsInRoot.bottom / density() <= visible.bottom },
+        ) { "No complete section is visible after the TalkBack gesture" }
+        val text = anchor.config[SemanticsProperties.Text].joinToString("")
+        repeat(8) {
+            pump(250)
+            val position = compose.onAllNodesWithText(text).fetchSemanticsNodes().single().boundsInRoot.top
+            assertEquals("The streamed answer moved the section being read", anchor.boundsInRoot.top, position, 2f)
+        }
+        assertTrue("The stream must still be running while checking the anchor", streaming())
+        compose.onNodeWithContentDescription(latestDescription).performClick()
+        pumpUntil(5_000) { !jumpVisible() }
+        Log.i("ScrollGestures", "SCROLL_PASSED: reading anchor held and following resumed")
+    }
+
 }
