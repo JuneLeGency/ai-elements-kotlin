@@ -24,4 +24,11 @@
     <string name="genui_task_empty">No steps yet</string>
     <string name="genui_task_retry">Retry step</string>
     <string name="genui_task_continue">Continue</string>
+    <string name="genui_sources_empty">No sources available</string>
+    <string name="genui_attachment_unavailable">Attachment unavailable</string>
+    <string name="genui_attachment_title">Attachment</string>
+    <string name="genui_attachment_open">Preview file</string>
+    <string name="genui_attachment_loading">Loading preview</string>
+    <string name="genui_attachment_failed">Could not load the preview</string>
+    <string name="genui_attachment_retry">Retry preview</string>
 </resources>

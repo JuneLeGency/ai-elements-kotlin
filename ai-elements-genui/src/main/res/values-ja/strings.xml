@@ -24,4 +24,11 @@
     <string name="genui_task_empty">手順がありません</string>
     <string name="genui_task_retry">再試行</string>
     <string name="genui_task_continue">続ける</string>
+    <string name="genui_sources_empty">参照元がありません</string>
+    <string name="genui_attachment_unavailable">添付ファイルを利用できません</string>
+    <string name="genui_attachment_title">添付ファイル</string>
+    <string name="genui_attachment_open">ファイルをプレビュー</string>
+    <string name="genui_attachment_loading">プレビューを読み込み中</string>
+    <string name="genui_attachment_failed">プレビューを読み込めません</string>
+    <string name="genui_attachment_retry">プレビューを再試行</string>
 </resources>

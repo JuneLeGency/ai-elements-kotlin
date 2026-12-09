@@ -24,4 +24,11 @@
     <string name="genui_task_empty">暂无步骤</string>
     <string name="genui_task_retry">重试此步骤</string>
     <string name="genui_task_continue">继续</string>
+    <string name="genui_sources_empty">暂无来源</string>
+    <string name="genui_attachment_unavailable">附件不可用</string>
+    <string name="genui_attachment_title">附件</string>
+    <string name="genui_attachment_open">预览文件</string>
+    <string name="genui_attachment_loading">正在加载预览</string>
+    <string name="genui_attachment_failed">无法加载预览</string>
+    <string name="genui_attachment_retry">重试预览</string>
 </resources>

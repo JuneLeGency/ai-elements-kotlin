@@ -1,0 +1,30 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "resource-card",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "components": [
+        {"id":"root","component":"Column","children":["sources","attachment","unavailable"]},
+        {
+          "id":"sources",
+          "component":"SourceList",
+          "@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "sources":[{"url":"https://example.com/report","title":"Report source"},{"url":"file:///preview","title":"Unsupported source"}]
+        },
+        {
+          "id":"attachment",
+          "component":"AttachmentPreview",
+          "@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "url":"https://example.com/report.png","filename":"report.png","mediaType":"image/png"
+        },
+        {
+          "id":"unavailable",
+          "component":"AttachmentPreview",
+          "@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "url":"file:///preview.png","mediaType":"image/png"
+        }
+      ]
+    }
+  }
+]

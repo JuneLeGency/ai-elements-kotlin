@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add native A2UI source links and user-initiated attachment previews.
+
 - Add a reference appointment flow with server-validated selection, editing, confirmation and receipts.
 - Add A2UI task progress, per-step actions, and a reference report workflow over AG-UI and AI SDK.
 - Accept A2UI v1.0 function, validation and accessibility property names alongside legacy messages.

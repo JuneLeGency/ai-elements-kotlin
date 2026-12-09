@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -33,6 +36,8 @@ import dev.ai.elements.genui.a2ui.A2uiAction
 import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
+import dev.ai.elements.ui.chat.FileLoader
+import dev.ai.elements.ui.chat.LocalFileLoader
 import dev.ai.elements.ui.theme.AiElementsTheme
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -43,6 +48,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /** A2UI surfaces rendered natively from the official Basic Catalog examples. */
@@ -187,6 +193,53 @@ class A2uiRenderTest {
         compose.onNodeWithText(ctx.getString(R.string.genui_task_continue)).performClick()
         assertEquals("open_review", actions.last().name)
         assertEquals("review", actions.last().sourceComponentId)
+    }
+
+    @Test
+    fun resources_openSourceAndLoadAttachmentOnlyAfterConsent() {
+        val catalogs = listOf(A2uiPresentationCatalog)
+        val state = A2uiState(catalogs = catalogs)
+        val fixture = instrumentation.context.assets.open("presentation/resources.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        val ctx = instrumentation.targetContext
+        val opened = mutableListOf<String>()
+        val requested = mutableListOf<String>()
+        val png = ByteArrayOutputStream().use { buffer ->
+            Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(android.graphics.Color.BLUE)
+                compress(Bitmap.CompressFormat.PNG, 100, buffer)
+                recycle()
+            }
+            buffer.toByteArray()
+        }
+        val loader = FileLoader { url ->
+            requested.add(url)
+            if (requested.size == 1) null else png
+        }
+        val uriHandler = object : UriHandler {
+            override fun openUri(uri: String) { opened.add(uri) }
+        }
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalFileLoader provides loader, LocalUriHandler provides uriHandler) {
+                    A2uiSurfaceView(state.surfaces.single(), catalogs = catalogs)
+                }
+            }
+        }
+        compose.runOnIdle { assertTrue(requested.isEmpty()) }
+        compose.onNodeWithText("Unsupported source").assertDoesNotExist()
+        compose.onNodeWithText(ctx.getString(R.string.genui_attachment_unavailable)).assertIsDisplayed()
+        compose.onNodeWithText("Report source").performClick()
+        compose.runOnIdle { assertEquals(listOf("https://example.com/report"), opened) }
+        compose.onNodeWithTag("a2ui-attachment-preview").performClick()
+        compose.onNodeWithText(ctx.getString(R.string.genui_attachment_failed)).assertIsDisplayed()
+        compose.onNodeWithTag("a2ui-attachment-preview").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("report.png")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("report.png").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(List(2) { "https://example.com/report.png" }, requested) }
     }
 
     @Test

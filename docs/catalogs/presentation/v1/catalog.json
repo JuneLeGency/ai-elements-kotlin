@@ -4,6 +4,93 @@
   "catalogId": "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
   "protocolVersion": "1.0",
   "components": {
+    "SourceList": {
+      "type": "object",
+      "description": "A group of source links with display titles. Only HTTPS URLs are rendered.",
+      "properties": {
+        "component": {
+          "const": "SourceList"
+        },
+        "sources": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "sources"
+      ]
+    },
+    "AttachmentPreview": {
+      "type": "object",
+      "description": "A user-initiated preview of a remote PDF or supported image. The host loads the file.",
+      "properties": {
+        "component": {
+          "const": "AttachmentPreview"
+        },
+        "url": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "filename": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "mediaType": {
+          "oneOf": [
+            {
+              "enum": [
+                "application/pdf",
+                "image/png",
+                "image/jpeg",
+                "image/gif",
+                "image/webp"
+              ]
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "url",
+        "mediaType"
+      ]
+    },
     "TaskProgress": {
       "type": "object",
       "description": "An ordered task with completion counts and a list of task steps.",
