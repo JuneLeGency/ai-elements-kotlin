@@ -40,11 +40,12 @@ class DataContext internal constructor(
     internal fun activated() = DataContext(surface, functions, base, index, effects, userActivated = true)
 
     /** A dynamic value resolved to plain JSON (null when unbound or not yet sent). */
-    fun resolve(value: JsonElement?): JsonElement? = when {
-        value is JsonObject && value.isBinding() -> surface.read(absolute(value.str("path")!!))
-        value is JsonObject && value.isCall() -> call(value)
-        value is JsonArray -> JsonArray(value.map { resolve(it) ?: JsonNull })
-        else -> value
+    fun resolve(value: JsonElement?): JsonElement? {
+        if (value is JsonObject) {
+            value.bindingPath()?.let { return surface.read(absolute(it)) }
+            if (value.isCall()) return call(value)
+        }
+        return if (value is JsonArray) JsonArray(value.map { resolve(it) ?: JsonNull }) else value
     }
 
     fun string(value: JsonElement?): String? = resolve(value)?.let(::stringify)
@@ -88,7 +89,10 @@ class DataContext internal constructor(
     internal companion object {
         const val INDEX = "@index"
 
-        fun JsonObject.isBinding() = size == 1 && this["path"] is JsonPrimitive
+        // A2UI v1.0 DataBinding uses @path. Older messages use path.
+        fun JsonObject.bindingPath(): String? = if (size == 1) {
+            ((this["@path"] ?: this["path"]) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        } else null
         fun JsonObject.isCall() = this["call"] is JsonPrimitive
 
         /** A2UI type conversion: numbers/booleans as usual, null → "", objects/arrays → JSON. */

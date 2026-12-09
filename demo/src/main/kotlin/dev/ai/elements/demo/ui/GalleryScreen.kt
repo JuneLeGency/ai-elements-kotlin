@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +98,21 @@ import kotlinx.serialization.json.Json
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(onBack: (() -> Unit)? = null) {
+    var playgroundOpen by rememberSaveable { mutableStateOf(false) }
+    if (playgroundOpen) {
+        A2uiPlayground(onBack = { playgroundOpen = false })
+        return
+    }
+    var appointmentOpen by rememberSaveable { mutableStateOf(false) }
+    if (appointmentOpen) {
+        AppointmentDemo(onBack = { appointmentOpen = false })
+        return
+    }
+    var financeOpen by rememberSaveable { mutableStateOf(false) }
+    if (financeOpen) {
+        FinanceDemo(onBack = { financeOpen = false })
+        return
+    }
     var category by rememberSaveable { mutableStateOf<GalleryCategory?>(null) }
     val grid = rememberLazyStaggeredGridState()
     LaunchedEffect(category) { grid.scrollToItem(0) }
@@ -107,6 +123,17 @@ fun GalleryScreen(onBack: (() -> Unit)? = null) {
         Column {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_components)) },
+                actions = {
+                    TextButton(onClick = { playgroundOpen = true }, modifier = Modifier.testTag("gallery-a2ui-playground")) {
+                        Text("A2UI")
+                    }
+                    TextButton(onClick = { appointmentOpen = true }, modifier = Modifier.testTag("gallery-appointment-demo")) {
+                        Text(stringResource(R.string.gallery_appointment_demo))
+                    }
+                    TextButton(onClick = { financeOpen = true }, modifier = Modifier.testTag("gallery-finance-demo")) {
+                        Text(stringResource(R.string.gallery_finance_demo))
+                    }
+                },
                 navigationIcon = { onBack?.let { BackArrow(it) } },
                 colors = transparentAppBarColors(),
             )

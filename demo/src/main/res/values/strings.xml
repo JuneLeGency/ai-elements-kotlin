@@ -249,4 +249,15 @@
     <string name="connection_remote">Connect an existing agent</string>
     <string name="connection_model">Run an agent in the app</string>
     <string name="connection_offline">Offline demo</string>
+    <string name="gallery_finance_demo">Finance demo</string>
+    <string name="gallery_appointment_demo">Booking</string>
+    <string name="gallery_a2ui_playground">A2UI Playground</string>
+    <string name="playground_import">Import file</string>
+    <string name="playground_example">Example</string>
+    <string name="playground_preview">Preview</string>
+    <string name="playground_step">Next message</string>
+    <string name="playground_position">Message %1$d of %2$d</string>
+    <string name="playground_action">Last action</string>
+    <string name="playground_invalid">Enter a valid JSON object, array, or JSONL stream.</string>
+    <string name="playground_import_failed">The file could not be read or exceeds 64 Ki characters.</string>
 </resources>

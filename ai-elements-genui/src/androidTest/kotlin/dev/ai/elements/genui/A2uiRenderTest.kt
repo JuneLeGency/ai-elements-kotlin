@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
@@ -11,20 +12,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.genui.a2ui.A2uiAction
+import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
 import dev.ai.elements.ui.theme.AiElementsTheme
@@ -48,6 +54,82 @@ class A2uiRenderTest {
     private fun example(name: String): A2uiState {
         val text = instrumentation.context.assets.open("a2ui/$name").bufferedReader().readText()
         return A2uiState().also { state -> (Json.parseToJsonElement(text).jsonObject["messages"] as JsonArray).forEach { state.process(it) } }
+    }
+
+    @Test
+    fun carousel_mixesCatalogsAndPagesBetweenBasicCards() {
+        val catalogs = listOf(A2uiPresentationCatalog)
+        val state = A2uiState(catalogs = catalogs)
+        val fixture = instrumentation.context.assets.open("presentation/carousel.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        val previous = instrumentation.targetContext.getString(R.string.genui_carousel_previous)
+        val next = instrumentation.targetContext.getString(R.string.genui_carousel_next)
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) { A2uiSurfaceView(state.surfaces.single(), catalogs = catalogs) }
+        }
+        compose.onNodeWithText("City museum").assertIsDisplayed()
+        compose.onNodeWithText(previous).assertIsNotEnabled()
+        compose.onNodeWithText(next).performClick()
+        compose.onNodeWithText("Botanical garden").assertIsDisplayed()
+        compose.onNodeWithText(next).assertIsNotEnabled()
+        compose.onNodeWithText(previous).performClick()
+        compose.onNodeWithText("City museum").assertIsDisplayed()
+        compose.onNodeWithTag("a2ui-carousel-pages").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Botanical garden").assertIsDisplayed()
+    }
+
+    @Test
+    fun table_adaptsAndTracksDataModelUpdates() {
+        val catalogs = listOf(A2uiPresentationCatalog)
+        val state = A2uiState(catalogs = catalogs)
+        val fixture = instrumentation.context.assets.open("presentation/table.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        var compact by mutableStateOf(false)
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                Box(Modifier.widthIn(max = if (compact) 280.dp else 480.dp)) {
+                    A2uiSurfaceView(state.surfaces.single(), catalogs = catalogs)
+                }
+            }
+        }
+        compose.onNodeWithTag("a2ui-table-grid").assertExists()
+        compose.onNodeWithText("Metro").assertIsDisplayed()
+        compose.runOnIdle { compact = true }
+        compose.onNodeWithTag("a2ui-table-stacked").assertExists()
+        compose.onNodeWithText("25 min").assertIsDisplayed()
+        compose.runOnIdle {
+            state.processText("""{"version":"1.0","updateDataModel":{"surfaceId":"travel-options","path":"/options","value":[]}}""")
+        }
+        compose.onNodeWithText("Metro").assertDoesNotExist()
+        compose.onNodeWithText("No routes available").assertIsDisplayed()
+    }
+
+    @Test
+    fun trend_readsValuesAndRespondsToBoundUpdates() {
+        val catalogs = listOf(A2uiPresentationCatalog)
+        val state = A2uiState(catalogs = catalogs)
+        val fixture = instrumentation.context.assets.open("presentation/trend.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        val context = instrumentation.targetContext
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) { A2uiSurfaceView(state.surfaces.single(), catalogs = catalogs) }
+        }
+        val plotDescription = context.getString(R.string.genui_trend_summary, "8 °C", "-3 °C", "8 °C")
+        compose.onNodeWithContentDescription(plotDescription).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.genui_trend_show_values)).performClick()
+        compose.onNodeWithText(context.getString(R.string.genui_table_cell, "Tuesday", "—")).assertIsDisplayed()
+        compose.runOnIdle {
+            state.processText("""{"version":"1.0","updateDataModel":{"surfaceId":"temperature-trend","path":"/observations","value":[4]}}""")
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.genui_trend_summary, "4 °C", "4 °C", "4 °C")).assertIsDisplayed()
+        compose.runOnIdle {
+            state.processText("""{"version":"1.0","updateDataModel":{"surfaceId":"temperature-trend","path":"/observations","value":[]}}""")
+        }
+        compose.onNodeWithTag("a2ui-trend-plot").assertDoesNotExist()
+        compose.onNodeWithText("No temperatures yet").assertIsDisplayed()
     }
 
     @Test

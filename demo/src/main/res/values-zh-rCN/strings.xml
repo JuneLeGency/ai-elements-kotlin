@@ -247,4 +247,15 @@
     <string name="connection_remote">连接已有智能体</string>
     <string name="connection_model">在应用内运行智能体</string>
     <string name="connection_offline">离线体验</string>
+    <string name="gallery_finance_demo">零钱管家</string>
+    <string name="gallery_appointment_demo">预约</string>
+    <string name="gallery_a2ui_playground">A2UI 试验台</string>
+    <string name="playground_import">导入文件</string>
+    <string name="playground_example">示例</string>
+    <string name="playground_preview">预览</string>
+    <string name="playground_step">下一条消息</string>
+    <string name="playground_position">第 %1$d 条，共 %2$d 条</string>
+    <string name="playground_action">最近一次动作</string>
+    <string name="playground_invalid">请输入有效的 JSON 对象、数组或 JSONL 消息。</string>
+    <string name="playground_import_failed">文件无法读取，或超过 65536 个字符。</string>
 </resources>

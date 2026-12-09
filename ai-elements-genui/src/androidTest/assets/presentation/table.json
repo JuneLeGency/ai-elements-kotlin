@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "travel-options",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "components": [
+        {
+          "id": "root",
+          "component": "Table",
+          "@catalogId": "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "title": "Travel options",
+          "columns": ["Route", "Time", "Transfer"],
+          "rows": {"@path": "/options"},
+          "emptyText": "No routes available"
+        }
+      ],
+      "dataModel": {"options": [["City bus", "25 min", false], ["Metro", "12 min", null]]}
+    }
+  }
+]

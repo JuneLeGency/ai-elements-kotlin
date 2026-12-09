@@ -4,4 +4,15 @@
     <string name="genui_code">原始碼</string>
     <string name="genui_play_video">播放影片</string>
     <string name="genui_filter">篩選</string>
+    <string name="genui_carousel_previous">上一張</string>
+    <string name="genui_carousel_next">下一張</string>
+    <string name="genui_carousel_position">第 %1$d 張，共 %2$d 張</string>
+    <string name="genui_table_empty">暫無資料</string>
+    <string name="genui_table_missing">—</string>
+    <string name="genui_table_cell">%1$s，%2$s</string>
+    <string name="genui_trend_empty">暫無觀測資料</string>
+    <string name="genui_trend_summary">最新值 %1$s，最低 %2$s，最高 %3$s</string>
+    <string name="genui_trend_show_values">查看資料</string>
+    <string name="genui_trend_hide_values">收起資料</string>
+    <string name="genui_trend_observation">第 %1$d 個資料點</string>
 </resources>

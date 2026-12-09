@@ -159,7 +159,7 @@ class A2uiState(
         val incoming = components.mapNotNull { it as? JsonObject }.filter { it.str("id") != null && it.str("component") != null }
         // Mixed catalogs must follow the surface's protocol version.
         val surfaceVersion = surface.catalogId?.let(registry::get)?.protocolVersion ?: A2ui.VERSION
-        incoming.firstOrNull { c -> c.str("catalogId")?.let(registry::get)?.let { it.protocolVersion.removePrefix("v") != surfaceVersion.removePrefix("v") } == true }?.let {
+        incoming.firstOrNull { c -> c.componentCatalogId()?.let(registry::get)?.let { it.protocolVersion.removePrefix("v") != surfaceVersion.removePrefix("v") } == true }?.let {
             return listOf(error("VALIDATION_FAILED", surface.id, "Component '${it.str("id")}' uses catalog '${it.str("catalogId")}' of another protocol version"))
         }
         val candidate = surface.components.toMutableMap().apply { incoming.forEach { put(it.str("id")!!, it) } }

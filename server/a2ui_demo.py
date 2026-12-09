@@ -129,11 +129,67 @@ def finance_card(kind: str, *, detail: bool = False) -> list[dict[str, Any]]:
     ]
     if detail:
         components.append({"id": "details", "component": "Text", "text": explanation})
+        if kind == "deposit":
+            children.extend(["mode", "review"])
+            components.extend([
+                {"id": "mode", "component": "ChoicePicker", "label": "到期处理（模拟）",
+                 "variant": "mutuallyExclusive", "displayStyle": "chips", "value": {"path": "/mode"},
+                 "options": [{"label": label, "value": mode} for mode, label in MATURITY_MODES.items()]},
+                {"id": "review_label", "component": "Text", "text": "核对到期方式"},
+                maturity_button("review", "核对到期方式", "finance_review"),
+            ])
     else:
         components.extend([
             {"id": "label", "component": "Text", "text": "查看详情"},
             {"id": "more", "component": "Button", "child": "label", "action": {"event": {
                 "name": "finance_details", "userMessage": "查看金融卡片详情", "context": {"kind": kind},
+            }}},
+        ])
+    return [
+        {"version": VERSION, "createSurface": {"surfaceId": surface, "catalogId": BASIC_CATALOG}},
+        {"version": VERSION, "updateComponents": {"surfaceId": surface, "components": components}},
+    ]
+
+MATURITY_MODES = {"cash": "转入活期", "renew": "续存本金"}
+MATURITY_SURFACE = "finance-deposit-detail"
+
+
+def maturity_button(component_id: str, label: str, name: str) -> dict[str, Any]:
+    # The label node is declared by the caller.
+    return {"id": component_id, "component": "Button", "child": f"{component_id}_label",
+            "action": {"event": {"name": name, "userMessage": label,
+                                 "context": {"mode": {"path": "/mode"}}}}}
+
+
+def maturity_response(action: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return a self-contained review or receipt for the next chat turn."""
+    name = action.get("name")
+    source = action.get("sourceComponentId")
+    surface = action.get("surfaceId")
+    review = (name, source, surface) == ("finance_review", "review", MATURITY_SURFACE)
+    confirm = (name, source, surface) == ("finance_confirm", "confirm", "finance-deposit-review")
+    if not (review or confirm):
+        return []
+    context = action.get("context")
+    modes = context.get("mode") if isinstance(context, dict) else None
+    mode = modes[0] if isinstance(modes, list) and len(modes) == 1 else None
+    label = MATURITY_MODES.get(mode) if isinstance(mode, str) else None
+    if label is None:
+        return []
+    surface = "finance-deposit-review" if review else "finance-deposit-receipt"
+    children = ["feedback"]
+    components = [
+        {"id": "root", "component": "Card", "child": "body"},
+        {"id": "body", "component": "Column", "children": children},
+        {"id": "feedback", "component": "Text", "text":
+            f"请核对：示例存单到期后{label}。" if review else f"模拟提交成功：{label}。"},
+    ]
+    if review:
+        children.append("confirm")
+        components.extend([
+            {"id": "confirm_label", "component": "Text", "text": "确认到期方式"},
+            {"id": "confirm", "component": "Button", "child": "confirm_label", "action": {"event": {
+                "name": "finance_confirm", "userMessage": "确认到期方式", "context": {"mode": modes},
             }}},
         ])
     return [

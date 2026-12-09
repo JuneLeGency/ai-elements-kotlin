@@ -74,7 +74,8 @@ class ComponentScope internal constructor(
     /** Two-way binding: store [value] where [prop] is bound (literal properties are read-only). */
     fun write(prop: String, value: JsonElement?) {
         val bound = component[prop] as? JsonObject ?: return
-        if (with(DataContext) { bound.isBinding() }) context.surface.write(context.absolute(bound.str("path")!!), value)
+        val path = with(DataContext) { bound.bindingPath() } ?: return
+        context.surface.write(context.absolute(path), value)
     }
 
     /** Messages of the failing [checks][prop] (A2UI `Checkable`); empty when valid. */
@@ -136,6 +137,8 @@ class ComponentScope internal constructor(
     private inline fun <T> safely(block: () -> T): T? = runCatching(block).getOrNull()
 }
 
+internal fun JsonObject.componentCatalogId(): String? = str("@catalogId") ?: str("catalogId")
+
 internal class SurfaceHost(
     val catalog: A2uiCatalog,
     val onAction: (A2uiAction) -> Unit,
@@ -145,7 +148,7 @@ internal class SurfaceHost(
     /** A component's renderer: its own `catalogId`'s, else the surface's catalog, else the main one. */
     fun renderer(component: JsonObject, surfaceCatalog: String?): A2uiComponent? {
         val type = component.str("component") ?: return null
-        val catalogId = component.str("catalogId") ?: surfaceCatalog
+        val catalogId = component.componentCatalogId() ?: surfaceCatalog
         return catalogId?.let { catalogs[it]?.components?.get(type) } ?: catalog.components[type]
     }
 }

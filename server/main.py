@@ -267,6 +267,12 @@ async def show_booking_form(ctx: RunContext[RunState], city: str) -> str:
 async def show_finance_card(ctx: RunContext[RunState], kind: str) -> str:
     """Show a fictional stock, fund or deposit card, or details for its current button action."""
     action = ctx.deps.a2ui_action
+    if isinstance(action, dict) and action.get("name") in ("finance_review", "finance_confirm"):
+        messages = a2ui_demo.maturity_response(action)
+        if not messages:
+            return "请选择有效的到期处理方式后再提交。"
+        await ctx.emit(A2uiSurface(protocol=ctx.deps.protocol, surface=messages[0]["createSurface"]["surfaceId"], messages=messages))
+        return "已更新示例存单到期处理。"
     if action is not None:
         if not isinstance(action, dict) or action.get("name") != "finance_details" or action.get("sourceComponentId") != "more":
             return "Unknown finance action."
@@ -291,7 +297,10 @@ async def confirm_booking(ctx: RunContext[RunState]) -> str:
 
 
 def a2ui_action_instructions(ctx: RunContext[RunState]) -> str | None:
-    if a2ui_demo.booking_from_action(ctx.deps.a2ui_action) is None:
+    action = ctx.deps.a2ui_action
+    if isinstance(action, dict) and action.get("name") in ("finance_details", "finance_review", "finance_confirm"):
+        return "Call show_finance_card to handle the current finance card action."
+    if a2ui_demo.booking_from_action(action) is None:
         return None
     return "A booking form was submitted. Call confirm_booking to validate and confirm the simulated booking."
 
@@ -433,6 +442,8 @@ controller.send("Hello")
 # Keyword → the harness tool the scripted model calls first, so every capability can be
 # exercised end to end (and recorded as protocol fixtures) without an LLM.
 _DEMO_SCRIPTS = [
+    ("核对到期方式", "show_finance_card", {"kind": "deposit"}),
+    ("确认到期方式", "show_finance_card", {"kind": "deposit"}),
     ("查看金融卡片详情", "show_finance_card", {"kind": "stock"}),
     ("股票", "show_finance_card", {"kind": "stock"}),
     ("理财", "show_finance_card", {"kind": "fund"}),

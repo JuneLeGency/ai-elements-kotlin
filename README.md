@@ -115,3 +115,9 @@ Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). `harness-sandbox-proot`
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 For interactive cards, see the [A2UI tool-to-card and action round trip](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card).
+
+The Demo’s **Components → Finance demo** includes selectable A2UI trend ranges, grouped asset subtotals and a simulated deposit maturity form.
+
+**Components → Booking** demonstrates result filtering, choice review and confirmation in an adaptive A2UI layout.
+
+The optional A2UI presentation catalog adds a native carousel. [Catalog and integration guide](docs/guides/generative-ui.md#carousel-catalog)

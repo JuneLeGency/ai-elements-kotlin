@@ -110,3 +110,9 @@ tools/build-docs.sh
 主库使用 Apache-2.0，见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。
 可选 harness-sandbox-proot 把 PRoot（GPL-2.0）作为独立可执行文件打包，附带[独立 NOTICE](harness/harness-sandbox-proot/NOTICE)。
 漏洞报告请遵循 [SECURITY.md](SECURITY.md)。
+
+Demo 的 **组件 → 零钱管家** 提供可切换区间的 A2UI 趋势图、分类资产小计和模拟存单到期处理表单。
+
+**组件 → 预约** 展示自适应 A2UI 列表详情、筛选、选时、核对和确认。
+
+可选的 A2UI 展示 Catalog 提供原生轮播。[Catalog 与接入指南](docs/zh/guides/generative-ui.md#轮播-catalog)

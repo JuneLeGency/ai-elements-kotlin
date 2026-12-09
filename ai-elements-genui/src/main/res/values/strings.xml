@@ -4,4 +4,15 @@
     <string name="genui_code">Code</string>
     <string name="genui_play_video">Play video</string>
     <string name="genui_filter">Filter</string>
+    <string name="genui_carousel_previous">Previous</string>
+    <string name="genui_carousel_next">Next</string>
+    <string name="genui_carousel_position">%1$d of %2$d</string>
+    <string name="genui_table_empty">No rows to display</string>
+    <string name="genui_table_missing">—</string>
+    <string name="genui_table_cell">%1$s, %2$s</string>
+    <string name="genui_trend_empty">No observations</string>
+    <string name="genui_trend_summary">Latest %1$s, low %2$s, high %3$s</string>
+    <string name="genui_trend_show_values">Show values</string>
+    <string name="genui_trend_hide_values">Hide values</string>
+    <string name="genui_trend_observation">Point %1$d</string>
 </resources>

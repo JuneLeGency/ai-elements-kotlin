@@ -4,4 +4,15 @@
     <string name="genui_code">コード</string>
     <string name="genui_play_video">動画を再生</string>
     <string name="genui_filter">絞り込み</string>
+    <string name="genui_carousel_previous">前へ</string>
+    <string name="genui_carousel_next">次へ</string>
+    <string name="genui_carousel_position">%2$d 件中 %1$d 件目</string>
+    <string name="genui_table_empty">表示する行がありません</string>
+    <string name="genui_table_missing">—</string>
+    <string name="genui_table_cell">%1$s、%2$s</string>
+    <string name="genui_trend_empty">観測値がありません</string>
+    <string name="genui_trend_summary">最新 %1$s、最低 %2$s、最高 %3$s</string>
+    <string name="genui_trend_show_values">データを表示</string>
+    <string name="genui_trend_hide_values">データを非表示</string>
+    <string name="genui_trend_observation">データ点 %1$d</string>
 </resources>

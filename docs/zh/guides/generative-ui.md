@@ -93,3 +93,23 @@ v1.0 消息使用已有 genui 渲染器。协商为 v0.9 或 v0.9.1 的会话可
 连接 AI SDK v7 WebSocket 服务时，把 ws/wss 地址传给 `UiMessageStreamBackend`。
 每轮工具交互建立一个连接，取消时发送 abort，断线会结束当前请求。服务端保留响应时，
 可调用 `resume(chatId)` 将回放数据归并到一条新的消息中。
+
+Demo 的 **组件 → 零钱管家** 包含本地 A2UI v1.0 示例 Catalog。在 Basic Catalog 上扩展趋势图和可查看详情的持仓卡，并用通用展示 Catalog 的表格对比存款。示例可切换 7 日和 30 日模拟趋势，查看分类资产小计，并在选择存单到期处理方式后核对、确认。模拟操作通过 `updateDataModel` 和 `updateComponents` 更新原界面。参考服务继续使用 Basic Catalog，便于其他客户端接入。
+
+要体验服务端回传，在 Demo 中通过 AG-UI 或 AI SDK 连接参考 Agent，发送「银行存单卡」。打开详情后选择到期处理方式，在核对卡片上确认。Agent 会在聊天中返回新的回执卡片。参考 Agent 的脚本模式使用虚构数据，整个流程为模拟操作。
+
+### 预约流程
+
+打开 **组件 → 预约**，可以筛选候选、比较地点和可用时段、选时、核对并确认。示例用 Basic Catalog 组件组合卡片，并用 `A2uiCatalog.Basic.extend` 增加 `ListDetail` 布局。内容可用宽度达到 640 dp 时，列表和详情并排，否则上下排列。模拟流程在本地处理动作并更新同一个 A2UI 界面。
+
+### 轮播 Catalog
+
+将 `catalogs = listOf(A2uiPresentationCatalog)` 传给 `A2uiState` 和 `A2uiSurfaceView`，或传给聊天中的 `a2uiRenderer`，即可与 Basic Catalog 一起使用。在 Basic 界面中，把轮播组件的 `@catalogId` 设为展示 Catalog 的 ID。`children` 接受组件 ID 数组或数据绑定的子组件模板。可左右滑动，也可使用「上一张」「下一张」。只有一页时隐藏翻页控件。预约 Demo 用轮播预览候选。[展示 Catalog JSON](../../catalogs/presentation/v1/catalog.json) · [A2UI Catalog 指南](https://a2ui.org/guides/defining-a-catalog/)
+
+同一个可选 Catalog 还提供适合简短对比的 `Table`。用 `columns` 指定有序列名，用 `rows` 提供对应的单元格数组，两者都支持内联数据或 A2UI `@path` 绑定。用 `title` 标记数据主题，用 `emptyText` 说明空结果。空间足够时按列对齐，窗口变窄或字号增大时按记录排列，并在每条记录中重复字段名称。零钱管家的存款对比使用这个组件。
+
+`TrendChart` 用于展示一组有顺序的观测值。在 `values` 中提供数字或表示缺失的 `null`，也可提供顺序一致的标签和显示单位。数据可通过 `@path` 绑定，供 Agent 用 `updateDataModel` 更新。图表向读屏提供最新值、最低值和最高值，点「查看数据」可以逐条阅读。零钱管家的 7 日和 30 日走势都使用这个组件。
+
+### 在 Android 上预览消息
+
+在 Demo 打开 **组件 → A2UI**。可以粘贴消息，也可以导入本地 JSON 或 JSONL 文件。「下一条消息」逐条应用更新，「预览」从第一条开始重放。试验台会展示输入格式错误、不可用的 Catalog、未支持的组件及渲染器返回的错误。点击卡片中的操作，可在本地查看渲染器生成的 A2UI 动作。

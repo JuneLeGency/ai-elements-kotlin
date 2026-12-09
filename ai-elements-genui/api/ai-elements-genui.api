@@ -96,6 +96,10 @@ public final class dev/ai/elements/genui/a2ui/A2uiParseError : java/lang/Runtime
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public final class dev/ai/elements/genui/a2ui/A2uiPresentationCatalogKt {
+	public static final fun getA2uiPresentationCatalog ()Ldev/ai/elements/genui/a2ui/A2uiCatalog;
+}
+
 public final class dev/ai/elements/genui/a2ui/A2uiState {
 	public static final field $stable I
 	public fun <init> ()V
@@ -165,6 +169,13 @@ public final class dev/ai/elements/genui/a2ui/ComponentScope {
 	public final fun string (Ljava/lang/String;)Ljava/lang/String;
 	public final fun stringList (Ljava/lang/String;)Ljava/util/List;
 	public final fun write (Ljava/lang/String;Lkotlinx/serialization/json/JsonElement;)V
+}
+
+public final class dev/ai/elements/genui/a2ui/ComposableSingletons$A2uiPresentationCatalogKt {
+	public static final field INSTANCE Ldev/ai/elements/genui/a2ui/ComposableSingletons$A2uiPresentationCatalogKt;
+	public fun <init> ()V
+	public final fun getLambda$-636806640$ai_elements_genui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$127307385$ai_elements_genui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class dev/ai/elements/genui/a2ui/ComposableSingletons$BasicComponentsKt {

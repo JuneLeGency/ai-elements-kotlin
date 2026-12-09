@@ -1,0 +1,22 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "temperature-trend",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "components": [
+        {
+          "id": "root",
+          "component": "TrendChart",
+          "@catalogId": "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "title": "Morning temperatures",
+          "unit": "°C",
+          "labels": ["Monday", "Tuesday", "Wednesday"],
+          "values": {"@path": "/observations"},
+          "emptyText": "No temperatures yet"
+        }
+      ],
+      "dataModel": {"observations": [-3, null, 8]}
+    }
+  }
+]

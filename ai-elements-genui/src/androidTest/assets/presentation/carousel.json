@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "carousel-example",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "components": [
+        {
+          "id": "root",
+          "component": "Carousel",
+          "@catalogId": "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "children": ["museum", "garden"]
+        },
+        {"id": "museum", "component": "Card", "child": "museum_title"},
+        {"id": "museum_title", "component": "Text", "text": "City museum"},
+        {"id": "garden", "component": "Card", "child": "garden_title"},
+        {"id": "garden_title", "component": "Text", "text": "Botanical garden"}
+      ]
+    }
+  }
+]

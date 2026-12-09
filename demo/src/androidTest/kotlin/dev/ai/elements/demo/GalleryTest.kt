@@ -2,6 +2,7 @@ package dev.ai.elements.demo
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
@@ -15,12 +16,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.ai.elements.demo.ui.GalleryScreen
 import dev.ai.elements.ui.theme.AiElementsTheme
@@ -66,6 +70,89 @@ class GalleryTest {
         conversationFilter.performKeyInput { pressKey(Key.Enter) }
         conversationFilter.assertIsSelected()
         compose.onNodeWithTag("gallery-section-content").assertDoesNotExist()
+    }
+
+    @Test fun financeDemoExplainsLiquidityAndRecalculatesWithoutMaturities() {
+        compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
+        compose.onNodeWithTag("gallery-finance-demo").performClick()
+        compose.onNodeWithText("¥62,440").assertIsDisplayed()
+        compose.onNodeWithTag("finance-maturity").performClick()
+        compose.onNodeWithText("¥2,440").assertIsDisplayed()
+        compose.onNodeWithText("当前测算还差 ¥27,560。可查看到期存款、账单和保费明细。").assertIsDisplayed()
+        compose.onNodeWithTag("finance-demo").performScrollToKey("term")
+        compose.onNodeWithTag("finance-term").performClick()
+        compose.onNodeWithText("存款本金").assertIsDisplayed()
+        compose.onNodeWithText("未来 90 天").assertIsDisplayed()
+        compose.onNodeWithText("本金 60,000 元。现金流测算只计本金，提前支取的利息以银行规则为准。").assertIsDisplayed()
+    }
+
+    @Test fun playgroundStepsCapturesActionsAndReportsUnsupportedComponents() {
+        compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
+        compose.onNodeWithTag("gallery-a2ui-playground").performClick()
+        repeat(2) { compose.onNodeWithTag("a2ui-playground-step").performScrollTo().performClick() }
+        compose.onNodeWithText("Three items to review").assertDoesNotExist()
+        compose.onNodeWithTag("a2ui-playground-step").performScrollTo().performClick()
+        compose.onNodeWithText("Three items to review").assertExists()
+        compose.onNodeWithText("Review checklist").performScrollTo().performClick()
+        compose.onNode(hasTestTag("a2ui-playground-action") and hasText("review_checklist", substring = true)).assertExists()
+
+        compose.onNodeWithTag("a2ui-playground-source").performScrollTo().performTextReplacement(
+            """{"version":"1.0","createSurface":{"surfaceId":"invalid"}}
+               {"version":"1.0","updateComponents":{"surfaceId":"invalid","components":[{"id":"root","component":"UnknownWidget"}]}}""",
+        )
+        compose.onNodeWithTag("a2ui-playground-preview").performScrollTo().performClick()
+        compose.onNodeWithTag("a2ui-playground-error").assertExists()
+        compose.onNodeWithText("Unsupported component: UnknownWidget", substring = true).assertExists()
+        compose.onNodeWithTag("a2ui-playground-action").assertDoesNotExist()
+    }
+
+    @Test fun appointmentFiltersReviewsAndConfirms() {
+        val compact = mutableStateOf(true)
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                Box(Modifier.widthIn(max = if (compact.value) 360.dp else 800.dp)) { GalleryScreen() }
+            }
+        }
+        compose.onNodeWithTag("gallery-appointment-demo").performClick()
+        compose.onNodeWithTag("appointment-panes-stacked").assertExists()
+        compose.onNodeWithText("Online").performScrollTo().performClick()
+        compose.onNodeWithText("View Central studio").assertDoesNotExist()
+        compose.onNodeWithText("View Online consultation").performScrollTo().performClick()
+        compose.onNodeWithText("Review appointment").assertDoesNotExist()
+        compose.onNodeWithText("Tue 17:00").performScrollTo().performClick()
+        if (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .targetContext.resources.configuration.screenWidthDp >= 680
+        ) {
+            compose.runOnIdle { compact.value = false }
+            compose.onNodeWithTag("appointment-panes-wide").assertExists()
+        }
+        compose.onNodeWithText("Review appointment").performScrollTo().performClick()
+        compose.onNodeWithText("Change selection").performScrollTo().performClick()
+        compose.onNodeWithText("Review appointment").performScrollTo().performClick()
+        compose.onNodeWithText("Confirm demo appointment").performScrollTo().performClick()
+        compose.onNodeWithText("Demo appointment confirmed").assertExists()
+        compose.onNodeWithText("Start over").performScrollTo().performClick()
+        compose.onNodeWithText("View Central studio").assertExists()
+    }
+
+    @Test fun financeCatalogRendersAndAppliesAnActionUpdate() {
+        compose.setContent { AiElementsTheme(dynamicColor = false) { GalleryScreen() } }
+        compose.onNodeWithTag("gallery-finance-demo").performClick()
+        compose.onNodeWithTag("finance-demo").performScrollToKey("a2ui-finance-preview")
+        compose.onNodeWithText("基金 · 近 7 日模拟净值").assertExists()
+        compose.onNodeWithText("存款方案").assertExists()
+        compose.onNodeWithText("近 30 日").performScrollTo().performClick()
+        compose.onNodeWithText("基金 · 近 30 日模拟净值").assertExists()
+        compose.onNodeWithTag("finance-a2ui-action").performScrollTo().performClick()
+        compose.onNodeWithText("到期后计入可用资金，测算只含本金。").assertExists()
+        compose.onNodeWithText("小计 ¥82,000").assertExists()
+        compose.onNodeWithText("核对选择").performScrollTo().performClick()
+        compose.onNodeWithText("请先选择一种到期处理方式。").assertExists()
+        compose.onNodeWithText("续存本金").performScrollTo().performClick()
+        compose.onNodeWithText("核对选择").performScrollTo().performClick()
+        compose.onNodeWithText("请核对：¥60,000 本金到期后续存本金。").assertExists()
+        compose.onNodeWithText("确认模拟提交").performScrollTo().performClick()
+        compose.onNodeWithText("模拟提交成功：续存本金。").assertExists()
     }
 
     @Test fun filterShowsOneCategory_jsxFormSendsItsAction() {

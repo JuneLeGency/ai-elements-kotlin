@@ -247,4 +247,15 @@
     <string name="connection_remote">連線至既有代理</string>
     <string name="connection_model">在應用程式內執行代理</string>
     <string name="connection_offline">離線體驗</string>
+    <string name="gallery_finance_demo">零錢管家</string>
+    <string name="gallery_appointment_demo">預約</string>
+    <string name="gallery_a2ui_playground">A2UI 試驗台</string>
+    <string name="playground_import">匯入檔案</string>
+    <string name="playground_example">範例</string>
+    <string name="playground_preview">預覽</string>
+    <string name="playground_step">下一則訊息</string>
+    <string name="playground_position">第 %1$d 則，共 %2$d 則</string>
+    <string name="playground_action">最近一次動作</string>
+    <string name="playground_invalid">請輸入有效的 JSON 物件、陣列或 JSONL 訊息。</string>
+    <string name="playground_import_failed">檔案無法讀取，或超過 65536 個字元。</string>
 </resources>

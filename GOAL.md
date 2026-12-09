@@ -136,6 +136,12 @@ dev.ai.elements.core
 - A2A Agent 卡片（扩展 `Agent` 组件：技能、提供方、能力）。
 - DoD：组件测试（Compose UI test）；Gallery 有示例；深色和浅色主题、四种语言、手机和平板截图都检查过。
 
+通用 A2UI 组件的后续目标包括预约与操作确认的 Agent 回传、任务进度与重试、来源与附件、
+结果列表和对比的边界状态，以及可复用 Catalog。按[通用 A2UI 卡片路线图](docs/project/roadmap.md#general-purpose-a2ui-cards)
+验收参考服务往返、手机和平板布局、TalkBack 和已有消费者兼容性。
+对照高德 AGenUI 的公开能力，优先补齐有 JSON Schema 的可选展示 Catalog（轮播、表格、图表），
+逐步完善校验、预览和设备复验工作流。按 A2UI v1.0 的 Catalog 扩展规范实现。
+
 ### W5 Demo
 - 后端选择：内置 Harness、AI SDK 服务、AG-UI 服务、A2A Agent、直连模型 API（含 ChatGPT / OpenRouter 登录）。
 - 设置页：MCP 服务器（添加、测试连接、工具列表开关、审批策略、OAuth 登录）；Skills（内置加 zip 导入、详情）；

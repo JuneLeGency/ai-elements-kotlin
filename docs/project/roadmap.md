@@ -202,3 +202,30 @@ The [December upstream audit and upgrade plan](https://github.com/JuneLeGency/ai
 adoption, the shadcn/ui component migration, AI SDK v7 fixtures and the optional Google A2UI renderer evaluation.
 
 Development now uses stable Compose UI 1.13.1 and Material 3 1.5.0. The AG-UI and AI SDK v7 HTTP finance-card flows passed on an API 29 emulator: stock, fund and deposit detail actions were exercised on each transport.
+
+The finance gallery demonstrates a Demo-only A2UI v1.0 catalog with selectable trend ranges, comparisons, grouped asset subtotals and a validated maturity review flow on the existing surface. The maturity flow is simulated locally.
+
+The reference Agent adds a Basic Catalog deposit maturity review and receipt through the existing A2UI chat bindings.
+
+### General-purpose A2UI cards
+
+- Appointment demo covers result filtering, comparison by location and availability, time selection, review, edit, and a simulated confirmation receipt. The demo-local `ListDetail` Catalog extension adapts to the available pane width.
+
+| 优先级 | 待做 | 验收条件 |
+|---|---|---|
+| P0 | 预约与操作确认的 Agent 回传 | 参考 Agent 按照 A2UI 现有绑定接收候选、时段和确认动作，校验过期及重复提交，返回结果或错误。AG-UI 与 AI SDK 两条路径在设备上跑通。 |
+| P0 | 任务进度、待补信息与重试 | 复用现有 Compose 进度组件展示步骤、等待输入、失败和完成。重试只重跑失败步骤，并验证恢复后待办与回执同步。 |
+| P1 | 来源与附件卡 | 复用引用、文件和附件组件。验证查看原文、预览受支持文件、补充附件、权限拒绝及预览失败。 |
+| P1 | 通用结果列表与对比 | 补齐加载、空结果、分页、失败重试和筛选复原；用两种业务数据验证复用，窄屏和双栏切换保留选择。 |
+| P1 | 可复用 Catalog 与验收 | 提炼跨场景的列表详情、对比、确认布局及图表配置，记录稳定属性、动作和扩展边界。提供中英文示例，验证手机、平板、TalkBack 和已有消费者兼容性。 |
+
+### AGenUI 对标目标
+
+参考[高德 AGenUI](https://github.com/AGenUI/AGenUI)的扩展组件、公开 Catalog Schema 和 Studio 工作流。
+
+| 工作项 | 目标与验收 |
+|---|---|
+| 展示 Catalog | 已在可选 Catalog 中实现原生轮播、响应式对比表和趋势图。表格与趋势图支持数据绑定、实时更新及空状态；趋势图提供读屏摘要及逐项读数。继续验证物理设备输入与 Basic Catalog 兼容性。 |
+| 内容组件 | 盘点现有 Markdown、富文本、媒体和 MCP Apps，补齐缺失的呈现方式，验证宿主策略与失败降级。 |
+| Catalog 工具 | 为 Agent 提供版本化 Schema 和示例，通过官方校验器验证混合 Catalog，并检查 Schema 与渲染器同步。 |
+| Playground | Android Demo 已支持本地导入 A2UI JSON/JSONL、逐条重放、渲染错误与动作检查。API 35 模拟器已通过系统选择器导入 JSONL 并渲染；后续验证物理设备导入、完整 Schema 校验和开发工作台到设备的流程。 |

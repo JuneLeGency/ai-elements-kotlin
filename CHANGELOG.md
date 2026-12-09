@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add an Android A2UI Playground for local JSON import, step-by-step rendering and action inspection.
+- Add an optional native A2UI carousel, responsive comparison table and accessible trend chart with a Catalog schema and mixed-catalog rendering coverage.
+- Update the bundled x86_64 PRoot to fix Alpine command execution on Android 15 emulators.
+- Add an adaptive A2UI appointment sample with result filters, comparison, time selection and a simulated receipt.
+
+- Demonstrate a custom A2UI v1.0 financial catalog with selectable trend ranges, grouped holdings and a simulated deposit maturity review flow.
+
 ## 0.4.3
 
 - Update the bundled x86_64 PRoot to fix Alpine command execution on Android 15 emulators.

@@ -113,3 +113,23 @@ events back through the negotiated transport. Media loading and URL opening are 
 For AI SDK v7 WebSocket servers pass their ws/wss endpoint to `UiMessageStreamBackend`.
 Each tool round opens a connection. Cancellation sends an abort frame. A dropped connection
 fails the turn. To replay a retained response, collect `resume(chatId)` into a fresh message.
+
+The Demo’s **Components → Finance demo** includes a local A2UI v1.0 example catalog. It extends Basic with a trend line and a holding with a detail action, and uses the shared presentation table for comparison. The preview switches between 7- and 30-day sample trends, shows grouped asset subtotals, and validates a deposit maturity choice before the review and confirmation steps. The simulated actions update the existing surface with `updateDataModel` and `updateComponents`. The reference server still serves the Basic Catalog for broad client compatibility.
+
+To try a server round trip, connect the Demo to the reference Agent via AG-UI or AI SDK and send `银行存单卡`. Open the deposit details, choose a maturity option, review it, and confirm on the review card. The Agent returns a receipt as a new chat card. The reference Agent's scripted mode uses fictional data and simulates the transaction.
+
+### Appointment workflow
+
+Open **Components → Booking** for an example of filtering results, comparing location and availability, selecting a time, reviewing the selection, and confirming it. The demo assembles cards with Basic Catalog components and adds a `ListDetail` layout extension using `A2uiCatalog.Basic.extend`. At 640 dp of available content width, the results and details sit side by side. On smaller panes, they stack. The simulated flow handles actions locally and updates the same A2UI surface.
+
+### Carousel catalog
+
+Register `A2uiPresentationCatalog` alongside Basic by passing `catalogs = listOf(A2uiPresentationCatalog)` to `A2uiState` and `A2uiSurfaceView`, or to `a2uiRenderer` in chat. On a Basic surface, set the Carousel component's `@catalogId` to the presentation catalog ID. Its `children` accepts an array of component IDs or a data-bound child template. Users can swipe or use Previous and Next. A single page renders without pagination controls. The booking demo uses it to preview candidates. [Presentation Catalog JSON](../catalogs/presentation/v1/catalog.json) · [A2UI catalog guide](https://a2ui.org/guides/defining-a-catalog/)
+
+The same optional catalog includes `Table` for short comparisons. Supply ordered string labels in `columns` and matching cell arrays in `rows`, either inline or through A2UI `@path` bindings. Use `title` and `emptyText` to label the data and explain an empty result. The renderer aligns columns when space allows and repeats the labels beside their records as the pane narrows or the font grows. The finance demo uses this component for deposit comparisons.
+
+Use `TrendChart` for an ordered series of observations. Provide numbers or `null` gaps in `values`, with optional labels in the same order and a display unit. The series can use `@path` so an agent can replace it with `updateDataModel`. The chart exposes the latest, lowest and highest observations to screen readers, and **Show values** reveals the individual readings. The finance demo uses this chart for its 7- and 30-day examples.
+
+### Preview messages on Android
+
+Open **Components → A2UI** in the Demo. Paste messages or import a local JSON or JSONL file. **Next message** applies one message at a time, and **Preview** replays the stream from the beginning. The preview reports malformed input, unavailable catalogs, unsupported components, and errors returned by the renderer. Tap a card action to inspect the A2UI event produced by the renderer. The Playground displays these events locally.
