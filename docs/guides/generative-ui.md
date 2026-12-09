@@ -130,6 +130,8 @@ The same optional catalog includes `Table` for short comparisons. Supply ordered
 
 Use `TrendChart` for an ordered series of observations. Provide numbers or `null` gaps in `values`, with optional labels in the same order and a display unit. The series can use `@path` so an agent can replace it with `updateDataModel`. The chart exposes the latest, lowest and highest observations to screen readers, and **Show values** reveals the individual readings. The finance demo uses this chart for its 7- and 30-day examples.
 
+The v1.0 renderer accepts the standard `@path`, `@call`, `@checks`, `@catalogId`, and `@accessibility` properties. Earlier spellings remain supported for existing messages.
+
 ### Preview messages on Android
 
 Open **Components → A2UI** in the Demo. Paste messages or import a local JSON or JSONL file. **Next message** applies one message at a time, and **Preview** replays the stream from the beginning. The preview reports malformed input, unavailable catalogs, unsupported components, and errors returned by the renderer. Tap a card action to inspect the A2UI event produced by the renderer. The Playground displays these events locally.

@@ -5,7 +5,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import kotlinx.serialization.json.JsonArray
@@ -79,13 +82,16 @@ class ComponentScope internal constructor(
     }
 
     /** Messages of the failing [checks][prop] (A2UI `Checkable`); empty when valid. */
-    fun failedChecks(prop: String = "checks"): List<String> = (component[prop] as? JsonArray).orEmpty().mapNotNull { rule ->
-        val obj = rule as? JsonObject ?: return@mapNotNull null
-        // v1.0 `{condition, message}`; earlier revisions put the call on the rule itself.
-        val condition = obj["condition"] ?: obj
-        val result = safely { context.resolve(condition) }
-        val valid = result?.let(DataContext::truthy) ?: true
-        if (valid) null else (result as? JsonObject)?.str("message") ?: obj.str("message") ?: "Invalid value"
+    fun failedChecks(prop: String = "checks"): List<String> {
+        val rules = if (prop == "checks") component["@checks"] ?: component[prop] else component[prop]
+        return (rules as? JsonArray).orEmpty().mapNotNull { rule ->
+            val obj = rule as? JsonObject ?: return@mapNotNull null
+            // v1.0 `{condition, message}`; earlier revisions put the call on the rule itself.
+            val condition = obj["condition"] ?: obj
+            val result = safely { context.resolve(condition) }
+            val valid = result?.let(DataContext::truthy) ?: true
+            if (valid) null else (result as? JsonObject)?.str("message") ?: obj.str("message") ?: "Invalid value"
+        }
     }
 
     /** Run the [prop] action: an agent `event` (sent with resolved context) or a local `functionCall`. */
@@ -157,13 +163,27 @@ internal class SurfaceHost(
 internal fun RenderComponent(component: JsonObject, context: DataContext, host: SurfaceHost, modifier: Modifier = Modifier) {
     val renderer = host.renderer(component, context.surface.catalogId) ?: return // unknown types are skipped (progressive rendering)
     val scope = ComponentScope(component, context, host)
-    val accessibility = component["accessibility"] as? JsonObject
-    if (accessibility != null && context.boolean(accessibility["hidden"]) == true) return
-    val label = accessibility?.let { runCatching { context.string(it["label"]) }.getOrNull() }
-    renderer.Render(
-        scope,
-        modifier.testTag("a2ui-${scope.id}").then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
-    )
+    // A2UI v1.0 AccessibilityAttributes.hidden only affects assistive technologies.
+    val standardAccessibility = component["@accessibility"] as? JsonObject
+    val accessibility = standardAccessibility ?: component["accessibility"] as? JsonObject
+    val hidden = accessibility?.let { runCatching { context.boolean(it["hidden"]) }.getOrNull() } == true
+    if (hidden && standardAccessibility == null) return
+    val accessibilityModifier = if (accessibility == null) Modifier else {
+        val label = listOf("label", "description").mapNotNull { key ->
+            runCatching { context.string(accessibility[key]) }.getOrNull()?.takeIf(String::isNotBlank)
+        }.joinToString(". ")
+        val announcement = when (accessibility.str("live")) {
+            "polite" -> LiveRegionMode.Polite
+            "assertive" -> LiveRegionMode.Assertive
+            else -> null
+        }
+        Modifier.semantics {
+            if (hidden) hideFromAccessibility()
+            if (label.isNotEmpty()) contentDescription = label
+            if (announcement != null) liveRegion = announcement
+        }
+    }
+    renderer.Render(scope, modifier.testTag("a2ui-${scope.id}").then(accessibilityModifier))
 }
 
 /**

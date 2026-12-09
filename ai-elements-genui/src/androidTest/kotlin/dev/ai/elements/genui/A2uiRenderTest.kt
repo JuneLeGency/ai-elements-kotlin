@@ -133,6 +133,27 @@ class A2uiRenderTest {
     }
 
     @Test
+    fun v1Form_validatesAndDispatchesWithStandardPropertyNames() {
+        val state = A2uiState()
+        val fixture = instrumentation.context.assets.open("official-v1/booking-form.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        val actions = mutableListOf<A2uiAction>()
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) { A2uiSurfaceView(state.surfaces.single(), onAction = actions::add) }
+        }
+        val button = compose.onNodeWithTag("a2ui-submit")
+        button.assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Book this visit. Sends the guest name").assertExists()
+        compose.onNodeWithText("Visit preview").assertIsDisplayed()
+        compose.onNodeWithTag("a2ui-guest").performTextReplacement("Jane")
+        button.assertIsEnabled().performClick()
+        assertEquals("Jane", state.surfaces.single().read("/guest")!!.jsonPrimitive.content)
+        assertEquals("Jane", actions.single().context.getValue("guest").jsonPrimitive.content)
+        assertEquals("Book for Jane", actions.single().userMessage)
+    }
+
+    @Test
     fun everyOfficialExample_rendersWithoutErrors_andIsScreenshotted() {
         val names = instrumentation.context.assets.list("a2ui")!!.sorted()
         val out = File(instrumentation.targetContext.getExternalFilesDir(null), "a2ui").apply { mkdirs() }

@@ -1,0 +1,32 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "v1-form",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "dataModel": {"guest": "", "actionLabel": "Book this visit"},
+      "components": [
+        {"id": "root", "component": "Column", "children": ["guest", "submit", "visual_note"]},
+        {"id": "guest", "component": "TextField", "label": "Guest", "value": {"@path": "/guest"}},
+        {
+          "id": "submit",
+          "component": "Button",
+          "child": "submit_label",
+          "@accessibility": {"label": {"@path": "/actionLabel"}, "description": "Sends the guest name"},
+          "@checks": [
+            {"condition": {"@call": "required", "args": {"value": {"@path": "/guest"}}}, "message": "Enter a guest"}
+          ],
+          "action": {
+            "event": {
+              "name": "book_visit",
+              "userMessage": {"@call": "formatString", "args": {"value": "Book for ${/guest}"}},
+              "context": {"guest": {"@path": "/guest"}}
+            }
+          }
+        },
+        {"id": "submit_label", "component": "Text", "text": "Book now"},
+        {"id": "visual_note", "component": "Text", "text": "Visit preview", "@accessibility": {"hidden": true}}
+      ]
+    }
+  }
+]

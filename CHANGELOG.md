@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept A2UI v1.0 function, validation and accessibility property names alongside legacy messages.
 - Add an Android A2UI Playground for local JSON import, step-by-step rendering and action inspection.
 - Add an optional native A2UI carousel, responsive comparison table and accessible trend chart with a Catalog schema and mixed-catalog rendering coverage.
 - Update the bundled x86_64 PRoot to fix Alpine command execution on Android 15 emulators.

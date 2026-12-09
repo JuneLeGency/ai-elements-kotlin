@@ -43,7 +43,7 @@ class DataContext internal constructor(
     fun resolve(value: JsonElement?): JsonElement? {
         if (value is JsonObject) {
             value.bindingPath()?.let { return surface.read(absolute(it)) }
-            if (value.isCall()) return call(value)
+            if (value.functionName() != null) return call(value)
         }
         return if (value is JsonArray) JsonArray(value.map { resolve(it) ?: JsonNull }) else value
     }
@@ -62,7 +62,7 @@ class DataContext internal constructor(
 
     /** Run a function call in this scope; `@index` is the system function of template items. */
     fun call(call: JsonObject): JsonElement? {
-        val name = call.str("call") ?: return null
+        val name = call.functionName() ?: return null
         val args = (call["args"] as? JsonObject).orEmpty()
         if (name == INDEX) {
             val offset = (args["offset"] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: 0
@@ -93,7 +93,6 @@ class DataContext internal constructor(
         fun JsonObject.bindingPath(): String? = if (size == 1) {
             ((this["@path"] ?: this["path"]) as? JsonPrimitive)?.takeIf { it.isString }?.content
         } else null
-        fun JsonObject.isCall() = this["call"] is JsonPrimitive
 
         /** A2UI type conversion: numbers/booleans as usual, null → "", objects/arrays → JSON. */
         fun stringify(value: JsonElement): String = when (value) {
@@ -116,3 +115,6 @@ class DataContext internal constructor(
 
 /** An expression that cannot be evaluated (unknown function, disallowed URL…). */
 class A2uiExpressionError(message: String) : RuntimeException(message)
+
+// A2UI v1.0 FunctionCommon uses @call; earlier peers send call.
+internal fun JsonObject.functionName(): String? = str("@call") ?: str("call")

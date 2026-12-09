@@ -172,7 +172,7 @@ class A2uiState(
     private fun callFromAgent(body: JsonObject): JsonObject {
         val callId = body.str("functionCallId").orEmpty()
         val call = body["callFunction"] as? JsonObject
-        val name = call?.str("call")
+        val name = call?.functionName()
         val function = name?.let(catalog.functions::get)
         if (function == null || !function.callableByAgent) {
             return buildJsonObject {
