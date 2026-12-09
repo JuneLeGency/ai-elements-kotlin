@@ -68,6 +68,7 @@ from pydantic_ai.ui.ag_ui import AGUIAdapter
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.response_types import DataChunk, FileChunk, MessageMetadataChunk, SourceUrlChunk
 
+import a2ui_appointments
 import a2ui_demo
 import a2ui_tasks
 from a2a.types import AgentExtension, AgentSkill
@@ -299,6 +300,15 @@ async def show_report_task(ctx: RunContext[RunState]) -> str:
     return "The sample report card has been updated."
 
 
+async def show_sample_appointment(ctx: RunContext[RunState]) -> str:
+    """Show or advance the reference appointment selection, review and confirmation."""
+    messages = a2ui_appointments.appointment_response((ctx.deps.protocol, ctx.deps.a2ui_session), ctx.deps.a2ui_action)
+    if not messages:
+        return "This appointment action is unavailable. Choose an available appointment on the latest card."
+    await ctx.emit(A2uiSurface(protocol=ctx.deps.protocol, surface=messages[0]["createSurface"]["surfaceId"], messages=messages))
+    return "The sample appointment card has been updated."
+
+
 async def confirm_booking(ctx: RunContext[RunState]) -> str:
     """Confirm a simulated booking from the current card submission."""
     booking = a2ui_demo.booking_from_action(ctx.deps.a2ui_action)
@@ -310,6 +320,8 @@ async def confirm_booking(ctx: RunContext[RunState]) -> str:
 
 def a2ui_action_instructions(ctx: RunContext[RunState]) -> str | None:
     action = ctx.deps.a2ui_action
+    if isinstance(action, dict) and action.get("name") in a2ui_appointments.ACTIONS:
+        return "Call show_sample_appointment to handle the current appointment action."
     if isinstance(action, dict) and action.get("name") in a2ui_tasks.ACTIONS:
         return "Call show_report_task to handle the current report action."
     if isinstance(action, dict) and action.get("name") in ("finance_details", "finance_review", "finance_confirm"):
@@ -334,6 +346,7 @@ for _a in (agent, concierge):
 
 
 agent.tool(show_report_task)
+agent.tool(show_sample_appointment)
 
 
 # A tiny local knowledge base, so citations work offline and deterministically.
@@ -459,6 +472,10 @@ controller.send("Hello")
 # Keyword → the harness tool the scripted model calls first, so every capability can be
 # exercised end to end (and recorded as protocol fixtures) without an LLM.
 _DEMO_SCRIPTS = [
+    ("appointment demo", "show_sample_appointment", {}),
+    ("review sample appointment", "show_sample_appointment", {}),
+    ("edit sample appointment", "show_sample_appointment", {}),
+    ("confirm sample appointment", "show_sample_appointment", {}),
     ("report task demo", "show_report_task", {}),
     ("retry report export", "show_report_task", {}),
     ("confirm report review", "show_report_task", {}),

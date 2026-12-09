@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a reference appointment flow with server-validated selection, editing, confirmation and receipts.
 - Add A2UI task progress, per-step actions, and a reference report workflow over AG-UI and AI SDK.
 - Accept A2UI v1.0 function, validation and accessibility property names alongside legacy messages.
 - Add an Android A2UI Playground for local JSON import, step-by-step rendering and action inspection.

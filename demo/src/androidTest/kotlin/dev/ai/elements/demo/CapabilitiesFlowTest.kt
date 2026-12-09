@@ -161,6 +161,39 @@ class CapabilitiesFlowTest {
         }
     }
 
+    private fun appointmentRoundTrip(kind: ProviderKind) {
+        launchWith(kind)
+        send("Appointment demo")
+        fun clickCardControl(tag: String) {
+            compose.waitUntil(60_000) {
+                runCatching { scrollTo(tag) }.isSuccess
+            }
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag(tag).performClick()
+        }
+        val slot = hasText("Central studio · Tuesday 10:00")
+        compose.waitUntil(60_000) {
+            runCatching { compose.onNodeWithTag("conversation").performScrollToNode(slot) }.isSuccess
+        }
+        scrollTo("a2ui-review")
+        compose.onNodeWithTag("a2ui-review").assertIsNotEnabled()
+        compose.onNodeWithTag("conversation").performScrollToNode(slot)
+        compose.onNode(slot).performClick()
+        clickCardControl("a2ui-review")
+        clickCardControl("a2ui-confirm")
+        val receipt = hasText("Sample appointment confirmed")
+        compose.waitUntil(60_000) {
+            runCatching { compose.onNodeWithTag("conversation").performScrollToNode(receipt) }.isSuccess
+        }
+        compose.onNode(receipt).assertExists()
+    }
+
+    @Test
+    fun agUi_appointment_selectReviewConfirm() = appointmentRoundTrip(ProviderKind.AG_UI)
+
+    @Test
+    fun aiSdk_appointment_selectReviewConfirm() = appointmentRoundTrip(ProviderKind.AGENT_SERVER)
+
     private fun reportTaskRoundTrip(kind: ProviderKind) {
         launchWith(kind)
         send("Report task demo")
