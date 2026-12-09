@@ -14,12 +14,22 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.chat.ChatState
+import dev.ai.elements.core.model.DataPart
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -163,29 +173,52 @@ class CapabilitiesFlowTest {
 
     private fun appointmentRoundTrip(kind: ProviderKind) {
         launchWith(kind)
-        send("Appointment demo")
-        fun clickCardControl(tag: String) {
-            compose.waitUntil(60_000) {
-                runCatching { scrollTo(tag) }.isSuccess
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
+
+        fun surfaces(state: ChatState) = state.messages.asReversed().asSequence()
+            .flatMap { it.parts.filterIsInstance<DataPart>() }
+            .filter { it.name == DataPart.A2UI }
+            .flatMap { (it.data as? JsonArray).orEmpty() }
+            .mapNotNull { (it as? JsonObject)?.get("createSurface") as? JsonObject }
+
+        fun title(surface: JsonObject): String? = (surface["components"] as? JsonArray).orEmpty()
+            .filterIsInstance<JsonObject>()
+            .firstOrNull { (it["id"] as? JsonPrimitive)?.contentOrNull == "title" }
+            ?.let { (it["text"] as? JsonPrimitive)?.contentOrNull }
+
+        fun awaitCard(expected: String): String {
+            val state = runBlocking {
+                withTimeoutOrNull(60_000) { model.chatState.first { !it.isBusy && surfaces(it).any { card -> title(card) == expected } } }
             }
-            compose.waitUntil(60_000) { compose.onAllNodesWithTag("stop-button").fetchSemanticsNodes().isEmpty() }
-            compose.onNodeWithTag(tag).performClick()
+            val observed = model.chatState.value
+            checkNotNull(state) {
+                "A2UI card '$expected' missing from conversation state. Status: ${observed.status}; " +
+                    "error: ${observed.error}; received A2UI titles: ${surfaces(observed).mapNotNull(::title).toList()}"
+            }
+            val card = surfaces(state).first { title(it) == expected }
+            val id = requireNotNull((card["surfaceId"] as? JsonPrimitive)?.contentOrNull)
+            return "a2ui-surface-$id".also(::scrollTo)
         }
-        val slot = hasText("Central studio · Tuesday 10:00")
-        compose.waitUntil(60_000) {
-            runCatching { compose.onNodeWithTag("conversation").performScrollToNode(slot) }.isSuccess
+
+        fun clickControl(surface: String, nodeName: String) {
+            val control = hasTestTag("a2ui-$nodeName") and hasAnyAncestor(hasTestTag(surface))
+            compose.onNodeWithTag("conversation").performScrollToNode(control)
+            compose.onNode(control).assertIsEnabled().performClick()
         }
+
+        send("Appointment demo")
+        val selecting = awaitCard("Choose a sample appointment")
         scrollTo("a2ui-review")
         compose.onNodeWithTag("a2ui-review").assertIsNotEnabled()
+        val slot = hasText("Central studio · Tuesday 10:00") and hasAnyAncestor(hasTestTag(selecting))
         compose.onNodeWithTag("conversation").performScrollToNode(slot)
         compose.onNode(slot).performClick()
-        clickCardControl("a2ui-review")
-        clickCardControl("a2ui-confirm")
-        val receipt = hasText("Sample appointment confirmed")
-        compose.waitUntil(60_000) {
-            runCatching { compose.onNodeWithTag("conversation").performScrollToNode(receipt) }.isSuccess
-        }
-        compose.onNode(receipt).assertExists()
+        clickControl(selecting, "review")
+        val reviewing = awaitCard("Review your appointment")
+        clickControl(reviewing, "confirm")
+        val receipt = awaitCard("Sample appointment confirmed")
+        compose.onNode(hasText("Sample appointment confirmed") and hasAnyAncestor(hasTestTag(receipt))).assertExists()
     }
 
     @Test

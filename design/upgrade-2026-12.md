@@ -120,3 +120,6 @@ assembleDebug、启用 R8 的 assembleRelease 和 lintDebug。双语文档 45 �
 - 后续发布使用插件的 `mavenCentralDeploymentValidation=PUBLISHED`，让 GitHub Release 等待 Central 部署进入 PUBLISHED。新配置的 Gradle 发布任务图已通过 dry run，本次已发布的 v0.4.3 标签不变。
 - 从 GitHub v0.4.3 下载的公开 APK 通过 Android 签名校验，并在 API 35 模拟器上成功安装和冷启动到 `MainActivity`。安装后的包版本为 0.4.3、versionCode 7。
 - 主干 `b7cc247` 的远程 CI 和 Pages 均通过。仪器报告 111 例，94 通过、17 跳过、0 失败。随后含任务与预约流程的 `36a12cb` 在本地 API 35 全套测试中 116 例，99 通过、17 跳过、0 失败。新预约、任务两种协议的四个实际点击用例和剪贴板允许/拒绝均通过。生成式 UI 本地总数取模拟器 TestRunner 的原始记录，同机工作区的 XML 随后被小米 12 附件定向测试替换。
+- 任务流程候选 `e6294ff` 的远程 x86_64 API 35 回归为 114 例，97 通过、17 跳过、0 失败。AG-UI 和 AI SDK 的任务重试及审阅点击均通过。
+- 主干 `36a12cb` 的远程 API 35 设备报告为 116 例，98 通过、17 跳过、1 失败。唯一失败是 `agUi_appointment_selectReviewConfirm` 在点击确认后等待回执超时；同次 AI SDK 预约、两条任务流程、审批和生成式 UI 模块均通过。本地相同提交的 AG-UI 预约通过，尚需区分服务端回执缺失与客户端渲染等待问题。
+- 预约远程超时后，设备回归先按会话状态断言收到选时、核对及回执界面，再按实际 surfaceId 定位相应界面与按钮，分别报告数据缺失或显示失败。API 35 本地将 AG-UI 与 AI SDK 两条路径连续跑三轮，6/6 通过；尚未在本地复现原 x86_64 CI 的超时。
