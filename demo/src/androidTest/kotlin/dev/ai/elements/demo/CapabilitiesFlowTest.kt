@@ -33,6 +33,8 @@ import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -129,15 +131,28 @@ class CapabilitiesFlowTest {
     @Test
     fun aiSdk_approval_denyWithAReason() {
         launchWith(ProviderKind.AGENT_SERVER)
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
         send("save a note")
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("approval-more").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("approval-more").performClick()
         compose.onNodeWithTag("deny-with-reason", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("deny-reason").performTextInput("Not today")
+        compose.onNodeWithTag("deny-reason").performTextReplacement("Not today")
         scenario!!.hideKeyboard()
         compose.waitForIdle()
         compose.onNodeWithTag("deny-with-reason-send", useUnmergedTree = true).performClick()
-        compose.awaitTurnEnd(60_000)
+
+        val denied = runBlocking {
+            withTimeoutOrNull(60_000) {
+                model.chatState.first { state ->
+                    !state.isBusy && state.messages.lastOrNull()?.parts?.filterIsInstance<ToolPart>()?.any { tool ->
+                        tool.name == "save_note" && tool.state == ToolState.OUTPUT_DENIED && tool.errorText == "Not today"
+                    } == true
+                }
+            }
+        }
+        checkNotNull(denied) { "Did not receive the denied save_note result. Chat status: ${model.chatState.value.status}" }
+        assertTrue(denied.error == null)
         val saved = java.io.File(context.filesDir, "conversations.json")
         compose.waitUntil(10_000) { saved.exists() && saved.readText().contains("Not today") }
         assertTrue(saved.readText().contains("OUTPUT_DENIED"))
