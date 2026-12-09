@@ -135,3 +135,5 @@ The v1.0 renderer accepts the standard `@path`, `@call`, `@checks`, `@catalogId`
 ### Preview messages on Android
 
 Open **Components → A2UI** in the Demo. Paste messages or import a local JSON or JSONL file. **Next message** applies one message at a time, and **Preview** replays the stream from the beginning. The preview reports malformed input, unavailable catalogs, unsupported components, and errors returned by the renderer. Tap a card action to inspect the A2UI event produced by the renderer. The Playground displays these events locally.
+
+Use `TaskProgress` with `TaskStep` children to show a task's completed steps and outstanding work. Each step takes a bindable `status` of `pending`, `running`, `waiting`, `failed`, or `complete`. Attach a standard A2UI `action` to a waiting or failed step and include that step's ID in the event context. The host handles the action, retries only that step, and updates its status when the result arrives.

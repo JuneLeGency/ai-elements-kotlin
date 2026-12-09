@@ -15,4 +15,13 @@
     <string name="genui_trend_show_values">Show values</string>
     <string name="genui_trend_hide_values">Hide values</string>
     <string name="genui_trend_observation">Point %1$d</string>
+    <string name="genui_task_pending">Pending</string>
+    <string name="genui_task_running">In progress</string>
+    <string name="genui_task_waiting">Needs input</string>
+    <string name="genui_task_failed">Failed</string>
+    <string name="genui_task_complete">Complete</string>
+    <string name="genui_task_completed_count">%1$d of %2$d completed</string>
+    <string name="genui_task_empty">No steps yet</string>
+    <string name="genui_task_retry">Retry step</string>
+    <string name="genui_task_continue">Continue</string>
 </resources>

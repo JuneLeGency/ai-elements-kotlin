@@ -15,4 +15,13 @@
     <string name="genui_trend_show_values">データを表示</string>
     <string name="genui_trend_hide_values">データを非表示</string>
     <string name="genui_trend_observation">データ点 %1$d</string>
+    <string name="genui_task_pending">待機中</string>
+    <string name="genui_task_running">進行中</string>
+    <string name="genui_task_waiting">入力待ち</string>
+    <string name="genui_task_failed">失敗</string>
+    <string name="genui_task_complete">完了</string>
+    <string name="genui_task_completed_count">%2$d ステップ中 %1$d 完了</string>
+    <string name="genui_task_empty">手順がありません</string>
+    <string name="genui_task_retry">再試行</string>
+    <string name="genui_task_continue">続ける</string>
 </resources>

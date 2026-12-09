@@ -4,6 +4,102 @@
   "catalogId": "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
   "protocolVersion": "1.0",
   "components": {
+    "TaskProgress": {
+      "type": "object",
+      "description": "An ordered task with completion counts and a list of task steps.",
+      "allowedChildren": [
+        "TaskStep"
+      ],
+      "properties": {
+        "component": {
+          "const": "TaskProgress"
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "children": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "children"
+      ]
+    },
+    "TaskStep": {
+      "type": "object",
+      "description": "One task step. The action is shown only when the step has failed or needs user input.",
+      "allowedParents": [
+        "TaskProgress"
+      ],
+      "properties": {
+        "component": {
+          "const": "TaskStep"
+        },
+        "label": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "detail": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "status": {
+          "oneOf": [
+            {
+              "enum": [
+                "pending",
+                "running",
+                "waiting",
+                "failed",
+                "complete"
+              ]
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "action": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Action"
+        },
+        "actionLabel": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "status"
+      ]
+    },
     "TrendChart": {
       "type": "object",
       "description": "A line chart for ordered observations. Null entries represent gaps.",

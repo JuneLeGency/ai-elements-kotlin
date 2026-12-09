@@ -1,0 +1,31 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "report-task",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "dataModel": {"exportStatus":"failed", "reviewStatus":"waiting", "error":"Output file is busy"},
+      "components": [
+        {"id":"root","component":"TaskProgress","@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json","title":"Share report","children":["prepare","export","review"]},
+        {"id":"prepare","component":"TaskStep","@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json","label":"Prepare report","status":"complete"},
+        {
+          "id":"export",
+          "component":"TaskStep",
+          "@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "label":"Export report",
+          "status":{"@path":"/exportStatus"},
+          "detail":{"@path":"/error"},
+          "action":{"event":{"name":"retry_step","context":{"stepId":"export"}}}
+        },
+        {
+          "id":"review",
+          "component":"TaskStep",
+          "@catalogId":"https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
+          "label":"Review recipients",
+          "status":{"@path":"/reviewStatus"},
+          "action":{"event":{"name":"open_review","context":{"stepId":"review"}}}
+        }
+      ]
+    }
+  }
+]

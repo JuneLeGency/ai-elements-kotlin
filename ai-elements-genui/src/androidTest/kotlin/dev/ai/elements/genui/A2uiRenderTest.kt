@@ -154,6 +154,42 @@ class A2uiRenderTest {
     }
 
     @Test
+    fun taskProgress_dispatchesOnlyTheFailedStepAndUpdatesInPlace() {
+        val catalogs = listOf(A2uiPresentationCatalog)
+        val state = A2uiState(catalogs = catalogs)
+        val fixture = instrumentation.context.assets.open("presentation/task-progress.json").bufferedReader().use { it.readText() }
+        val errors = state.processText(fixture)
+        assertTrue(errors.toString(), errors.isEmpty())
+        val ctx = instrumentation.targetContext
+        val actions = mutableListOf<A2uiAction>()
+        fun update(path: String, value: String) {
+            state.processText("""{"version":"1.0","updateDataModel":{"surfaceId":"report-task","path":"$path","value":"$value"}}""")
+        }
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                A2uiSurfaceView(state.surfaces.single(), catalogs = catalogs, onAction = actions::add)
+            }
+        }
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_completed_count, 1, 3)).assertIsDisplayed()
+        compose.onNodeWithText("Output file is busy").assertIsDisplayed()
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_retry)).performClick()
+        assertEquals("retry_step", actions.single().name)
+        assertEquals("export", actions.single().sourceComponentId)
+        assertEquals("export", actions.single().context.getValue("stepId").jsonPrimitive.content)
+        compose.runOnIdle {
+            update("/exportStatus", "running")
+            update("/error", "")
+        }
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_running)).assertIsDisplayed()
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_retry)).assertDoesNotExist()
+        compose.runOnIdle { update("/exportStatus", "complete") }
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_completed_count, 2, 3)).assertIsDisplayed()
+        compose.onNodeWithText(ctx.getString(R.string.genui_task_continue)).performClick()
+        assertEquals("open_review", actions.last().name)
+        assertEquals("review", actions.last().sourceComponentId)
+    }
+
+    @Test
     fun everyOfficialExample_rendersWithoutErrors_andIsScreenshotted() {
         val names = instrumentation.context.assets.list("a2ui")!!.sorted()
         val out = File(instrumentation.targetContext.getExternalFilesDir(null), "a2ui").apply { mkdirs() }

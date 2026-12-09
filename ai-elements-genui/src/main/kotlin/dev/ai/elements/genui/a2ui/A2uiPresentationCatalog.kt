@@ -27,6 +27,8 @@ val A2uiPresentationCatalog: A2uiCatalog = A2uiCatalog(
     id = "https://junelegency.github.io/ai-elements-kotlin/catalogs/presentation/v1/catalog.json",
     components = mapOf(
         "Table" to PresentationTable,
+        "TaskProgress" to PresentationTask,
+        "TaskStep" to PresentationTaskStep,
         "TrendChart" to PresentationTrend,
         "Carousel" to A2uiComponent { scope, modifier ->
             val children = scope.children("children")

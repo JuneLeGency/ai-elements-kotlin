@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add A2UI task progress and per-step continue or retry actions to the presentation catalog.
 - Accept A2UI v1.0 function, validation and accessibility property names alongside legacy messages.
 - Add an Android A2UI Playground for local JSON import, step-by-step rendering and action inspection.
 - Add an optional native A2UI carousel, responsive comparison table and accessible trend chart with a Catalog schema and mixed-catalog rendering coverage.

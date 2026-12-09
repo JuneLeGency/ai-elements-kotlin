@@ -115,3 +115,5 @@ v1.0 渲染器支持规范中的 `@path`、`@call`、`@checks`、`@catalogId` �
 ### 在 Android 上预览消息
 
 在 Demo 打开 **组件 → A2UI**。可以粘贴消息，也可以导入本地 JSON 或 JSONL 文件。「下一条消息」逐条应用更新，「预览」从第一条开始重放。试验台会展示输入格式错误、不可用的 Catalog、未支持的组件及渲染器返回的错误。点击卡片中的操作，可在本地查看渲染器生成的 A2UI 动作。
+
+用 `TaskProgress` 搭配 `TaskStep` 展示已完成和待处理的工作。每个步骤的 `status` 支持数据绑定，可取 `pending`、`running`、`waiting`、`failed` 或 `complete`。给待补信息或失败的步骤配置标准 A2UI `action`，并在动作上下文中携带步骤 ID。宿主负责处理动作、只重试对应步骤，并在收到结果后更新状态。

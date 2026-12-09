@@ -15,4 +15,13 @@
     <string name="genui_trend_show_values">查看資料</string>
     <string name="genui_trend_hide_values">收起資料</string>
     <string name="genui_trend_observation">第 %1$d 個資料點</string>
+    <string name="genui_task_pending">待執行</string>
+    <string name="genui_task_running">進行中</string>
+    <string name="genui_task_waiting">待補資訊</string>
+    <string name="genui_task_failed">失敗</string>
+    <string name="genui_task_complete">已完成</string>
+    <string name="genui_task_completed_count">已完成 %1$d / %2$d 步</string>
+    <string name="genui_task_empty">暫無步驟</string>
+    <string name="genui_task_retry">重試此步驟</string>
+    <string name="genui_task_continue">繼續</string>
 </resources>
