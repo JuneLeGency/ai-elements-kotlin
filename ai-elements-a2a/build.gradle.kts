@@ -10,6 +10,7 @@ android {
 
     defaultConfig {
         minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -36,6 +37,8 @@ dependencies {
     implementation(libs.a2a.java.sdk.http.client.android)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit.ext)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

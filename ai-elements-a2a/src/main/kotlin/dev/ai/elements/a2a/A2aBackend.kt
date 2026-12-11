@@ -76,7 +76,7 @@ class A2aBackend(private val agent: A2aAgent) : ChatBackend {
     }
 
     /** Stateful A2A event → [ChatEvent] mapping for one turn. */
-    internal class Mapper(private val agentName: String) {
+    internal class Mapper(private val agentName: String, private val compactSnapshot: Boolean = false) {
         private var taskId: String? = null
         private var contextId: String? = null
         private var state: TaskState? = null
@@ -139,8 +139,12 @@ class A2aBackend(private val agent: A2aAgent) : ChatBackend {
             // A non-append update replaces the artifact: start fresh parts.
             val generation = if (append) generations.getOrPut(key) { 0 }
             else (generations[key]?.plus(1) ?: 0).also { generations[key] = it }
+            // Get Task may materialize the streamed fragments as adjacent TextParts.
+            // Reuse one text ID per consecutive span so Markdown survives reconnection.
+            var span = 0
             return artifact.parts().mapIndexedNotNull { i, part ->
-                val id = "artifact-$key-$generation-$i"
+                if (!compactSnapshot || part !is TextPart || artifact.parts().getOrNull(i - 1) !is TextPart) span = i
+                val id = "artifact-$key-$generation-$span"
                 if (part is TextPart) ChatEvent.TextDelta(id, part.text()) else partEvent(id, part, artifact.name() ?: "a2a-data")
             }
         }

@@ -1,5 +1,9 @@
 # 项目进度
 
+第二轮本地验收覆盖 23 个库和 BOM 的分组与依赖。6 个独立消费工程通过 Debug、Release 和 Lint。模拟器与实体平板通过同一参考服务核对双端任务接续和撤销，双实体设备漫游仍待验证。
+
+开发分支已加入[个人助理接入指南](../guides/personal-agent.md)和离线示例。完整目标与阶段验收见[实施计划](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md)。
+
 当前库支持纯客户端和端侧 Agent 两种方式。聊天模型、协议实现、Compose UI、生成式界面和 harness 能力按模块分层。
 
 首发准备已加入官方 API 基线、独立 Maven 消费工程、组件示例编译、站点检查和模拟器发布门禁。

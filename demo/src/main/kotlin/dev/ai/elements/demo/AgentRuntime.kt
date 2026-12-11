@@ -4,6 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.ai.elements.core.provider.openai.OpenAiResponsesBackend
 import dev.ai.elements.a2a.A2aAgent
+import dev.ai.elements.a2a.A2aTaskBackend
+import dev.ai.elements.harness.runtime.selectedCapabilities
+import dev.ai.elements.harness.memory.LayeredMemory
+import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.core.model.Role
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import dev.ai.elements.a2a.A2aBackend
 import dev.ai.elements.a2a.asSubAgent
 import dev.ai.elements.acp.AcpAgent
@@ -13,7 +20,26 @@ import dev.ai.elements.core.agent.AskUser
 import dev.ai.elements.core.agent.BuiltinTools
 import dev.ai.elements.core.agent.Capability
 import dev.ai.elements.core.agent.StaticCapability
+import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.demo.data.RemoteAgentDef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.emitAll
+import dev.ai.elements.harness.runtime.TaskAgent
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.harness.runtime.TaskPolicy
+import dev.ai.elements.a2a.discoverAgents
+import dev.ai.elements.harness.device.DeviceFeature
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import dev.ai.elements.harness.runtime.TaskRuntime
+import kotlinx.coroutines.flow.flow
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.McpServerStore
 import dev.ai.elements.core.config.ProviderKind
@@ -55,6 +81,8 @@ class AgentRuntime(
     private val agents: AgentsStore,
     private val skills: SkillsRepository,
     private val appTools: List<AgentTool>,
+    taskRuntime: () -> TaskRuntime,
+    private val sharedWithChat: (AgentTask) -> Boolean,
 ) {
     // The OpenAI model list reports IDs; supported levels come from the provider's model card:
     // https://developers.openai.com/api/docs/models/gpt-5.2
@@ -136,6 +164,216 @@ class AgentRuntime(
         },
         remoteSubAgents = ::remoteAgents,
     )
+
+    /** A queued turn stays bound to its original profile, including endpoint and model. */
+    val localTaskAgent: String get() = providers.selected.taskKey()
+    private val chosenDevice = MutableStateFlow<String?>(null)
+    val selectedDevice = chosenDevice.asStateFlow()
+    val taskAgent: String get() = chosenDevice.value ?: localTaskAgent
+
+    /** Target changes affect future assignments. A missing pinned device must fail visibly. */
+    internal fun selectDevice(key: String?): Boolean {
+        if (key != null && remoteEndpoint(key) == null) return false
+        chosenDevice.value = key
+        return true
+    }
+
+    internal suspend fun taskDevices(): List<TaskDevice> {
+        val peers = agents.settings.value.remoteAgents.filter { it.enabled }.distinctBy { it.url }
+        val discovered = discoverAgents(peers.map { a2aAgent(it.url) }, timeoutMs = 2_000)
+            .associateBy { it.agent.agentUrl }
+        return peers.map { def ->
+            val target = discovered[def.url]
+            TaskDevice(def.route().key, def.url, target?.card?.name() ?: def.name.ifBlank { def.url }, target)
+        }
+    }
+    val canScheduleLocally: Boolean get() = !providers.selected.kind.serverSideAgent
+    val canDelegate: Boolean get() = chosenDevice.value != null || canScheduleLocally || providers.selected.kind == ProviderKind.A2A
+
+    private val appContext = context.applicationContext
+    private val taskDirectory = context.filesDir.resolve("task-data")
+    private suspend fun taskMemory(task: AgentTask) = withContext(Dispatchers.IO) {
+        LayeredMemory.files(taskDirectory.resolve("memory"), "demo", "workspace", task.conversationId, task.id)
+    }
+    private fun taskPlan(task: AgentTask) = TaskPlanStore(taskDirectory.resolve("plans"), task.id, task.runId)
+
+    suspend fun clearTaskData(owned: List<AgentTask>) {
+        for (task in owned) {
+            taskPlan(task).clear()
+            taskMemory(task).clearLocal()
+        }
+    }
+
+    private fun remoteReceipt(task: AgentTask): JsonObject? =
+        task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+            ?.metadata?.get(A2aBackend.METADATA_KEY) as? JsonObject
+
+    internal fun RemoteAgentDef.route() = TaskAgent(
+        "remote_" + routeKey(id).take(16), "$name — $description",
+        "a2a:" + routeKey(kotlinx.serialization.json.Json.encodeToString(RemoteAgentDef.serializer(), this)),
+    )
+
+    private fun remoteEndpoint(key: String): String? = when {
+        key.startsWith("a2a:") -> agents.settings.value.remoteAgents.firstOrNull { it.enabled && it.route().key == key }?.url
+        else -> providers.profiles.value.firstOrNull { it.kind == ProviderKind.A2A && it.taskKey() == key }?.baseUrl
+    }
+
+    fun canReconnect(task: AgentTask): Boolean {
+        val receipt = remoteReceipt(task) ?: return false
+        return (receipt["taskId"] as? JsonPrimitive)?.content?.isNotBlank() == true &&
+            (receipt["contextId"] as? JsonPrimitive)?.content?.isNotBlank() == true && remoteEndpoint(task.agent) != null
+    }
+
+    suspend fun cancelRemote(task: AgentTask): Boolean {
+        val server = remoteEndpoint(task.agent) ?: return false
+        val receipt = remoteReceipt(task) ?: return false
+        val id = (receipt["taskId"] as? JsonPrimitive)?.content ?: return false
+        val context = (receipt["contextId"] as? JsonPrimitive)?.content ?: return false
+        return withTimeoutOrNull(8_000) { a2aAgent(server).cancelAndConfirm(id, context) } == true
+    }
+
+    private fun remoteTask(task: AgentTask, endpoint: String, approver: ToolApprover) = ChatBackend { history ->
+        flow {
+            val receipt = remoteReceipt(task)
+            val resume = (receipt?.get("taskId") as? JsonPrimitive)?.content
+            if (resume == null) {
+                // A2aBackend sends the latest user message. A follow-up keeps the task's original goal.
+                val outgoing = requireNotNull(history.lastOrNull { it.role == Role.USER }) { "Missing remote task message" }
+                val request = InputRequest(task.runId, appContext.getString(R.string.task_send_remote, endpoint, outgoing.text))
+                check(approver.input(request) is InputResponse.Accept) { "Remote handoff declined" }
+            }
+            val remote = A2aTaskBackend(
+                a2aAgent(endpoint), approver, resume,
+                resumeContextId = (receipt?.get("contextId") as? JsonPrimitive)?.content,
+                cancelOnDisconnect = false,
+            )
+            emitAll(remote.stream(history))
+        }
+    }
+
+    private fun ProviderProfile.taskKey(): String {
+        return routeKey(kotlinx.serialization.json.Json.encodeToString(ProviderProfile.serializer(), this))
+    }
+
+    private fun routeKey(binding: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(binding.toByteArray())
+        return android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)
+    }
+
+    internal val router by lazy { TaskRouter(taskRuntime()) }
+    val waitingConversations get() = router.waitingConversations
+    fun detach(conversationId: String) = router.detach(conversationId)
+
+    private data class Worker(val route: TaskAgent, val profile: ProviderProfile, val instructions: String = "")
+
+    private fun workers(profile: ProviderProfile): List<Worker> = buildList {
+        add(Worker(TaskAgent("assistant", "Handle independent assignments", profile.taskKey()), profile))
+        for (def in agents.settings.value.subAgents) {
+            if (!def.enabled || def.name == "assistant" || !def.name.matches(Regex("[a-zA-Z0-9_-]{1,64}"))) continue
+            val worker = if (def.providerId == null) profile else
+                providers.profiles.value.firstOrNull { it.id == def.providerId } ?: continue
+            if (worker.kind.serverSideAgent) continue
+            val role = routeKey(kotlinx.serialization.json.Json.encodeToString(dev.ai.elements.demo.data.SubAgentDef.serializer(), def))
+            val key = "${worker.taskKey()}/$role"
+            add(Worker(TaskAgent(def.name, def.description, key), worker, def.instructions))
+        }
+    }.distinctBy { it.route.name }
+
+    /** Automatic routing is opt-in. The local model can dispatch only the configured workers. */
+    fun frontDesk(conversationId: String, approver: ToolApprover): ChatBackend {
+        val profile = providers.selected
+        if (profile.kind.serverSideAgent) return backend(approver)
+        val origin = profile.taskKey()
+        fun sameProvider(task: AgentTask): Boolean {
+            val key = task.agent.removePrefix("scheduled:").substringBefore('/')
+            return key == origin && sharedWithChat(task)
+        }
+        if (profile.kind == ProviderKind.MOCK) {
+            val inline = backend(approver)
+            return router.withTaskContext(conversationId, ChatBackend { history ->
+                val text = history.lastOrNull()?.text.orEmpty().trim()
+                val prefix = listOf("background:", "后台：", "wait:", "等待：").firstOrNull { text.startsWith(it, true) }
+                val goal = prefix?.let { text.drop(it.length).trim() }
+                if (goal.isNullOrEmpty()) inline.stream(history) else flow {
+                    val wait = prefix.equals("wait:", true) || prefix == "等待："
+                    val task = router.dispatch(conversationId, taskAgent, goal, if (wait) 30_000 else 0)
+                    val answer = if (task.status == AgentTaskStatus.COMPLETED)
+                        task.messages.last().text.take(1200)
+                    else if (prefix.endsWith('：')) "已交给任务中心处理。" else "Sent to the task center."
+                    emit(ChatEvent.TextDelta(task.id, answer))
+                    emit(ChatEvent.TextEnd(task.id))
+                    emit(ChatEvent.Finish)
+                }
+            }, ::sameProvider)
+        }
+        val pinned = chosenDevice.value
+        val desk = AgentHarness(modelOf(profile), capabilities = {
+            val routes = if (pinned == null) {
+                workers(profile).map { it.route } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
+            } else {
+                listOf(requireNotNull(agents.settings.value.remoteAgents.find { it.enabled && it.route().key == pinned }) {
+                    "The selected task endpoint is unavailable."
+                }.route())
+            }
+            val dispatch = router.capability(conversationId, routes.distinctBy { it.name }, waitMillis = 2_000)
+            buildList {
+                add(dispatch)
+                add(AskUser())
+                if (agents.settings.value.scheduledTasks) {
+                    add(scheduler.forConversation(conversationId, "scheduled:${profile.taskKey()}"))
+                }
+            }
+        })
+        return router.withTaskContext(conversationId, desk.backend(approver), ::sameProvider)
+    }
+
+    private fun workerFor(key: String): Worker {
+        val profile = requireNotNull(providers.profiles.value.firstOrNull {
+            !it.kind.serverSideAgent && it.taskKey() == key.substringBefore('/')
+        }) { "The original task provider has changed or been removed." }
+        return requireNotNull(workers(profile).firstOrNull { it.route.key == key }) {
+            "The assigned agent is no longer available."
+        }
+    }
+
+    internal fun taskPolicy(task: AgentTask): TaskPolicy {
+        if (remoteEndpoint(task.agent) != null) return TaskPolicy(
+            timeoutMillis = 30 * 60_000L, maxTaskMillis = 90 * 60_000L, confirmRemoteCancel = true,
+        )
+        val local = workerFor(task.agent.removePrefix("scheduled:"))
+        return TaskToolProfile.forWorker(local.route.name, agents.settings.value, task.agent.startsWith("scheduled:")).policy()
+    }
+
+    /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
+    fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
+        val scheduled = task.agent.startsWith("scheduled:")
+        val key = task.agent.removePrefix("scheduled:")
+        if (!scheduled) remoteEndpoint(key)?.let { return remoteTask(task, it, approver) }
+        val worker = workerFor(key)
+        val profile = TaskToolProfile.forWorker(worker.route.name, agents.settings.value, scheduled)
+        val decisions = if (scheduled) ToolApprover { false } else approver
+        return ChatBackend { history -> flow {
+            var sessionBrowser: WebBrowser? = null
+            val groups = mapOf<String, suspend () -> Capability>(
+                "builtin" to { StaticCapability(tools = BuiltinTools + appTools) },
+                "questions" to { AskUser() },
+                "planning" to { Planning(taskPlan(task)) },
+                "memory" to { taskMemory(task) },
+                "role" to { StaticCapability(instructions = worker.instructions) },
+                "files" to { fileSystem },
+                "device" to { DeviceTools(appContext, PermissionBroker, features = setOf(DeviceFeature.INFO)) },
+                "browser" to { WebBrowser(appContext).also { sessionBrowser = it } },
+            )
+            val harness = AgentHarness(modelOf(worker.profile), capabilities = {
+                selectedCapabilities(profile.groups, groups)
+            })
+            try {
+                emitAll(harness.backend(decisions).stream(history))
+            } finally {
+                withContext(NonCancellable) { sessionBrowser?.close() }
+            }
+        } }
+    }
 
     /** The backend of the chat's next turn. */
     fun backend(approver: ToolApprover): ChatBackend {

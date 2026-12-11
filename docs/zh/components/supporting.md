@@ -17,6 +17,13 @@
 | [AgentComputerScaffold](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-scaffold.html) | `ai-elements-ui` |
 | [AgentComputerPanel](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-panel.html) | `ai-elements-ui` |
 | [StepView](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-step-view.html) | `ai-elements-ui` |
+| [AgentTaskBar](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
+| [AgentTaskCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
+| [AgentReport](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |
+| [AgentTaskList](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-list.html) | `ai-elements-ui` |
+| [AgentInbox](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-inbox.html) | `ai-elements-ui` |
+| [AgentTaskDetail](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-detail.html) | `ai-elements-ui` |
+| [AgentAttentionCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-attention-card.html) | `ai-elements-ui` |
 | [FileImage](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-file-image.html) | `ai-elements-ui` |
 | [FileAttachment](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-file-attachment.html) | `ai-elements-ui` |
 | [AttachmentStrip](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-attachment-strip.html) | `ai-elements-ui` |
@@ -46,6 +53,7 @@
 | [AgentRunDialog](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
 | [ReasoningEffortSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
+| [PersonalAgentChat](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [Question](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |

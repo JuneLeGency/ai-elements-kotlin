@@ -14,6 +14,20 @@ Harness」两种形态，真实链路全部跑通，并在模拟器、手机和�
 
 ---
 
+## 当前目标 · 可组合的端侧 Agent（第二轮本地验收）
+
+让任何 Kotlin / Compose 开发者都能用同一组开源组件快速组装传统 Agent 和个人助理。应用可独立选择模型、工具、交互组件、任务存储和执行宿主。以无密钥可运行的样例、独立 Maven 消费者、真实 Android 交互与故障恢复测试衡量接入成本和可靠性。
+
+交付范围包含计划 A–F 的全部功能。端侧异步委派、任务中心和个人助理交互先行，接着完成自动路由、分层记忆、预算与资源调度、事件触发、主动交付和跨设备接续。保留经典调用方式和已发布 API。独立消费者与故障演练全部过关后才能关闭总目标。详见[实施计划与验收场景](design/personal-agent-plan.md)。
+
+第二轮已通过本地构建、分层检查、模拟器测试和模拟器与平板的双端验证。双实体设备漫游、厂商长期保活及正式发布独立跟踪。详见[验证记录](design/personal-agent-plan.md)。
+
+### 第二轮完成条件
+
+逐项关闭 0.5–0.9 的复核缺口。所有公开能力必须有可使用的接入点、故障路径和测试证据。明确区分库级单测、独立消费者、模拟器、真实设备和正式发布。任务要能保全未执行指令、展示多次尝试、核对副作用并重新审批；主聊天要能处理有歧义的控制指令、管理订阅并收到可追溯的汇报；跨设备任务要验证执行端选择、断线和最终状态。
+
+新增分层验收。仅聊天或纯 UI 的消费者不引入模型或运行时。传统应用内 Agent 与单用 WorkManager 的宿主可各自独立接入。跨模块组合使用可选桥接库，Android 应用负责设备授权与导航。BOM 只约束版本。验收同时检查本地项目依赖与发布产物的实际解析结果。
+
 ## 1. 不可违背的原则（每次决策前逐条自检）
 
 1. **不自造私有协议**。所有跨进程通信必须符合公开规范的当前版本，旧版本按规范做兼容回退。
@@ -57,22 +71,32 @@ Harness」两种形态，真实链路全部跑通，并在模拟器、手机和�
 
 | 组 | Artifact | 职责 | 依赖 |
 |---|---|---|---|
-| `io.github.junelegency` | `ai-elements-chat` | 消息模型、`ChatController`、`ChatBackend`/事件；无网络、无 Compose | kotlinx |
+| `io.github.junelegency` | `ai-elements-chat` | 消息模型、`AgentTaskView` 展示投影、`ChatController`、`ChatBackend`/事件；无网络、无 Compose | kotlinx |
 | | `ai-elements-core` | 协议客户端（AI SDK、AG-UI、MCP）、模型 API（OpenAI/Anthropic/Gemini/Ollama）、Agent 契约（`AgentTool`、`Capability`、`SubAgents`、`Skills`）、OAuth、配置存储 | chat、kotlinx、OkHttp、AG-UI `kotlin-core`、`kotlin-json-patch` |
 | | `ai-elements-ui` | Compose 组件、主题 | chat |
 | | `ai-elements-a2a`（可选） | A2A 1.0：官方 `a2a-java-sdk`，provider 与子 Agent 两种用法 | core |
 | | `ai-elements-koog`（可选） | Koog Agent → `ChatBackend`；`Capability` → Koog tools | core |
 | | `ai-elements-mermaid-native`（可选） | Compose Canvas 渲染 Mermaid | ui |
-| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider | core |
-| | `harness-filesystem` | 工作区 + SAF 挂载目录；`read_file` `write_file` `edit_file` `list_directory` `search_files` `find_files` `create_directory` `file_info` | core |
-| | `harness-shell` | `run_command` `start_command` `check_command` `stop_command`；可插拔 `ShellRuntime` | core |
+| | `ai-elements-acp` | 编码 Agent 的 ACP 适配器 | core |
+| | `ai-elements-genui` | 原生 A2UI 与 JSX 展示 | ui |
+| | `ai-elements-genui-google` | 可选 Google A2UI 实现，独立于默认渲染器 | AndroidX A2UI |
+| | `ai-elements-mcp-apps` | MCP 应用的交互界面与服务端通信 | ui、core |
+| | `ai-elements-notifications` | Android 运行通知 | ui |
+| | `ai-elements-bom` | 统一两组全部版本 | 仅版本约束 |
+| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider | ai-elements-core |
+| | `harness-runtime` | 任务调度、路由、执行预算、持久化、审批和交付回执 | harness-core |
+| | `harness-filesystem` | 工作区 + SAF 挂载目录；`read_file` `write_file` `edit_file` `list_directory` `search_files` `find_files` `create_directory` `file_info` | harness-core |
+| | `harness-shell` | `run_command` `start_command` `check_command` `stop_command`；可插拔 `ShellRuntime` | harness-core |
 | | `harness-sandbox-proot` | Alpine Linux：上游 proot 以独立进程运行，rootfs 首次使用时下载；GPL-2 二进制单独成包 | harness-shell |
-| | `harness-memory` | `write_memory` `read_memory` `delete_memory` `search_memory` | core |
-| | `harness-planning` | `write_plan` `read_plan` `add_task` `update_task_status(es)` `remove_task` | core |
-| | `harness-browser` | WebView 浏览、页面读取和操作 | core |
-| | `harness-device` | 剪贴板、日历、联系人、通知、定位、闹钟（运行时权限） | core |
-| | `harness-speech` | 朗读（TextToSpeech）；语音输入由 UI 的 `SpeechInput` 负责 | core |
-| | `harness-scheduler` | 定时和后台 Agent（WorkManager，`ScheduledAgentHost`，无人值守时拒绝需审批的工具） | core |
+| | `harness-memory` | `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
+| | `harness-planning` | `write_plan` `read_plan` `add_task` `update_task_status(es)` `remove_task` | harness-core |
+| | `harness-browser` | WebView 浏览、页面读取和操作 | harness-core |
+| | `harness-device` | 剪贴板、日历、联系人、通知、定位、闹钟（运行时权限） | harness-core |
+| | `harness-speech` | 朗读（TextToSpeech）；语音输入由 UI 的 `SpeechInput` 负责 | harness-core |
+| | `harness-scheduler-runtime` | 定时执行和事件监听桥接到独立任务 | harness-scheduler、harness-runtime |
+| | `harness-scheduler` | 定时和后台 Agent（WorkManager，`ScheduledAgentHost`，无人值守时拒绝需审批的工具） | harness-core |
+
+依赖表中的 chat、core 和 ui 分别对应 ai-elements-chat、ai-elements-core 和 ai-elements-ui。实际发布的 Maven 坐标及直接依赖由 `tools/check-artifact-layers.py` 核对；独立消费者会进一步核对 Gradle 最终解析的依赖。
 
 ### 3.2 core 包分层（按关注点，禁止把协议都堆进 `backend`）
 

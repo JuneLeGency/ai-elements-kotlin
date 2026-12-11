@@ -1,0 +1,478 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolPart
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TaskRuntimeTest {
+    private class MemoryStore(var saved: List<AgentTask> = emptyList()) : TaskStore {
+        var failLoad = false
+        var reject: (List<AgentTask>) -> Boolean = { false }
+        override suspend fun load(): List<AgentTask> {
+            if (failLoad) throw IOException("offline")
+            return saved
+        }
+
+        override suspend fun save(tasks: List<AgentTask>) {
+            if (reject(tasks)) throw IOException("full")
+            saved = tasks
+        }
+    }
+
+    private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
+
+    @Test
+    fun runsIndependentlyAndReturnsEachResultToItsParentWithoutObservers() = runTest {
+        val store = MemoryStore()
+        val calls = mutableListOf<String>()
+        val slow = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            ChatBackend { history ->
+                flow {
+                    assertEquals(AgentTaskStatus.RUNNING, store.saved.single { it.id == task.id }.status)
+                    calls += task.agent
+                    if (task.agent == "slow") slow.await()
+                    emit(ChatEvent.TextDelta("t", history.single().text))
+                }
+            }
+        }
+        val first = runtime.submit("A", "slow", "one")
+        val second = runtime.submit("B", "fast", "two")
+        val third = runtime.submit("A", "other", "three")
+        assertEquals(AgentTaskStatus.QUEUED, runtime.task(third).status)
+        runCurrent()
+        assertEquals(listOf("slow", "fast", "other"), calls)
+        assertEquals(AgentTaskStatus.RUNNING, runtime.task(first).status)
+        assertEquals("two", runtime.task(second).messages.last().text)
+        assertEquals("three", runtime.task(third).messages.last().text)
+        assertFalse(runtime.forgetConversation("A"))
+        slow.complete(Unit)
+        runCurrent()
+        assertEquals("A", runtime.task(first).conversationId)
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.COMPLETED && it.unread })
+        assertFalse(runtime.markRead(first, runtime.task(second).runId))
+        assertTrue(runtime.markRead(first, runtime.task(first).runId))
+        assertFalse(runtime.markRead(first, runtime.task(first).runId))
+        assertTrue(runtime.forgetConversation("B"))
+        assertEquals(listOf(first, third), store.saved.map { it.id })
+        assertFalse(store.saved.first().unread)
+    }
+
+    @Test
+    fun steeringQueuesFreshTurnsAtTailWithoutLeakingAnotherTasksHistory() = runTest {
+        val histories = mutableListOf<List<String>>()
+        val runtime = TaskRuntime(this, MemoryStore(), maxConcurrent = 1) { _, _ ->
+            ChatBackend { messages ->
+                histories += messages.map { it.text }
+                flowOf(ChatEvent.TextDelta("t", "reply"))
+            }
+        }
+        val first = runtime.submit("A", "agent", "initial")
+        val initialRun = runtime.task(first).runId
+        runtime.submit("A", "agent", "unrelated")
+        assertTrue(runtime.followUp(first, initialRun, "extra"))
+        assertTrue(runtime.followUp(first, initialRun, "more"))
+        runCurrent()
+        assertEquals(
+            listOf(
+                listOf("initial"), listOf("unrelated"), listOf("initial", "reply", "extra"),
+                listOf("initial", "reply", "extra", "reply", "more"),
+            ),
+            histories,
+        )
+        val completed = runtime.task(first)
+        assertNotEquals(initialRun, completed.runId)
+        assertFalse(runtime.followUp(first, initialRun, "stale"))
+        assertTrue(runtime.followUp(first, completed.runId, "again"))
+        assertFalse(runtime.cancel(first, completed.runId))
+        runCurrent()
+        assertEquals("again", histories.last().last())
+        assertTrue(runtime.task(first).messages.none { it.isStreaming })
+    }
+
+    @Test
+    fun cancellationWaitsForBackendCleanupBeforeGrantingCapacity() = runTest {
+        val calls = mutableListOf<String>()
+        val cleanup = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, MemoryStore(), maxConcurrent = 1) { task, _ ->
+            ChatBackend {
+                flow {
+                    calls += task.goal
+                    emit(ChatEvent.TextDelta("t", "partial"))
+                    if (task.goal == "cancel") try {
+                        awaitCancellation()
+                    } finally {
+                        withContext(NonCancellable) { cleanup.await() }
+                    }
+                }
+            }
+        }
+        val first = runtime.submit("A", "agent", "cancel")
+        val second = runtime.submit("B", "agent", "skip")
+        val third = runtime.submit("C", "agent", "next")
+        runCurrent()
+        assertTrue(runtime.cancel(second, runtime.task(second).runId))
+        assertTrue(runtime.cancel(first, runtime.task(first).runId))
+        assertFalse(runtime.cancel(first, runtime.task(first).runId))
+        runCurrent()
+        assertEquals(listOf("cancel"), calls)
+        assertFalse(runtime.forgetConversation("A") { error("backend is still cleaning up") })
+        assertEquals(AgentTaskStatus.QUEUED, runtime.task(third).status)
+        assertFalse(runtime.task(first).messages.last().isStreaming)
+        cleanup.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("cancel", "next"), calls)
+        assertEquals(AgentTaskStatus.CANCELLED, runtime.task(first).status)
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.task(third).status)
+    }
+
+    @Test
+    fun toolAndQuestionIdsAreScopedToOneRunAndAreAnsweredOnce() = runTest {
+        val runtime = TaskRuntime(this, MemoryStore()) { _, approver ->
+            ChatBackend {
+                flow {
+                    emit(ChatEvent.ToolInputAvailable("tool", "save", "{}"))
+                    emit(ChatEvent.ToolApprovalRequest("tool"))
+                    val approved = approver.decide("tool").approved
+                    emit(if (approved) ChatEvent.ToolOutput("tool", "saved") else ChatEvent.ToolDenied("tool"))
+                    val answer = approver.input(InputRequest("q", "Continue?"))
+                    emit(ChatEvent.TextDelta("t", "approved=$approved accepted=${answer is InputResponse.Accept}"))
+                }
+            }
+        }
+        val a = runtime.submit("A", "agent", "1")
+        val b = runtime.submit("B", "agent", "2")
+        val aRun = runtime.task(a).runId
+        val bRun = runtime.task(b).runId
+        runCurrent()
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.WAITING_APPROVAL && it.approvalId == "tool" })
+        assertEquals("save", runtime.task(a).messages.last().parts.filterIsInstance<ToolPart>().single().name)
+        assertFalse(runtime.decide(a, bRun, "tool", ToolDecision(true)))
+        assertFalse(runtime.decide(a, aRun, "wrong", ToolDecision(true)))
+        assertTrue(runtime.decide(a, aRun, "tool", ToolDecision(false)))
+        assertFalse(runtime.decide(a, aRun, "tool", ToolDecision(true)))
+        runCurrent()
+        assertEquals(AgentTaskStatus.WAITING_INPUT, runtime.task(a).status)
+        assertEquals("Continue?", runtime.task(a).input?.message)
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, runtime.task(b).status)
+        assertFalse(runtime.answer(a, bRun, "q", InputResponse.Accept()))
+        assertFalse(runtime.answer(a, aRun, "wrong", InputResponse.Accept()))
+        assertTrue(runtime.answer(a, aRun, "q", InputResponse.Accept()))
+        assertFalse(runtime.answer(a, aRun, "q", InputResponse.Decline))
+        assertTrue(runtime.cancel(b, bRun))
+        assertFalse(runtime.decide(b, bRun, "tool", ToolDecision(true)))
+        runCurrent()
+        assertEquals("approved=false accepted=true", runtime.task(a).messages.last().text)
+        assertNull(runtime.task(b).approvalId)
+        assertTrue(runtime.followUp(a, aRun, "another"))
+        runCurrent()
+        assertFalse(runtime.decide(a, aRun, "tool", ToolDecision(true)))
+        assertTrue(runtime.cancel(a, runtime.task(a).runId))
+    }
+
+    @Test
+    fun timedOutRequestsAreRevokedAndCannotBeReusedWithinOneRun() = runTest {
+        val runtime = TaskRuntime(this, MemoryStore()) { _, approver ->
+            ChatBackend {
+                flow {
+                    assertNull(withTimeoutOrNull(100) { approver.approve("first") })
+                    assertFalse(approver.approve("first"))
+                    assertNull(withTimeoutOrNull(100) { approver.input(InputRequest("q", "Continue?")) })
+                    assertEquals(InputResponse.Cancel, approver.input(InputRequest("q", "Repeat?")))
+                    assertTrue(approver.approve("last"))
+                    emit(ChatEvent.TextDelta("text", "done"))
+                }
+            }
+        }
+        val id = runtime.submit("parent", "agent", "task")
+        val runId = runtime.task(id).runId
+        runCurrent()
+        assertEquals("first", runtime.task(id).approvalId)
+        testScheduler.advanceTimeBy(101)
+        assertEquals("q", runtime.task(id).input?.id)
+        assertNull(runtime.task(id).approvalId)
+        assertFalse(runtime.decide(id, runId, "first", ToolDecision(true)))
+        testScheduler.advanceTimeBy(101)
+        assertNull(runtime.task(id).input)
+        assertEquals("last", runtime.task(id).approvalId)
+        assertFalse(runtime.answer(id, runId, "q", InputResponse.Accept()))
+        assertTrue(runtime.decide(id, runId, "last", ToolDecision(true)))
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.task(id).status)
+    }
+
+    @Test
+    fun reconnectUsesCheckpointMetadataWithoutReplayingPromptOrDuplicatingAssistant() = runTest {
+        val store = MemoryStore()
+        val metadata = buildJsonObject { put("taskId", "remote-1") }
+        val first = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flow { emit(ChatEvent.Metadata(metadata)); awaitCancellation() } }
+        }
+        val id = first.submit("owner", "remote", "submit just once")
+        runCurrent()
+        val checkpoint = store.saved.single()
+        assertEquals(metadata, checkpoint.messages.last().metadata)
+        assertTrue(checkpoint.messages.last().parts.isEmpty())
+        first.cancel(id, checkpoint.runId)
+        val partial = checkpoint.messages.last().copy(parts = listOf(TextPart("text", "partial")))
+        val restored = MemoryStore(listOf(checkpoint.copy(messages = checkpoint.messages.dropLast(1) + partial)))
+        val runtime = TaskRuntime(this, restored, canReconnect = { it.agent == "remote" }) { task, _ ->
+            assertEquals(metadata, task.messages.last().metadata)
+            ChatBackend { history ->
+                assertTrue(history.isEmpty())
+                flowOf(ChatEvent.TextDelta("text", "final"))
+            }
+        }
+        runtime.restore()
+        runCurrent()
+        val result = runtime.task(id)
+        assertEquals(AgentTaskStatus.COMPLETED, result.status)
+        assertEquals(listOf("submit just once", "final"), result.messages.map { it.text })
+        assertEquals(metadata, result.messages.last().metadata)
+        val local = TaskRuntime(this, MemoryStore(listOf(checkpoint))) { _, _ -> error("must not replay") }
+        local.restore()
+        assertEquals(AgentTaskStatus.INTERRUPTED, local.task(id).status)
+    }
+
+    @Test
+    fun restoreOnlyRedeliversUnstartedWorkAndNeverReplaysSideEffects() = runTest {
+        val prompt = Message("m", Role.USER, listOf(TextPart("t", "goal")))
+        val queued = AgentTask("q", "parent", "run", "agent", "goal", 1, messages = listOf(prompt))
+        val store = MemoryStore(listOf(
+            queued,
+            queued.copy(id = "active", status = AgentTaskStatus.RUNNING),
+            queued.copy(id = "approval", status = AgentTaskStatus.WAITING_APPROVAL, approvalId = "tool"),
+            queued.copy(id = "input", status = AgentTaskStatus.WAITING_INPUT, input = InputRequest("q", "Continue?")),
+            queued.copy(id = "done", status = AgentTaskStatus.COMPLETED, unread = true),
+        ))
+        val calls = mutableListOf<String>()
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            calls += task.id
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "ok")) }
+        }
+        runtime.restore()
+        runtime.restore()
+        runCurrent()
+        assertEquals(listOf("q"), calls)
+        for (id in listOf("active", "approval", "input")) {
+            assertEquals(AgentTaskStatus.INTERRUPTED, runtime.task(id).status)
+            assertNull(runtime.task(id).approvalId)
+            assertNull(runtime.task(id).input)
+            assertTrue(runtime.task(id).unread)
+        }
+        assertTrue(runtime.markRead("done", "run"))
+        val reopened = TaskRuntime(this, store) { _, _ -> error("unexpected replay") }
+        reopened.restore()
+        assertEquals(runtime.tasks.value, reopened.tasks.value)
+        assertFalse(reopened.task("done").unread)
+    }
+
+    @Test
+    fun failedLoadNeverWritesAndFailedCleanupKeepsIdentityForRetry() = runTest {
+        val original = AgentTask("task", "owner", "run", "agent", "goal", 1, AgentTaskStatus.COMPLETED)
+        val store = MemoryStore(listOf(original))
+        store.failLoad = true
+        val runtime = TaskRuntime(this, store) { _, _ -> error("must not execute") }
+        repeat(2) {
+            assertTrue(runCatching { runtime.restore() }.exceptionOrNull() is IOException)
+            assertEquals(listOf(original), store.saved)
+        }
+        store.failLoad = false
+        runtime.restore()
+        assertEquals(listOf(original), runtime.tasks.value)
+        val first = runCatching {
+            runtime.forgetConversation("owner") { throw IOException("memory busy") }
+        }
+        assertTrue(first.exceptionOrNull() is IOException)
+        assertEquals(listOf(original), runtime.tasks.value)
+        assertEquals(listOf(original), store.saved)
+        var identity: String? = null
+        assertTrue(runtime.forgetConversation("owner") { identity = it.id })
+        assertEquals("task", identity)
+        assertTrue(store.saved.isEmpty())
+    }
+
+    @Test
+    fun failedLoadCannotOverwriteTasksAndRunningCheckpointMustPrecedeExecution() = runTest {
+        val store = MemoryStore()
+        var calls = 0
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            calls++
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "ok")) }
+        }
+        store.failLoad = true
+        assertTrue(runCatching { runtime.submit("A", "agent", "oops") }.exceptionOrNull() is IOException)
+        assertEquals("offline", runtime.storageError.value)
+        store.failLoad = false
+        store.reject = { tasks -> tasks.any { it.status == AgentTaskStatus.RUNNING } }
+        val id = runtime.submit("A", "agent", "run")
+        runCurrent()
+        assertEquals(0, calls)
+        assertEquals(AgentTaskStatus.QUEUED, runtime.task(id).status)
+        assertEquals("full", runtime.storageError.value)
+        store.reject = { false }
+        runtime.restore()
+        runCurrent()
+        assertEquals(1, calls)
+        assertNull(runtime.storageError.value)
+        assertEquals(AgentTaskStatus.COMPLETED, store.saved.single().status)
+    }
+
+    @Test
+    fun failedApprovalWriteDoesNotGrantPermissionAndCannotBlockStop() = runTest {
+        val store = MemoryStore()
+        var count = 0
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend {
+                flow {
+                    emit(ChatEvent.ToolInputAvailable("write", "save", "{}"))
+                    emit(ChatEvent.ToolApprovalRequest("write"))
+                    if (approver.approve("write")) count++
+                }
+            }
+        }
+        val id = runtime.submit("A", "agent", "save")
+        val runId = runtime.task(id).runId
+        runCurrent()
+        store.reject = { true }
+        val decision = runCatching { runtime.decide(id, runId, "write", ToolDecision(true)) }
+        assertTrue(decision.exceptionOrNull() is IOException)
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, runtime.task(id).status)
+        assertTrue(runCatching { runtime.cancel(id, runId) }.exceptionOrNull() is IOException)
+        runCurrent()
+        assertEquals(0, count)
+        assertEquals(AgentTaskStatus.CANCELLED, runtime.task(id).status)
+        assertFalse(runtime.decide(id, runId, "write", ToolDecision(true)))
+        store.reject = { false }
+        runtime.restore()
+        assertEquals(AgentTaskStatus.CANCELLED, store.saved.single().status)
+    }
+
+    @Test
+    fun blankAnswersAreFailuresAndDoNotTriggerQueuedFollowUps() = runTest {
+        val runtime = TaskRuntime(this, MemoryStore()) { _, _ ->
+            ChatBackend { flowOf(ChatEvent.ReasoningDelta("r", "thinking"), ChatEvent.TextDelta("t", " ")) }
+        }
+        val id = runtime.submit("A", "agent", "one")
+        val runId = runtime.task(id).runId
+        assertTrue(runtime.followUp(id, runId, "another"))
+        runCurrent()
+        assertEquals(runId, runtime.task(id).runId)
+        assertEquals(AgentTaskStatus.FAILED, runtime.task(id).status)
+        assertTrue(runtime.task(id).unread)
+    }
+
+    @Test
+    fun failedResultWriteRetriesOnlyDeliveryAndDoesNotRepeatTheRun() = runTest {
+        val store = MemoryStore()
+        store.reject = { tasks -> tasks.any { it.status == AgentTaskStatus.COMPLETED } }
+        var calls = 0
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            calls++
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "already done")) }
+        }
+        val id = runtime.submit("A", "agent", "run")
+        runCurrent()
+        assertEquals("full", runtime.storageError.value)
+        assertEquals("already done", runtime.task(id).messages.last().text)
+        assertEquals(AgentTaskStatus.RUNNING, store.saved.single().status)
+        store.reject = { false }
+        runtime.restore()
+        runCurrent()
+        assertEquals(1, calls)
+        assertNull(runtime.storageError.value)
+        assertEquals(AgentTaskStatus.COMPLETED, store.saved.single().status)
+    }
+
+    @Test
+    fun concurrentSubmissionDuringSlowSaveCannotLoseAnUpdateAndErrorsStayLocal() = runTest {
+        val store = object : TaskStore {
+            var saved = emptyList<AgentTask>()
+            override suspend fun load(): List<AgentTask> = saved
+            override suspend fun save(tasks: List<AgentTask>) {
+                delay(1)
+                saved = tasks
+            }
+        }
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            ChatBackend {
+                when (task.agent) {
+                    "bad" -> flowOf(ChatEvent.Error("failed"))
+                    "throws" -> error("transport")
+                    else -> flowOf(ChatEvent.TextDelta("t", "good"))
+                }
+            }
+        }
+        val ids = listOf("bad", "throws", "good").map { agent ->
+            async { runtime.submit("A", agent, "run") }
+        }.map { it.await() }
+        testScheduler.advanceUntilIdle()
+        assertEquals(ids, store.saved.map { it.id })
+        assertEquals("failed", runtime.task(ids[0]).error)
+        assertEquals("transport", runtime.task(ids[1]).error)
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.task(ids[2]).status)
+    }
+
+    @Test
+    fun reconnectAfterLostPollIsExplicitAndBoundToThePreviousRemoteReceipt() = runTest {
+        val remote = buildJsonObject { put("taskId", "receipt") }
+        var submissions = 0
+        var polls = 0
+        val runtime = TaskRuntime(this, MemoryStore(), canReconnect = { it.agent == "remote" }) { task, _ ->
+            ChatBackend { history ->
+                flow {
+                    if (history.isNotEmpty()) {
+                        submissions++
+                        emit(ChatEvent.Metadata(remote))
+                        throw IOException("connection lost")
+                    }
+                    polls++
+                    assertEquals(remote, task.messages.last().metadata)
+                    emit(ChatEvent.TextDelta("text", "done"))
+                }
+            }
+        }
+        val id = runtime.submit("A", "remote", "do once")
+        val runId = runtime.task(id).runId
+        assertFalse(runtime.reconnect(id, runId))
+        runCurrent()
+        assertEquals(AgentTaskStatus.FAILED, runtime.task(id).status)
+        assertTrue(runtime.reconnect(id, runId))
+        assertNotEquals(runId, runtime.task(id).runId)
+        assertFalse(runtime.reconnect(id, runId))
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.task(id).status)
+        assertFalse(runtime.reconnect(id, runtime.task(id).runId))
+        assertEquals(1, submissions)
+        assertEquals(1, polls)
+    }
+}

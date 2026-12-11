@@ -1,0 +1,10 @@
+<resources>
+    <string name="task_target_title">任务执行端</string>
+    <string name="task_target_help">只影响新派发的后台任务。已有任务沿用原执行端。转交远端前会请求确认。</string>
+    <string name="task_target_default">使用当前智能体</string>
+    <string name="task_target_skill">技能 ID、名称或标签</string>
+    <string name="task_target_connecting">正在查询智能体名片…</string>
+    <string name="task_target_empty">没有匹配的智能体，请检查远端智能体设置。</string>
+    <string name="task_target_offline">暂时无法获取技能</string>
+    <string name="task_target_stale">原执行端已失效，请选择其他执行端。</string>
+</resources>

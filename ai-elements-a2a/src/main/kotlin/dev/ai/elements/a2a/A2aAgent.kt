@@ -25,6 +25,9 @@ import org.a2aproject.sdk.client.transport.spi.interceptors.ClientCallContext
 import org.a2aproject.sdk.spec.AgentCard
 import org.a2aproject.sdk.spec.CancelTaskParams
 import org.a2aproject.sdk.spec.Message
+import org.a2aproject.sdk.spec.Task
+import org.a2aproject.sdk.spec.TaskQueryParams
+import org.a2aproject.sdk.spec.TaskState
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 
@@ -63,7 +66,8 @@ class A2aAgent(
      */
     suspend fun cardOrNull(timeoutMs: Long = 5_000, retryAfterMs: Long = 60_000): AgentCard? {
         card?.let { return it }
-        if (System.currentTimeMillis() - failedAt < retryAfterMs) return null
+        val failure = failedAt
+        if (failure != Long.MIN_VALUE && System.currentTimeMillis() - failure < retryAfterMs) return null
         val fetch = synchronized(this) {
             pending?.takeIf { it.isActive } ?: background.async { card() }.also { started ->
                 pending = started
@@ -121,6 +125,34 @@ class A2aAgent(
         if (!streaming) close()
         awaitClose()
     }.flowOn(Dispatchers.IO)
+
+    /** A2A §3.1.3 Get Task. Reconcile an existing remote execution without re-sending a user message. */
+    suspend fun getTask(taskId: String): Task = withContext(Dispatchers.IO) {
+        require(taskId.isNotBlank())
+        client().getTask(TaskQueryParams(taskId), ClientCallContext(emptyMap(), headers)).also {
+            check(it.id() == taskId) { "A2A returned an unrelated task" }
+        }
+    }
+
+    /**
+     * A2A §§3.1.3 and 3.1.5. Verify the receipt before cancellation and confirm the
+     * resulting server state. An unavailable peer, mismatched context or racing completion
+     * cannot be reported as a successful cancellation. Transport errors propagate.
+     */
+    suspend fun cancelAndConfirm(taskId: String, contextId: String): Boolean = withContext(Dispatchers.IO) {
+        require(contextId.isNotBlank())
+        val before = getTask(taskId)
+        check(before.contextId() == contextId) { "Remote conversation changed" }
+        if (!before.status().state().isFinal()) {
+            val result = client().cancelTask(CancelTaskParams(taskId), ClientCallContext(emptyMap(), headers))
+            check(result.id() == taskId && result.contextId() == contextId) { "Remote cancellation receipt mismatch" }
+            val after = getTask(taskId)
+            check(after.contextId() == contextId) { "Remote conversation changed" }
+            after.status().state() == TaskState.TASK_STATE_CANCELED
+        } else {
+            before.status().state() == TaskState.TASK_STATE_CANCELED
+        }
+    }
 
     /** Ask the agent to cancel [taskId]. */
     suspend fun cancel(taskId: String) {

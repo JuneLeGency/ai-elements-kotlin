@@ -96,6 +96,16 @@ public final class dev/ai/elements/ui/chat/AgentStep {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/ui/chat/AgentTasksKt {
+	public static final fun AgentAttentionCard (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentInbox (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentReport (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentTaskBar (Ljava/util/List;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentTaskCard (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentTaskDetail (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentTaskList (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class dev/ai/elements/ui/chat/AgentToolSpec {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
@@ -153,6 +163,12 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentComputerKt 
 	public final fun getLambda$1134885289$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$583846780$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$9714986$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentTasksKt {
+	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AgentTasksKt;
+	public fun <init> ()V
+	public final fun getLambda$2078701256$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class dev/ai/elements/ui/chat/ComposableSingletons$ChatKt {
@@ -258,6 +274,12 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$ModelSelectorKt 
 	public final fun getLambda$99060445$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 }
 
+public final class dev/ai/elements/ui/chat/ComposableSingletons$PersonalAgentChatKt {
+	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$PersonalAgentChatKt;
+	public fun <init> ()V
+	public final fun getLambda$1127681778$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+}
+
 public final class dev/ai/elements/ui/chat/ComposableSingletons$PromptInputKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$PromptInputKt;
 	public fun <init> ()V
@@ -290,6 +312,15 @@ public final class dev/ai/elements/ui/chat/ConversationControlsKt {
 
 public final class dev/ai/elements/ui/chat/ConversationKt {
 	public static final fun Conversation-qmNWa6M (Ldev/ai/elements/core/chat/ChatState;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;FLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun getLocalConversationReports ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class dev/ai/elements/ui/chat/ConversationReport {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;JLkotlin/jvm/functions/Function2;)V
+	public final fun getContent ()Lkotlin/jvm/functions/Function2;
+	public final fun getCreatedAt ()J
+	public final fun getId ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/ui/chat/DataPartsKt {
@@ -393,6 +424,10 @@ public final class dev/ai/elements/ui/chat/OpenInTarget {
 	public final fun getUrlTemplate ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/ui/chat/PersonalAgentChatKt {
+	public static final fun PersonalAgentChat (Ldev/ai/elements/core/chat/ChatController;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class dev/ai/elements/ui/chat/PromptInputKt {

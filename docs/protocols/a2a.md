@@ -39,3 +39,15 @@ while, so an unreachable agent never blocks a turn.
 ## Agent cards
 
 The `Agent` element renders an A2A agent card: its description and skills.
+
+## Detached tasks and reconnection
+
+With `A2aTaskBackend`, the runtime records the remote task ID and uses Get Task to reconcile the result. Pass a trusted `resumeTaskId` to the same endpoint. Text questions use the host input UI and continue with the original task and context. Resolve authentication at the remote agent before resuming. Cancellation requests a remote stop. Use `A2aAgent.getTask` to verify the final state. See [personal agents](../guides/personal-agent.md).
+
+## Choose a device and verify cancellation
+
+Choose a task destination in the Demo chat menu. Discovery queries configured A2A endpoints only. Filter by a skill ID, name or tag from the card. A selection pins future assignments to that endpoint. The phone displays the current outgoing text for approval. Once the server has accepted work, use the original endpoint, task ID and context ID for status queries. Existing tasks retain their endpoint across app restarts.
+
+`discoverAgents` returns an `AgentTarget` for each reachable peer. Use `supports` to check skills and let the user choose among matching peers. `cancelAndConfirm` checks the context and queries the final state after cancellation. Treat offline, timeout, mismatched context and prior completion as outcomes requiring reconciliation. For `TaskRuntime`, set `cancelOnDisconnect = false` and wire explicit cancellation through the host's `cancelRemote` callback.
+
+The [two-client check](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-a2a-handoff.py) passes the same reference server's task receipts between two Android clients. It disconnects only its own USB port forwarding and exercises remote input, reattachment, mismatched contexts and confirmed cancellation.

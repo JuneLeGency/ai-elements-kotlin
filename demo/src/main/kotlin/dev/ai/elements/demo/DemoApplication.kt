@@ -7,23 +7,84 @@ import dev.ai.elements.core.config.McpServerStore
 import dev.ai.elements.core.config.ProviderStore
 import dev.ai.elements.core.mcp.McpApps
 import dev.ai.elements.demo.data.AgentsStore
+import dev.ai.elements.demo.data.AppSettings
 import dev.ai.elements.demo.data.DemoPresets
 import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.demo.tools.ClipboardTool
-import dev.ai.elements.harness.scheduler.ScheduledAgentHost
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.scheduler.ScheduledRoute
+import dev.ai.elements.harness.scheduler.ScheduledTask
+import dev.ai.elements.harness.scheduler.ScheduledTaskRuntimeHost
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Owns the agent so it outlives the UI: the chat and scheduled background runs
  * (`harness-scheduler`) use the same providers, capabilities and settings.
  */
-class DemoApplication : Application(), ScheduledAgentHost {
+class DemoApplication : Application(), ScheduledTaskRuntimeHost {
     val providers by lazy { ProviderStore(this, DemoPresets) }
     val mcpServers by lazy { McpServerStore(this, providers.secrets, clientCapabilities = McpApps.CLIENT_CAPABILITIES) }
     val agents by lazy { AgentsStore(this) }
+    val settings by lazy { AppSettings(this) }
+    internal val personalAutomation by lazy { PersonalAutomation(this) }
     val skills by lazy { SkillsRepository(this) }
     /** The chat's run, followed by [AgentRunService]'s notification. */
     val agentRuns = AgentRunTracker()
-    val runtime by lazy { AgentRuntime(this, providers, mcpServers, agents, skills, appTools = listOf(ClipboardTool(this))) }
+    internal val taskAlertResumes = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    internal fun retryTaskAlerts() {
+        taskAlertResumes.value++
+    }
+    val runtime: AgentRuntime by lazy {
+        AgentRuntime(
+            this, providers, mcpServers, agents, skills,
+            appTools = listOf(ClipboardTool(this)), taskRuntime = { tasks },
+            sharedWithChat = { task ->
+                if (task.isActive) {
+                    dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in personalAutomation.policy.value.channels
+                } else {
+                    personalAutomation.reports.value.any { it.taskId == task.id && it.runId == task.runId }
+                }
+            },
+        )
+    }
+
+    private val taskScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val tasks: TaskRuntime by lazy {
+        TaskRuntime(
+            taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
+            policy = runtime::taskPolicy,
+            cancelRemote = runtime::cancelRemote,
+            canReconnect = runtime::canReconnect,
+            backend = runtime::taskBackend,
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        taskScope.launch { observeTaskNotifications() }
+        taskScope.launch { personalAutomation.start() }
+        taskScope.launch {
+            try {
+                tasks.restore()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The runtime exposes this through storageError. Keep Classic usable.
+            }
+        }
+    }
 
     override fun scheduledBackend(approver: ToolApprover): ChatBackend = runtime.backend(approver)
+
+    override fun scheduledRoute(task: ScheduledTask): ScheduledRoute? {
+        runtime.scheduler.destination(task.id)?.let { return ScheduledRoute(tasks, it.conversationId, it.agent) }
+        if (!settings.personalMode.value || !runtime.canScheduleLocally) return null
+        return ScheduledRoute(tasks, "schedule-${task.id}", "scheduled:${runtime.localTaskAgent}")
+    }
 }

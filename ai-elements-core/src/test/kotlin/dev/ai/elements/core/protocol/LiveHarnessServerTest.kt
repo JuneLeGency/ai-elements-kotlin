@@ -13,6 +13,7 @@ import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.core.chat.reduce
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -79,7 +80,16 @@ class LiveHarnessServerTest {
         protocols.forEach { p ->
             val (_, reply) = run(p.create(emptyList(), ToolApprover.AlwaysApprove), "use a skill")
             val load = reply.tool("load_capability")
-            assertTrue("${p.name}: ${load.output}", load.output!!.contains("# Skill: mermaid-diagrams"))
+            // The pinned Pydantic loader puts instructions in model history and
+            // acknowledges the load in the tool return. Recorded tests cover inline bodies.
+            assertEquals(p.name, ToolState.OUTPUT_AVAILABLE, load.state)
+            assertEquals(buildJsonObject { put("id", "mermaid-diagrams") }, Json.parseToJsonElement(load.input))
+            val output = requireNotNull(load.output)
+            if (!output.contains("# Skill: mermaid-diagrams")) {
+                assertEquals(p.name, buildJsonObject {
+                    put("message", "Capability 'mermaid-diagrams' loaded. Its instructions, if any, follow.")
+                }, Json.parseToJsonElement(output))
+            }
         }
     }
 

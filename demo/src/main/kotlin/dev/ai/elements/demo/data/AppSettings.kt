@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+enum class ExecutionMode { INLINE, BACKGROUND, AUTO }
+
 enum class DiagramSize { SMALL, MEDIUM, LARGE }
 
 /** UI fonts: the system's (sans and serif, e.g. Noto Sans / Serif CJK) and bundled ones (SIL OFL 1.1, see assets/licenses/FONTS.md). */
@@ -43,6 +45,32 @@ data class Appearance(
 
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("ai_elements_demo", Context.MODE_PRIVATE)
+
+    private val _personalMode = MutableStateFlow(prefs.getBoolean("personal_mode", false))
+    val personalMode: StateFlow<Boolean> = _personalMode.asStateFlow()
+
+    private val _executionMode = MutableStateFlow(
+        ExecutionMode.entries.firstOrNull { it.name == prefs.getString("execution_mode", null) } ?: ExecutionMode.INLINE,
+    )
+    val executionMode = _executionMode.asStateFlow()
+
+    private val _singleChat = MutableStateFlow(prefs.getString("single_chat", null))
+    val singleChat = _singleChat.asStateFlow()
+
+    fun setSingleChat(id: String?) {
+        _singleChat.value = id
+        prefs.edit().putString("single_chat", id).apply()
+    }
+
+    fun setExecutionMode(mode: ExecutionMode) {
+        _executionMode.value = mode
+        prefs.edit().putString("execution_mode", mode.name).apply()
+    }
+
+    fun setPersonalMode(enabled: Boolean) {
+        _personalMode.value = enabled
+        prefs.edit().putBoolean("personal_mode", enabled).apply()
+    }
 
     private val _appearance = MutableStateFlow(
         Appearance(

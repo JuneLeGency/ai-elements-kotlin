@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="automation_title">自動サポート</string>
+    <string name="automation_delivery">更新の受け取り方</string>
+    <string name="automation_inbox">未読の結果を受信トレイに表示</string>
+    <string name="automation_chat">元のチャットに報告</string>
+    <string name="automation_notify">タスク終了時に通知</string>
+    <string name="automation_attention">回答が必要なときに通知</string>
+    <string name="automation_silent">サイレント。タスクセンターで結果を確認できます。</string>
+    <string name="automation_quiet">通知の休止時間</string>
+    <string name="automation_from">開始</string>
+    <string name="automation_to">終了</string>
+    <string name="automation_pending">配信待ち %1$d 件</string>
+    <string name="automation_retry">再配信する</string>
+    <string name="automation_watches">電源の条件</string>
+    <string name="automation_explain">保存時に条件を満たすと、すぐに実行します。アプリを閉じている間は定期的に確認するため、短い変化を見逃す場合があります。</string>
+    <string name="automation_add">条件を追加</string>
+    <string name="automation_observed">最終確認 %1$s</string>
+    <string name="automation_dispatched">最終実行 %1$s</string>
+    <string name="automation_expires">期限 %1$s</string>
+    <string name="automation_once">初回の一致で停止</string>
+    <string name="automation_edit">編集</string>
+    <string name="automation_pause">一時停止</string>
+    <string name="automation_resume">再開</string>
+    <string name="automation_remove">この条件を削除しますか？</string>
+    <string name="automation_goal">アシスタントへの依頼</string>
+    <string name="automation_validity">確認期間</string>
+    <string name="automation_forever">期限なし</string>
+    <string name="automation_day">24 時間</string>
+    <string name="automation_week">7 日間</string>
+    <string name="automation_connected">電源接続時</string>
+    <string name="automation_unplugged">バッテリー駆動時</string>
+    <string name="automation_low">バッテリー駆動中で残量 20% 以下</string>
+    <string name="automation_delete_blocked">チャットを削除する前に、関連する条件とスケジュールを削除してください。</string>
+    <string name="automation_check">電源状態を再確認</string>
+</resources>

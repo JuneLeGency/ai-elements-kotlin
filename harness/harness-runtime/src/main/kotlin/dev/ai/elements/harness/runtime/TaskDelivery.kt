@@ -1,0 +1,177 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.Role
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** Select any combination per run. An empty set means silent. */
+enum class DeliveryChannel { INBOX, CHAT, NOTIFY, REQUIRE_ATTENTION }
+
+/**
+ * Reference to a result or question in the host's task history. [attachmentId] identifies one
+ * file in the final assistant message. A null ID identifies the main result or request.
+ * Use [key] for idempotent delivery if the receiver may have acted before a process crash.
+ */
+@Serializable
+data class TaskDelivery(
+    val taskId: String,
+    val runId: String,
+    val conversationId: String,
+    val channel: DeliveryChannel,
+    val status: AgentTaskStatus,
+    val requestId: String?,
+    val attachmentId: String?,
+    val notBeforeMs: Long,
+) {
+    /** The same receipt survives retries, including changes to quiet hours. */
+    val key: String get() {
+        val identity = listOf(taskId, runId, conversationId, channel.name, status.name, requestId, attachmentId)
+        return UUID.nameUUIDFromBytes(Json.encodeToString(identity).toByteArray()).toString()
+    }
+
+    /** Check at delivery time, especially before displaying an actionable notification. */
+    fun matches(task: AgentTask): Boolean =
+        task.id == taskId && task.runId == runId && task.conversationId == conversationId &&
+            task.status == status && task.requestId() == requestId
+}
+
+private fun AgentTask.requestId(): String? = when (status) {
+    AgentTaskStatus.WAITING_INPUT -> input?.id
+    AgentTaskStatus.WAITING_APPROVAL -> approvalId
+    else -> null
+}
+
+@Serializable
+private data class Receipts(
+    val pending: Map<String, TaskDelivery> = emptyMap(),
+    val delivered: Map<String, String> = emptyMap(), // idempotency key to task ID, for retention
+)
+
+/**
+ * Single-owner outbox. Use one app-private [file] per account, separate from [FileTaskStore].
+ * Only references and receipts are stored. Keep referenced artifacts until delivery or [forget].
+ * Call [flush] on startup after task recovery, when connectivity returns and after quiet hours.
+ * The host owns the wake-up mechanism and the implementation of each destination.
+ */
+class TaskOutbox(private val file: File) {
+    private val lock = Mutex()
+    private val flushing = Mutex()
+    private var cached: Receipts? = null
+
+    /**
+     * Register a snapshot before attempting any delivery. Chat receives a main report and one
+     * independently acknowledged item per attachment. [quietUntilMs] defers notifications and
+     * attention alerts to the supplied epoch time. Inbox and chat stay available immediately.
+     * Ongoing computation and cancellations do not produce results.
+     */
+    suspend fun enqueue(task: AgentTask, channels: Set<DeliveryChannel>, quietUntilMs: Long = 0L) {
+        if (channels.isEmpty() || task.status == AgentTaskStatus.CANCELLED) return
+        if (!task.needsAttention && (task.inlinePending || task.reportedInline)) return
+        if (task.isActive && (!task.needsAttention || task.requestId() == null)) return
+        val items = buildList {
+            for (channel in channels) {
+                if (channel == DeliveryChannel.REQUIRE_ATTENTION && !task.needsAttention) continue
+                val alert = channel == DeliveryChannel.NOTIFY || channel == DeliveryChannel.REQUIRE_ATTENTION
+                val main = TaskDelivery(
+                    task.id, task.runId, task.conversationId, channel, task.status,
+                    task.requestId(), null, if (alert) quietUntilMs else 0L,
+                )
+                add(main)
+                if (channel == DeliveryChannel.CHAT && !task.isActive) {
+                    val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+                    reply?.parts?.filterIsInstance<FilePart>()?.forEach { add(main.copy(attachmentId = it.id)) }
+                }
+            }
+        }
+        lock.withLock {
+            val current = read()
+            val next = current.pending.toMutableMap()
+            for (item in items) {
+                val key = item.key
+                if (key !in current.delivered && key !in next) next[key] = item
+            }
+            if (next.size != current.pending.size) save(current.copy(pending = next))
+        }
+    }
+
+    /** Recalculate outstanding alert deadlines after a time zone or quiet-hours preference change. */
+    suspend fun rescheduleAlerts(notBeforeMs: Long) = lock.withLock {
+        require(notBeforeMs >= 0)
+        val current = read()
+        val revised = current.pending.mapValues { (_, item) ->
+            when (item.channel) {
+                DeliveryChannel.NOTIFY, DeliveryChannel.REQUIRE_ATTENTION -> item.copy(notBeforeMs = notBeforeMs)
+                else -> item
+            }
+        }
+        if (revised != current.pending) save(current.copy(pending = revised))
+    }
+
+    /**
+     * Attempt each due item once. Returning true acknowledges it, including an obsolete request
+     * intentionally discarded by the host. A false result or exception leaves that item for retry.
+     * Returns all unresolved items, including deferred alerts. Cancellation and storage failures
+     * propagate. Concurrent flushes are serialized; [deliver] must not call [flush] recursively.
+     */
+    suspend fun flush(nowMs: Long = System.currentTimeMillis(), deliver: suspend (TaskDelivery) -> Boolean): List<TaskDelivery> =
+        flushing.withLock {
+            val batch = lock.withLock { read().pending }
+            for ((key, item) in batch) {
+                currentCoroutineContext().ensureActive()
+                if (item.notBeforeMs > nowMs || !lock.withLock { key in read().pending }) continue
+                val accepted = try {
+                    deliver(item)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (accepted) lock.withLock {
+                    val current = read()
+                    if (key in current.pending) {
+                        save(Receipts(current.pending - key, current.delivered + (key to item.taskId)))
+                    }
+                }
+            }
+            lock.withLock { read().pending.values.toList() }
+        }
+
+    /** Remove pending items and receipts when the host deletes a task. */
+    suspend fun forget(taskId: String) = lock.withLock {
+        val current = read()
+        val next = Receipts(
+            current.pending.filterValues { it.taskId != taskId },
+            current.delivered.filterValues { it != taskId },
+        )
+        if (next != current) save(next)
+    }
+
+    private suspend fun read(): Receipts = cached ?: withContext(Dispatchers.IO) {
+        if (!file.exists()) return@withContext Receipts()
+        Json.decodeFromString<Receipts>(file.readText()).also { state ->
+            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered }) {
+                "Inconsistent task delivery snapshot"
+            }
+        }
+    }.also { cached = it }
+
+    private suspend fun save(next: Receipts) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            file.replaceSnapshot(Json.encodeToString(next))
+            cached = next
+        }
+    }
+}

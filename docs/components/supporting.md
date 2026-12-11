@@ -19,6 +19,13 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentComputerScaffold](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-scaffold.html) | `ai-elements-ui` |
 | [AgentComputerPanel](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-panel.html) | `ai-elements-ui` |
 | [StepView](../api/ai-elements-ui/dev.ai.elements.ui.chat/-step-view.html) | `ai-elements-ui` |
+| [AgentTaskBar](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
+| [AgentTaskCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
+| [AgentReport](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |
+| [AgentTaskList](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-list.html) | `ai-elements-ui` |
+| [AgentInbox](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-inbox.html) | `ai-elements-ui` |
+| [AgentTaskDetail](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-detail.html) | `ai-elements-ui` |
+| [AgentAttentionCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-attention-card.html) | `ai-elements-ui` |
 | [FileImage](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-image.html) | `ai-elements-ui` |
 | [FileAttachment](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-attachment.html) | `ai-elements-ui` |
 | [AttachmentStrip](../api/ai-elements-ui/dev.ai.elements.ui.chat/-attachment-strip.html) | `ai-elements-ui` |
@@ -48,6 +55,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentRunDialog](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
 | [ReasoningEffortSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
+| [PersonalAgentChat](../api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [Question](../api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |

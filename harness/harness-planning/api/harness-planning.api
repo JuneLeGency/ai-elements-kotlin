@@ -51,6 +51,14 @@ public final class dev/ai/elements/harness/planning/Planning$Companion {
 	public final fun render (Ljava/util/List;)Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/planning/TaskPlanStore : dev/ai/elements/harness/planning/PlanStore {
+	public fun <init> (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun executionFor (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun get (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun set (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/planning/TaskStatus : java/lang/Enum {
 	public static final field CANCELLED Ldev/ai/elements/harness/planning/TaskStatus;
 	public static final field COMPLETED Ldev/ai/elements/harness/planning/TaskStatus;

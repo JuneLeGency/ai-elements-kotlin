@@ -63,7 +63,22 @@ class Scheduler(context: Context) : Capability {
             "conversation at that time (tools that need approval are unavailable there) and its answer is shown " +
             "as a notification. Write the prompt so it stands alone. The device time zone is ${ZoneId.systemDefault().id}."
 
-    override suspend fun tools(): List<AgentTool> = listOf(
+    /** Return the original binding even after switching profiles or restarting the app. */
+    fun destination(taskId: String): ScheduledDestination? = store.destination(taskId)
+
+    /** A scoped toolset for an assistant. A model cannot choose another conversation or worker. */
+    fun forConversation(conversationId: String, agent: String): Capability {
+        require(conversationId.isNotBlank() && agent.isNotBlank())
+        val destination = ScheduledDestination(conversationId, agent)
+        return object : Capability {
+            override val instructions = this@Scheduler.instructions
+            override suspend fun tools() = toolsFor(destination)
+        }
+    }
+
+    override suspend fun tools(): List<AgentTool> = toolsFor(null)
+
+    private fun toolsFor(destination: ScheduledDestination?): List<AgentTool> = listOf(
         tool(
             "schedule_task",
             "Run a prompt later in the background, once or repeatedly; the answer is shown as a notification.",
@@ -76,22 +91,28 @@ class Scheduler(context: Context) : Capability {
             required = listOf("title", "prompt"),
         ) { a ->
             val first = a.s("at")?.let(::parseTime) ?: a.i("in_minutes")?.let { Instant.now().plus(Duration.ofMinutes(it.toLong())) }
-            val task = schedule(a.s("title")!!, a.s("prompt")!!, first ?: Instant.now(), a.i("every_minutes"))
+            val task = schedule(a.s("title")!!, a.s("prompt")!!, first ?: Instant.now(), a.i("every_minutes"), destination)
             "Scheduled \"${task.title}\" (id ${task.id}) for ${task.firstRunAt}" + (task.everyMinutes?.let { ", every $it minutes." } ?: ".")
         },
-        tool("list_scheduled_tasks", "List scheduled tasks with their next run and last result.") { list() },
+        tool("list_scheduled_tasks", "List scheduled tasks with their next run and last result.") { list(destination) },
         tool("cancel_scheduled_task", "Cancel a scheduled task.", "id" to schema("string", "The task id."), approval = true, required = listOf("id")) { a ->
-            if (cancel(a.s("id")!!)) "Cancelled." else error("No scheduled task ${a.s("id")}.")
+            val id = requireNotNull(a.s("id"))
+            if (owns(id, destination) && cancel(id)) "Cancelled." else error("No scheduled task $id.")
         },
     )
 
     /** Schedule [prompt] at [firstRunAt], repeating every [everyMinutes] (≥ 15) when given. */
-    fun schedule(title: String, prompt: String, firstRunAt: Instant, everyMinutes: Int? = null): ScheduledTask {
+    fun schedule(title: String, prompt: String, firstRunAt: Instant, everyMinutes: Int? = null): ScheduledTask =
+        schedule(title, prompt, firstRunAt, everyMinutes, null)
+
+    private fun schedule(title: String, prompt: String, firstRunAt: Instant, everyMinutes: Int?, destination: ScheduledDestination?): ScheduledTask {
         require(prompt.isNotBlank()) { "The prompt is empty." }
         require(everyMinutes == null || everyMinutes >= MIN_INTERVAL_MINUTES) { "Repeating tasks run at most every $MIN_INTERVAL_MINUTES minutes." }
-        val task = ScheduledTask(UUID.randomUUID().toString().take(8), title, prompt, firstRunAt.toString(), everyMinutes)
+        val task = ScheduledTask(UUID.randomUUID().toString(), title, prompt, firstRunAt.toString(), everyMinutes)
         val delay = Duration.between(Instant.now(), firstRunAt).toMillis().coerceAtLeast(0)
         val input = Data.Builder().putString(ScheduledAgentWorker.KEY_TASK, task.id).build()
+        // An immediate request may be picked up before enqueueUniqueWork returns.
+        store.put(task, destination)
         if (everyMinutes == null) {
             val request = OneTimeWorkRequestBuilder<ScheduledAgentWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS)
                 .setInputData(input).addTag(TAG).build()
@@ -101,18 +122,20 @@ class Scheduler(context: Context) : Capability {
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(input).addTag(TAG).build()
             work.enqueueUniquePeriodicWork(workName(task.id), ExistingPeriodicWorkPolicy.UPDATE, request)
         }
-        store.put(task)
         return task
     }
 
     /** Cancel the task [id]; false when there is none. */
     fun cancel(id: String): Boolean {
+        val removed = store.remove(id)
         work.cancelUniqueWork(workName(id))
-        return store.remove(id)
+        return removed
     }
 
-    private fun list(): String = buildJsonArray {
-        store.tasks.value.forEach { t ->
+    private fun owns(id: String, binding: ScheduledDestination?) = store.destination(id) == binding
+
+    private fun list(destination: ScheduledDestination?): String = buildJsonArray {
+        store.tasks.value.filter { owns(it.id, destination) }.forEach { t ->
             addJsonObject {
                 put("id", t.id)
                 put("title", t.title)

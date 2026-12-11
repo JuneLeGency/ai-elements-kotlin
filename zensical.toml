@@ -48,6 +48,7 @@ nav = [
     "guides/customizing.md",
     "guides/custom-backend.md",
     "guides/harness.md",
+    "guides/personal-agent.md",
   ] },
   { "Components" = [
     "components/index.md",

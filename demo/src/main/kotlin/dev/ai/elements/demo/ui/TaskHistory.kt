@@ -1,0 +1,180 @@
+package dev.ai.elements.demo.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.R
+import dev.ai.elements.demo.TaskReport
+import dev.ai.elements.ui.R as UiR
+import dev.ai.elements.ui.chat.AgentReport
+import dev.ai.elements.ui.chat.ConversationReport
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+
+/** The task ledger stores the full trace. Only delivered summaries become local timeline rows. */
+internal fun reportsFor(
+    conversationId: String,
+    tasks: List<AgentTask>,
+    deliveries: List<TaskReport>,
+    onOpen: (String) -> Unit,
+): List<ConversationReport> {
+    val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
+    return deliveries.mapNotNull { report ->
+        val task = owned[report.taskId] ?: return@mapNotNull null
+        if (report.conversationId != conversationId) return@mapNotNull null
+        val current = task.runId == report.runId
+        val snapshot = task.copy(
+            runId = report.runId,
+            goal = report.goal,
+            status = report.status,
+            finishedAt = report.finishedAt,
+            unread = current && task.unread,
+            messages = listOf(Message(report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)))),
+            error = task.error.takeIf { current },
+        )
+        ConversationReport(report.runId, report.finishedAt) {
+            var history by rememberSaveable { mutableStateOf(false) }
+            Box(Modifier.testTag("chat-report-${report.runId}")) {
+                AgentReport(snapshot.asView(), onOpen = { if (current) onOpen(task.id) else history = true })
+            }
+            if (history) TaskTraceDialog(task, report.runId, onDismiss = { history = false })
+        }
+    }
+}
+
+@Composable
+internal fun TaskTraceDialog(task: AgentTask, specificRun: String? = null, onDismiss: () -> Unit) {
+    val attempts = task.attempts.filter { specificRun == null || it.runId == specificRun }
+    val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.route_trace)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (attempts.isEmpty()) item { Text(stringResource(R.string.route_no_trace)) }
+                items(attempts.asReversed(), key = { it.runId }) { attempt ->
+                    Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
+                        Text(
+                            "#${attempt.runId.take(8)} · " + stringResource(statusLabel(attempt.status)),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(date.format(Date(attempt.queuedAt)))
+                        val start = attempt.startedAt
+                        val end = attempt.finishedAt
+                        if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
+                        if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
+                        Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
+                        attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
+                        if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
+                        attempt.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        for (decision in attempt.decisions) {
+                            Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+private fun statusLabel(status: AgentTaskStatus) = when (status) {
+    AgentTaskStatus.QUEUED -> UiR.string.ai_task_queued
+    AgentTaskStatus.RUNNING -> UiR.string.ai_tool_running
+    AgentTaskStatus.WAITING_APPROVAL -> UiR.string.ai_task_needs_approval
+    AgentTaskStatus.WAITING_INPUT -> UiR.string.ai_task_needs_input
+    AgentTaskStatus.COMPLETED -> UiR.string.ai_step_done
+    AgentTaskStatus.FAILED -> UiR.string.ai_task_failed
+    AgentTaskStatus.INTERRUPTED -> UiR.string.ai_task_interrupted
+    AgentTaskStatus.CANCELLED -> UiR.string.ai_task_cancelled
+}
+
+private fun decisionLabel(outcome: String) = when (outcome) {
+    "APPROVED" -> R.string.route_approved
+    "DENIED" -> R.string.route_denied
+    "INPUT_ACCEPTED" -> R.string.route_answered
+    "INPUT_DECLINED" -> R.string.route_declined
+    "INPUT_CANCELLED" -> R.string.route_dismissed
+    else -> R.string.route_recorded
+}
+
+@Composable
+internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
+    val scope = rememberCoroutineScope()
+    val runtime = viewModel.taskRuntime
+    val reconnect = viewModel.runtime.canReconnect(task)
+    var prompt by remember(task.id, task.runId) { mutableStateOf<Int?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Text(stringResource(R.string.route_recovery_hint), style = MaterialTheme.typography.bodySmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (reconnect) {
+                FilledTonalButton(
+                    onClick = { scope.launch { viewModel.taskAction { runtime.reconnect(task.id, task.runId) } } },
+                    modifier = Modifier.testTag("reconnect-task"),
+                ) { Text(stringResource(R.string.personal_reconnect)) }
+            } else if (task.restartable) {
+                FilledTonalButton(
+                    onClick = { prompt = R.string.route_restart },
+                    modifier = Modifier.testTag("restart-task"),
+                ) { Text(stringResource(R.string.route_restart)) }
+            }
+            if (task.followUps.isNotEmpty()) {
+                TextButton(
+                    onClick = { prompt = R.string.route_resume },
+                    modifier = Modifier.testTag("resume-followups"),
+                ) { Text(stringResource(R.string.route_resume)) }
+            }
+        }
+    }
+    prompt?.let { action ->
+        val restart = action == R.string.route_restart
+        AlertDialog(
+            onDismissRequest = { prompt = null },
+            title = { Text(stringResource(action)) },
+            text = {
+                Text(stringResource(if (restart) R.string.route_restart_confirm else R.string.route_resume_confirm))
+            },
+            dismissButton = { TextButton({ prompt = null }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    prompt = null
+                    scope.launch {
+                        viewModel.taskAction {
+                            if (restart) runtime.restart(task.id, task.runId)
+                            else runtime.resumeFollowUps(task.id, task.runId)
+                        }
+                    }
+                }) { Text(stringResource(action)) }
+            },
+        )
+    }
+}

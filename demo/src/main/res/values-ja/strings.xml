@@ -259,4 +259,29 @@
     <string name="playground_invalid">有効な JSON オブジェクト、配列または JSONL を入力してください。</string>
     <string name="playground_import_failed">ファイルを読み込めないか、65536 文字を超えています。</string>
     <string name="a2ui_pdf_read_failed">読み取り可能な 4 MB 以下の PDF を選択してください。</string>
+
+    <string name="personal_mode_menu">チャットモードとタスク</string>
+    <string name="classic_mode">クラシックチャット</string>
+    <string name="personal_mode">パーソナルアシスタント</string>
+    <string name="personal_center">タスクセンター</string>
+    <string name="personal_running">実行中のタスク · %1$d</string>
+    <string name="personal_delegate">タスクとして実行</string>
+    <string name="personal_provider_hint">アプリ内のエージェントか A2A を選択してください。</string>
+    <string name="personal_stop">停止</string>
+    <string name="personal_followup">タスクに指示を追加</string>
+    <string name="personal_send">送信</string>
+    <string name="personal_queue">予約</string>
+    <string name="personal_task_changed">タスクが変わりました。最新の状態を確認してください。</string>
+    <string name="personal_action_error">タスクの変更を保存できませんでした。もう一度お試しください。</string>
+    <string name="personal_delete_active">チャットを削除する前にタスクを停止してください。</string>
+    <string name="personal_storage_error">タスクの保存に失敗しました。再試行の前に結果を確認してください。</string>
+    <string name="personal_single">会話を固定</string>
+    <string name="personal_multiple">複数の会話</string>
+    <string name="personal_inline">チャットで実行</string>
+    <string name="personal_background">バックグラウンドで実行</string>
+    <string name="personal_auto">エージェントに任せる</string>
+    <string name="personal_detach">バックグラウンドで続行</string>
+    <string name="personal_task_prompt">タスクを入力してください</string>
+    <string name="personal_reconnect">リモートタスクの状態を確認</string>
+    <string name="task_send_remote">このタスクを %1$s に送信しますか？\n%2$s</string>
 </resources>

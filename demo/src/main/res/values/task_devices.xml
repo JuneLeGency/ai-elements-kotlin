@@ -1,0 +1,10 @@
+<resources>
+    <string name="task_target_title">Task destination</string>
+    <string name="task_target_help">Applies to new background tasks. Existing tasks keep their destination. Remote handoffs ask for confirmation.</string>
+    <string name="task_target_default">Use the current agent</string>
+    <string name="task_target_skill">Skill ID, name or tag</string>
+    <string name="task_target_connecting">Checking agent cards…</string>
+    <string name="task_target_empty">No matching agents. Check remote agents in settings.</string>
+    <string name="task_target_offline">Unavailable · skills unknown</string>
+    <string name="task_target_stale">That destination is no longer configured. Choose another destination.</string>
+</resources>

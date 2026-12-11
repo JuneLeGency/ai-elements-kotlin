@@ -261,4 +261,29 @@
     <string name="playground_invalid">Enter a valid JSON object, array, or JSONL stream.</string>
     <string name="playground_import_failed">The file could not be read or exceeds 64 Ki characters.</string>
     <string name="a2ui_pdf_read_failed">Choose a readable PDF no larger than 4 MB.</string>
+
+    <string name="personal_mode_menu">Chat mode and tasks</string>
+    <string name="classic_mode">Classic chat</string>
+    <string name="personal_mode">Personal assistant</string>
+    <string name="personal_center">Task center</string>
+    <string name="personal_running">Active tasks · %1$d</string>
+    <string name="personal_delegate">Run as task</string>
+    <string name="personal_provider_hint">Choose an in-app agent or A2A to run tasks.</string>
+    <string name="personal_stop">Stop</string>
+    <string name="personal_followup">Add instructions to this task</string>
+    <string name="personal_send">Send</string>
+    <string name="personal_queue">Queue</string>
+    <string name="personal_task_changed">This task has changed. Check its latest status.</string>
+    <string name="personal_action_error">Could not save the task change. Try again.</string>
+    <string name="personal_delete_active">Stop the active tasks before deleting this chat.</string>
+    <string name="personal_storage_error">Task storage is unavailable. Check the latest result before retrying.</string>
+    <string name="personal_single">One conversation</string>
+    <string name="personal_multiple">Multiple conversations</string>
+    <string name="personal_inline">Send in chat</string>
+    <string name="personal_background">Run in background</string>
+    <string name="personal_auto">Let the agent choose</string>
+    <string name="personal_detach">Continue in background</string>
+    <string name="personal_task_prompt">What should I work on?</string>
+    <string name="personal_reconnect">Check remote task status</string>
+    <string name="task_send_remote">Send this task to %1$s?\n%2$s</string>
 </resources>

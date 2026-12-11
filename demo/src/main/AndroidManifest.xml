@@ -35,6 +35,10 @@
             android:name=".AgentRunService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".PersonalTaskService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <activity
             android:name=".MainActivity"

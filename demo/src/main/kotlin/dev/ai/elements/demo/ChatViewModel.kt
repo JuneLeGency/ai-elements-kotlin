@@ -11,6 +11,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.ai.elements.core.auth.OAuthProvider
 import dev.ai.elements.core.chat.ChatController
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.core.chat.ToolDecision
@@ -20,15 +23,22 @@ import dev.ai.elements.core.mcp.McpServerConfig
 import dev.ai.elements.core.mcp.McpServerStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.auth.SignInController
-import dev.ai.elements.demo.data.AppSettings
 import dev.ai.elements.demo.data.Conversation
 import dev.ai.elements.demo.data.ConversationRepository
+import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.mcpapps.McpAppModelContext
+import dev.ai.elements.harness.runtime.TaskAction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -41,12 +51,129 @@ import java.util.UUID
  */
 private val ChatGptModels = listOf("gpt-5.5", "gpt-5.3-codex")
 
+internal data class TaskPanel(val taskId: String? = null)
+
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val demo = app as DemoApplication
     val providers = demo.providers
-    val settings = AppSettings(app)
+    val settings = demo.settings
     private val repository = ConversationRepository(app)
-    val conversations: StateFlow<List<Conversation>> = repository.conversations
+    internal val taskRuntime = demo.tasks
+    internal val automation get() = demo.personalAutomation
+    // Stream token-level changes into the detail page only. Inline cards need a settled result.
+    internal val taskSummaries = taskRuntime.tasks.map { tasks ->
+        tasks.map { task ->
+            if (task.isActive) task.copy(messages = emptyList(), followUps = emptyList()) else task
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // A task can be the first action in a new thread. Keep its origin in history without
+    // adding synthetic user or assistant turns to the next model request.
+    val conversations = combine(repository.conversations, taskSummaries, automation.reports) { chats, tasks, reports ->
+        val saved = chats.mapTo(mutableSetOf()) { it.id }
+        val latest = reports.sortedBy { it.finishedAt }.associateBy { it.conversationId }
+        val taskThreads = tasks.sortedBy { it.createdAt }.filter { saved.add(it.conversationId) }.map {
+            Conversation(it.conversationId, it.goal.take(60), it.createdAt)
+        }
+        (chats + taskThreads).map { chat ->
+            val report = latest[chat.id]
+            if (report != null && report.finishedAt >= chat.updatedAt) {
+                chat.copy(updatedAt = report.finishedAt, taskPreview = report.summary.ifBlank { report.goal })
+            } else chat
+        }.sortedByDescending { it.updatedAt }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _taskPanel = MutableStateFlow<TaskPanel?>(null)
+    internal val taskPanel = _taskPanel.asStateFlow()
+    internal fun openTasks(taskId: String? = null) { _taskPanel.value = TaskPanel(taskId) }
+    internal fun closeTasks() { _taskPanel.value = null }
+
+    private val pendingCommand = MutableStateFlow<TaskCommand?>(null)
+    internal val command = pendingCommand.asStateFlow()
+
+    /** A recognized command stays local. Explicit IDs take priority over goal matching. */
+    internal fun routeCommand(text: String): Boolean {
+        val intent = taskIntent(text) ?: return false
+        val owner = conversationId.value
+        runtime.detach(owner)
+        viewModelScope.launch {
+            if (intent.action == TaskAction.CLARIFY) {
+                Toast.makeText(demo, R.string.route_usage, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val route = runtime.router.route(owner, text) { intent }
+            if (owner != conversationId.value) return@launch
+            val candidates = (route.task?.let { listOf(it) } ?: route.choices).filter { task ->
+                when (intent.action) {
+                    TaskAction.STOP -> task.isActive
+                    TaskAction.FOLLOW_UP -> task.isActive || task.status == AgentTaskStatus.COMPLETED
+                    else -> true
+                }
+            }
+            if (candidates.isEmpty()) {
+                Toast.makeText(demo, R.string.route_no_match, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val prompt = TaskCommand(owner, intent.action, route.text, candidates)
+            pendingCommand.value = prompt
+            route.task?.let { selectCommandTarget(prompt, it) }
+        }
+        return true
+    }
+
+    internal fun dismissCommand() { pendingCommand.value = null }
+
+    internal fun selectCommandTarget(prompt: TaskCommand, task: AgentTask) {
+        if (pendingCommand.value !== prompt || conversationId.value != prompt.conversationId) return
+        val owned = prompt.choices.singleOrNull { it.id == task.id && it.runId == task.runId } ?: return
+        if (prompt.action == TaskAction.INSPECT) {
+            dismissCommand()
+            if (runtime.router.resolveTarget(prompt.conversationId, owned.id)?.runId == owned.runId) {
+                openTasks(owned.id)
+            } else Toast.makeText(demo, R.string.personal_task_changed, Toast.LENGTH_SHORT).show()
+        } else {
+            pendingCommand.value = prompt.copy(target = owned)
+        }
+    }
+
+    internal fun confirmCommand(prompt: TaskCommand) {
+        val task = prompt.target ?: return
+        if (pendingCommand.value !== prompt || conversationId.value != prompt.conversationId) return
+        dismissCommand()
+        viewModelScope.launch {
+            val accepted = taskAction {
+                when (prompt.action) {
+                    TaskAction.STOP -> runtime.router.cancel(prompt.conversationId, task.id, task.runId)
+                    TaskAction.FOLLOW_UP -> runtime.router.followUp(prompt.conversationId, task.id, task.runId, prompt.text)
+                    else -> false
+                }
+            }
+            if (accepted && conversationId.value == prompt.conversationId) openTasks(task.id)
+        }
+    }
+
+    /** Capture the destination before suspending, even if the user opens another chat. */
+    internal fun delegate(text: String, onComplete: (Boolean) -> Unit) {
+        val parent = conversationId.value
+        val agent = runtime.taskAgent
+        viewModelScope.launch {
+            onComplete(taskAction {
+                taskRuntime.submit(parent, agent, text.trim())
+                true
+            })
+        }
+    }
+
+    internal suspend fun taskAction(action: suspend () -> Boolean): Boolean = try {
+        action().also { accepted ->
+            if (!accepted) Toast.makeText(demo, R.string.personal_task_changed, Toast.LENGTH_SHORT).show()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Toast.makeText(demo, R.string.personal_action_error, Toast.LENGTH_LONG).show()
+        false
+    }
 
     val mcpServers = demo.mcpServers
     val agents = demo.agents
@@ -55,19 +182,34 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Each turn: the selected provider with the enabled skills, MCP servers and sub-agents. */
     val runtime = demo.runtime
 
-    private val chat = ChatController(backend = runtime::backend, scope = viewModelScope)
+    private val _conversationId = MutableStateFlow(settings.singleChat.value ?: newId())
+    val conversationId: StateFlow<String> = _conversationId.asStateFlow()
+
+    private val chat = ChatController(
+        backend = { approver ->
+            ChatBackend { history ->
+                val auto = settings.executionMode.value == ExecutionMode.AUTO && runtime.canDelegate &&
+                    history.lastOrNull()?.parts?.all { it is TextPart } == true
+                val backend = if (auto) runtime.frontDesk(conversationId.value, approver) else runtime.backend(approver)
+                backend.stream(history)
+            }
+        },
+        scope = viewModelScope,
+    )
 
     /** For voice mode, which drives the conversation itself (persistence follows its state). */
     val controller: ChatController get() = chat
     val chatState: StateFlow<ChatState> = chat.state
 
-    private val _conversationId = MutableStateFlow(newId())
-    val conversationId: StateFlow<String> = _conversationId.asStateFlow()
-
     init {
         viewModelScope.launch { skills.refresh() }
         viewModelScope.launch {
             repository.load()
+            settings.singleChat.value?.let { id ->
+                if (!chat.state.value.isBusy && chat.state.value.messages.isEmpty()) {
+                    repository.get(id)?.let { chat.load(it.messages) }
+                }
+            }
             // Persist every settled turn (not each streamed delta), and let the run notification follow.
             var wasBusy = false
             demo.agentRuns.stop = { viewModelScope.launch { chat.stop() } }
@@ -80,7 +222,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun send(text: String, attachments: List<FilePart> = emptyList()): Boolean = chat.send(text, attachments, data = takeAppContext())
+    fun send(text: String, attachments: List<FilePart> = emptyList()): Boolean {
+        if (text.isNotBlank() || attachments.isNotEmpty()) runtime.detach(conversationId.value)
+        return chat.send(text, attachments, data = takeAppContext())
+    }
 
     // MCP Apps: each view's latest `ui/update-model-context`, sent with the next user turn.
     private val appContext = mutableMapOf<String, DataPart>()
@@ -128,20 +273,50 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissError() = chat.dismissError()
 
     fun newChat() {
+        if (settings.singleChat.value != null) return
+        dismissCommand()
+        runtime.detach(conversationId.value)
+        synchronized(appContext) { appContext.clear() }
         runtime.newSession()
         chat.load(emptyList())
         _conversationId.value = newId()
     }
 
     fun open(id: String) {
-        val conversation = repository.get(id) ?: return
+        if (settings.singleChat.value != null) return
+        val conversation = conversations.value.firstOrNull { it.id == id } ?: return
+        dismissCommand()
+        runtime.detach(conversationId.value)
+        synchronized(appContext) { appContext.clear() }
         _conversationId.value = id
         runtime.newSession()
         chat.load(conversation.messages)
     }
 
     fun delete(id: String) {
+        if (settings.singleChat.value == id) return
         viewModelScope.launch {
+            val owned = taskRuntime.tasks.value.filter { it.conversationId == id }
+            if (owned.any { it.isActive }) {
+                Toast.makeText(demo, R.string.personal_delete_active, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val subscribed = try {
+                automation.hasSubscriptions(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(demo, R.string.personal_storage_error, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (subscribed) {
+                Toast.makeText(demo, R.string.automation_delete_blocked, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val removed = taskAction {
+                taskRuntime.forgetConversation(id) { task -> runtime.clearTaskData(listOf(task)) }
+            }
+            if (!removed) return@launch
             // Its AG-UI event logs go with it (the app's retention policy).
             repository.get(id)?.messages.orEmpty()
                 .mapNotNull { dev.ai.elements.core.protocol.agui.AgUiEventLog.runsOf(it)?.first }.toSet()

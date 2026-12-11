@@ -259,4 +259,29 @@
     <string name="playground_invalid">请输入有效的 JSON 对象、数组或 JSONL 消息。</string>
     <string name="playground_import_failed">文件无法读取，或超过 65536 个字符。</string>
     <string name="a2ui_pdf_read_failed">请选择可读取且不超过 4 MB 的 PDF。</string>
+
+    <string name="personal_mode_menu">聊天模式与任务</string>
+    <string name="classic_mode">经典对话</string>
+    <string name="personal_mode">个人助理</string>
+    <string name="personal_center">任务中心</string>
+    <string name="personal_running">正在执行 %1$d 项任务</string>
+    <string name="personal_delegate">交给后台</string>
+    <string name="personal_provider_hint">选择应用内 Agent 或 A2A 即可派发任务。</string>
+    <string name="personal_stop">停止</string>
+    <string name="personal_followup">补充这项任务的要求</string>
+    <string name="personal_send">发送</string>
+    <string name="personal_queue">排队</string>
+    <string name="personal_task_changed">任务状态已变化，请查看最新进度。</string>
+    <string name="personal_action_error">无法保存任务变更，请重试。</string>
+    <string name="personal_delete_active">请先停止此对话的任务再删除。</string>
+    <string name="personal_storage_error">任务记录暂时不可用，请先核对结果再重试。</string>
+    <string name="personal_single">单会话</string>
+    <string name="personal_multiple">多会话</string>
+    <string name="personal_inline">在对话中执行</string>
+    <string name="personal_background">在后台执行</string>
+    <string name="personal_auto">由助理决定</string>
+    <string name="personal_detach">转到后台</string>
+    <string name="personal_task_prompt">交给后台处理的任务</string>
+    <string name="personal_reconnect">查询远程任务状态</string>
+    <string name="task_send_remote">将此任务发送到 %1$s？\n%2$s</string>
 </resources>

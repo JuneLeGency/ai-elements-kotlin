@@ -1,6 +1,13 @@
 package dev.ai.elements.a2a
 
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import org.a2aproject.sdk.client.TaskEvent
+import org.a2aproject.sdk.spec.TaskState
+import org.a2aproject.sdk.spec.Message as RemoteMessage
+import org.a2aproject.sdk.spec.TextPart as RemoteText
 import dev.ai.elements.core.agent.SubAgents
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.Message
@@ -40,10 +47,73 @@ class LiveA2aTest {
         events to reply
     }
 
+    // The reference executor asks for details on an empty request. This fixture is a
+    // real Task produced by the official Python SDK, including task/context identity.
+    private suspend fun awaitingInput(remote: A2aAgent): String {
+        val request = RemoteMessage.builder().role(RemoteMessage.Role.ROLE_USER)
+            .messageId(java.util.UUID.randomUUID().toString()).parts(listOf(RemoteText(" "))).build()
+        val id = remote.send(request).toList().filterIsInstance<TaskEvent>().first().task.id()
+        assertEquals(TaskState.TASK_STATE_INPUT_REQUIRED, remote.getTask(id).status().state())
+        return id
+    }
+
+    @Test fun reattachedInputUsesOriginalTaskAndCanBeDeclined() {
+        assumeTrue(url != null)
+        runBlocking {
+            val remote = agent()
+            val id = awaitingInput(remote)
+            var asked = 0
+            val respondent = object : ToolApprover {
+                override suspend fun approve(toolCallId: String) = false
+                override suspend fun input(request: InputRequest): InputResponse {
+                    assertTrue(request.message.contains("research"))
+                    check(++asked == 1)
+                    return InputResponse.Accept(buildJsonObject { put("reply", "What is AG-UI?") })
+                }
+            }
+            val events = kotlinx.coroutines.withTimeout(20_000) {
+                A2aTaskBackend(remote, respondent, id, 100).stream(emptyList()).toList()
+            }
+            assertEquals(1, asked)
+            assertEquals(TaskState.TASK_STATE_COMPLETED, remote.getTask(id).status().state())
+            assertEquals(1, events.count { it == ChatEvent.Finish })
+            val declined = awaitingInput(remote)
+            val result = runCatching { A2aTaskBackend(remote, ToolApprover { false }, declined).stream(emptyList()).toList() }
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("declined"))
+            assertEquals(TaskState.TASK_STATE_CANCELED, remote.getTask(declined).status().state())
+        }
+    }
+
+    @Test
+    fun managedTaskReattachesByIdWithoutRepeatingThePrompt() {
+        assumeTrue(url != null)
+        runBlocking {
+            val remote = agent()
+            val approver = ToolApprover { false }
+            val task = A2aTaskBackend(remote, approver, pollMillis = 100)
+            val request = Message("u", Role.USER, listOf(TextPart("t", "What is AG-UI?")))
+            val reply = kotlinx.coroutines.withTimeout(20_000) {
+                task.stream(listOf(request)).toList().fold(Message("a", Role.ASSISTANT)) { m, e -> m.reduce(e, 0) }
+            }
+            val id = reply.metadata!!.getValue("a2a").jsonObject.getValue("taskId").jsonPrimitive.content
+            assertTrue(reply.text, reply.text.contains("Agent run complete"))
+            val context = reply.metadata!!.getValue("a2a").jsonObject.getValue("contextId").jsonPrimitive.content
+            val mismatch = runCatching {
+                A2aTaskBackend(remote, approver, id, resumeContextId = "foreign").stream(emptyList()).toList()
+            }.exceptionOrNull()
+            assertTrue(mismatch is IllegalStateException && mismatch.message == "Remote conversation changed")
+            val resumed = A2aTaskBackend(remote, approver, id, resumeContextId = context).stream(emptyList()).toList()
+            val result = resumed.fold(Message("b", Role.ASSISTANT)) { m, e -> m.reduce(e, 0) }
+            assertEquals(reply.text, result.text)
+            assertEquals(reply.metadata, result.metadata)
+            assertEquals(1, resumed.count { it == ChatEvent.Finish })
+        }
+    }
+
     @Test
     fun card_describesTheAgent() = runBlocking {
         assumeTrue(url != null)
-        val card = agent().card()
+        val card = requireNotNull(agent().cardOrNull()) { "Initial route discovery skipped a reachable agent" }
         assertEquals("Research agent", card.name())
         assertTrue(card.capabilities().streaming())
         assertEquals("research", card.skills().single().id())

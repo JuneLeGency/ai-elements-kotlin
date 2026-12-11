@@ -23,6 +23,8 @@ data class Conversation(
     val updatedAt: Long,
     val providerId: String = "",
     val messages: List<Message> = emptyList(),
+    /** Rendered from the app's delivery ledger, never serialized or sent to a model. */
+    @kotlinx.serialization.Transient val taskPreview: String? = null,
 )
 
 /** All conversations in one JSON file; small enough for a demo, atomic via temp-file rename. */

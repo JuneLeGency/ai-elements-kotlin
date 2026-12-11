@@ -65,6 +65,12 @@ a runnable reference server and ViewModel ownership. The reference server's scri
 The UI depends only on `ai-elements-chat`, not the networking modules. Customize the theme, tool/data
 renderers and attachment loading without forking the components.
 
+## Personal agents on the development branch
+
+Use the same Compose elements for classic chat and a personal assistant. Hand off a job, keep talking and come back to review its result or answer a request. The [offline sample](samples/personal-agent) uses public APIs only. See the [integration guide](docs/guides/personal-agent.md) for model, tool and storage choices. Build the new modules from source until they appear in a release.
+
+Use `ai-elements-ui` with your own `AgentTaskView` to render task cards. Add `harness-runtime` for independent tasks. Standalone WorkManager jobs use `harness-scheduler`. Choose `harness-scheduler-runtime` to connect schedules and event watches to the same task center.
+
 ## Install
 
 ```kotlin

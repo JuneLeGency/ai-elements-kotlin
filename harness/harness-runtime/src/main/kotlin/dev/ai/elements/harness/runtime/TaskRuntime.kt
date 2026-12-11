@@ -1,0 +1,681 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.chat.finishStreaming
+import dev.ai.elements.core.chat.reduce
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.ReasoningPart
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolPart
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/** One store per runtime. Implementations move I/O off main and replace the whole snapshot atomically. */
+interface TaskStore {
+    suspend fun load(): List<AgentTask>
+    suspend fun save(tasks: List<AgentTask>)
+}
+
+/**
+ * Runs detached conversations on the host's [scope]. Use a long-lived scope (e.g. an application
+ * or service scope), independent of the screen collecting [tasks]. [backend] chooses the agent,
+ * model and isolated capabilities for each run. It must use the supplied approver.
+ *
+ * A task owns its history. Each follow-up gets a fresh run ID, so actions from a previous turn
+ * cannot target its successor. Bounded FIFO admission includes tasks waiting for a person.
+ * Closing a collector never cancels a task. The host controls Android process lifetime.
+ *
+ * Store failures on a command propagate to its caller. For failures in background work observe
+ * [storageError] and call [restore] to retry the pending write before admitting more work.
+ * [policy] runs during admission and must be quick and deterministic. [onRunFinished] is an
+ * optional observer of executed runs, isolated from dispatch and free of transcript content.
+ * [canReconnect] opts into status-only recovery for a checkpoint with remote task metadata.
+ * Only return true when [backend] can look up that task without issuing a new request. The
+ * factory receives the checkpoint, and its stream receives an empty history on reattachment.
+ * [cancelRemote] must return true only on confirmed remote cancellation. It executes outside
+ * the admission lock so other work and terminal events can still progress while polling.
+ */
+class TaskRuntime(
+    private val scope: CoroutineScope,
+    private val store: TaskStore,
+    private val maxConcurrent: Int = 2,
+    private val policy: (AgentTask) -> TaskPolicy = { TaskPolicy() },
+    private val onRunFinished: (RunMetrics) -> Unit = {},
+    private val canReconnect: (AgentTask) -> Boolean = { false },
+    private val cancelRemote: (suspend (AgentTask) -> Boolean)? = null,
+    private val backend: (AgentTask, ToolApprover) -> ChatBackend,
+) {
+    init {
+        require(maxConcurrent > 0) { "maxConcurrent must be positive" }
+    }
+
+    private val lock = Mutex()
+    private val active = mutableMapOf<String, Run>()
+    private val stoppingRemote = mutableSetOf<Pair<String, String>>()
+    private val waiters = mutableMapOf<Pair<String, String>, CompletableDeferred<AgentTask>>()
+    private var loaded = false
+    private val snapshots = MutableStateFlow<List<AgentTask>>(emptyList())
+    private val storeFailure = MutableStateFlow<String?>(null)
+    val tasks: StateFlow<List<AgentTask>> = snapshots.asStateFlow()
+    val storageError: StateFlow<String?> = storeFailure.asStateFlow()
+
+    /**
+     * Re-admit unstarted work once. An executing run may already have changed the outside world.
+     * Preserve its evidence as interrupted instead of silently replaying it or accepting stale input.
+     */
+    suspend fun restore() = command {
+        if (storeFailure.value != null) save(snapshots.value)
+    }
+
+    /** Returns the durable task ID. The agent's response arrives separately in [tasks]. */
+    suspend fun submit(conversationId: String, agent: String, goal: String): String =
+        command { enqueue(newId(), conversationId, agent, goal).id }
+
+    /** Register the original turn's receipt before even a synchronous backend may start. */
+    internal suspend fun dispatch(
+        conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
+    ): Pair<AgentTask, Deferred<AgentTask>> =
+        command {
+            val task = enqueue(newId(), conversationId, agent, goal, waitForInline)
+            task to receipt(task)
+        }
+
+    /** Resolve the race between the parent's inline answer and a background completion alert. */
+    internal suspend fun finishInline(taskId: String, runId: String, reported: Boolean) = command {
+        val task = snapshots.value.find { it.id == taskId } ?: return@command
+        val sameRun = task.runId == runId
+        if (sameRun && !task.inlinePending) return@command
+        val attempts = if (!reported) task.attempts else task.attempts.map {
+            if (it.runId == runId && it.status == AgentTaskStatus.COMPLETED) it.copy(reportedInline = true) else it
+        }
+        val next = if (!sameRun) task.copy(attempts = attempts) else {
+            val completed = task.status == AgentTaskStatus.COMPLETED
+            task.copy(
+                inlinePending = false, reportedInline = completed && reported, attempts = attempts,
+                unread = if (completed) !reported else task.unread,
+            )
+        }
+        if (next != task) checkpoint(replace(next))
+    }
+
+    /**
+     * Deduplicate a trigger occurrence within its conversation, including across restarts.
+     * Retries return the original task ID while its history is retained. Use a new occurrence
+     * for the next scheduled window, even if its text is identical.
+     */
+    suspend fun submitOnce(conversationId: String, agent: String, goal: String, occurrenceId: String): String {
+        require(occurrenceId.isNotBlank())
+        val key = "${conversationId.length}:$conversationId$occurrenceId"
+        return command { enqueue(UUID.nameUUIDFromBytes(key.toByteArray()).toString(), conversationId, agent, goal).id }
+    }
+
+    private suspend fun enqueue(
+        id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
+    ): AgentTask {
+        require(conversationId.isNotBlank() && agent.isNotBlank() && goal.isNotBlank())
+        snapshots.value.firstOrNull { it.id == id && it.conversationId == conversationId }?.let { return it }
+        val runId = newId()
+        val now = System.currentTimeMillis()
+        val task = AgentTask(
+            id = id, conversationId = conversationId, runId = runId, agent = agent,
+            goal = goal, createdAt = now, messages = listOf(userMessage(goal)), inlinePending = waitForInline,
+            attempts = listOf(TaskAttempt(runId, AgentTaskStatus.QUEUED, now)),
+        )
+        save(snapshots.value + task)
+        return task
+    }
+
+    private fun receipt(task: AgentTask) =
+        waiters.getOrPut(task.id to task.runId) { CompletableDeferred() }
+
+    /**
+     * Wait for this specific turn, even if a follow-up starts before the caller resumes.
+     * Timeout or cancellation of the waiter leaves execution alone. Returns null if the run
+     * was already superseded or removed before the wait began.
+     */
+    suspend fun await(taskId: String, runId: String): AgentTask? {
+        val result = command {
+            val task = find(taskId, runId) ?: return@command null
+            if (!task.isActive) return@command CompletableDeferred(task)
+            receipt(task)
+        }
+        if (result == null) return null
+        // An owner can disappear with unstarted jobs still in the queue. Leave them on disk
+        // for recovery and release callers that would otherwise wait on a dead runtime.
+        val owner = scope.coroutineContext[Job]?.invokeOnCompletion { result.cancel() }
+        try {
+            return result.await()
+        } finally {
+            owner?.dispose()
+        }
+    }
+
+    /** Reattach to an existing remote task after a failed poll. Never replay the user prompt. */
+    suspend fun reconnect(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (task.status != AgentTaskStatus.FAILED && task.status != AgentTaskStatus.INTERRUPTED) return@command false
+        if (!mayReconnect(task)) return@command false
+        save(atTail(task.nextAttempt()))
+        true
+    }
+
+    /**
+     * Continue with unconsumed follow-ups only. The failed prompt and partial response remain
+     * visible locally but are excluded from the backend's history, including on later turns.
+     */
+    suspend fun resumeFollowUps(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (!task.canResume || task.followUps.isEmpty()) return@command false
+        val isolated = task.copy(historyStart = task.messages.size)
+        save(enqueueTurn(isolated, task.followUps.first(), task.followUps.drop(1)))
+        true
+    }
+
+    /**
+     * Explicitly reconstruct a safe local turn. No previous approval, edited arguments or
+     * answer is supplied to the backend. The new attempt must request fresh permission.
+     */
+    suspend fun restart(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (!task.canResume || !task.restartable || !policy(task).allowLocalRestart || mayReconnect(task)) return@command false
+        val prompt = task.messages.lastOrNull { it.role == Role.USER } ?: return@command false
+        val queued = task.nextAttempt(restartedFrom = runId).copy(
+            historyStart = task.messages.size,
+            messages = task.messages + prompt.copy(id = newId(), createdAt = System.currentTimeMillis()),
+        )
+        save(atTail(queued))
+        true
+    }
+
+    private val AgentTask.canResume: Boolean
+        get() = status == AgentTaskStatus.INTERRUPTED || status == AgentTaskStatus.FAILED
+
+    /**
+     * Append a turn to this task, never inject into a running tool. On success the next
+     * turn joins the end of the ready queue. Failure and cancellation stop automatic follow-up.
+     */
+    suspend fun followUp(taskId: String, runId: String, text: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (text.isBlank()) return@command false
+        when {
+            task.isActive -> save(replace(task.copy(followUps = task.followUps + text)))
+            task.status == AgentTaskStatus.COMPLETED -> save(enqueueTurn(task, text))
+            else -> return@command false
+        }
+        true
+    }
+
+    /** Revoke pending decisions and cancel the backend. Capacity returns only after cleanup. */
+    suspend fun cancel(taskId: String, runId: String): Boolean {
+        val hook = cancelRemote
+        val key = taskId to runId
+        var remote: AgentTask? = null
+        val stopped = command {
+            val task = find(taskId, runId)?.takeIf { it.isActive } ?: return@command false
+            if (hook != null && mayReconnect(task)) {
+                if (stoppingRemote.add(key)) remote = task
+                return@command false
+            }
+            // Consent can already be committed while the first receipt is still in flight.
+            // Removing a configured endpoint must not turn an issued handoff into a local stop.
+            val managed = active[task.id]?.limits?.confirmRemoteCancel == true
+            val accepted = task.currentAttempt().decisions.any { it.outcome == "INPUT_ACCEPTED" || it.outcome == "APPROVED" }
+            val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && !it.metadata.isNullOrEmpty() } == true
+            if ((managed && (accepted || receipt)) ||
+                (hook != null && receipt && task.status == AgentTaskStatus.QUEUED)
+            ) return@command false
+            cancelLocally(task)
+            true
+        }
+        val request = remote ?: return stopped
+        try {
+            if (!requireNotNull(hook)(request)) return false
+            return command {
+                val current = find(taskId, runId) ?: return@command false
+                // A final poll can observe remote cancellation as an in-band error before
+                // the authoritative acknowledgement arrives. Preserve any successful result.
+                if (current.status == AgentTaskStatus.FAILED) {
+                    save(replace(current.ended(AgentTaskStatus.CANCELLED).copy(error = null)))
+                } else {
+                    if (!current.isActive) return@command false
+                    cancelLocally(current)
+                }
+                true
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    stoppingRemote.remove(key)
+                    drain()
+                }
+            }
+        }
+    }
+
+    private suspend fun cancelLocally(task: AgentTask) {
+        val cancelled = task.ended(AgentTaskStatus.CANCELLED)
+        if (task.status == AgentTaskStatus.QUEUED) {
+            // An uncommitted cancellation would still be eligible for replay on restart.
+            save(replace(cancelled))
+            settle(cancelled)
+        } else {
+            // A slow or unavailable disk must not prevent stopping an executing tool.
+            active.getValue(task.id).job.cancel()
+            snapshots.value = replace(cancelled)
+            settle(cancelled)
+            save(snapshots.value)
+        }
+    }
+
+    /** Resolve one matching live tool call. Stale and duplicate actions return false. */
+    suspend fun decide(taskId: String, runId: String, approvalId: String, decision: ToolDecision): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (taskId to runId in stoppingRemote) return@command false
+        if (task.status != AgentTaskStatus.WAITING_APPROVAL || task.approvalId != approvalId) return@command false
+        val pending = active[taskId]?.approval ?: return@command false
+        if (pending.isCompleted) return@command false
+        val outcome = if (decision.approved) "APPROVED" else "DENIED"
+        save(replace(task.decision(approvalId, outcome, decision.approved)))
+        pending.complete(decision)
+    }
+
+    /** Resolve one matching live question. No answer is transferred across runs. */
+    suspend fun answer(taskId: String, runId: String, requestId: String, response: InputResponse): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (taskId to runId in stoppingRemote) return@command false
+        if (task.status != AgentTaskStatus.WAITING_INPUT || task.input?.id != requestId) return@command false
+        val pending = active[taskId]?.answer ?: return@command false
+        if (pending.isCompleted) return@command false
+        val outcome = when (response) {
+            is InputResponse.Accept -> "INPUT_ACCEPTED"
+            InputResponse.Decline -> "INPUT_DECLINED"
+            InputResponse.Cancel -> "INPUT_CANCELLED"
+        }
+        save(replace(task.decision(requestId, outcome, response is InputResponse.Accept)))
+        pending.complete(response)
+    }
+
+    /** Acknowledge just this result. The parent conversation and inbox share the same record. */
+    suspend fun markRead(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId)?.takeIf { it.unread } ?: return@command false
+        save(replace(task.copy(unread = false)))
+        true
+    }
+
+    /** Remove the parent's entire task history only when none of its tasks are active. */
+    suspend fun forgetConversation(conversationId: String): Boolean = forgetConversation(conversationId) {}
+
+    /**
+     * Remove related app-owned records (plans, local memory, delivery receipts) before dropping
+     * task identities. A failing cleanup leaves the history in place for retry. The callback must
+     * be idempotent and must not call back into this runtime, which holds admission closed.
+     */
+    suspend fun forgetConversation(conversationId: String, cleanup: suspend (AgentTask) -> Unit): Boolean = command {
+        val owned = snapshots.value.filter { it.conversationId == conversationId }
+        if (owned.any { it.isActive || active[it.id]?.job?.isCompleted == false }) return@command false
+        owned.forEach { cleanup(it) }
+        if (owned.isNotEmpty()) save(snapshots.value.filterNot { it.conversationId == conversationId })
+        true
+    }
+
+    private suspend fun <T> command(block: suspend () -> T): T = lock.withLock {
+        scope.coroutineContext.ensureActive()
+        // Once a command owns the lock, a screen disappearing must not split its disk and
+        // memory commits (or leave an approved call with no continuation).
+        withContext(NonCancellable) {
+            if (!loaded) {
+                val restored = try {
+                    store.load()
+                } catch (e: Exception) {
+                    storeFailure.value = e.description()
+                    throw e
+                }
+                val reconciled = restored.map { reconcile(it) }
+                if (restored != reconciled) save(reconciled) else {
+                    snapshots.value = restored
+                    storeFailure.value = null
+                }
+                loaded = true
+            }
+            val result = block()
+            drain()
+            result
+        }
+    }
+
+    private fun reconcile(saved: AgentTask): AgentTask {
+        // The inline observer belonged to the previous process.
+        val task = if (!saved.inlinePending) saved else saved.copy(
+            inlinePending = false, unread = saved.unread || saved.status == AgentTaskStatus.COMPLETED,
+        )
+        if (!task.isActive) return task
+        val last = task.messages.lastOrNull()
+        if (task.status == AgentTaskStatus.QUEUED && last?.role != Role.ASSISTANT) return task
+        if (mayReconnect(task)) {
+            return if (task.status == AgentTaskStatus.QUEUED) task else task.ended(AgentTaskStatus.INTERRUPTED).nextAttempt()
+        }
+        return task.ended(AgentTaskStatus.INTERRUPTED)
+    }
+
+    private fun mayReconnect(task: AgentTask): Boolean {
+        val last = task.messages.lastOrNull() ?: return false
+        return last.role == Role.ASSISTANT && !last.metadata.isNullOrEmpty() &&
+            runCatching { canReconnect(task) }.getOrDefault(false)
+    }
+
+    private fun settle(task: AgentTask) {
+        waiters.remove(task.id to task.runId)?.complete(task)
+    }
+
+    /**
+     * Reserve all keys atomically. A blocked earlier task also reserves its other keys so a
+     * steady stream of smaller jobs cannot starve it. Unrelated work may still proceed.
+     */
+    private suspend fun nextReady(): Pair<AgentTask, TaskPolicy>? {
+        val reserved = active.values.flatMapTo(mutableSetOf()) { it.limits.resources }
+        for (task in snapshots.value) {
+            if (task.status != AgentTaskStatus.QUEUED || (task.id to task.runId) in stoppingRemote) continue
+            val limits = try {
+                val selected = policy(task)
+                check(task.currentAttempt().restartedFrom == null || selected.allowLocalRestart)
+                selected.remaining(task)
+            } catch (e: Exception) {
+                val reason = (e as? RunLimit)?.reason ?: RunFailure.POLICY
+                val failed = task.ended(AgentTaskStatus.FAILED, reason).copy(
+                    error = if (e is RunLimit) e.message else "Cannot resolve task policy",
+                )
+                checkpoint(replace(failed))
+                settle(failed)
+                report(RunMetrics(task.id, task.runId, failed.status, task.queuedMillis(), 0, 0, 0, reason))
+                if (storeFailure.value != null) return null
+                continue
+            }
+            if (task.id !in active && limits.resources.none { it in reserved }) return task to limits
+            reserved += limits.resources
+        }
+        return null
+    }
+
+    /** Caller holds [lock]. Publish the running checkpoint before touching the backend. */
+    private suspend fun drain() {
+        while (scope.isActive && active.size < maxConcurrent && storeFailure.value == null) {
+            val (task, limits) = nextReady() ?: return
+            val running = task.record(task.currentAttempt().copy(
+                status = AgentTaskStatus.RUNNING, startedAt = System.currentTimeMillis(),
+            )).copy(restartable = limits.allowLocalRestart && task.messages.lastOrNull()?.role == Role.USER)
+            try {
+                save(replace(running))
+            } catch (_: Exception) {
+                return // Still queued. The host can retry via restore().
+            }
+            val run = Run(running, limits)
+            active[task.id] = run
+            // Register the handle before execution, including fast/synchronous backends.
+            run.job = scope.launch(start = CoroutineStart.LAZY) { run.execute() }
+            run.job.invokeOnCompletion {
+                scope.launch {
+                    lock.withLock {
+                        active.remove(task.id)
+                        withContext(NonCancellable) { drain() }
+                    }
+                    report(run.metrics())
+                }
+            }
+            run.job.start()
+        }
+    }
+
+    private fun report(metrics: RunMetrics) {
+        try {
+            onRunFinished(metrics)
+        } catch (_: Exception) {
+            // A host's telemetry sink must never cause a duplicate dispatch.
+        }
+    }
+
+    private fun AgentTask.queuedMillis(): Long =
+        (System.currentTimeMillis() - currentAttempt().queuedAt).coerceAtLeast(0)
+
+    private inner class Run(private val task: AgentTask, val limits: TaskPolicy) : ToolApprover {
+        private val queuedMillis = task.queuedMillis()
+        private val started = System.nanoTime()
+        private val budget = RunBudget(
+            limits,
+            if (task.currentAttempt().restartedFrom != null) {
+                task.messages.getOrNull(task.historyStart - 1)?.parts?.filterIsInstance<ToolPart>().orEmpty()
+            } else emptyList(),
+            ::beforeTool,
+        )
+        private var terminal = AgentTaskStatus.CANCELLED
+        private var reason: RunFailure? = null
+
+        fun metrics() = RunMetrics(
+            task.id, task.runId, terminal, queuedMillis, (System.nanoTime() - started) / 1_000_000,
+            budget.toolCalls, budget.tokens, reason,
+        )
+        lateinit var job: Job
+        var approval: CompletableDeferred<ToolDecision>? = null
+        var answer: CompletableDeferred<InputResponse>? = null
+        private val questions = Mutex()
+        private val seenApprovals = mutableSetOf<String>()
+        private val seenInputs = mutableSetOf<String>()
+
+        private fun AgentTask.accounted(): AgentTask = record(currentAttempt().copy(
+            toolCalls = budget.toolCalls, tokens = budget.tokens, status = status,
+        ))
+
+        /** Persist the safety boundary before a tool can produce a side effect. */
+        private suspend fun beforeTool(name: String) = lock.withLock {
+            val current = current()
+            val next = current.accounted().copy(restartable = current.restartable && name in limits.readOnlyTools)
+            if (next != current) save(replace(next))
+        }
+
+        override suspend fun approve(toolCallId: String): Boolean = decide(toolCallId).approved
+
+        // A backend may ask on a different dispatcher, even from parallel tool calls.
+        // Present one question at a time without holding the runtime lock across user input.
+        override suspend fun decide(toolCallId: String): ToolDecision = questions.withLock {
+            // A stale tap is indistinguishable from a fresh one if a backend recycles IDs.
+            if (!seenApprovals.add(toolCallId)) return@withLock ToolDecision(false)
+            val pending = CompletableDeferred<ToolDecision>(currentCoroutineContext()[Job])
+            try {
+                lock.withLock {
+                    val current = current()
+                    approval = pending
+                    save(replace(current.copy(status = AgentTaskStatus.WAITING_APPROVAL, approvalId = toolCallId, input = null).accounted()))
+                }
+                pending.await()
+            } finally {
+                clearQuestion(pending)
+            }
+        }
+
+        override suspend fun input(request: InputRequest): InputResponse = questions.withLock {
+            if (!seenInputs.add(request.id)) return@withLock InputResponse.Cancel
+            val pending = CompletableDeferred<InputResponse>(currentCoroutineContext()[Job])
+            try {
+                lock.withLock {
+                    val current = current()
+                    answer = pending
+                    save(replace(current.copy(status = AgentTaskStatus.WAITING_INPUT, input = request, approvalId = null).accounted()))
+                }
+                pending.await()
+            } finally {
+                clearQuestion(pending)
+            }
+        }
+
+        // A provider can abandon a prompt (e.g. withTimeoutOrNull) and keep the run alive.
+        // Revoke its handle before releasing the question slot, even on cancellation.
+        private suspend fun clearQuestion(pending: CompletableDeferred<*>) {
+            pending.cancel()
+            withContext(NonCancellable) {
+                lock.withLock {
+                    val current = find(task.id, task.runId) ?: return@withLock
+                    val abandoned = when {
+                        pending === approval -> {
+                            approval = null
+                            current.status == AgentTaskStatus.WAITING_APPROVAL
+                        }
+                        pending === answer -> {
+                            answer = null
+                            current.status == AgentTaskStatus.WAITING_INPUT
+                        }
+                        else -> false
+                    }
+                    if (abandoned) {
+                        val running = current.copy(status = AgentTaskStatus.RUNNING, approvalId = null, input = null)
+                        checkpoint(replace(running.accounted()))
+                    }
+                }
+            }
+        }
+
+        private fun current(): AgentTask = find(task.id, task.runId)?.takeIf { it.isActive }
+            ?: throw CancellationException("Task is no longer active")
+
+        private suspend fun collectReply(): Message {
+            val checkpoint = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+            val history = if (checkpoint == null) task.messages else task.messages.dropLast(1)
+            var reply = checkpoint?.copy(parts = emptyList(), usage = null)
+                ?: Message(newId(), Role.ASSISTANT, createdAt = System.currentTimeMillis())
+            withContext(budget) {
+                backend(task, this@Run).stream(if (checkpoint == null) history.drop(task.historyStart) else emptyList()).collect { event ->
+                    budget.observe(event)
+                    if (event is ChatEvent.Error) throw IllegalStateException(event.message)
+                    reply = reply.reduce(event, System.currentTimeMillis())
+                    val durable = event is ChatEvent.Metadata || event is ChatEvent.Usage ||
+                        event is ChatEvent.ToolInputAvailable || (event is ChatEvent.ToolOutput && !event.preliminary)
+                    if (reply.parts.isNotEmpty() || durable) lock.withLock {
+                        val updated = current().copy(messages = history + reply)
+                        val next = replace(if (durable) updated.accounted() else updated)
+                        snapshots.value = next
+                        if (durable) save(next)
+                    }
+                }
+            }
+            return reply
+        }
+
+        suspend fun execute() {
+            val failure = try {
+                val reply = limits.timeoutMillis?.let { withTimeout(it) { collectReply() } } ?: collectReply()
+                if (reply.parts.all { it is ReasoningPart || (it is TextPart && it.text.isBlank()) }) {
+                    reason = RunFailure.EMPTY_REPLY
+                    "The provider returned an empty response."
+                } else null
+            } catch (e: RunLimit) {
+                reason = e.reason
+                e.description()
+            } catch (_: TimeoutCancellationException) {
+                reason = RunFailure.TIMEOUT
+                "Run timed out"
+            } catch (e: Exception) {
+                if (e !is CancellationException) {
+                    reason = RunFailure.BACKEND
+                }
+                e.description()
+            }
+            val interrupted = !currentCoroutineContext().isActive
+            withContext(NonCancellable) {
+                lock.withLock {
+                    val current = find(task.id, task.runId)?.takeIf { it.isActive } ?: return@withLock
+                    val status = when {
+                        interrupted -> AgentTaskStatus.INTERRUPTED
+                        failure != null -> AgentTaskStatus.FAILED
+                        else -> AgentTaskStatus.COMPLETED
+                    }
+                    val ended = current.accounted().ended(status, reason).copy(error = failure.takeUnless { interrupted })
+                    terminal = status
+                    val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
+                        enqueueTurn(ended, current.followUps.first(), current.followUps.drop(1))
+                    } else replace(ended)
+                    checkpoint(next)
+                    settle(ended)
+                }
+            }
+        }
+    }
+
+    // External work has already happened or a waiter is gone. Retain the true result even
+    // if writing failed. New admissions pause until the latest snapshot can be flushed.
+    private suspend fun checkpoint(next: List<AgentTask>) {
+        try {
+            save(next)
+        } catch (_: Exception) {
+            snapshots.value = next
+        }
+    }
+
+    private suspend fun save(next: List<AgentTask>) {
+        try {
+            store.save(next)
+        } catch (e: Exception) {
+            storeFailure.value = e.description()
+            throw e
+        }
+        snapshots.value = next
+        storeFailure.value = null
+    }
+
+    private fun find(id: String, runId: String) = snapshots.value.firstOrNull { it.id == id && it.runId == runId }
+
+    private fun replace(task: AgentTask) = snapshots.value.map { if (it.id == task.id) task else it }
+
+    private fun atTail(task: AgentTask) = snapshots.value.filterNot { it.id == task.id } + task
+
+    private fun enqueueTurn(task: AgentTask, text: String, rest: List<String> = emptyList()): List<AgentTask> =
+        atTail(task.nextAttempt().copy(messages = task.messages + userMessage(text), followUps = rest))
+
+    private fun AgentTask.ended(status: AgentTaskStatus, failure: RunFailure? = null): AgentTask {
+        val finished = System.currentTimeMillis()
+        val completed = status == AgentTaskStatus.COMPLETED
+        val attempt = currentAttempt().copy(
+            status = status, finishedAt = finished, failure = failure?.name,
+            reportMessageId = messages.lastOrNull()?.takeIf { completed && it.role == Role.ASSISTANT }?.id,
+            continued = completed && followUps.isNotEmpty(),
+        )
+        val resumable = status == AgentTaskStatus.INTERRUPTED || status == AgentTaskStatus.FAILED
+        return record(attempt).copy(
+            approvalId = null, input = null, followUps = if (resumable) followUps else emptyList(),
+            restartable = resumable && restartable,
+            unread = resumable || (status == AgentTaskStatus.COMPLETED && !inlinePending),
+            finishedAt = finished,
+            messages = messages.map { if (it.isStreaming) it.finishStreaming(finished) else it },
+        )
+    }
+
+    private fun userMessage(text: String) = Message(
+        newId(), Role.USER, listOf(TextPart(newId(), text)), System.currentTimeMillis(),
+    )
+
+    private fun newId() = UUID.randomUUID().toString()
+
+    private fun Exception.description() = message ?: javaClass.simpleName
+}

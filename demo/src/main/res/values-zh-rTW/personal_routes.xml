@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_device">執行裝置</string>
+    <string name="route_controls">任務指令</string>
+    <string name="route_usage">在個人助理模式或由助理決定時，可直接輸入任務指令。\n\n查看任務\n查看本對話的任務。\n\n補充任務 週報：加上價格\n為名為「週報」的任務追加要求。\n\n停止任務 週報\n確認目標後停止任務。\n\n省略任務名稱即可從清單選擇。</string>
+    <string name="route_confirm_stop">停止這項任務？</string>
+    <string name="route_confirm_follow">追加以下要求？</string>
+    <string name="route_no_match">目前對話沒有相符的任務。</string>
+    <string name="route_choose">選擇目前對話的任務</string>
+    <string name="route_trace">執行紀錄</string>
+    <string name="route_no_trace">暫無執行紀錄。</string>
+    <string name="route_wait_ms">排隊 %1$d 毫秒</string>
+    <string name="route_run_ms">執行 %1$d 毫秒</string>
+    <string name="route_usage_counts">工具呼叫 %1$d 次 · %2$d 個詞元</string>
+    <string name="route_restarted">從 %1$s 重新執行</string>
+    <string name="route_inline">已在對話內傳回</string>
+    <string name="route_approved">已核准</string>
+    <string name="route_denied">已拒絕</string>
+    <string name="route_answered">已回答</string>
+    <string name="route_declined">已拒絕回答</string>
+    <string name="route_dismissed">已取消回答</string>
+    <string name="route_recorded">決定已記錄</string>
+    <string name="route_recovery_hint">繼續前請核對已完成的操作。</string>
+    <string name="route_restart">重試上一條指令</string>
+    <string name="route_resume">執行排隊中的要求</string>
+    <string name="route_restart_confirm">將重新執行上一條指令。如收到新的審批要求，請重新核對。</string>
+    <string name="route_resume_confirm">僅執行尚未處理的追加要求，使用新的上下文。</string>
+    <string name="route_next_turn">追加要求，於目前輪次結束後執行</string>
+</resources>

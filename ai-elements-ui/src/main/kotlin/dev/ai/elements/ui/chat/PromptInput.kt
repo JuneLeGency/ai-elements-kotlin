@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,9 @@ import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.theme.compactIconButton
 import dev.ai.elements.ui.theme.fadingHorizontalScroll
+
+/** A host can reserve one draft for another action while the text field stays editable. */
+internal val LocalPromptSubmissionEnabled = compositionLocalOf { true }
 
 /**
  * The composer (AI Elements `<PromptInput>`): a roomy rounded field with a
@@ -89,6 +93,7 @@ fun PromptInput(
     toolbar: @Composable RowScope.() -> Unit = {},
 ) {
     val hasInput = value.isNotBlank() || attachments.isNotEmpty()
+    val canSubmit = hasInput && LocalPromptSubmissionEnabled.current
     val mode = when {
         busy && allowQueue && hasInput -> SubmitMode.QUEUE
         busy -> SubmitMode.STOP
@@ -119,7 +124,7 @@ fun PromptInput(
                             val physical = event.nativeKeyEvent.device?.isVirtual == false
                             val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
                             if (!physical || !enter || event.isShiftPressed) return@onPreviewKeyEvent false
-                            if (event.type == KeyEventType.KeyDown && mode != SubmitMode.STOP && hasInput) onSubmit()
+                            if (event.type == KeyEventType.KeyDown && mode != SubmitMode.STOP && canSubmit) onSubmit()
                             true
                         }
                         .testTag("prompt-input"),
@@ -138,7 +143,7 @@ fun PromptInput(
                 if (mode == SubmitMode.SEND && !hasInput && onVoiceMode != null) VoiceModeButton(onVoiceMode)
                 else SubmitButton(
                     mode = mode,
-                    enabled = mode == SubmitMode.STOP || hasInput,
+                    enabled = mode == SubmitMode.STOP || canSubmit,
                     onClick = if (mode == SubmitMode.STOP) onStop else onSubmit,
                 )
             }

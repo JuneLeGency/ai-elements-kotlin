@@ -7,6 +7,7 @@ case "${2:-local}" in
   local)
     repository="$PWD/build/consumer-repository"
     ./gradlew publishToMavenLocal "-PVERSION_NAME=$version" "-Dmaven.repo.local=$repository"
+    python3 tools/check-artifact-layers.py "$repository" "$version"
     ;;
   central)
     repository="https://repo.maven.apache.org/maven2"
@@ -17,5 +18,5 @@ case "${2:-local}" in
     ;;
 esac
 python3 tools/build-component-docs.py --check --export-samples samples/published-consumer/build/component-samples
-./gradlew -p samples/published-consumer --max-workers=2 assembleDebug assembleRelease lintDebug \
+./gradlew -p samples/published-consumer --max-workers=2 checkLayers assembleDebug assembleRelease lintDebug \
   "-PlibraryVersion=$version" "-PartifactRepository=$repository"

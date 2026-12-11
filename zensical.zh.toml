@@ -37,6 +37,7 @@ nav = [
   ] },
   { "使用指南" = [
     "guides/elements.md", "guides/customizing.md", "guides/human-in-the-loop.md", "guides/harness.md",
+    "guides/personal-agent.md",
     "guides/generative-ui.md", "guides/steps-and-replay.md", "guides/notifications.md",
     "guides/custom-backend.md",
   ] },

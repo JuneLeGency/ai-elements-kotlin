@@ -16,10 +16,8 @@ import kotlinx.coroutines.CancellationException
 import java.time.Instant
 
 /**
- * Runs one [ScheduledTask] with the app's agent ([ScheduledAgentHost]) and posts
- * the answer as a notification. Tools that need approval are denied (nobody is there
- * to approve). A failed run is recorded on the task and not retried, so a broken
- * prompt cannot loop.
+ * Run headlessly by default, or submit an occurrence to the app's [ScheduledAgentRoute].
+ * Only the headless path posts a notification here. Both update the schedule history.
  */
 class ScheduledAgentWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -28,21 +26,29 @@ class ScheduledAgentWorker(context: Context, params: WorkerParameters) : Corouti
         val task = inputData.getString(KEY_TASK)?.let(store::get) ?: return Result.success()
         val host = applicationContext as? ScheduledAgentHost
             ?: return fail(store, task, "The Application does not implement ScheduledAgentHost.")
+        var routed = false
         return try {
-            val reply = runHeadless(host.scheduledBackend(ToolApprover { false }), task.prompt)
+            val route = (host as? ScheduledTaskRuntimeHost)?.scheduledRoute(task)
+            routed = route != null
+            val occurrence = store.occurrence(task, runAttemptCount, route) ?: return Result.success()
+            val reply = if (route == null) {
+                runHeadless(host.scheduledBackend(ToolApprover { false }), task.prompt)
+            } else {
+                route.execute(task, occurrence) { store.get(task.id) != null }
+            }
             val text = reply.parts.filterIsInstance<TextPart>().joinToString("") { it.text }.trim().ifEmpty { "(no answer)" }
             store.update(task.id) { it.copy(lastRunAt = Instant.now().toString(), lastResult = text.take(MAX_RESULT), lastError = null) }
-            notify(task, text)
+            if (!routed) notify(task, text)
             Result.success()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            fail(store, task, e.message ?: e.javaClass.simpleName)
+            fail(store, task, e.message ?: e.javaClass.simpleName, routed)
         }
     }
 
-    private fun fail(store: ScheduledTaskStore, task: ScheduledTask, message: String): Result {
-        store.update(task.id) { it.copy(lastRunAt = Instant.now().toString(), lastError = message) }
-        notify(task, "Failed: $message")
+    private fun fail(store: ScheduledTaskStore, task: ScheduledTask, message: String, routed: Boolean = false): Result {
+        store.update(task.id) { it.copy(lastRunAt = Instant.now().toString(), lastResult = null, lastError = message) }
+        if (!routed) notify(task, "Failed: $message")
         return Result.failure()
     }
 

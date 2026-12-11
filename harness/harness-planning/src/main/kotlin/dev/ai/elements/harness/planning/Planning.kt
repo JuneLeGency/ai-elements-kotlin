@@ -145,7 +145,7 @@ class Planning(private val store: PlanStore = InMemoryPlanStore(), private val t
 
     /** Apply a change (a null list means "refused, keep the plan"), then publish the plan to the UI. */
     private suspend fun change(block: (List<PlanItem>) -> Pair<List<PlanItem>?, String>): String {
-        val (items, message) = lock.withLock {
+        val (items, message) = if (store is TaskPlanStore) store.change(block) else lock.withLock {
             val (next, message) = block(store.get())
             if (next != null) store.set(next)
             next to message

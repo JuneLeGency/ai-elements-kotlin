@@ -35,6 +35,7 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | Artifact | Tools | minSdk |
 |---|---|---|
 | `harness-core` | `AgentHarness`: a model plus capabilities make a `ChatBackend`; local and remote sub-agents. | 24 |
+| `harness-runtime` | Task dispatch, routing, storage and delivery on the development branch. | 24 |
 | `harness-filesystem` | `read_file`, `write_file`, `edit_file`, `list_directory`, `search_files`, `find_files`, `create_directory`, `file_info`, in the workspace and in folders the user shares. | 26 |
 | `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory`; `MEMORY.md` injected each turn. | 26 |
 | `harness-planning` | `write_plan`, `read_plan`, `add_task`, `update_task_status(es)`, `remove_task`; drives the `Plan` element. | 26 |
@@ -44,6 +45,12 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | `harness-device` | Device info, clipboard, calendar, contacts, location, alarms, notifications (asks for permissions). | 26 |
 | `harness-speech` | `speak`, `stop_speaking` on the platform text-to-speech engine. | 26 |
 | `harness-scheduler` | `schedule_task`, `list_scheduled_tasks`, `cancel_scheduled_task`: background runs on WorkManager. | 26 |
+| `harness-scheduler-runtime` | Connect scheduled runs and event watches to the optional task runtime on the development branch. | 26 |
+
+### Choosing modules
+
+Start with `ai-elements-ui` for rendering, `harness-core` for a classic in-app agent, or `harness-scheduler` for standalone WorkManager jobs. Choose `harness-scheduler-runtime` to share the personal assistant's task queue and inbox. The bridge brings in both scheduler and runtime. Add `ai-elements-a2a` for remote execution. The BOM only aligns versions.
+
 
 R8 rules ship with the libraries.
 

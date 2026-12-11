@@ -259,4 +259,29 @@
     <string name="playground_invalid">請輸入有效的 JSON 物件、陣列或 JSONL 訊息。</string>
     <string name="playground_import_failed">檔案無法讀取，或超過 65536 個字元。</string>
     <string name="a2ui_pdf_read_failed">請選擇可讀取且不超過 4 MB 的 PDF。</string>
+
+    <string name="personal_mode_menu">聊天模式與任務</string>
+    <string name="classic_mode">經典對話</string>
+    <string name="personal_mode">個人助理</string>
+    <string name="personal_center">任務中心</string>
+    <string name="personal_running">正在執行 %1$d 項任務</string>
+    <string name="personal_delegate">交給背景執行</string>
+    <string name="personal_provider_hint">選擇應用程式內的 Agent 或 A2A 來分派任務。</string>
+    <string name="personal_stop">停止</string>
+    <string name="personal_followup">補充這項任務的要求</string>
+    <string name="personal_send">傳送</string>
+    <string name="personal_queue">排入佇列</string>
+    <string name="personal_task_changed">任務狀態已變更，請查看最新進度。</string>
+    <string name="personal_action_error">無法儲存任務變更，請重試。</string>
+    <string name="personal_delete_active">請先停止此對話的任務再刪除。</string>
+    <string name="personal_storage_error">任務記錄暫時無法使用，請先核對結果再重試。</string>
+    <string name="personal_single">單一對話</string>
+    <string name="personal_multiple">多個對話</string>
+    <string name="personal_inline">在對話中執行</string>
+    <string name="personal_background">在背景執行</string>
+    <string name="personal_auto">由助理決定</string>
+    <string name="personal_detach">轉到背景</string>
+    <string name="personal_task_prompt">交給背景處理的任務</string>
+    <string name="personal_reconnect">查詢遠端任務狀態</string>
+    <string name="task_send_remote">將此任務傳送到 %1$s？\n%2$s</string>
 </resources>

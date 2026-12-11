@@ -8,6 +8,23 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## Composable personal agents · local acceptance
+
+The [implementation plan and acceptance cases](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md) track the full feature set. A–F group the 0.5–0.9 design milestones by capability. The second pass adds targeted conversation control, local checkpoints, renewed approval, cumulative budgets, event subscriptions and A2A handoff. The acceptance record distinguishes emulator, physical device and local reference-service coverage. Release numbering is separate. The [SDK guide](../guides/personal-agent.md) covers assembly and recovery.
+
+| Workstream | Implementation | Verification |
+| --- | --- | --- |
+| A · Independent tasks | Optional `harness-runtime`, stable task/run identity, bounded dispatch, atomic file snapshots and per-request decisions | TaskRuntimeTest, FileTaskStoreTest |
+| B · Compose and Demo | Classic/Personal, single/multiple chats, inline/background/automatic execution, task center, attention cards and inbox | AgentTasksTest, PersonalTasksTest, TaskAlertsTest |
+| C · Reuse | Standalone offline sample, public BOM and Maven consumer, English and Chinese guides | API, sample, documentation and consumer builds |
+| D · Routing | Model-selected workers, host intent classification, scope checks, turn-specific receipts, wait detachment, bounded context | TaskRouterTest |
+| E · Ongoing work | WorkManager and condition triggers, quiet windows, channel receipts, isolated memory and plans, resource and model budgets | TaskTriggersTest, TaskDeliveryTest, TaskPolicyTest, SpeechSchedulerTest, memory and planning tests |
+| F · Remote execution | Agent card discovery, skill filter, endpoint selection, context binding, checked cancellation and reattachment | LiveA2aTest, TaskDeviceTest and DeviceHandoffTest against the reference service |
+
+The second pass checked 23 published library descriptors and the BOM in an isolated Maven repository. Six consumers passed debug, minified or standard release builds as configured, and lint. The independent consumers check exact artifact resolution. The UI accepts a neutral `AgentTaskView`. The app chooses a runtime, storage and execution policy. Standalone scheduling is usable without a runtime or Compose. See [module selection](../getting-started/installation.md).
+
+**Decision.** A ChatController owns a single streamed conversation. WorkManager owns scheduled wake-ups. Neither owns a durable set of runs, each with a distinct parent, decision and delivery ledger. The optional runtime composes both with existing reducers, approvers and capabilities. Keep the storage schema local and the network bindings standard. Multiple devices rely on A2A task identity. No process or shell migration is implied.
+
 ## Positioning
 
 AI Elements for Kotlin is the **UI layer and protocol clients** for AI apps on Android, the Compose
@@ -18,8 +35,7 @@ counterpart of Vercel AI Elements. It supports two deployment modes that share o
 | **Frontend-only** | Server: Pydantic AI + Pydantic AI Harness (or any AI SDK / AG-UI / A2A agent) | `ai-elements-ui` + core protocol clients |
 | **In-app harness** | On the device | the `io.github.junelegency.harness` artifacts (mirroring Pydantic AI Harness), the built-in loop or Koog |
 
-Ecosystem map: server runtime = Pydantic AI + Harness; Kotlin agent runtime = JetBrains Koog;
-UI = this library.
+Server examples use Pydantic AI + Harness. The in-app loop or Koog can power the same Compose UI and optional task runtime.
 
 ## Module layout (target)
 
@@ -94,6 +110,8 @@ reference only, never copied).
 | `harness-browser` | Harness browser tools (`navigate`, `snapshot`, `click`, `type_text`, `press_key`, `select_option`, `hover`, `wait_for`, `get_text`, `scroll`, `go_back`, `go_forward`) on an off-screen WebView | `browser_use` | ✅ in-app E2E on emulator (form fill + submit + history) |
 | `harness-device` | Device info, clipboard, calendar, contacts, location, alarms / timers, notifications (runtime permissions via `PermissionGate`, approvals for changes) | device integrations | ✅ on-device test against the real providers |
 | `harness-speech` | `speak` / `stop_speaking` on the platform TextToSpeech (speech input stays in the UI: `SpeechInput`) | speech | ✅ on-device test (emulator TTS) |
+| `harness-runtime` | Task execution, routing, resource limits, recovery, decisions and delivery receipts | harness-core | TaskRuntimeTest, TaskRecoveryTest, TaskRouterTest, TaskDeliveryTest |
+| `harness-scheduler-runtime` | Optional task bridge and event monitors | harness-scheduler, harness-runtime | TaskTriggersTest, PersonalAutomationTest |
 | `harness-scheduler` | `schedule_task` / `list_scheduled_tasks` / `cancel_scheduled_task` on WorkManager; `ScheduledAgentHost` on the Application; headless runs (`runHeadless`) deny approval tools; result notification | scheduled agents | ✅ E2E on emulator (real WorkManager, offline provider) |
 
 ### W3 · Reference server (`server/`)

@@ -1,0 +1,269 @@
+package dev.ai.elements.demo
+
+import android.app.ActivityManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.notifications.AgentRunNotifications
+import dev.ai.elements.ui.chat.AgentProgress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private const val RUNNING_ID = 4103
+internal const val EXTRA_PERSONAL_TASK = "dev.ai.elements.demo.PERSONAL_TASK"
+internal const val EXTRA_PERSONAL_RUN = "dev.ai.elements.demo.PERSONAL_RUN"
+
+private fun Context.openTask(task: AgentTask): PendingIntent {
+    val intent = Intent(this, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+        .setAction("dev.ai.elements.demo.OPEN_TASK.${task.id}.${task.runId}")
+        .putExtra(EXTRA_PERSONAL_TASK, task.id)
+        .putExtra(EXTRA_PERSONAL_RUN, task.runId)
+    return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+}
+
+/** The Application owns the runs. Only keep the service while work is actually executing. */
+class PersonalTaskService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val notifications = AgentRunNotifications(this).also { it.ensureChannel() }
+        val tasks = (application as DemoApplication).tasks.tasks
+        val running = tasks.value.filter { it.status == AgentTaskStatus.RUNNING }
+        val first = running.firstOrNull()
+        ServiceCompat.startForeground(
+            this, RUNNING_ID,
+            notifications.running(
+                AgentProgress(AgentProgress.Phase.WORKING),
+                getString(R.string.personal_running, running.size),
+                first?.let { openTask(it) },
+            ),
+            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+        )
+        // Promote before checking for completion, even if a fast backend finished during startup.
+        scope.launch {
+            tasks.first { list -> list.none { it.status == AgentTaskStatus.RUNNING } }
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+}
+
+/** Foreground service promotion cannot wait for a notification receipt to hit disk. */
+internal suspend fun DemoApplication.observeTaskNotifications() = coroutineScope {
+    launch {
+        val app = this@observeTaskNotifications
+        tasks.tasks.map { list ->
+            list.filter { it.status == AgentTaskStatus.RUNNING }.map { it.id to it.runId }
+        }.distinctUntilChanged().collect { running ->
+            if (running.isNotEmpty()) {
+                try {
+                    ContextCompat.startForegroundService(app, Intent(app, PersonalTaskService::class.java))
+                } catch (_: IllegalStateException) {
+                    // Android may disallow promotion when restoring tasks from the background.
+                } catch (_: SecurityException) {
+                    // The persisted inbox remains available without foreground privileges.
+                }
+            }
+        }
+    }
+    personalAutomation.alerts.observe(taskAlertResumes)
+}
+
+internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
+    val notifications = AgentRunNotifications(this).also { it.ensureChannel() }
+    val manager = getSystemService(NotificationManager::class.java)
+    return TaskAlertDelivery(
+        tasks.tasks, TaskOutbox(filesDir.resolve("personal-alerts.json")), personalAutomation.policy,
+        cancel = { manager.cancel(it, 0) },
+        post = { task, retry -> deliverAlert(task, retry, notifications, manager) },
+        report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
+        bind = personalAutomation::bindResult,
+    )
+}
+
+/** One owner for task changes, Android resume signals and WorkManager deadline wake-ups. */
+internal class TaskAlertDelivery(
+    private val snapshots: StateFlow<List<AgentTask>>,
+    private val outbox: TaskOutbox,
+    private val policy: StateFlow<DeliveryPreferences>,
+    private val cancel: (String) -> Unit,
+    private val post: (task: AgentTask, retry: Boolean) -> Boolean,
+    private val report: suspend (AgentTask) -> Unit,
+    private val forget: suspend (String) -> Unit,
+    private val wake: (Long) -> Unit,
+    private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel> = { _, requested -> requested },
+    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+) {
+    private val lock = Mutex()
+    private val outstanding = MutableStateFlow(0)
+    val pending = outstanding.asStateFlow()
+    private var previous = emptyMap<String, AgentTask>()
+    private var lastPolicy: DeliveryPreferences? = null
+
+    suspend fun observe(resumes: StateFlow<Long>) {
+        val changes = snapshots.map { list ->
+            list.map { task -> task.copy(messages = emptyList(), followUps = emptyList()) }
+        }.distinctUntilChanged()
+        combine(changes, resumes, policy) { _, _, _ -> Unit }.collect {
+            try {
+                reconcile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A disk error can be retried manually, on resume or on the next state change.
+                outstanding.value = -1
+            }
+        }
+    }
+
+    suspend fun reconcile() = lock.withLock {
+        val current = snapshots.value.associateBy { it.id }
+        // The empty projection before task restoration cannot invalidate old receipts.
+        if (current.isEmpty() && previous.isEmpty()) return@withLock
+        val config = policy.value
+        val now = clock()
+        val quietUntil = config.quietUntil(now)
+        for (id in previous.keys - current.keys) {
+            cancel(id)
+            outbox.forget(id)
+            forget(id)
+        }
+        for ((id, task) in current) {
+            val old = previous[id]
+            if (old == task && lastPolicy == config) continue
+            // StateFlow can coalesce a finished run and an immediate follow-up. Recreate
+            // only chat receipts from the original message IDs, never an old human request.
+            if (old == null || old.runId != task.runId || old.attempts != task.attempts) {
+                for (attempt in task.attempts) {
+                    val historical = task.previousReport(attempt.runId) ?: continue
+                    outbox.enqueue(historical, bind(historical, config.destinations(historical)))
+                }
+            }
+            val requested = config.destinations(task)
+            val channels = if (task.isActive || task.inlinePending || task.reportedInline ||
+                task.status == AgentTaskStatus.CANCELLED) requested else bind(task, requested)
+            if (task.needsAttention && DeliveryChannel.REQUIRE_ATTENTION !in channels ||
+                !task.needsAttention && (DeliveryChannel.NOTIFY !in channels || old?.needsAttention == true ||
+                    task.status == AgentTaskStatus.INTERRUPTED)
+            ) cancel(id)
+            outbox.enqueue(task, channels, quietUntil)
+        }
+        outbox.rescheduleAlerts(quietUntil)
+        val millis = now.toInstant().toEpochMilli()
+        val left = outbox.flush(millis) { item ->
+            currentCoroutineContext().ensureActive()
+            // A stale request can be answered or removed while the file write suspends.
+            val owner = snapshots.value.firstOrNull { it.id == item.taskId } ?: return@flush true
+            val task = when {
+                item.matches(owner) -> owner
+                item.channel == DeliveryChannel.CHAT -> owner.previousReport(item.runId)?.takeIf(item::matches)
+                else -> null
+            } ?: return@flush true
+            if (item.channel !in policy.value.destinations(task)) return@flush true
+            when (item.channel) {
+                DeliveryChannel.CHAT -> {
+                    // The task link exposes all files. The host does not copy them into the chat.
+                    if (item.attachmentId == null) report(task)
+                    true
+                }
+                DeliveryChannel.INBOX -> true // The persisted unread flag is the inbox item.
+                else -> post(task, previous[task.id] == task || item.notBeforeMs > 0)
+            }
+        }
+        outstanding.value = left.size
+        left.filter { it.notBeforeMs > millis }.minOfOrNull { it.notBeforeMs }?.let(wake)
+        previous = current
+        lastPolicy = config
+    }
+
+    private fun DeliveryPreferences.destinations(task: AgentTask): Set<DeliveryChannel> = when {
+        task.needsAttention -> channels.filterTo(mutableSetOf()) { it == DeliveryChannel.REQUIRE_ATTENTION }
+        task.isActive || task.reportedInline || task.inlinePending ||
+            task.status == AgentTaskStatus.CANCELLED -> emptySet()
+        !task.unread -> channels.intersect(setOf(DeliveryChannel.CHAT))
+        else -> channels - DeliveryChannel.REQUIRE_ATTENTION
+    }
+
+    private fun AgentTask.previousReport(previousRun: String): AgentTask? {
+        if (previousRun == runId) return null
+        val attempt = attempts.firstOrNull { it.runId == previousRun } ?: return null
+        if (attempt.status != AgentTaskStatus.COMPLETED || attempt.continued || attempt.reportedInline) return null
+        val messageId = attempt.reportMessageId ?: return null
+        val reply = messages.firstOrNull { it.id == messageId && it.role == Role.ASSISTANT } ?: return null
+        return copy(
+            runId = previousRun, status = attempt.status, finishedAt = attempt.finishedAt, messages = listOf(reply),
+            unread = false, approvalId = null, input = null, error = null, inlinePending = false, reportedInline = false,
+        )
+    }
+}
+
+private fun DemoApplication.deliverAlert(
+    task: AgentTask,
+    retry: Boolean,
+    notifications: AgentRunNotifications,
+    manager: NotificationManager,
+): Boolean {
+    if (!retry && !task.needsAttention && isVisible()) return true
+    if (!manager.areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) return false
+
+    // Keep prompts, tool arguments and generated content out of the system notification.
+    val title = getString(R.string.personal_center)
+    val alert = when (task.status) {
+        AgentTaskStatus.WAITING_APPROVAL, AgentTaskStatus.WAITING_INPUT ->
+            notifications.running(AgentProgress(AgentProgress.Phase.NEEDS_INPUT), title, openTask(task))
+        AgentTaskStatus.COMPLETED ->
+            notifications.finished(AgentProgress(AgentProgress.Phase.DONE), title, openTask(task))
+        AgentTaskStatus.FAILED, AgentTaskStatus.INTERRUPTED ->
+            notifications.finished(AgentProgress(AgentProgress.Phase.FAILED), title, openTask(task))
+        else -> return true
+    }
+    manager.notify(task.id, 0, alert)
+    return true
+}
+
+private fun isVisible(): Boolean = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+    .importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND

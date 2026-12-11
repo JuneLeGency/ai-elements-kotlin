@@ -92,6 +92,7 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
             }
         }
         item { InAppAgentItems(viewModel, settings) }
+        item { AutomationSettingsButton(viewModel) }
     }
 }
 

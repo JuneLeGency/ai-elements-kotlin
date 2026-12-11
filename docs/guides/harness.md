@@ -92,8 +92,79 @@ checksum-verified) downloads on first use. Package native libraries extracted
 
 ## Scheduled runs
 
-`Scheduler` lets the agent schedule background runs on WorkManager. Implement `ScheduledAgentHost`
-on your `Application` so a run can build its agent while the app is closed (`runHeadless`).
+`harness-scheduler` provides the three schedule tools and WorkManager execution on API 26 and
+later. For standalone schedules, implement `ScheduledAgentHost` on your `Application`. The worker
+calls `runHeadless` and posts the result. This artifact depends on the core harness and WorkManager.
+
+To share the task center, add the optional `io.github.junelegency.harness:harness-scheduler-runtime`
+artifact. It brings in the scheduler and `harness-runtime`, and provides `ScheduledRoute` and
+`TaskMonitor`. Implement `ScheduledTaskRuntimeHost` on your `Application` and return
+`ScheduledRoute(runtime, conversationId, agent)` from `scheduledRoute(task)`. Hosts with their own
+executor can implement the base module’s `ScheduledAgentRoute` interface directly. An unbound
+schedule can use the original headless path by returning `null`.
+
+Give the front desk `scheduler.forConversation(conversationId, agent)` to bind new schedules
+to a chat and worker. Creating and cancelling schedules require approval. The scoped tools can
+list and cancel only schedules with that binding. Resolve it via `scheduler.destination(task.id)`
+at execution time. A bound schedule refuses dispatch if the host supplies a missing or mismatched
+route. Use an unattended worker that denies tool approvals and cannot schedule further work.
+
+The worker pins the schedule window before dispatch. A retry reuses its occurrence ID even across
+period boundaries. Keep the task history until retries end. The host owns delivery and the worker
+records the schedule’s latest result. Cancelling a schedule stops future launches and requests
+cancellation of its current run.
+
+### React to a change
+
+Share one `TaskMonitor(file, runtime)` per app-private file. After consent, use `add` to save
+the conversation, worker, goal and a host-defined `condition` identifier. The app receives events
+and evaluates conditions locally. Pass a stable increasing source sequence, a small non-sensitive
+fingerprint and the match to `observe(id, sequence, value, matches)`. Dispatch occurs on the first
+match, a change in matching value or a return to true. Replayed and out-of-order events are ignored.
+
+`watches()` exposes the latest observation and dispatch times. Use `edit` to update the prompt,
+condition, deadline or one-shot setting while retaining ownership, worker and sequence. Pause
+with `setEnabled(id, false)` or remove with `remove(id)`. Set `expiresAtMs` in epoch milliseconds
+to stop future dispatches at a deadline, or `stopAfterMatch = true` to disable a rule after one
+match. Already issued runs keep their own stop controls in the task center.
+
+### Delivery and quiet hours
+
+Use one `TaskOutbox` per private receipt file. Call `enqueue` with a set of channels and `flush`
+to deliver due items. Return `true` to acknowledge each part. Failed items remain pending and
+each chat attachment has its own receipt. Before delivery, check `TaskDelivery.matches` against
+the live task and use `key` for deduplication. Retain referenced files until delivery or explicit
+cleanup. A process can exit after the receiver acted and before the receipt was persisted.
+
+In the demo, open **Proactive assistant** from **In-app agent** settings or **Task center**.
+Choose inbox, original-chat reports, completion notifications and requests for attention.
+Deselect all channels for silent operation with a task history. Quiet hours defer system alerts
+using local time. Chat and inbox updates remain available. The host calls `rescheduleAlerts`
+to adjust outstanding alerts and uses WorkManager to wake after the quiet window. Resuming the
+app or granting notifications also reconciles outstanding items. **Retry delivery** retries
+unacknowledged parts only. Android may delay background work.
+
+With an in-app model or the offline demo, open **Proactive assistant → Add a condition**.
+Choose plugged in, on battery, or unplugged at 20% or lower. Saving can trigger a run immediately
+if the condition already holds. The rule can expire in 24 hours or 7 days, or run without a
+deadline. The live process receives battery broadcasts. WorkManager samples the current state
+at intervals of at least 15 minutes. It may miss brief transitions between samples.
+
+## Try the task controls in the demo
+
+Open **Chat mode and tasks** in the top bar. Each choice is independent.
+
+- **Classic chat** is the default. **Personal assistant** adds an explicit **Run as task** action
+  next to the composer. Open **Task center** from either mode to review results and approvals.
+- **One conversation** pins the current chat across launches. **Multiple conversations** restores
+  access to the history. Background tasks in other chats keep running.
+- **Send in chat** is the default. **Run in background** delegates text prompts with Send.
+  **Let the agent choose** enables routing for in-app agents. A2A supports explicit delegation.
+  Attachments, ACP, AG-UI and AI SDK server chats use their existing in-chat path.
+
+With the offline agent and **Let the agent choose**, send `wait: long report`, then tap
+**Continue in background** or send a new question. Try `background: Copy to clipboard` to see a
+pending approval. Open the task to review the tool, add instructions for its next turn or stop it.
 
 ## Model bindings
 

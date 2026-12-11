@@ -1,0 +1,169 @@
+package dev.ai.elements.demo
+
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.harness.runtime.TaskAttempt
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.scheduler.Scheduler
+import java.time.ZonedDateTime
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PersonalAutomationTest {
+    private val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+
+    @Test fun powerWatch_usesRealBatteryState_andStopsAfterFirstMatchingObservation() = runBlocking<Unit> {
+        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val automation = app.personalAutomation
+        val parent = UUID.randomUUID().toString()
+        val battery = requireNotNull(app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
+        val plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val condition = if (plugged) PowerCondition.CONNECTED else PowerCondition.DISCONNECTED
+        val initial = automation.policy.value
+        try {
+            automation.configure(DeliveryPreferences())
+            automation.save(null, parent, "Calculate 4 + 5", condition, System.currentTimeMillis() + 60_000L, true)
+            val watch = automation.watches.value.single { it.conversationId == parent }
+            assertTrue(automation.hasSubscriptions(parent))
+            assertFalse(watch.enabled)
+            assertNotNull(watch.lastObservedAtMs)
+            assertNotNull(watch.lastDispatchedAtMs)
+            automation.sampleBattery()
+            val task = app.tasks.tasks.value.single { it.conversationId == parent }
+            val completed = withTimeout(60_000) { app.tasks.await(task.id, task.runId) }
+            assertEquals(AgentTaskStatus.COMPLETED, completed?.status)
+            withTimeout(10_000) { automation.reports.first { list -> list.any { it.runId == task.runId } } }
+            automation.alerts.reconcile()
+            assertEquals(1, automation.reports.value.count { it.runId == task.runId })
+            automation.save(watch.id, parent, "Edited", condition, null, false)
+            assertFalse(automation.watches.value.single { it.id == watch.id }.enabled)
+            automation.enable(watch.id, true)
+            automation.enable(watch.id, false)
+            assertEquals("Edited", automation.watches.value.single { it.id == watch.id }.goal)
+        } finally {
+            automation.watches.value.filter { it.conversationId == parent }.forEach { automation.remove(it.id) }
+            automation.configure(initial)
+            app.tasks.forgetConversation(parent)
+        }
+    }
+
+    @Test fun scheduleCreatedByTheAssistant_isPinnedAndReturnsToItsParent() = runBlocking<Unit> {
+        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val scheduler = Scheduler(app)
+        val parent = UUID.randomUUID().toString()
+        val agent = "scheduled:${app.runtime.localTaskAgent}"
+        val settings = app.personalAutomation.policy.value
+        app.personalAutomation.configure(DeliveryPreferences())
+        val tools = scheduler.forConversation(parent, agent).tools().associateBy { it.name }
+        val result = tools.getValue("schedule_task").execute(buildJsonObject {
+            put("title", "Review")
+            put("prompt", "Calculate 5 * 4")
+            put("in_minutes", 0)
+        })
+        val id = result.substringAfter("(id ").substringBefore(")")
+        try {
+            assertEquals(parent, Scheduler(app).destination(id)?.conversationId)
+            assertEquals(agent, app.scheduledRoute(scheduler.tasks.value.single { it.id == id })?.agent)
+            val foreign = scheduler.forConversation("other", agent).tools().associateBy { it.name }
+            assertFalse(foreign.getValue("list_scheduled_tasks").execute(buildJsonObject { }).contains(id))
+            assertTrue(runCatching {
+                foreign.getValue("cancel_scheduled_task").execute(buildJsonObject { put("id", id) })
+            }.isFailure)
+            withTimeout(60_000) {
+                app.personalAutomation.reports.first { reports -> reports.any { it.conversationId == parent } }
+            }
+            assertEquals(1, app.tasks.tasks.value.count { it.conversationId == parent })
+        } finally {
+            scheduler.cancel(id)
+            app.personalAutomation.configure(settings)
+            app.tasks.forgetConversation(parent)
+        }
+    }
+
+    @Test fun quietAlerts_surviveRestart_andChatDeliveryDoesNotDependOnUnread() = runBlocking<Unit> {
+        val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
+        val result = AgentTask("task", "parent", "run", "assistant", "Work", 0, AgentTaskStatus.COMPLETED, unread = true)
+        val tasks = MutableStateFlow(listOf(result))
+        var now = ZonedDateTime.parse("2026-04-10T23:30:00+08:00[Asia/Shanghai]")
+        val policy = MutableStateFlow(DeliveryPreferences(quiet = true))
+        val reports = mutableListOf<String>()
+        val alerts = mutableListOf<String>()
+        val wakes = mutableListOf<Long>()
+        fun owner() = TaskAlertDelivery(
+            tasks, TaskOutbox(file), policy, cancel = {}, post = { task, _ -> alerts += task.runId; true },
+            report = { reports += it.runId }, forget = {}, wake = { wakes += it }, clock = { now },
+        )
+        try {
+            owner().reconcile()
+            assertEquals(listOf("run"), reports)
+            assertTrue(alerts.isEmpty())
+            now = now.plusDays(1).withHour(8).withMinute(0)
+            assertEquals(listOf(now.toInstant().toEpochMilli()), wakes)
+            val restored = owner()
+            restored.reconcile()
+            assertEquals(listOf("run"), reports)
+            assertEquals(listOf("run"), alerts)
+            tasks.value = listOf(result.copy(runId = "already-read", unread = false))
+            restored.reconcile()
+            assertEquals(listOf("run", "already-read"), reports)
+            assertEquals(listOf("run"), alerts)
+            policy.value = DeliveryPreferences(emptySet())
+            tasks.value = listOf(result.copy(runId = "silent"))
+            restored.reconcile()
+            assertEquals(listOf("run", "already-read"), reports)
+            assertEquals(listOf("run"), alerts)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun rapidFollowUp_restoresTheOriginalAnswerOnceWithoutReplayingIntermediateTurns() = runBlocking<Unit> {
+        val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
+        val done = TaskAttempt("one", AgentTaskStatus.COMPLETED, 1L, finishedAt = 2L, reportMessageId = "m1")
+        val current = AgentTask(
+            "task", "parent", "current", "assistant", "Work", 1L, AgentTaskStatus.RUNNING,
+            attempts = listOf(
+                done,
+                done.copy(runId = "inline", reportedInline = true, reportMessageId = "m2"),
+                done.copy(runId = "continued", continued = true, reportMessageId = "m3"),
+            ),
+            messages = (1..4).map { Message("m$it", Role.ASSISTANT, listOf(TextPart("body", "answer $it"))) },
+        )
+        val reports = mutableListOf<String>()
+        fun observer() = TaskAlertDelivery(
+            MutableStateFlow(listOf(current)), TaskOutbox(file), MutableStateFlow(DeliveryPreferences()),
+            cancel = {}, post = { _, _ -> error("No system alert expected") },
+            report = { reports += it.messages.last().text }, forget = {}, wake = {},
+        )
+        try {
+            observer().reconcile()
+            observer().reconcile()
+            assertEquals(listOf("answer 1"), reports)
+        } finally {
+            file.delete()
+        }
+    }
+}

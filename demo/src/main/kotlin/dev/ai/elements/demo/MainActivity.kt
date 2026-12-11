@@ -15,6 +15,7 @@ import dev.ai.elements.mcpapps.McpAppModelContext
 import dev.ai.elements.mcpapps.McpAppsHost
 import dev.ai.elements.core.model.DataPart
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -34,10 +35,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dev.ai.elements.demo.data.AppLocale
 import dev.ai.elements.demo.data.DiagramSize
 import dev.ai.elements.demo.data.ThemeMode
 import dev.ai.elements.demo.ui.DemoApp
+import dev.ai.elements.demo.ui.PersonalTaskPanel
 import dev.ai.elements.demo.ui.family
 import dev.ai.elements.mermaid.NativeMermaidRenderer
 import dev.ai.elements.ui.markdown.LocalMermaidRenderer
@@ -45,6 +48,7 @@ import dev.ai.elements.ui.markdown.LocalMermaidSizing
 import dev.ai.elements.ui.markdown.MermaidRenderer
 import dev.ai.elements.ui.markdown.MermaidSizing
 import dev.ai.elements.ui.theme.AiElementsTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ChatViewModel by viewModels()
@@ -67,6 +71,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         PermissionBroker.attach(this)
+        if (savedInstanceState == null) openTask(intent)
         setContent {
             val appearance by viewModel.settings.appearance.collectAsStateWithLifecycle()
             val dark = when (appearance.themeMode) {
@@ -127,6 +132,8 @@ class MainActivity : ComponentActivity() {
                     ) {
                         DemoApp(viewModel)
                     }
+                    // Main chat's interactive renderers target the main conversation only.
+                    PersonalTaskPanel(viewModel)
                 }
             }
             // The window background only covers startup; once Compose has drawn,
@@ -134,6 +141,32 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 withFrameNanos { }
                 window.setBackgroundDrawable(null)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as DemoApplication).retryTaskAlerts()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openTask(intent)
+    }
+
+    private fun openTask(intent: Intent) {
+        val taskId = intent.getStringExtra(EXTRA_PERSONAL_TASK) ?: return
+        val runId = intent.getStringExtra(EXTRA_PERSONAL_RUN) ?: return
+        lifecycleScope.launch {
+            val runtime = viewModel.taskRuntime
+            val ready = viewModel.taskAction {
+                runtime.restore()
+                true
+            }
+            if (ready) {
+                val current = runtime.tasks.value.firstOrNull { it.id == taskId && it.runId == runId }
+                viewModel.openTasks(current?.id)
             }
         }
     }

@@ -1,0 +1,10 @@
+<resources>
+    <string name="task_target_title">任務執行端</string>
+    <string name="task_target_help">只影響新指派的背景任務。現有任務沿用原執行端。轉交遠端前會請求確認。</string>
+    <string name="task_target_default">使用目前的智慧體</string>
+    <string name="task_target_skill">技能 ID、名稱或標籤</string>
+    <string name="task_target_connecting">正在查詢智慧體名片…</string>
+    <string name="task_target_empty">找不到符合的智慧體，請檢查遠端設定。</string>
+    <string name="task_target_offline">暫時無法取得技能</string>
+    <string name="task_target_stale">原執行端已失效，請選擇其他執行端。</string>
+</resources>

@@ -44,7 +44,9 @@ class MemoryConflictException(message: String) : IllegalStateException(message)
  * atomically (temp file + rename) under a mutex for compare-and-swap.
  */
 class FileMemoryStore(private val directory: File) : MemoryStore {
-    private val lock = Mutex()
+    // Separate agents can open the same namespace. Bounded stripes share the CAS lock
+    // without retaining every conversation's directory for the lifetime of the app.
+    private val lock = locks[directory.canonicalPath.hashCode().and(Int.MAX_VALUE) % locks.size]
 
     init { directory.mkdirs() }
 
@@ -55,7 +57,9 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
     }
 
     override suspend fun list(limit: Int): List<String> = io {
-        directory.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".md") && !it.name.startsWith(".") }.map { it.name }.sorted().take(limit)
+        if (!directory.exists()) return@io emptyList()
+        val files = checkNotNull(directory.listFiles()) { "Cannot list memory directory" }
+        files.filter { it.isFile && it.name.endsWith(".md") && !it.name.startsWith(".") }.map { it.name }.sorted().take(limit)
     }
 
     override suspend fun write(name: String, content: String, expectedVersion: String?): String = lock.withLock {
@@ -64,8 +68,12 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
             val current = file.takeIf { it.isFile }?.readText()?.let(::version)
             if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being written; read it again.")
             val tmp = File(directory, ".$name.tmp")
-            tmp.writeText(content)
-            check(tmp.renameTo(file)) { "Could not write $name" }
+            try {
+                tmp.writeText(content)
+                check(tmp.renameTo(file)) { "Could not write $name" }
+            } finally {
+                tmp.delete()
+            }
             version(content)
         }
     }
@@ -75,7 +83,7 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
             val file = File(directory, name)
             val current = file.takeIf { it.isFile }?.readText()?.let(::version)
             if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being deleted; read it again.")
-            file.delete()
+            check(file.delete()) { "Could not delete $name" }
             Unit
         }
     }
@@ -83,6 +91,8 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
     companion object {
+        private val locks = Array(64) { Mutex() }
+
         fun version(text: String): String =
             MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
     }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="automation_title">主動服務</string>
+    <string name="automation_delivery">接收方式</string>
+    <string name="automation_inbox">結果送到收件匣</string>
+    <string name="automation_chat">回報至原始對話</string>
+    <string name="automation_notify">任務結束時通知</string>
+    <string name="automation_attention">需要我處理時通知</string>
+    <string name="automation_silent">已靜音，結果可在任務中心查看。</string>
+    <string name="automation_quiet">通知勿擾時段</string>
+    <string name="automation_from">開始</string>
+    <string name="automation_to">結束</string>
+    <string name="automation_pending">待傳送 %1$d 項</string>
+    <string name="automation_retry">重試傳送</string>
+    <string name="automation_watches">電源條件</string>
+    <string name="automation_explain">儲存時若已符合條件，就會立即執行。應用程式關閉後定期檢查，可能錯過短暫變化。</string>
+    <string name="automation_add">新增條件</string>
+    <string name="automation_observed">上次檢查 %1$s</string>
+    <string name="automation_dispatched">上次觸發 %1$s</string>
+    <string name="automation_expires">到期時間 %1$s</string>
+    <string name="automation_once">觸發一次後停止</string>
+    <string name="automation_edit">編輯</string>
+    <string name="automation_pause">暫停</string>
+    <string name="automation_resume">繼續</string>
+    <string name="automation_remove">移除此條件？</string>
+    <string name="automation_goal">要助手做什麼？</string>
+    <string name="automation_validity">有效期限</string>
+    <string name="automation_forever">不限</string>
+    <string name="automation_day">24 小時</string>
+    <string name="automation_week">7 天</string>
+    <string name="automation_connected">接上電源</string>
+    <string name="automation_unplugged">使用電池</string>
+    <string name="automation_low">使用電池且電量不超過 20%</string>
+    <string name="automation_delete_blocked">請先移除此對話的觸發條件和排程任務。</string>
+    <string name="automation_check">重新檢查電源</string>
+</resources>

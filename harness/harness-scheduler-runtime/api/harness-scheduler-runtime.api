@@ -1,0 +1,69 @@
+public final class dev/ai/elements/harness/scheduler/ScheduledRoute : dev/ai/elements/harness/scheduler/ScheduledAgentRoute {
+	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/String;)V
+	public fun execute (Ldev/ai/elements/harness/scheduler/ScheduledTask;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getAgent ()Ljava/lang/String;
+	public fun getConversationId ()Ljava/lang/String;
+	public final fun getRuntime ()Ldev/ai/elements/harness/runtime/TaskRuntime;
+}
+
+public final class dev/ai/elements/harness/scheduler/TaskMonitor {
+	public fun <init> (Ljava/io/File;Ldev/ai/elements/harness/runtime/TaskRuntime;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/io/File;Ldev/ai/elements/harness/runtime/TaskRuntime;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun add (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun add$default (Ldev/ai/elements/harness/scheduler/TaskMonitor;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun edit (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe (Ljava/lang/String;JLjava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun observe$default (Ldev/ai/elements/harness/scheduler/TaskMonitor;Ljava/lang/String;JLjava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setEnabled (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun watches (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/scheduler/TaskWatch {
+	public static final field Companion Ldev/ai/elements/harness/scheduler/TaskWatch$Companion;
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/Long;
+	public final fun component11 ()Ljava/lang/Long;
+	public final fun component12 ()Z
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Z
+	public final fun component9 ()Ljava/lang/Long;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent ()Ljava/lang/String;
+	public final fun getCondition ()Ljava/lang/String;
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getEnabled ()Z
+	public final fun getExpiresAtMs ()Ljava/lang/Long;
+	public final fun getGoal ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLastDispatchedAtMs ()Ljava/lang/Long;
+	public final fun getLastMatched ()Z
+	public final fun getLastObservedAtMs ()Ljava/lang/Long;
+	public final fun getLastSequence ()Ljava/lang/Long;
+	public final fun getLastValue ()Ljava/lang/String;
+	public final fun getStopAfterMatch ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/harness/scheduler/TaskWatch$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/scheduler/TaskWatch$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/scheduler/TaskWatch;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/scheduler/TaskWatch;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/scheduler/TaskWatch$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+

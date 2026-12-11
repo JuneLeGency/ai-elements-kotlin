@@ -853,3 +853,34 @@ fun AppAgentScreen(vm: AppAgentViewModel = androidx.lifecycle.viewmodel.compose.
     AiElementsTheme { Chat(vm.chat) }
 }
 // --8<-- [end:minimal-in-app-agent]
+
+// --8<-- [start:task-runtime]
+class PersonalAssistant(context: Context, scope: kotlinx.coroutines.CoroutineScope) {
+    private val model = ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK }.model()
+    private val agent = AgentHarness(model, capabilities = {
+        listOf(dev.ai.elements.core.agent.StaticCapability(tools = dev.ai.elements.core.agent.BuiltinTools))
+    })
+    val chat = ChatController(agent::backend, scope)
+    val tasks = dev.ai.elements.harness.runtime.TaskRuntime(
+        scope, dev.ai.elements.harness.runtime.FileTaskStore(context.filesDir.resolve("tasks.json")),
+    ) { _, approver -> agent.backend(approver) }
+
+    suspend fun start() = tasks.restore()
+    suspend fun assign(chatId: String, goal: String) = tasks.submit(chatId, "assistant", goal)
+}
+// --8<-- [end:task-runtime]
+
+// --8<-- [start:task-router]
+fun frontDesk(
+    router: dev.ai.elements.harness.runtime.TaskRouter,
+    conversationId: String,
+    fastModel: dev.ai.elements.harness.ModelBinding,
+    approver: ToolApprover,
+): ChatBackend {
+    val agents = listOf(dev.ai.elements.harness.runtime.TaskAgent("writer", "Draft a report"))
+    val desk = AgentHarness(fastModel, capabilities = {
+        listOf(router.capability(conversationId, agents, waitMillis = 2_000))
+    })
+    return router.withTaskContext(conversationId, desk.backend(approver))
+}
+// --8<-- [end:task-router]

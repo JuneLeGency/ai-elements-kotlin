@@ -1,0 +1,10 @@
+<resources>
+    <string name="task_target_title">タスクの実行先</string>
+    <string name="task_target_help">新しいバックグラウンドタスクに適用します。実行中のタスクは元の端末で続行します。転送前に確認します。</string>
+    <string name="task_target_default">現在のエージェントを使う</string>
+    <string name="task_target_skill">スキル ID、名前、タグ</string>
+    <string name="task_target_connecting">カードを確認中…</string>
+    <string name="task_target_empty">該当するエージェントがありません。リモート設定を確認してください。</string>
+    <string name="task_target_offline">スキルを取得できません</string>
+    <string name="task_target_stale">実行先が無効になりました。別の実行先を選択してください。</string>
+</resources>

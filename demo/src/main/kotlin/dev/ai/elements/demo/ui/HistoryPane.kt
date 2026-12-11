@@ -78,9 +78,15 @@ internal fun HistoryPane(
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    singleChat: Boolean = false,
     /** Pinned under the list (e.g. Components and Settings on phones, as chat apps put them in the drawer). */
     footer: (@Composable () -> Unit)? = null,
 ) {
+    if (singleChat) {
+        // The remaining destinations are still accessible on phones with no navigation rail.
+        Column(Modifier.padding(12.dp)) { footer?.invoke() }
+        return
+    }
     val query = rememberTextFieldState()
     var searching by rememberSaveable { mutableStateOf(false) }
     val summaries = remember(conversations) { conversations.map(::summarize) }
@@ -249,8 +255,8 @@ private fun summarize(c: Conversation): ChatSummary {
     return ChatSummary(
         id = c.id,
         title = c.title,
-        preview = lastReply?.text?.let(::plainPreview).orEmpty(),
-        searchText = c.messages.joinToString("\n") { it.text },
+        preview = (c.taskPreview ?: lastReply?.text)?.let(::plainPreview).orEmpty(),
+        searchText = c.taskPreview.orEmpty() + "\n" + c.messages.joinToString("\n") { it.text },
         updatedAt = c.updatedAt,
     )
 }

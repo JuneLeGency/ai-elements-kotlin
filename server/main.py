@@ -30,6 +30,7 @@ import asyncio
 import json
 import operator
 import os
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -563,6 +564,11 @@ def _demo_call(messages: list[ModelMessage], info: AgentInfo) -> ToolCallPart | 
     for keyword, tool, args in _DEMO_SCRIPTS:
         if keyword in prompt and tool in names:
             return ToolCallPart(tool, args)
+    # Arithmetic still goes through the same calculator and tool events as a live model.
+    if "calculate" in names:
+        expression = re.search(r"(?<![\w.])\d+(?:\.\d+)?(?:[ \t]*[+*/-][ \t]*\d+(?:\.\d+)?)+(?!\w)", prompt)
+        if expression and ("calculate" in prompt or "compute" in prompt or prompt.strip(" ?") == expression.group()):
+            return ToolCallPart("calculate", {"expression": expression.group()})
     if "get_current_time" in names:
         return ToolCallPart("get_current_time", {"timezone": "Asia/Shanghai"})
     if "search_docs" in names:

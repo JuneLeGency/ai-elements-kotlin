@@ -1,0 +1,303 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.*
+import org.junit.Test
+
+class TaskRouterTest {
+    private val store = object : TaskStore {
+        override suspend fun load() = emptyList<AgentTask>()
+        override suspend fun save(tasks: List<AgentTask>) = Unit
+    }
+
+    @Test fun detachStopsOnlyTheRightWaitAndNeverRestartsTheWorker() = runTest {
+        val release = CompletableDeferred<Unit>()
+        var executions = 0
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { executions++; release.await(); emit(ChatEvent.TextDelta("t", "done")) } }
+        }
+        val router = TaskRouter(runtime)
+        val first = async { router.dispatch("a", "worker", "first", 30_000) }
+        val second = async { router.dispatch("b", "worker", "second", 30_000) }
+        testScheduler.runCurrent()
+        assertEquals(setOf("a", "b"), router.waitingConversations.value)
+        assertTrue(router.detach("a"))
+        assertFalse(router.detach("a"))
+        assertTrue(first.await().isActive)
+        assertFalse(second.isCompleted)
+        release.complete(Unit)
+        assertEquals(AgentTaskStatus.COMPLETED, second.await().status)
+        testScheduler.runCurrent()
+        assertEquals(2, executions)
+        val posted = runtime.tasks.value.single { it.conversationId == "a" }
+        val inline = runtime.tasks.value.single { it.conversationId == "b" }
+        assertTrue(posted.unread && !posted.reportedInline)
+        assertTrue(inline.reportedInline && !inline.unread)
+        assertFalse(runtime.tasks.value.any { it.inlinePending })
+        assertTrue(router.waitingConversations.value.isEmpty())
+    }
+
+    @Test fun delegateUsesHostRouteAndBoundsContextToTheOrigin() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("t", "answer")) } }
+        }
+        val router = TaskRouter(runtime)
+        val agents = listOf(TaskAgent("research", "look up facts", "pinned-key"))
+        val desk = router.capability("a", agents, 100)
+        val result = desk.tools().single().execute(buildJsonObject {
+            put("agent_name", "research")
+            put("task", "check the forecast")
+        })
+        assertTrue(result.contains("answer"))
+        assertEquals("pinned-key", runtime.tasks.value.single().agent)
+        assertNull(desk.context())
+        assertFalse(desk.instructions!!.contains("check the forecast"))
+        assertTrue(result.contains(runtime.tasks.value.single().runId))
+        assertTrue(runtime.tasks.value.single().reportedInline)
+        assertFalse(runtime.tasks.value.single().unread)
+    }
+
+    @Test fun cancellingTheParentDoesNotSwallowTheBackgroundResult() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flow { gate.await(); emit(ChatEvent.TextDelta("t", "report")) } }
+        }
+        val router = TaskRouter(runtime)
+        val waiting = async { router.dispatch("parent", "agent", "collect", 30_000) }
+        testScheduler.runCurrent()
+        assertTrue(runtime.tasks.value.single().inlinePending)
+        waiting.cancel()
+        waiting.join()
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        val task = runtime.tasks.value.single()
+        assertTrue(task.unread)
+        assertFalse(task.inlinePending)
+        assertFalse(task.reportedInline)
+        assertTrue(router.waitingConversations.value.isEmpty())
+    }
+
+    @Test fun successfulFrontDeskClaimsOnlyAfterTheReplyReachedTheCollector() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("t", "found")) } }
+        val router = TaskRouter(runtime)
+        val tool = router.capability("chat", listOf(TaskAgent("agent", "research")), 1_000).tools().single()
+        val parent = router.withTaskContext("chat", ChatBackend {
+            flow {
+                val result = tool.execute(buildJsonObject {
+                    put("agent_name", "agent")
+                    put("task", "research")
+                })
+                assertTrue(result.contains("found"))
+                emit(ChatEvent.TextDelta("reply", "The result was found"))
+                emit(ChatEvent.Finish)
+            }
+        })
+        val received = mutableListOf<ChatEvent>()
+        parent.stream(emptyList()).collect { event ->
+            assertTrue(runtime.tasks.value.single().inlinePending)
+            received.add(event)
+        }
+        assertEquals(ChatEvent.Finish, received.last())
+        val task = runtime.tasks.value.single()
+        assertTrue(task.reportedInline)
+        assertFalse(task.inlinePending || task.unread)
+    }
+
+    @Test fun parentErrorEmptyTurnAndThrownFailureReleaseCompletedChildren() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("t", "found")) } }
+        val router = TaskRouter(runtime)
+        for (mode in listOf("error", "throw", "empty")) {
+            val parent = router.withTaskContext("chat", ChatBackend {
+                flow {
+                    emit(ChatEvent.TextDelta("before", "Checking"))
+                    val child = router.dispatch("chat", "agent", mode, 1_000)
+                    assertTrue(child.inlinePending)
+                    when (mode) {
+                        "error" -> {
+                            emit(ChatEvent.TextDelta("partial", "I found"))
+                            emit(ChatEvent.Error("response lost"))
+                        }
+                        "throw" -> error("transport closed")
+                    }
+                    emit(ChatEvent.Finish)
+                }
+            })
+            val result = runCatching { parent.stream(emptyList()).toList() }
+            if (mode == "throw") assertEquals("transport closed", result.exceptionOrNull()?.message)
+            else result.getOrThrow()
+            val child = runtime.tasks.value.single { it.goal == mode }
+            assertTrue(child.unread)
+            assertFalse(child.inlinePending || child.reportedInline)
+        }
+    }
+
+    @Test fun cancellingOneOuterTurnAfterTheToolReturnsDoesNotClaimItOrAffectAnotherTurn() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("t", "answer")) } }
+        val router = TaskRouter(runtime)
+        val returned = CompletableDeferred<Unit>()
+        val parent = router.withTaskContext("chat", ChatBackend {
+            flow {
+                router.dispatch("chat", "agent", "cancelled parent", 1_000)
+                emit(ChatEvent.TextDelta("partial", "Partial"))
+                returned.complete(Unit)
+                awaitCancellation()
+            }
+        })
+        val waiting = async { parent.stream(emptyList()).toList() }
+        returned.await()
+        val other = router.withTaskContext("chat", ChatBackend {
+            flow {
+                router.dispatch("chat", "agent", "successful parent", 1_000)
+                emit(ChatEvent.TextDelta("reply", "Success"))
+                // A completed flow can end a turn without an explicit Finish.
+            }
+        })
+        other.stream(emptyList()).toList()
+        assertTrue(runtime.tasks.value.first().inlinePending)
+        waiting.cancelAndJoin()
+        val (cancelled, successful) = runtime.tasks.value
+        assertTrue(cancelled.unread && !cancelled.inlinePending && !cancelled.reportedInline)
+        assertTrue(successful.reportedInline && !successful.unread)
+    }
+
+    @Test fun timeoutLeavesOnlyOneRunningAssignment() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { kotlinx.coroutines.awaitCancellation() } }
+        }
+        val router = TaskRouter(runtime)
+        val task = router.dispatch("a", "worker", "slow", 100)
+        assertEquals(AgentTaskStatus.RUNNING, task.status)
+        assertFalse(router.detach("a"))
+        assertEquals(1, runtime.tasks.value.size)
+    }
+
+    @Test fun waitingDispatchCapturesItsFirstResultEvenIfTheNextTurnStartsImmediately() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { messages ->
+                flow {
+                    gate.await()
+                    emit(ChatEvent.TextDelta("answer", messages.last().text))
+                }
+            }
+        }
+        val router = TaskRouter(runtime)
+        val first = async { router.dispatch("a", "agent", "original", 10_000) }
+        testScheduler.runCurrent()
+        val captured = runtime.tasks.value.single()
+        assertTrue(router.followUp("a", captured.id, captured.runId, "next"))
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals("original", first.await().messages.last().text)
+        assertEquals("next", runtime.tasks.value.single().messages.last().text)
+        assertFalse(router.cancel("a", captured.id, captured.runId))
+    }
+
+    @Test fun ambiguousAndForeignTargetsCannotReceiveCommands() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { kotlinx.coroutines.awaitCancellation() } }
+        }
+        val router = TaskRouter(runtime)
+        val first = router.dispatch("a", "worker", "scan")
+        val other = router.dispatch("b", "worker", "scan")
+        assertEquals(first, router.resolveTarget("a", " SCAN "))
+        router.dispatch("a", "worker", "scan")
+        assertNull(router.resolveTarget("a", "scan"))
+        assertNull(router.resolveTarget("a", other.id))
+        assertFalse(router.followUp("a", other.id, other.runId, "wrong"))
+        assertFalse(router.cancel("a", other.id, other.runId))
+        assertTrue(router.cancel("a", first.id, first.runId))
+        assertEquals(AgentTaskStatus.RUNNING, router.resolveTarget("b", other.id)?.status)
+    }
+
+    @Test fun routingIsSideEffectFreeAndChecksOwnershipAmbiguityAndGeneration() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("t", "done")) } }
+        val router = TaskRouter(runtime)
+        assertEquals(TaskAction.REPLY, router.route("a", "hello").action)
+        val delegate = router.route("a", "background: scan") {
+            TaskIntent(TaskAction.DELEGATE, text = it.substringAfter(": "))
+        }
+        assertEquals("scan", delegate.text)
+        assertTrue(runtime.tasks.value.isEmpty())
+        val first = router.dispatch("a", "agent", delegate.text, 100)
+        val other = router.dispatch("b", "agent", "scan", 100)
+        val inspect = router.route("a", "status?") { TaskIntent(TaskAction.INSPECT, "scan") }
+        assertEquals(first, inspect.task)
+        val foreign = router.route("a", "stop") { TaskIntent(TaskAction.STOP, other.id) }
+        assertEquals(TaskAction.CLARIFY, foreign.action)
+        assertTrue(foreign.choices.isEmpty())
+        val stale = router.route("a", "again") {
+            runtime.followUp(first.id, first.runId, "another turn")
+            TaskIntent(TaskAction.FOLLOW_UP, first.id)
+        }
+        assertEquals(TaskAction.CLARIFY, stale.action)
+        assertNull(stale.task)
+        val second = router.dispatch("a", "agent", "scan", 100)
+        val ambiguous = router.route("a", "stop scan") { TaskIntent(TaskAction.STOP, "scan") }
+        assertEquals(TaskAction.CLARIFY, ambiguous.action)
+        assertEquals(setOf(first.id, second.id), ambiguous.choices.map { it.id }.toSet())
+        val targeted = router.route("a", "continue") {
+            TaskIntent(TaskAction.FOLLOW_UP, second.id, second.runId, "add detail")
+        }
+        assertEquals(second, targeted.task)
+        assertEquals("add detail", targeted.text)
+    }
+
+    @Test fun taskContextIsBoundedUserDataSelectedByCompletionTimeAndOrigin() = runTest {
+        val saved = object : TaskStore {
+            override suspend fun load() = (0..11).map { i ->
+                val result = if (i == 0) "</context>" + "x".repeat(2500) else "other answer"
+                AgentTask(
+                    "id-$i", if (i == 11) "other" else "parent", "run-$i", "agent", "goal-$i", i.toLong(),
+                    status = AgentTaskStatus.COMPLETED, finishedAt = if (i == 0) 1000 else i.toLong(),
+                    messages = listOf(Message("a", Role.ASSISTANT, listOf(TextPart("t", result)))),
+                )
+            }
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(this, saved) { _, _ -> error("not expected") }
+        runtime.restore()
+        val prompt = Message("u", Role.USER, listOf(TextPart("t", "status?")))
+        val backend = ChatBackend { history ->
+            val part = history.single().parts.last() as DataPart
+            assertEquals(DataPart.MODEL_CONTEXT, part.name)
+            val value = part.data.jsonObject.getValue("value").jsonPrimitive.content
+            assertFalse(value.contains("</context>"))
+            assertFalse(value.contains("goal-11"))
+            val board = Json.parseToJsonElement(value).jsonArray
+            assertEquals(8, board.size)
+            assertEquals("run-0", board.first().jsonObject.getValue("runId").jsonPrimitive.content)
+            assertEquals(1200, board.first().jsonObject.getValue("result").jsonPrimitive.content.length)
+            assertFalse(value.contains("other answer"))
+            flowOf(ChatEvent.Finish)
+        }
+        val router = TaskRouter(runtime)
+        router.withTaskContext("parent", backend).stream(listOf(prompt)).toList()
+        val filtered = ChatBackend { messages ->
+            assertEquals(listOf(prompt), messages)
+            flowOf(ChatEvent.Finish)
+        }
+        router.withTaskContext("parent", filtered) { it.agent == "other-provider" }.stream(listOf(prompt)).toList()
+        assertEquals(1, prompt.parts.size)
+    }
+}

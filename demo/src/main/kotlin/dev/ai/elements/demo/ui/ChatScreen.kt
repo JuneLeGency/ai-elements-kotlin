@@ -65,7 +65,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,8 +95,10 @@ import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Suggestion
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
+import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.demo.data.imageAttachment
 import dev.ai.elements.ui.chat.AgentComputerLayout
 import dev.ai.elements.ui.chat.AgentComputerPanel
@@ -102,6 +106,7 @@ import dev.ai.elements.ui.chat.AgentComputerScaffold
 import dev.ai.elements.ui.chat.AgentComputerState
 import dev.ai.elements.ui.chat.ChatEmptyState
 import dev.ai.elements.ui.chat.Conversation
+import dev.ai.elements.ui.chat.LocalConversationReports
 import dev.ai.elements.ui.chat.PromptInput
 import dev.ai.elements.ui.chat.Queue
 import dev.ai.elements.ui.chat.RunReplay
@@ -145,12 +150,16 @@ fun ChatScreen(
 ) {
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val currentId by viewModel.conversationId.collectAsStateWithLifecycle()
+    val pinned by viewModel.settings.singleChat.collectAsStateWithLifecycle()
+    // Keep the draft when switching between the adaptive history and a pinned chat.
+    val draft = rememberSaveable(currentId) { mutableStateOf("") }
+    val files = remember(currentId) { mutableStateOf<List<FilePart>>(emptyList()) }
     val scope = rememberCoroutineScope()
     // The agent's computer; AG-UI runs replay from their event log.
     val eventLog = viewModel.runtime.agUiEventLog
     val computer = rememberAgentComputerState(remember(eventLog) { RunReplay { eventLog.replayOf(it) } })
 
-    if (widthClass != WidthClass.COMPACT) {
+    if (widthClass != WidthClass.COMPACT && pinned == null) {
         val navigator = rememberListDetailNavigator<Any>(twoPane)
         // The chat is the primary destination; the list sits "behind" it when single-pane.
         LaunchedEffect(navigator) {
@@ -199,6 +208,8 @@ fun ChatScreen(
                 AnimatedPane {
                     ChatPane(
                         viewModel,
+                        draft = draft,
+                        files = files,
                         // Expanded layouts keep a 24dp window margin on the trailing edge (M3).
                         modifier = if (twoPane) Modifier.padding(end = 24.dp) else Modifier,
                         showMenu = !navigator.isListVisible,
@@ -244,12 +255,14 @@ fun ChatScreen(
         MaterialTheme(motionScheme = MotionScheme.standard()) {
             ModalNavigationDrawer(
                 drawerState = drawer,
+                gesturesEnabled = widthClass == WidthClass.COMPACT,
                 drawerContent = {
                     MaterialTheme(motionScheme = appMotion) {
                     ModalDrawerSheet(Modifier.width(320.dp)) {
                         HistoryPane(
                             conversations = conversations,
                             currentId = currentId,
+                            singleChat = pinned != null,
                             onNew = { viewModel.newChat(); scope.launch { drawer.close() } },
                             onOpen = { viewModel.open(it); scope.launch { drawer.close() } },
                             onDelete = viewModel::delete,
@@ -278,7 +291,9 @@ fun ChatScreen(
                 MaterialTheme(motionScheme = appMotion) {
                 ChatPane(
                     viewModel,
-                    showMenu = true,
+                    draft = draft,
+                    files = files,
+                    showMenu = widthClass == WidthClass.COMPACT,
                     computer = computer,
                     compactHeight = compactHeight,
                     onMenu = { scope.launch { drawer.open() } },
@@ -294,6 +309,8 @@ fun ChatScreen(
 @Composable
 private fun ChatPane(
     viewModel: ChatViewModel,
+    draft: MutableState<String>,
+    files: MutableState<List<FilePart>>,
     showMenu: Boolean,
     computer: AgentComputerState,
     modifier: Modifier = Modifier,
@@ -303,10 +320,24 @@ private fun ChatPane(
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.chatState.collectAsStateWithLifecycle()
+    val personal by viewModel.settings.personalMode.collectAsStateWithLifecycle()
+    val execution by viewModel.settings.executionMode.collectAsStateWithLifecycle()
+    val pinned by viewModel.settings.singleChat.collectAsStateWithLifecycle()
+    val waiting by viewModel.runtime.waitingConversations.collectAsStateWithLifecycle()
+    val taskSummaries by viewModel.taskSummaries.collectAsStateWithLifecycle()
+    val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
+    val tasks = remember(taskSummaries, policy) { policy.forDisplay(taskSummaries) }
+    val deliveries by viewModel.automation.reports.collectAsStateWithLifecycle()
+    val conversationId by viewModel.conversationId.collectAsStateWithLifecycle()
+    val currentTasks = tasks.filter { it.conversationId == conversationId }
+    val reports = remember(conversationId, currentTasks, deliveries) {
+        reportsFor(conversationId, currentTasks, deliveries) { viewModel.openTasks(it) }
+    }
+    var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
     val selectedId by viewModel.providers.selectedId.collectAsStateWithLifecycle()
     val provider = profiles.firstOrNull { it.id == selectedId } ?: profiles.first()
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by draft
     var dictationBase by remember { mutableStateOf<String?>(null) }
     val appContext = LocalContext.current
     var talking by rememberSaveable { mutableStateOf(false) }
@@ -316,7 +347,7 @@ private fun ChatPane(
             VoiceMode(viewModel.controller, onClose = { talking = false })
         }
     }
-    var attachments by remember { mutableStateOf<List<FilePart>>(emptyList()) }
+    var attachments by files
     var providerSheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -326,7 +357,9 @@ private fun ChatPane(
 
     // Notifications follow the agent's run (a Live Update while it works, "reply ready" after):
     // asked for once, in context, the first time the user starts a run.
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) (context.applicationContext as DemoApplication).retryTaskAlerts()
+    }
     fun maybeAskForNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
         if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
@@ -336,9 +369,27 @@ private fun ChatPane(
         askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    fun submit(text: String) {
+    val selectedDevice by viewModel.runtime.selectedDevice.collectAsStateWithLifecycle()
+    val canDelegate = selectedDevice != null || viewModel.runtime.canDelegate
+    val background = execution == ExecutionMode.BACKGROUND && canDelegate && attachments.isEmpty()
+    fun submit(text: String, asTask: Boolean = background) {
+        if (submittingTask == text) return
+        if ((personal || execution == ExecutionMode.AUTO) && attachments.isEmpty() && viewModel.routeCommand(text)) {
+            input = ""
+            return
+        }
         maybeAskForNotifications()
-        if (viewModel.send(text, attachments)) {
+        if (asTask) {
+            if (submittingTask != null || text.isBlank()) return
+            // Consume this draft before either Send or the keyboard can submit it a second time.
+            val fromComposer = input == text
+            submittingTask = text
+            if (fromComposer) input = ""
+            viewModel.delegate(text) { accepted ->
+                if (!accepted && fromComposer && input.isEmpty()) input = text
+                submittingTask = null
+            }
+        } else if (viewModel.send(text, attachments)) {
             input = ""
             attachments = emptyList()
         }
@@ -352,14 +403,16 @@ private fun ChatPane(
             if (!hideTopBar) TopAppBar(
                 navigationIcon = {
                     if (showMenu) IconButton(onClick = onMenu, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("history-open")) {
-                        Icon(DemoIcons.Menu, stringResource(R.string.conversations))
+                        Icon(DemoIcons.Menu, stringResource(if (pinned != null) R.string.more_options else R.string.conversations))
                     }
                 },
                 title = { ProviderButton(provider, onClick = { providerSheet = true }) },
                 actions = {
-                    // Already a new chat: nothing to start.
-                    IconButton(onClick = viewModel::newChat, enabled = state.messages.isNotEmpty(), shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("new-chat")) {
-                        Icon(DemoIcons.EditNote, stringResource(R.string.new_chat))
+                    TaskModeMenu(viewModel)
+                    if (pinned == null) {
+                        IconButton(onClick = viewModel::newChat, enabled = state.messages.isNotEmpty() || currentTasks.isNotEmpty(), shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("new-chat")) {
+                            Icon(DemoIcons.EditNote, stringResource(R.string.new_chat))
+                        }
                     }
                 },
                 colors = transparentAppBarColors(),
@@ -383,7 +436,7 @@ private fun ChatPane(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (state.messages.isEmpty() && !state.isBusy) {
+                    if (state.messages.isEmpty() && !state.isBusy && reports.isEmpty()) {
                         ChatEmptyState(
                             title = stringResource(R.string.empty_title),
                             suggestions = demoSuggestions(),
@@ -392,18 +445,20 @@ private fun ChatPane(
                             modifier = Modifier.verticalScroll(rememberScrollState()),
                         )
                     } else {
-                        Conversation(
-                            state = state,
-                            onRegenerate = viewModel::regenerate,
-                            onDismissError = viewModel::dismissError,
-                            onToolApproval = viewModel::respondToApproval,
-                            onToolDecision = viewModel::respondToDecision,
-                            onInputResponse = viewModel::respondToInput,
-                            onSelectVersion = viewModel::selectVersion,
-                            onRestoreCheckpoint = viewModel::restoreCheckpoint,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        CompositionLocalProvider(LocalConversationReports provides reports) {
+                            Conversation(
+                                state = state,
+                                onRegenerate = viewModel::regenerate,
+                                onDismissError = viewModel::dismissError,
+                                onToolApproval = viewModel::respondToApproval,
+                                onToolDecision = viewModel::respondToDecision,
+                                onInputResponse = viewModel::respondToInput,
+                                onSelectVersion = viewModel::selectVersion,
+                                onRestoreCheckpoint = viewModel::restoreCheckpoint,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
                 Queue(
@@ -413,14 +468,28 @@ private fun ChatPane(
                     onSendNow = { viewModel.sendQueuedNow(it.id) },
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
+                if (personal || execution != ExecutionMode.INLINE || conversationId in waiting) {
+                    PersonalTaskActions(
+                        viewModel = viewModel,
+                        tasks = tasks,
+                        currentTasks = currentTasks,
+                        canDelegate = canDelegate,
+                        canSubmit = submittingTask == null && input.isNotBlank() && attachments.isEmpty(),
+                        background = background,
+                        canDetach = conversationId in waiting,
+                        showReport = !WindowInsets.isImeVisible && !compactHeight,
+                        onSubmit = { submit(input, asTask = !background) },
+                    )
+                }
                 PromptInput(
                     allowQueue = true,
                     value = input,
                     onValueChange = { input = it },
                     onSubmit = { submit(input) },
                     onStop = viewModel::stop,
-                    busy = state.isBusy,
-                    placeholder = stringResource(R.string.message_placeholder, provider.name),
+                    busy = state.isBusy && (!background || input.isBlank()),
+                    placeholder = if (background) stringResource(R.string.personal_task_prompt)
+                        else stringResource(R.string.message_placeholder, provider.name),
                     attachments = attachments,
                     onAddAttachment = {
                         pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

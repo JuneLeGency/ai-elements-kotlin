@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_device">実行デバイス</string>
+    <string name="route_controls">タスクの操作</string>
+    <string name="route_usage">パーソナルアシスタントまたは自動モードで使用できます。\n\n/status\nこの会話のタスクを確認。\n\n/follow レポート | 価格も追加\nレポートに指示を追加。\n\n/stop レポート\n対象を確認して停止。\n\n名前を省略すると一覧から選べます。</string>
+    <string name="route_confirm_stop">このタスクを停止しますか？</string>
+    <string name="route_confirm_follow">この指示を追加しますか？</string>
+    <string name="route_no_match">この会話に該当するタスクがありません。</string>
+    <string name="route_choose">この会話からタスクを選択</string>
+    <string name="route_trace">実行履歴</string>
+    <string name="route_no_trace">実行履歴がありません。</string>
+    <string name="route_wait_ms">待機 %1$d ミリ秒</string>
+    <string name="route_run_ms">実行 %1$d ミリ秒</string>
+    <string name="route_usage_counts">ツール呼び出し %1$d 回 · %2$d トークン</string>
+    <string name="route_restarted">%1$s から再実行</string>
+    <string name="route_inline">チャット内で回答済み</string>
+    <string name="route_approved">承認済み</string>
+    <string name="route_denied">承認を拒否</string>
+    <string name="route_answered">回答済み</string>
+    <string name="route_declined">回答を拒否</string>
+    <string name="route_dismissed">回答をキャンセル</string>
+    <string name="route_recorded">回答を記録しました</string>
+    <string name="route_recovery_hint">続行前に実行済みの操作を確認してください。</string>
+    <string name="route_restart">直前の指示を再試行</string>
+    <string name="route_resume">待機中の指示を実行</string>
+    <string name="route_restart_confirm">直前の指示を再試行します。新しい承認要求があれば確認してください。</string>
+    <string name="route_resume_confirm">新しいコンテキストで待機中の指示のみ実行します。</string>
+    <string name="route_next_turn">現在の処理後に指示を実行</string>
+</resources>

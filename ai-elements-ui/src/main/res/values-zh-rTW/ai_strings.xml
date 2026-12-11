@@ -227,4 +227,24 @@
     <string name="ai_earlier_lines">已省略前面的 %1$d 行</string>
     <string name="ai_more_actions">更多操作</string>
     <string name="ai_more_answers">更多選項</string>
+    <string name="ai_tasks">任務</string>
+    <string name="ai_tasks_active_count">進行中 %1$d 項</string>
+    <string name="ai_tasks_inbox_count">收件匣（%1$d）</string>
+    <string name="ai_tasks_all">全部</string>
+    <string name="ai_tasks_active">進行中</string>
+    <string name="ai_tasks_inbox">收件匣</string>
+    <string name="ai_tasks_empty">尚無任務</string>
+    <string name="ai_tasks_none_active">沒有進行中的任務</string>
+    <string name="ai_tasks_inbox_empty">沒有未讀結果或待處理要求</string>
+    <string name="ai_task_queued">排隊中</string>
+    <string name="ai_task_needs_approval">等待核准</string>
+    <string name="ai_task_needs_input">等待回覆</string>
+    <string name="ai_task_cancelled">已取消</string>
+    <string name="ai_task_failed">執行失敗</string>
+    <string name="ai_task_interrupted">已中斷</string>
+    <string name="ai_task_unread">未讀</string>
+    <string name="ai_task_missing_tool">正在等候工具詳細資料。你可以先拒絕這項要求。</string>
+    <string name="ai_task_delegate">背景執行</string>
+    <string name="ai_task_submit_failed">無法啟動任務，請重試。</string>
+    <string name="ai_task_details">查看任務詳細資料</string>
 </resources>

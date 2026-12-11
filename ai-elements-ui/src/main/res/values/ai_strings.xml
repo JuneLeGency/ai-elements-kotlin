@@ -233,4 +233,24 @@
     <string name="ai_earlier_lines">Earlier lines not shown: %1$d</string>
     <string name="ai_more_actions">More actions</string>
     <string name="ai_more_answers">More answers</string>
+    <string name="ai_tasks">Tasks</string>
+    <string name="ai_tasks_active_count">Tasks · %1$d active</string>
+    <string name="ai_tasks_inbox_count">Inbox · %1$d</string>
+    <string name="ai_tasks_all">All</string>
+    <string name="ai_tasks_active">Active</string>
+    <string name="ai_tasks_inbox">Inbox</string>
+    <string name="ai_tasks_empty">No tasks yet</string>
+    <string name="ai_tasks_none_active">No active tasks</string>
+    <string name="ai_tasks_inbox_empty">No unread results or pending requests</string>
+    <string name="ai_task_queued">Queued</string>
+    <string name="ai_task_needs_approval">Needs approval</string>
+    <string name="ai_task_needs_input">Needs an answer</string>
+    <string name="ai_task_cancelled">Cancelled</string>
+    <string name="ai_task_failed">Failed</string>
+    <string name="ai_task_interrupted">Interrupted</string>
+    <string name="ai_task_unread">Unread</string>
+    <string name="ai_task_missing_tool">Waiting for tool details. You can deny this request now.</string>
+    <string name="ai_task_delegate">Run in background</string>
+    <string name="ai_task_submit_failed">Could not start the task. Try again.</string>
+    <string name="ai_task_details">View task details</string>
 </resources>

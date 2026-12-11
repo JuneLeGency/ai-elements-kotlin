@@ -13,6 +13,11 @@ import java.io.File
 fun resetDemoApp(profile: ProviderProfile? = null): DemoApplication {
     val app = ApplicationProvider.getApplicationContext<DemoApplication>()
     File(app.filesDir, "conversations.json").delete()
+    app.settings.apply {
+        setPersonalMode(false)
+        setSingleChat(null)
+        setExecutionMode(dev.ai.elements.demo.data.ExecutionMode.INLINE)
+    }
     // Tests do not answer the system's permission dialogs: count notifications as already asked.
     app.getSharedPreferences("demo-permissions", android.content.Context.MODE_PRIVATE).edit().putBoolean("asked-notifications", true).commit()
     app.providers.profiles.value.forEach { if (it.builtIn) app.providers.reset(it.id) else app.providers.remove(it.id) }

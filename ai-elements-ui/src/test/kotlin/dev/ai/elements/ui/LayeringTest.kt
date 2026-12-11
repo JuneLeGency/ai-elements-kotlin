@@ -13,6 +13,17 @@ class LayeringTest {
     private val sources = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.toList()
 
     @Test
+    fun uiHasNoDependencyOnRuntimeImplementationsOrHostApps() {
+        val imports = sources.flatMap { file ->
+            file.readLines().filter { line ->
+                line.startsWith("import dev.ai.elements.") &&
+                    listOf("ui.", "core.model.", "core.chat.").none { line.startsWith("import dev.ai.elements.$it") }
+            }.map { "${file.name}: $it" }
+        }
+        assertTrue("Only UI and neutral chat types belong in elements: $imports", imports.isEmpty())
+    }
+
+    @Test
     fun uiImportsOnlyTheModelLayersOfCore() {
         val allowed = Regex("""^import dev\.ai\.elements\.core\.(model|chat)\.""")
         val offending = sources.flatMap { file ->

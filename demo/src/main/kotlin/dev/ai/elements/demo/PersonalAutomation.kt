@@ -1,0 +1,313 @@
+package dev.ai.elements.demo
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.core.content.ContextCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.scheduler.TaskMonitor
+import dev.ai.elements.harness.scheduler.TaskWatch
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal data class DeliveryPreferences(
+    val channels: Set<DeliveryChannel> = DeliveryChannel.entries.toSet(),
+    val quiet: Boolean = false,
+    val startHour: Int = 22,
+    val endHour: Int = 8,
+) {
+    init {
+        require(startHour in 0..23 && endHour in 0..23 && startHour != endHour)
+    }
+
+    fun forDisplay(tasks: List<AgentTask>): List<AgentTask> =
+        if (DeliveryChannel.INBOX in channels) tasks
+        else tasks.map { if (it.unread) it.copy(unread = false) else it }
+
+    /** Local civil time accounts for a clock change before the next morning. */
+    fun quietUntil(now: ZonedDateTime): Long {
+        if (!quiet) return 0
+        val crossesMidnight = startHour > endHour
+        val inside = if (crossesMidnight) now.hour >= startHour || now.hour < endHour
+            else now.hour in startHour until endHour
+        if (!inside) return 0
+        val date = if (crossesMidnight && now.hour >= startHour) now.toLocalDate().plusDays(1) else now.toLocalDate()
+        return date.atTime(endHour, 0).atZone(now.zone).toInstant().toEpochMilli()
+    }
+}
+
+@Serializable
+internal data class TaskReport(
+    val taskId: String,
+    val runId: String,
+    val conversationId: String,
+    val status: AgentTaskStatus,
+    val goal: String,
+    val summary: String,
+    val finishedAt: Long,
+)
+
+internal enum class PowerCondition {
+    CONNECTED, DISCONNECTED, LOW_BATTERY;
+
+    fun matches(plugged: Boolean, percent: Int): Boolean = when (this) {
+        CONNECTED -> plugged
+        DISCONNECTED -> !plugged
+        LOW_BATTERY -> !plugged && percent in 0..20
+    }
+}
+
+/** A single app-private owner of the monitor and outbox, shared by UI and WorkManager. */
+internal class PersonalAutomation(private val app: DemoApplication) {
+    private val preferences = app.getSharedPreferences("personal-automation", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val monitor = TaskMonitor(app.filesDir.resolve("power-watches.json"), app.tasks)
+    private val work get() = WorkManager.getInstance(app)
+    private val gate = Mutex()
+    private val rules = MutableStateFlow<List<TaskWatch>>(emptyList())
+    val watches = rules.asStateFlow()
+    private val delivery = MutableStateFlow(
+        preferences.getString("delivery", null)?.let {
+            runCatching { json.decodeFromString<DeliveryPreferences>(it) }.getOrElse { DeliveryPreferences(emptySet()) }
+        } ?: DeliveryPreferences(),
+    )
+    val policy = delivery.asStateFlow()
+    private val history = MutableStateFlow<List<TaskReport>>(emptyList())
+    val reports = history.asStateFlow()
+    private val reportGate = Mutex()
+    private var historyLoaded = false
+    val alerts by lazy { app.newTaskAlertDelivery() }
+    private val problem = MutableStateFlow(false)
+    val failed = problem.asStateFlow()
+
+    suspend fun start() {
+        try {
+            reportGate.withLock { loadHistory() }
+            gate.withLock { refresh() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            problem.value = true
+        }
+        watches.map { list -> list.any { it.enabled } }.distinctUntilChanged().collectLatest { enabled ->
+            if (!enabled) {
+                work.cancelUniqueWork(BATTERY_WORK)
+                return@collectLatest
+            }
+            // Dynamic broadcasts handle live changes. Periodic work rechecks the sticky state
+            // after process death; transitions entirely between samples may go unobserved.
+            work.enqueueUniquePeriodicWork(
+                BATTERY_WORK, ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<PowerWatchWorker>(15, TimeUnit.MINUTES).build(),
+            )
+            callbackFlow {
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        trySend(Unit)
+                    }
+                }
+                ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+                trySend(Unit)
+                awaitClose { app.unregisterReceiver(receiver) }
+            }.conflate().collect { checkPower() }
+        }
+    }
+
+    /** A committed rule must survive a failed first sample without inviting a duplicate add. */
+    suspend fun checkPower() {
+        try {
+            sampleBattery()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            problem.value = true
+        }
+    }
+
+    fun configure(next: DeliveryPreferences) {
+        preferences.edit().putString("delivery", json.encodeToString(next)).apply()
+        delivery.value = next
+    }
+
+    private suspend fun loadHistory() {
+        if (historyLoaded) return
+        history.value = withContext(Dispatchers.IO) {
+            preferences.getString("reports", null)?.let { json.decodeFromString<List<TaskReport>>(it) }.orEmpty()
+        }
+        historyLoaded = true
+    }
+
+    private suspend fun saveHistory(next: List<TaskReport>) {
+        withContext(Dispatchers.IO) {
+            check(preferences.edit().putString("reports", json.encodeToString(next)).commit())
+        }
+        history.value = next
+    }
+
+    suspend fun report(task: AgentTask) = reportGate.withLock {
+        loadHistory()
+        if (history.value.any { it.runId == task.runId }) return@withLock
+        val summary = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.text.orEmpty()
+            .take(600).dropLastWhile { it.isHighSurrogate() }
+        val record = TaskReport(
+            task.id, task.runId, task.conversationId, task.status, task.goal, summary,
+            task.finishedAt ?: System.currentTimeMillis(),
+        )
+        saveHistory(history.value + record)
+    }
+
+    /** Never backfill a previously silent run when a user enables another destination. */
+    suspend fun bindResult(task: AgentTask, channels: Set<DeliveryChannel>): Set<DeliveryChannel> {
+        val key = "route:${task.id}:${task.runId}"
+        val saved = preferences.getStringSet(key, null)
+        if (saved != null) return channels.filterTo(mutableSetOf()) { it.name in saved }
+        withContext(Dispatchers.IO) {
+            check(preferences.edit().putStringSet(key, channels.mapTo(mutableSetOf()) { it.name }).commit())
+        }
+        return channels
+    }
+
+    suspend fun forget(taskId: String) = reportGate.withLock {
+        loadHistory()
+        val retained = history.value.filterNot { it.taskId == taskId }
+        if (retained.size != history.value.size) saveHistory(retained)
+        withContext(Dispatchers.IO) {
+            val edit = preferences.edit()
+            preferences.all.keys.filter { it.startsWith("route:$taskId:") }.forEach { edit.remove(it) }
+            check(edit.commit())
+        }
+    }
+
+    suspend fun save(
+        id: String?, conversationId: String, goal: String, condition: PowerCondition,
+        expiresAtMs: Long?, once: Boolean,
+    ) {
+        gate.withLock {
+            if (id == null) {
+                check(app.runtime.canScheduleLocally)
+                monitor.add(conversationId, "scheduled:${app.runtime.localTaskAgent}", goal, expiresAtMs, once, condition.name)
+            } else {
+                check(monitor.edit(id, goal, condition.name, expiresAtMs, once))
+            }
+            refresh()
+        }
+        checkPower()
+    }
+
+    suspend fun enable(id: String, enabled: Boolean) {
+        gate.withLock {
+            check(monitor.setEnabled(id, enabled))
+            refresh()
+        }
+        if (enabled) checkPower()
+    }
+
+    suspend fun remove(id: String) = gate.withLock {
+        monitor.remove(id)
+        refresh()
+    }
+
+    /** A future event must not resurrect a chat the user deleted. */
+    suspend fun hasSubscriptions(conversationId: String): Boolean {
+        if (monitor.watches().any { it.conversationId == conversationId }) return true
+        val scheduler = app.runtime.scheduler
+        return scheduler.tasks.value.any { scheduler.destination(it.id)?.conversationId == conversationId }
+    }
+
+    private suspend fun refresh() {
+        rules.value = monitor.watches()
+        problem.value = false
+    }
+
+    suspend fun sampleBattery(): List<AgentTask> {
+        val state = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return emptyList()
+        val level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val plugged = state.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
+        if (level < 0 || scale <= 0 || plugged < 0) return emptyList()
+        return observe(plugged != 0, level * 100 / scale)
+    }
+
+    internal suspend fun observe(plugged: Boolean, percent: Int): List<AgentTask> = gate.withLock {
+        val scheduled = mutableListOf<AgentTask>()
+        for (watch in monitor.watches().filter { it.enabled }) {
+            val condition = PowerCondition.entries.find { it.name == watch.condition } ?: continue
+            val matches = condition.matches(plugged, percent)
+            val sequence = (watch.lastSequence ?: 0L) + 1L
+            val id = monitor.observe(watch.id, sequence, watch.condition, matches) ?: continue
+            app.tasks.tasks.value.firstOrNull { it.id == id }?.let { scheduled += it }
+        }
+        refresh()
+        scheduled
+    }
+
+    fun wakeAt(deadlineMs: Long) {
+        val delay = (deadlineMs - System.currentTimeMillis()).coerceAtLeast(0)
+        work.enqueueUniqueWork(
+            "personal-alerts-$deadlineMs", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<AlertDeliveryWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS).build(),
+        )
+    }
+
+    companion object {
+        const val BATTERY_WORK = "personal-power-watches"
+    }
+}
+
+class PowerWatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as DemoApplication
+        return try {
+            for (task in app.personalAutomation.sampleBattery()) app.tasks.await(task.id, task.runId)
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+}
+
+class AlertDeliveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as DemoApplication
+        return try {
+            app.tasks.restore()
+            app.personalAutomation.alerts.reconcile()
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.retry()
+        }
+    }
+}

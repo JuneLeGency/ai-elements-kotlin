@@ -1,0 +1,67 @@
+package dev.ai.elements.demo
+
+import dev.ai.elements.a2a.AgentTarget
+import dev.ai.elements.demo.data.CapabilitySettings
+import dev.ai.elements.harness.runtime.TaskPolicy
+
+/** The opaque key is bound at submit time. Skill matching is based on the peer's A2A card. */
+internal data class TaskDevice(val key: String, val endpoint: String, val label: String, val target: AgentTarget?)
+
+/** Host policy for the sample roles. Other apps choose their own capabilities and leases. */
+internal class TaskToolProfile private constructor(
+    val groups: Set<String>,
+    private val allowed: Set<String>,
+    private val leases: Set<String>,
+    private val unattended: Boolean,
+) {
+    fun policy() = TaskPolicy(
+        resources = leases,
+        timeoutMillis = 30 * 60_000L,
+        maxToolCalls = 64,
+        maxTokens = 100_000,
+        maxTaskMillis = 90 * 60_000L,
+        maxTaskToolCalls = 128,
+        maxTaskTokens = 200_000,
+        allowedTools = allowed,
+        allowLocalRestart = !unattended,
+        readOnlyTools = setOf("calculate", "read_file", "list_directory", "search_files", "find_files", "file_info"),
+    )
+
+    companion object {
+        fun forWorker(role: String, settings: CapabilitySettings, scheduled: Boolean): TaskToolProfile {
+            val groups = mutableSetOf("role")
+            val tools = mutableSetOf<String>()
+            val resources = mutableSetOf<String>()
+            fun include(group: String, vararg names: String) {
+                groups.add(group)
+                tools.addAll(names)
+            }
+            if (settings.builtinTools) {
+                include("builtin", "get_current_time", "calculate")
+                // The unattended approver explicitly denies changes, including clipboard writes.
+                if (role == "assistant") tools.add("copy_to_clipboard")
+            }
+            if (!scheduled) include("questions", "ask_user_question")
+            if (settings.planning) {
+                include("planning", "write_plan", "read_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
+            }
+            if (settings.memory) {
+                include("memory", "read_memory", "search_memory")
+                if (!scheduled) tools.addAll(listOf("write_memory", "delete_memory"))
+            }
+            if (!scheduled && settings.workspaceFiles && role in setOf("researcher", "writer")) {
+                include("files", "read_file", "list_directory", "search_files", "find_files", "file_info")
+                resources.add("workspace:demo")
+                if (role == "writer") tools.addAll(listOf("write_file", "edit_file", "create_directory"))
+            }
+            if (!scheduled && role == "researcher" && settings.webBrowser) {
+                include("browser", "navigate", "snapshot", "get_text", "screenshot", "scroll", "wait_for")
+                resources.add("browser:demo")
+            }
+            if (!scheduled && role == "assistant" && settings.deviceTools) {
+                include("device", "get_device_info")
+            }
+            return TaskToolProfile(groups, tools, resources, scheduled)
+        }
+    }
+}

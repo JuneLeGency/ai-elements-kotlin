@@ -227,4 +227,24 @@
     <string name="ai_earlier_lines">前の %1$d 行は省略されています</string>
     <string name="ai_more_actions">その他の操作</string>
     <string name="ai_more_answers">その他の回答</string>
+    <string name="ai_tasks">タスク</string>
+    <string name="ai_tasks_active_count">実行中のタスク %1$d 件</string>
+    <string name="ai_tasks_inbox_count">受信トレイ（%1$d）</string>
+    <string name="ai_tasks_all">すべて</string>
+    <string name="ai_tasks_active">実行中</string>
+    <string name="ai_tasks_inbox">受信トレイ</string>
+    <string name="ai_tasks_empty">まだタスクはありません</string>
+    <string name="ai_tasks_none_active">実行中のタスクはありません</string>
+    <string name="ai_tasks_inbox_empty">未読の結果や保留中のリクエストはありません</string>
+    <string name="ai_task_queued">待機中</string>
+    <string name="ai_task_needs_approval">承認待ち</string>
+    <string name="ai_task_needs_input">回答待ち</string>
+    <string name="ai_task_cancelled">キャンセル済み</string>
+    <string name="ai_task_failed">失敗</string>
+    <string name="ai_task_interrupted">中断</string>
+    <string name="ai_task_unread">未読</string>
+    <string name="ai_task_missing_tool">ツールの詳細を待っています。今すぐこのリクエストを拒否できます。</string>
+    <string name="ai_task_delegate">バックグラウンドで実行</string>
+    <string name="ai_task_submit_failed">タスクを開始できませんでした。もう一度お試しください。</string>
+    <string name="ai_task_details">タスクの詳細を見る</string>
 </resources>

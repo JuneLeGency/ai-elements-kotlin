@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +55,24 @@ import dev.ai.elements.ui.voice.LocalSpeechOutput
 import dev.ai.elements.ui.voice.rememberSpeechOutputState
 import kotlinx.coroutines.launch
 import java.util.IdentityHashMap
+
+/**
+ * An app-owned timeline entry. Use the same [id] for redelivery of a result and epoch
+ * milliseconds for [createdAt]. [content] is independent of the model's message history.
+ */
+class ConversationReport(val id: String, val createdAt: Long, val content: @Composable () -> Unit)
+
+/** Supply reports belonging to this conversation only. Repeated IDs replace the earlier content. */
+val LocalConversationReports = staticCompositionLocalOf<List<ConversationReport>> { emptyList() }
+
+/** Insert reports after the preceding message, without giving them language-model actions. */
+private fun LazyListScope.reports(rows: List<ConversationReport>?, width: androidx.compose.ui.unit.Dp) {
+    rows?.forEach { report ->
+        item(key = "report-${report.id}", contentType = "report") {
+            Box(Modifier.padding(top = AiSpacing.m).widthIn(max = width).fillMaxWidth()) { report.content() }
+        }
+    }
+}
 
 /**
  * The scrolling message list (AI Elements `<Conversation>`).
@@ -93,6 +113,15 @@ fun Conversation(
     ) {
         val scope = rememberCoroutineScope()
         val stick = rememberStickToBottomState(listState)
+        val reports = LocalConversationReports.current
+        val ordered = remember(reports) { reports.associateBy { it.id }.values.sortedBy { it.createdAt } }
+        val afterMessage = remember(ordered, state.messages) {
+            var index = -1
+            ordered.groupBy { report ->
+                while (index < state.messages.lastIndex && state.messages[index + 1].createdAt <= report.createdAt) index++
+                index
+            }
+        }
         // The prompt each reply answers, for "Open in…".
         val prompts = remember(state.messages) {
             var lastPrompt: String? = null
@@ -111,12 +140,12 @@ fun Conversation(
 
         // Opening a conversation shows its end in the very first frame: the scroll is requested
         // before that frame's layout (no frame at the top, no visible scroll down).
-        val conversationKey = state.messages.firstOrNull()?.id
+        val conversationKey = state.messages.firstOrNull()?.id ?: ordered.firstOrNull()?.id
         val shownConversation = remember { arrayOfNulls<String>(1) }
         SideEffect {
             if (conversationKey != null && conversationKey != shownConversation[0]) {
                 shownConversation[0] = conversationKey
-                val lastIndex = state.messages.sumOf { if (it.role == Role.USER) 1 else rowsFor(it).size } - 1
+                val lastIndex = state.messages.sumOf { if (it.role == Role.USER) 1 else rowsFor(it).size } + ordered.size - 1
                 stick.startAtBottom(lastIndex)
             }
         }
@@ -133,6 +162,7 @@ fun Conversation(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxSize().testTag("conversation"),
                 ) {
+                    reports(afterMessage[-1], maxContentWidth)
                     state.messages.forEachIndexed { index, message ->
                         // Space between turns; slices of one reply sit closer together.
                         val turnGap = Modifier.padding(top = if (index == 0) 0.dp else AiSpacing.turn)
@@ -165,6 +195,7 @@ fun Conversation(
                                 )
                             }
                         }
+                        reports(afterMessage[index], maxContentWidth)
                     }
                     if (state.status == ChatStatus.SUBMITTED) {
                         item(key = "pending", contentType = "pending") {

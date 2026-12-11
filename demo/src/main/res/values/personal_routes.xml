@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="route_device">Execution device</string>
+    <string name="route_controls">Task commands</string>
+    <string name="route_usage">For task commands, use Personal assistant or Auto.\n\n/status\nReview a task in this chat.\n\n/follow Report | Add the prices\nAdd an instruction to a task named Report.\n\n/stop Report\nReview the selected task before stopping.\n\nOmit the task name to choose from a list.</string>
+    <string name="route_confirm_stop">Stop this task?</string>
+    <string name="route_confirm_follow">Add these instructions?</string>
+    <string name="route_no_match">No matching task in this chat.</string>
+    <string name="route_choose">Choose a task in this chat</string>
+    <string name="route_trace">Run history</string>
+    <string name="route_no_trace">No recorded attempts yet.</string>
+    <string name="route_wait_ms">Queued for %1$d ms</string>
+    <string name="route_run_ms">Ran for %1$d ms</string>
+    <string name="route_usage_counts">%1$d tool calls · %2$d tokens</string>
+    <string name="route_restarted">Restarted from %1$s</string>
+    <string name="route_inline">Returned in chat</string>
+    <string name="route_approved">Approved</string>
+    <string name="route_denied">Denied</string>
+    <string name="route_answered">Answered</string>
+    <string name="route_declined">Declined to answer</string>
+    <string name="route_dismissed">Question dismissed</string>
+    <string name="route_recorded">Decision recorded</string>
+    <string name="route_recovery_hint">Check what was done before continuing.</string>
+    <string name="route_restart">Retry last instruction</string>
+    <string name="route_resume">Run queued instructions</string>
+    <string name="route_restart_confirm">This starts a new attempt. Review any new approval requests.</string>
+    <string name="route_resume_confirm">Only the queued instructions will run, starting with a fresh context.</string>
+    <string name="route_next_turn">Add to the next turn</string>
+</resources>

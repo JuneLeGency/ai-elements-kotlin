@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="automation_title">Proactive assistant</string>
+    <string name="automation_delivery">Where to receive updates</string>
+    <string name="automation_inbox">Show unread results in the inbox</string>
+    <string name="automation_chat">Send reports to the original chat</string>
+    <string name="automation_notify">Notify when a task finishes</string>
+    <string name="automation_attention">Notify when I need to respond</string>
+    <string name="automation_silent">Silent. Results stay in the task center.</string>
+    <string name="automation_quiet">Quiet hours for notifications</string>
+    <string name="automation_from">Start</string>
+    <string name="automation_to">End</string>
+    <string name="automation_pending">Pending deliveries · %1$d</string>
+    <string name="automation_retry">Retry delivery</string>
+    <string name="automation_watches">Power conditions</string>
+    <string name="automation_explain">A matching condition can start work immediately. While the app is closed, periodic checks may miss brief changes.</string>
+    <string name="automation_add">Add a condition</string>
+    <string name="automation_observed">Last checked · %1$s</string>
+    <string name="automation_dispatched">Last triggered · %1$s</string>
+    <string name="automation_expires">Expires · %1$s</string>
+    <string name="automation_once">Stop after the first match</string>
+    <string name="automation_edit">Edit</string>
+    <string name="automation_pause">Pause</string>
+    <string name="automation_resume">Resume</string>
+    <string name="automation_remove">Remove this condition?</string>
+    <string name="automation_goal">What should the assistant do?</string>
+    <string name="automation_validity">Stop checking after</string>
+    <string name="automation_forever">No deadline</string>
+    <string name="automation_day">24 hours</string>
+    <string name="automation_week">7 days</string>
+    <string name="automation_connected">Plugged in</string>
+    <string name="automation_unplugged">On battery</string>
+    <string name="automation_low">Unplugged at 20% or below</string>
+    <string name="automation_delete_blocked">Remove the conditions and schedules for this chat before deleting it.</string>
+    <string name="automation_check">Check power again</string>
+</resources>
