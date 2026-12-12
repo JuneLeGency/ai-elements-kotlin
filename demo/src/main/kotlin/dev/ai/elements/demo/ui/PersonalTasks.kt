@@ -220,6 +220,13 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (task != null) {
+                            viewModel.runtime.reference(task)?.let { reference ->
+                                var showReference by rememberSaveable(task.id, task.runId) { mutableStateOf(false) }
+                                IconButton(onClick = { showReference = true }, modifier = Modifier.testTag("remote-reference")) {
+                                    Icon(DemoIcons.Computer, stringResource(R.string.remote_reference))
+                                }
+                                if (showReference) TaskReferenceDialog(reference) { showReference = false }
+                            }
                             var trace by rememberSaveable(task.id) { mutableStateOf(false) }
                             IconButton(onClick = { trace = true }, modifier = Modifier.testTag("task-history")) {
                                 Icon(DemoIcons.Schedule, stringResource(R.string.route_trace))

@@ -7,4 +7,14 @@
     <string name="task_target_empty">没有匹配的智能体，请检查远端智能体设置。</string>
     <string name="task_target_offline">暂时无法获取技能</string>
     <string name="task_target_stale">原执行端已失效，请选择其他执行端。</string>
+    <string name="remote_existing_task">%1$s 上的任务</string>
+    <string name="remote_attach">接续已有任务</string>
+    <string name="remote_attach_help">输入原任务的两个编号。核对执行端和任务归属后，在当前会话打开。</string>
+    <string name="remote_reference">任务编号</string>
+    <string name="remote_reference_help">在另一台设备的「任务执行端」中选择同一服务，长按复制并填写以下两个编号。</string>
+    <string name="remote_task_id">任务 ID</string>
+    <string name="remote_context_id">上下文 ID</string>
+    <string name="remote_attach_error">无法接续。请核对执行端和两个编号，并确认任务是否已属于其他会话。</string>
+    <string name="remote_open">核对并打开</string>
+    <string name="remote_verifying">正在核对…</string>
 </resources>

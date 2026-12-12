@@ -4,6 +4,8 @@ import dev.ai.elements.a2a.AgentTarget
 import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.harness.runtime.TaskPolicy
 
+internal data class RemoteReference(val endpoint: String, val taskId: String, val contextId: String)
+
 /** The opaque key is bound at submit time. Skill matching is based on the peer's A2A card. */
 internal data class TaskDevice(val key: String, val endpoint: String, val label: String, val target: AgentTarget?)
 

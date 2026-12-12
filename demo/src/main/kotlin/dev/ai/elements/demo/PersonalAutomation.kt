@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -31,10 +32,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -44,14 +47,17 @@ internal data class DeliveryPreferences(
     val quiet: Boolean = false,
     val startHour: Int = 22,
     val endHour: Int = 8,
+    @Transient val excludedInbox: Set<String> = emptySet(),
 ) {
     init {
         require(startHour in 0..23 && endHour in 0..23 && startHour != endHour)
     }
 
-    fun forDisplay(tasks: List<AgentTask>): List<AgentTask> =
-        if (DeliveryChannel.INBOX in channels) tasks
-        else tasks.map { if (it.unread) it.copy(unread = false) else it }
+    fun forDisplay(tasks: List<AgentTask>): List<AgentTask> = tasks.map { task ->
+        if (task.unread && (DeliveryChannel.INBOX !in channels || task.runId in excludedInbox)) {
+            task.copy(unread = false)
+        } else task
+    }
 
     /** Local civil time accounts for a clock change before the next morning. */
     fun quietUntil(now: ZonedDateTime): Long {
@@ -93,12 +99,14 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     private val monitor = TaskMonitor(app.filesDir.resolve("power-watches.json"), app.tasks)
     private val work get() = WorkManager.getInstance(app)
     private val gate = Mutex()
+    // A sticky broadcast can win the race with the periodic worker at process startup.
+    private val powerRuns = mutableMapOf<String, String>()
     private val rules = MutableStateFlow<List<TaskWatch>>(emptyList())
     val watches = rules.asStateFlow()
     private val delivery = MutableStateFlow(
         preferences.getString("delivery", null)?.let {
             runCatching { json.decodeFromString<DeliveryPreferences>(it) }.getOrElse { DeliveryPreferences(emptySet()) }
-        } ?: DeliveryPreferences(),
+        }?.copy(excludedInbox = excludedRuns()) ?: DeliveryPreferences(excludedInbox = excludedRuns()),
     )
     val policy = delivery.asStateFlow()
     private val history = MutableStateFlow<List<TaskReport>>(emptyList())
@@ -109,10 +117,16 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     private val problem = MutableStateFlow(false)
     val failed = problem.asStateFlow()
 
+    private fun excludedRuns(): Set<String> = preferences.all.mapNotNullTo(mutableSetOf()) { (key, value) ->
+        if (key.startsWith("route:") && value is Set<*> && DeliveryChannel.INBOX.name !in value) {
+            key.substringAfterLast(':')
+        } else null
+    }
+
     suspend fun start() {
         try {
-            reportGate.withLock { loadHistory() }
             gate.withLock { refresh() }
+            reportGate.withLock { loadHistory() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -120,6 +134,8 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         }
         watches.map { list -> list.any { it.enabled } }.distinctUntilChanged().collectLatest { enabled ->
             if (!enabled) {
+                // Disabling a one-shot rule must not kill the worker that owns its issued run.
+                awaitPowerRuns()
                 work.cancelUniqueWork(BATTERY_WORK)
                 return@collectLatest
             }
@@ -155,7 +171,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
 
     fun configure(next: DeliveryPreferences) {
         preferences.edit().putString("delivery", json.encodeToString(next)).apply()
-        delivery.value = next
+        delivery.update { next.copy(excludedInbox = it.excludedInbox) }
     }
 
     private suspend fun loadHistory() {
@@ -193,6 +209,9 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         withContext(Dispatchers.IO) {
             check(preferences.edit().putStringSet(key, channels.mapTo(mutableSetOf()) { it.name }).commit())
         }
+        if (DeliveryChannel.INBOX !in channels) {
+            delivery.update { it.copy(excludedInbox = it.excludedInbox + task.runId) }
+        }
         return channels
     }
 
@@ -200,11 +219,14 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         loadHistory()
         val retained = history.value.filterNot { it.taskId == taskId }
         if (retained.size != history.value.size) saveHistory(retained)
-        withContext(Dispatchers.IO) {
+        val removed = withContext(Dispatchers.IO) {
             val edit = preferences.edit()
-            preferences.all.keys.filter { it.startsWith("route:$taskId:") }.forEach { edit.remove(it) }
+            val keys = preferences.all.keys.filter { it.startsWith("route:$taskId:") }
+            keys.forEach { edit.remove(it) }
             check(edit.commit())
+            keys.map { it.substringAfterLast(':') }.toSet()
         }
+        delivery.update { it.copy(excludedInbox = it.excludedInbox - removed) }
     }
 
     suspend fun save(
@@ -248,38 +270,64 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         problem.value = false
     }
 
-    suspend fun sampleBattery(): List<AgentTask> {
-        val state = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return emptyList()
+    suspend fun sampleBattery() = gate.withLock {
+        val watches = monitor.watches()
+        if (watches.none { it.enabled }) {
+            rules.value = watches
+            return@withLock
+        }
+        val state = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return@withLock
         val level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
         val plugged = state.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)
-        if (level < 0 || scale <= 0 || plugged < 0) return emptyList()
-        return observe(plugged != 0, level * 100 / scale)
-    }
-
-    internal suspend fun observe(plugged: Boolean, percent: Int): List<AgentTask> = gate.withLock {
-        val scheduled = mutableListOf<AgentTask>()
-        for (watch in monitor.watches().filter { it.enabled }) {
+        if (level < 0 || scale <= 0 || plugged < 0) return@withLock
+        val active = app.tasks.tasks.value.filter { it.isActive }.associate { it.id to it.runId }
+        powerRuns.entries.removeAll { (id, run) -> active[id] != run }
+        for (watch in watches.filter { it.enabled }) {
             val condition = PowerCondition.entries.find { it.name == watch.condition } ?: continue
-            val matches = condition.matches(plugged, percent)
+            val matches = condition.matches(plugged != 0, level * 100 / scale)
             val sequence = (watch.lastSequence ?: 0L) + 1L
             val id = monitor.observe(watch.id, sequence, watch.condition, matches) ?: continue
-            app.tasks.tasks.value.firstOrNull { it.id == id }?.let { scheduled += it }
+            app.tasks.tasks.value.firstOrNull { it.id == id }?.let { task ->
+                powerRuns[id] = task.attempts.firstOrNull()?.runId ?: task.runId
+            }
         }
         refresh()
-        scheduled
     }
 
-    fun wakeAt(deadlineMs: Long) {
+    suspend fun awaitPowerRuns() {
+        val issued = gate.withLock { powerRuns.toMap() }
+        for ((id, run) in issued) {
+            app.tasks.await(id, run)
+            gate.withLock { if (powerRuns[id] == run) powerRuns.remove(id) }
+        }
+        if (issued.isNotEmpty()) {
+            // Flush before a one-shot watch cancels its now-unused periodic worker.
+            try {
+                alerts.reconcile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                app.retryTaskAlerts()
+            }
+        }
+    }
+
+    suspend fun wakeAt(deadlineMs: Long) = withContext(Dispatchers.IO) {
         val delay = (deadlineMs - System.currentTimeMillis()).coerceAtLeast(0)
+        val input = Data.Builder().putLong(ALERT_DEADLINE, deadlineMs).build()
+        // Confirm durable enqueue before WorkManager can release this process.
         work.enqueueUniqueWork(
             "personal-alerts-$deadlineMs", ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<AlertDeliveryWorker>().setInitialDelay(delay, TimeUnit.MILLISECONDS).build(),
-        )
+            OneTimeWorkRequestBuilder<AlertDeliveryWorker>().setInputData(input)
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS).build(),
+        ).result.get()
+        Unit
     }
 
     companion object {
         const val BATTERY_WORK = "personal-power-watches"
+        const val ALERT_DEADLINE = "alert-deadline"
     }
 }
 
@@ -287,7 +335,10 @@ class PowerWatchWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val app = applicationContext as DemoApplication
         return try {
-            for (task in app.personalAutomation.sampleBattery()) app.tasks.await(task.id, task.runId)
+            app.tasks.restore()
+            app.personalAutomation.sampleBattery()
+            app.personalAutomation.awaitPowerRuns()
+            app.personalAutomation.alerts.reconcile()
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -302,8 +353,12 @@ class AlertDeliveryWorker(context: Context, params: WorkerParameters) : Coroutin
         val app = applicationContext as DemoApplication
         return try {
             app.tasks.restore()
-            app.personalAutomation.alerts.reconcile()
-            Result.success()
+            val deadline = inputData.getLong(PersonalAutomation.ALERT_DEADLINE, -1L)
+            // KEEP cannot enqueue a replacement of this same work while it is running.
+            // A clock rollback can make a real wake-up early in local civil time.
+            val next = app.personalAutomation.alerts.reconcile()
+            val retryPending = next == null && app.personalAutomation.alerts.pending.value > 0
+            if (next == deadline || retryPending && runAttemptCount < 2) Result.retry() else Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

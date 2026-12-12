@@ -57,6 +57,46 @@ class LiveA2aTest {
         return id
     }
 
+    @Test fun verifiedReceiptAndAnOutdatedDecisionCannotCancelCompletedWork() {
+        assumeTrue(url != null)
+        runBlocking {
+            val remote = agent()
+            val id = awaitingInput(remote)
+            val context = remote.getTask(id).contextId()
+            assertTrue(runCatching { remote.verifiedReceipt(id, "foreign") }.exceptionOrNull() is IllegalArgumentException)
+            val receipt = remote.verifiedReceipt(id, context)
+            assertEquals(Role.ASSISTANT, receipt.role)
+            assertEquals(id, receipt.metadata!!.getValue("a2a").jsonObject.getValue("taskId").jsonPrimitive.content)
+            assertEquals(receipt.id, remote.verifiedReceipt(id, context).id)
+            assertTrue(receipt.parts.isEmpty())
+            assertEquals(context, receipt.metadata!!.getValue("a2a").jsonObject.getValue("contextId").jsonPrimitive.content)
+
+            // A second client finishes while this client is still displaying the old question.
+            val responder = object : ToolApprover {
+                override suspend fun approve(toolCallId: String) = false
+                override suspend fun input(request: InputRequest) =
+                    InputResponse.Accept(buildJsonObject { put("reply", "What is AG-UI?") })
+            }
+            var asked = 0
+            val lateClient = object : ToolApprover {
+                override suspend fun approve(toolCallId: String) = false
+                override suspend fun input(request: InputRequest): InputResponse {
+                    check(++asked == 1)
+                    A2aTaskBackend(agent(), responder, id, 100, context).stream(emptyList()).toList()
+                    return InputResponse.Decline
+                }
+            }
+            val result = kotlinx.coroutines.withTimeout(25_000) {
+                A2aTaskBackend(remote, lateClient, id, 100, context).stream(emptyList()).toList()
+            }
+            assertEquals(1, asked)
+            assertEquals(TaskState.TASK_STATE_COMPLETED, remote.getTask(id).status().state())
+            assertEquals(receipt.id, remote.verifiedReceipt(id, context).id)
+            assertTrue(result.filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta }.contains("Agent run complete"))
+            assertEquals(1, result.count { it == ChatEvent.Finish })
+        }
+    }
+
     @Test fun reattachedInputUsesOriginalTaskAndCanBeDeclined() {
         assumeTrue(url != null)
         runBlocking {

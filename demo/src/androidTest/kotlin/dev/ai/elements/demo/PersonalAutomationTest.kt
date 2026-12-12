@@ -52,7 +52,10 @@ class PersonalAutomationTest {
             assertNotNull(watch.lastObservedAtMs)
             assertNotNull(watch.lastDispatchedAtMs)
             automation.sampleBattery()
+            // A periodic worker arriving after the broadcast should still hold the original run.
+            withTimeout(60_000) { automation.awaitPowerRuns() }
             val task = app.tasks.tasks.value.single { it.conversationId == parent }
+            assertFalse(task.isActive)
             val completed = withTimeout(60_000) { app.tasks.await(task.id, task.runId) }
             assertEquals(AgentTaskStatus.COMPLETED, completed?.status)
             withTimeout(10_000) { automation.reports.first { list -> list.any { it.runId == task.runId } } }
@@ -113,7 +116,7 @@ class PersonalAutomationTest {
         val alerts = mutableListOf<String>()
         val wakes = mutableListOf<Long>()
         fun owner() = TaskAlertDelivery(
-            tasks, TaskOutbox(file), policy, cancel = {}, post = { task, _ -> alerts += task.runId; true },
+            tasks, TaskOutbox(file), policy, cancel = {}, post = { task, _, _ -> alerts += task.runId; true },
             report = { reports += it.runId }, forget = {}, wake = { wakes += it }, clock = { now },
         )
         try {
@@ -155,13 +158,82 @@ class PersonalAutomationTest {
         val reports = mutableListOf<String>()
         fun observer() = TaskAlertDelivery(
             MutableStateFlow(listOf(current)), TaskOutbox(file), MutableStateFlow(DeliveryPreferences()),
-            cancel = {}, post = { _, _ -> error("No system alert expected") },
+            cancel = {}, post = { _, _, _ -> error("No system alert expected") },
             report = { reports += it.messages.last().text }, forget = {}, wake = {},
         )
         try {
             observer().reconcile()
             observer().reconcile()
             assertEquals(listOf("answer 1"), reports)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test fun silentRunIsNotBackfilledWhenSettingsChangeBeforeCompletionOrAfterRestart() = runBlocking<Unit> {
+        val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
+        val task = AgentTask(UUID.randomUUID().toString(), "parent", UUID.randomUUID().toString(), "local", "Private", 1)
+        val tasks = MutableStateFlow(listOf(task))
+        val sent = mutableListOf<String>()
+        val config = MutableStateFlow(DeliveryPreferences(emptySet()))
+        fun observer(owner: PersonalAutomation) = TaskAlertDelivery(
+            tasks, TaskOutbox(file), config, cancel = {}, post = { item, _, _ -> sent += item.runId; true },
+            report = { sent += it.runId }, forget = {}, wake = {}, bind = owner::bindResult,
+        )
+        try {
+            observer(app.personalAutomation).reconcile()
+            config.value = DeliveryPreferences()
+            tasks.value = listOf(task.copy(status = AgentTaskStatus.COMPLETED, unread = true))
+            val restored = PersonalAutomation(app)
+            observer(restored).reconcile()
+            assertTrue(sent.isEmpty())
+            assertFalse(restored.policy.value.forDisplay(tasks.value).single().unread)
+            val next = tasks.value.single().copy(runId = UUID.randomUUID().toString())
+            tasks.value = listOf(next)
+            observer(restored).reconcile()
+            assertEquals(listOf(next.runId, next.runId), sent)
+        } finally {
+            app.personalAutomation.forget(task.id)
+            file.delete()
+        }
+    }
+
+    @Test fun quietHoursBeginningDuringDeliveryDeferOnlyTheAlertAndColdStartRetriesOnce() = runBlocking<Unit> {
+        val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
+        val result = AgentTask("task", "parent", "run", "assistant", "Work", 0, AgentTaskStatus.COMPLETED, unread = true)
+        val tasks = MutableStateFlow(listOf(result))
+        var now = ZonedDateTime.parse("2026-04-10T21:59:59+08:00[Asia/Shanghai]")
+        val policy = MutableStateFlow(DeliveryPreferences(linkedSetOf(DeliveryChannel.CHAT, DeliveryChannel.NOTIFY), quiet = true))
+        val reports = mutableListOf<String>()
+        val alerts = mutableListOf<Pair<Boolean, String>>()
+        val wakes = mutableListOf<Long>()
+        fun owner() = TaskAlertDelivery(
+            tasks, TaskOutbox(file), policy, cancel = {}, post = { _, retry, key ->
+                alerts += retry to key
+                alerts.size > 1
+            },
+            report = { reports += it.runId; now = now.plusSeconds(1) },
+            forget = {}, wake = { wakes += it }, clock = { now },
+        )
+        try {
+            val first = owner()
+            val deadline = first.reconcile()
+            first.reconcile()
+            assertEquals(listOf("run"), reports)
+            assertEquals(1, wakes.size)
+            assertEquals(policy.value.quietUntil(now), deadline)
+            assertTrue(alerts.isEmpty())
+            now = now.plusHours(10)
+            val restored = owner()
+            restored.reconcile()
+            assertEquals(1, restored.pending.value)
+            restored.reconcile()
+            restored.reconcile()
+            assertEquals(0, restored.pending.value)
+            assertEquals(listOf("run"), reports)
+            assertEquals(2, alerts.size)
+            assertTrue(alerts.all { it.first })
+            assertEquals(1, alerts.map { it.second }.distinct().size)
         } finally {
             file.delete()
         }

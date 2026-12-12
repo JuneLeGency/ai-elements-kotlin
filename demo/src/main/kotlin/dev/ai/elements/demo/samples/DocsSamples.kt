@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import dev.ai.elements.a2a.A2aAgent
 import dev.ai.elements.a2a.A2aBackend
 import dev.ai.elements.a2a.asSubAgent
+import dev.ai.elements.a2a.verifiedReceipt
 import dev.ai.elements.acp.AcpAgent
 import dev.ai.elements.acp.AcpBackend
 import dev.ai.elements.core.agent.AgentTool
@@ -884,3 +885,17 @@ fun frontDesk(
     return router.withTaskContext(conversationId, desk.backend(approver))
 }
 // --8<-- [end:task-router]
+
+// --8<-- [start:attach-existing-task]
+suspend fun attachExistingTask(
+    tasks: dev.ai.elements.harness.runtime.TaskRuntime,
+    conversationId: String,
+    endpointKey: String,
+    agent: A2aAgent,
+    taskId: String,
+    contextId: String,
+): String {
+    val receipt = agent.verifiedReceipt(taskId, contextId)
+    return tasks.attach(conversationId, endpointKey, agent.card().name(), receipt)
+}
+// --8<-- [end:attach-existing-task]

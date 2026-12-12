@@ -96,6 +96,25 @@ class TaskRuntime(
     suspend fun submit(conversationId: String, agent: String, goal: String): String =
         command { enqueue(newId(), conversationId, agent, goal).id }
 
+    /**
+     * Observe existing external work without submitting another user prompt. The trusted host
+     * adapter must verify ownership and derive a stable [Message.id] from endpoint, remote task
+     * and context. [canReconnect] validates the metadata for the selected [agent]. The receipt
+     * belongs to one parent while retained, even if another chat tries to import it.
+     */
+    suspend fun attach(conversationId: String, agent: String, label: String, receipt: Message): String = command {
+        require(conversationId.isNotBlank() && agent.isNotBlank() && label.isNotBlank())
+        require(receipt.role == Role.ASSISTANT && receipt.id.isNotBlank() && !receipt.metadata.isNullOrEmpty() &&
+            receipt.parts.isEmpty() && receipt.usage == null && receipt.alternatives.isEmpty()
+        ) { "Expected a metadata-only assistant receipt" }
+        val key = "attach:${agent.length}:$agent${receipt.id}"
+        val id = UUID.nameUUIDFromBytes(key.toByteArray()).toString()
+        val task = newTask(id, conversationId, agent, label, receipt)
+        require(mayReconnect(task)) { "The selected agent cannot verify this receipt" }
+        if (retained(id, conversationId) == null) save(snapshots.value + task)
+        id
+    }
+
     /** Register the original turn's receipt before even a synchronous backend may start. */
     internal suspend fun dispatch(
         conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
@@ -138,16 +157,30 @@ class TaskRuntime(
         id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
     ): AgentTask {
         require(conversationId.isNotBlank() && agent.isNotBlank() && goal.isNotBlank())
-        snapshots.value.firstOrNull { it.id == id && it.conversationId == conversationId }?.let { return it }
-        val runId = newId()
-        val now = System.currentTimeMillis()
-        val task = AgentTask(
-            id = id, conversationId = conversationId, runId = runId, agent = agent,
-            goal = goal, createdAt = now, messages = listOf(userMessage(goal)), inlinePending = waitForInline,
-            attempts = listOf(TaskAttempt(runId, AgentTaskStatus.QUEUED, now)),
-        )
+        retained(id, conversationId)?.let { return it }
+        val task = newTask(id, conversationId, agent, goal, userMessage(goal), waitForInline)
         save(snapshots.value + task)
         return task
+    }
+
+    private suspend fun retained(id: String, conversationId: String): AgentTask? {
+        val task = snapshots.value.firstOrNull { it.id == id } ?: return null
+        require(task.conversationId == conversationId) { "Task belongs to another conversation" }
+        // A retry after an admission checkpoint failed must be able to unstick this queue.
+        if (storeFailure.value != null) save(snapshots.value)
+        return task
+    }
+
+    private fun newTask(
+        id: String, conversationId: String, agent: String, goal: String, first: Message, waitForInline: Boolean = false,
+    ): AgentTask {
+        val runId = newId()
+        val now = System.currentTimeMillis()
+        return AgentTask(
+            id = id, conversationId = conversationId, runId = runId, agent = agent,
+            goal = goal, createdAt = now, messages = listOf(first), inlinePending = waitForInline,
+            attempts = listOf(TaskAttempt(runId, AgentTaskStatus.QUEUED, now)),
+        )
     }
 
     private fun receipt(task: AgentTask) =
@@ -191,9 +224,22 @@ class TaskRuntime(
     suspend fun resumeFollowUps(taskId: String, runId: String): Boolean = command {
         val task = find(taskId, runId) ?: return@command false
         if (!task.canResume || task.followUps.isEmpty()) return@command false
-        val isolated = task.copy(historyStart = task.messages.size)
-        save(enqueueTurn(isolated, task.followUps.first(), task.followUps.drop(1)))
+        val first = task.followUps.first()
+        val rest = task.followUps.drop(1)
+        if (task.unstartedFollowUp() == first) {
+            // The original history already ends with this prompt. No backend saw it.
+            save(atTail(task.nextAttempt().copy(followUps = rest)))
+        } else {
+            val isolated = task.copy(historyStart = task.messages.size)
+            save(enqueueTurn(isolated, first, rest))
+        }
         true
+    }
+
+    private fun AgentTask.unstartedFollowUp(): String? {
+        val attempt = currentAttempt()
+        if (attempts.size < 2 || attempt.startedAt != null || attempt.restartedFrom != null) return null
+        return messages.lastOrNull()?.takeIf { it.role == Role.USER }?.text?.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -246,7 +292,8 @@ class TaskRuntime(
             val managed = active[task.id]?.limits?.confirmRemoteCancel == true
             val accepted = task.currentAttempt().decisions.any { it.outcome == "INPUT_ACCEPTED" || it.outcome == "APPROVED" }
             val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && !it.metadata.isNullOrEmpty() } == true
-            if ((managed && (accepted || receipt)) ||
+            val attached = task.messages.firstOrNull()?.role == Role.ASSISTANT
+            if ((managed && (accepted || receipt)) || (attached && receipt) ||
                 (hook != null && receipt && task.status == AgentTaskStatus.QUEUED)
             ) return@command false
             cancelLocally(task)
@@ -300,8 +347,7 @@ class TaskRuntime(
         val pending = active[taskId]?.approval ?: return@command false
         if (pending.isCompleted) return@command false
         val outcome = if (decision.approved) "APPROVED" else "DENIED"
-        save(replace(task.decision(approvalId, outcome, decision.approved)))
-        pending.complete(decision)
+        resolve(task, approvalId, outcome, decision.approved, pending, decision)
     }
 
     /** Resolve one matching live question. No answer is transferred across runs. */
@@ -316,8 +362,18 @@ class TaskRuntime(
             InputResponse.Decline -> "INPUT_DECLINED"
             InputResponse.Cancel -> "INPUT_CANCELLED"
         }
-        save(replace(task.decision(requestId, outcome, response is InputResponse.Accept)))
-        pending.complete(response)
+        resolve(task, requestId, outcome, response is InputResponse.Accept, pending, response)
+    }
+
+    private suspend fun <T> resolve(
+        task: AgentTask, id: String, outcome: String, mayAct: Boolean, pending: CompletableDeferred<T>, value: T,
+    ): Boolean {
+        save(replace(task.decision(id, outcome, mayAct)))
+        if (pending.complete(value)) return true
+        // A timeout may win while the approval checkpoint is on disk. The absent receiver
+        // cannot act, so the recorded decision must not claim consent or fence future stops.
+        checkpoint(replace(task.decision(id, "EXPIRED", mayAct = false)))
+        return false
     }
 
     /** Acknowledge just this result. The parent conversation and inbox share the same record. */
@@ -401,12 +457,14 @@ class TaskRuntime(
         for (task in snapshots.value) {
             if (task.status != AgentTaskStatus.QUEUED || (task.id to task.runId) in stoppingRemote) continue
             val limits = try {
+                if (task.messages.lastOrNull()?.role == Role.ASSISTANT) check(mayReconnect(task))
                 val selected = policy(task)
                 check(task.currentAttempt().restartedFrom == null || selected.allowLocalRestart)
                 selected.remaining(task)
             } catch (e: Exception) {
                 val reason = (e as? RunLimit)?.reason ?: RunFailure.POLICY
                 val failed = task.ended(AgentTaskStatus.FAILED, reason).copy(
+                    followUps = listOfNotNull(task.unstartedFollowUp()) + task.followUps,
                     error = if (e is RunLimit) e.message else "Cannot resolve task policy",
                 )
                 checkpoint(replace(failed))

@@ -5,6 +5,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.ai.elements.demo.RemoteReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -40,6 +47,12 @@ internal fun TaskDevicePicker(viewModel: ChatViewModel, onDismiss: () -> Unit) {
         value = null
         value = runtime.taskDevices()
     }
+    var attaching by rememberSaveable { mutableStateOf<String?>(null) }
+    val target = peers?.find { it.key == attaching && it.target != null }
+    if (target != null) {
+        AttachTaskDialog(viewModel, target, onBack = { attaching = null }, onDismiss = onDismiss)
+        return
+    }
     var stale by rememberSaveable { mutableStateOf(false) }
     var skill by rememberSaveable { mutableStateOf("") }
     val visible = peers.orEmpty().filter { skill.isBlank() || it.target?.supports(skill) == true }
@@ -70,6 +83,12 @@ internal fun TaskDevicePicker(viewModel: ChatViewModel, onDismiss: () -> Unit) {
                     DestinationRow(peer.label, "${peer.endpoint}\n$capabilities", selected == peer.key, "task-target-${peer.key}", enabled = peer.target != null) {
                         if (runtime.selectDevice(peer.key)) onDismiss() else stale = true
                     }
+                    if (peer.target != null) {
+                        TextButton(
+                            onClick = { attaching = peer.key },
+                            modifier = Modifier.testTag("attach-peer-${peer.key}"),
+                        ) { Text(stringResource(R.string.remote_attach)) }
+                    }
                 }
             }
         },
@@ -86,5 +105,89 @@ private fun DestinationRow(label: String, details: String, selected: Boolean, ta
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = choose)
             .testTag(tag),
+    )
+}
+
+@Composable
+private fun AttachTaskDialog(
+    viewModel: ChatViewModel,
+    device: TaskDevice,
+    onBack: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val parent = rememberSaveable(device.key) { viewModel.conversationId.value }
+    var task by rememberSaveable { mutableStateOf("") }
+    var context by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onBack,
+        title = { Text(stringResource(R.string.remote_attach)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(device.endpoint, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.remote_attach_help), modifier = Modifier.padding(vertical = 8.dp))
+                OutlinedTextField(
+                    task, { task = it; failed = false }, Modifier.fillMaxWidth().testTag("attach-id"),
+                    label = { Text(stringResource(R.string.remote_task_id)) }, enabled = !busy, singleLine = true,
+                )
+                OutlinedTextField(
+                    context, { context = it; failed = false }, Modifier.fillMaxWidth().testTag("attach-context"),
+                    label = { Text(stringResource(R.string.remote_context_id)) }, enabled = !busy, singleLine = true,
+                )
+                if (failed) Text(
+                    stringResource(R.string.remote_attach_error), color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("attach-error"),
+                )
+            }
+        },
+        dismissButton = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
+        confirmButton = {
+            Button(
+                enabled = !busy && task.isNotBlank() && context.isNotBlank(),
+                modifier = Modifier.testTag("attach-confirm"),
+                onClick = {
+                    if (!busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                check(viewModel.conversationId.value == parent)
+                                val id = viewModel.runtime.attachRemote(
+                                    viewModel.taskRuntime, parent, device, task.trim(), context.trim(),
+                                )
+                                onDismiss()
+                                if (viewModel.conversationId.value == parent) viewModel.openTasks(id)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                failed = true
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                },
+            ) { Text(stringResource(if (busy) R.string.remote_verifying else R.string.remote_open)) }
+        },
+    )
+}
+
+@Composable
+internal fun TaskReferenceDialog(reference: RemoteReference, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.remote_reference)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(reference.endpoint, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.remote_reference_help), modifier = Modifier.padding(vertical = 8.dp))
+                Text(stringResource(R.string.remote_task_id), style = MaterialTheme.typography.labelLarge)
+                SelectionContainer { Text(reference.taskId, Modifier.testTag("reference-id")) }
+                Text(stringResource(R.string.remote_context_id), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
+                SelectionContainer { Text(reference.contextId, Modifier.testTag("reference-context")) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("close-reference")) { Text(stringResource(R.string.close)) } },
     )
 }

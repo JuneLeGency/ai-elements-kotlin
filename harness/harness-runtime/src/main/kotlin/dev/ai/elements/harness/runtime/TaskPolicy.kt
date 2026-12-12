@@ -87,6 +87,7 @@ suspend fun selectedCapabilities(
                         budget.enter(tool.name)
                         budget.cachedRead(tool, arguments)?.let { return it }
                         budget.beforeExecution(tool.name)
+                        currentCoroutineContext().ensureActive()
                         return tool.execute(arguments)
                     }
                 }
@@ -106,8 +107,8 @@ internal class RunBudget(
 
     private val reported = mutableSetOf<String>()
     private var localCalls = 0
-    val toolCalls: Int get() = maxOf(localCalls, reported.size)
-    var tokens = 0L
+    @get:Synchronized val toolCalls: Int get() = maxOf(localCalls, reported.size)
+    @Volatile var tokens = 0L
         private set
 
     fun allows(name: String): Boolean = policy.allowedTools?.contains(name) != false
@@ -129,7 +130,11 @@ internal class RunBudget(
     @Synchronized
     fun observe(event: ChatEvent) {
         when (event) {
-            is ChatEvent.ToolInputAvailable -> if (reported.add(event.id)) checkTool(event.name, reported.size)
+            is ChatEvent.ToolInputAvailable -> {
+                // A revision reuses its call ID, but can still change the declared tool.
+                reported.add(event.id)
+                checkTool(event.name, reported.size)
+            }
             is ChatEvent.Usage -> {
                 tokens += event.inputTokens.coerceAtLeast(0).toLong() + event.outputTokens.coerceAtLeast(0)
                 if (policy.maxTokens != null && tokens > policy.maxTokens) {

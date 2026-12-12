@@ -13,6 +13,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -31,4 +32,9 @@ dependencies {
     implementation(project(":harness:harness-runtime"))
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
+
+    androidTestImplementation(libs.junit.ext)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.compose.ui.test.junit4)
 }

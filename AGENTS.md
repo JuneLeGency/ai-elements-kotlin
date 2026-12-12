@@ -4,6 +4,12 @@ Instructions for AI coding agents (and humans) working in this repository. The g
 [GOAL.md](GOAL.md), workstream status in [docs/project/roadmap.md](docs/project/roadmap.md); update it as work lands. These rules are
 binding; `CONTRIBUTING.md` has the day-to-day conventions.
 
+## First design constraint · independent adoption
+
+Apply [GOAL.md §0](GOAL.md) before choosing an artifact or adding a dependency. Keep UI-only, classic in-app agents and personal agents independently usable. New cross-module integrations belong in an optional bridge or the host. Keep execution policy, receipts and checkpoints out of presentation models. The app owns permissions and lifecycle.
+
+For changes to published dependencies, public types or module boundaries, check [the artifact table](GOAL.md#31-maven-组与-artifact), `apiCheck`, `LayeringTest` and `tools/check-published-consumer.sh`. Verify both POM edges and resolved consumer classpaths. A public feature must work outside the Demo through supported library APIs.
+
 ## 1. Open protocols only — no private protocols
 
 This library is a client for **public, versioned specifications**. Everything that

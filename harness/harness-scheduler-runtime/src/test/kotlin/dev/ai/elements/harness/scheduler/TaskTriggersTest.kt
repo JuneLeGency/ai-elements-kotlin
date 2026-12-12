@@ -106,6 +106,10 @@ class TaskTriggersTest {
         assertFalse(reopened.watches().single { it.id == expires.id }.enabled)
         assertFalse(reopened.setEnabled(expires.id, true))
         assertNull(reopened.observe(expires.id, 3, "second"))
+        now = 25
+        val adjusted = TaskMonitor(file, tasks) { now }
+        assertNull(adjusted.observe(expires.id, 4, "after-clock-change"))
+        assertFalse(adjusted.watches().single { it.id == expires.id }.enabled)
         assertEquals(2, tasks.tasks.value.size)
     }
 

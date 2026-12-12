@@ -2,6 +2,8 @@
 
 Try the [offline app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/personal-agent) with `./gradlew :samples:personal-agent:installDebug`. Enter “What is 12 * 8?” and choose the background action. Send a second question in chat, then open the task bar to inspect the calculation. The sample uses only public APIs and needs no account, model key or server. The development branch includes the new artifacts. Build them locally until a release includes them.
 
+Tap **Save a note in the background**. While approval is pending, use regular Send to calculate `12 * 8`. Open **Inbox**, queue `6 * 7` on the note and decline the write. Chat retains 96, the note stays untouched and the second attempt returns 42. This path uses the offline model and public components. See [A2A handoff](../protocols/a2a.md) to continue on another client.
+
 ## Add independent work to a chat
 
 Combine `ai-elements-ui` with `io.github.junelegency.harness:harness-runtime`. Keep ordinary prompts on the existing `ChatController`. In the example, `start` calls `TaskRuntime.restore()` on host startup and `assign` calls `submit` from a user action. Use an application or service scope to outlive a screen. The small sample uses the ViewModel lifetime. The full Demo uses an application scope and a foreground service for active work. Android can still reclaim the process.

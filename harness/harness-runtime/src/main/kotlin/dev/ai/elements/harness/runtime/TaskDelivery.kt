@@ -128,10 +128,13 @@ class TaskOutbox(private val file: File) {
      */
     suspend fun flush(nowMs: Long = System.currentTimeMillis(), deliver: suspend (TaskDelivery) -> Boolean): List<TaskDelivery> =
         flushing.withLock {
-            val batch = lock.withLock { read().pending }
-            for ((key, item) in batch) {
+            val batch = lock.withLock { read().pending.keys }
+            for (key in batch) {
                 currentCoroutineContext().ensureActive()
-                if (item.notBeforeMs > nowMs || !lock.withLock { key in read().pending }) continue
+                // Another channel may have taken long enough for a quiet-hours edit or a
+                // deletion. Use the live receipt at the instant this item is admitted.
+                val item = lock.withLock { read().pending[key] } ?: continue
+                if (item.notBeforeMs > nowMs) continue
                 val accepted = try {
                     deliver(item)
                 } catch (cancelled: CancellationException) {
@@ -139,10 +142,14 @@ class TaskOutbox(private val file: File) {
                 } catch (_: Exception) {
                     false
                 }
-                if (accepted) lock.withLock {
-                    val current = read()
-                    if (key in current.pending) {
-                        save(Receipts(current.pending - key, current.delivered + (key to item.taskId)))
+                if (accepted) withContext(NonCancellable) {
+                    // The destination already acted. Finish just this acknowledgement even
+                    // if the owner was stopped while a different writer held the lock.
+                    lock.withLock {
+                        val current = read()
+                        if (key in current.pending) {
+                            save(Receipts(current.pending - key, current.delivered + (key to item.taskId)))
+                        }
                     }
                 }
             }

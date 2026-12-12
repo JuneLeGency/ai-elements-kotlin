@@ -366,6 +366,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ldev/ai/elements/harness/runtime/TaskStore;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ldev/ai/elements/harness/runtime/TaskStore;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun answer (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/InputResponse;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun attach (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/Message;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun cancel (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun decide (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolDecision;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

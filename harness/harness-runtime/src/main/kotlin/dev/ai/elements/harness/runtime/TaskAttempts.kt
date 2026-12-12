@@ -32,16 +32,21 @@ internal fun AgentTask.decision(requestId: String, outcome: String, mayAct: Bool
 
 /** Convert the remaining task-wide budget into stricter per-turn ceilings at admission. */
 internal fun TaskPolicy.remaining(task: AgentTask): TaskPolicy {
-    val prior = task.attempts.filter { it.runId != task.runId }
-    val usedMillis = prior.sumOf {
-        if (it.startedAt != null && it.finishedAt != null) {
-            (requireNotNull(it.finishedAt) - requireNotNull(it.startedAt)).coerceAtLeast(0)
-        } else 0L
-    }
-    val timeLeft = maxTaskMillis?.minus(usedMillis)
-    val tokensLeft = maxTaskTokens?.minus(prior.sumOf { it.tokens })
-    val callsLeft = maxTaskToolCalls?.let { total ->
-        (total.toLong() - prior.sumOf { it.toolCalls.toLong() }).coerceAtLeast(0).toInt()
+    var timeLeft = maxTaskMillis
+    var tokensLeft = maxTaskTokens
+    var callsLeft = maxTaskToolCalls
+    // Consume bounded balances instead of adding arbitrary restored counters. A long or
+    // corrupted history must never wrap back into a positive budget.
+    for (attempt in task.attempts) {
+        if (attempt.runId == task.runId) continue
+        val started = attempt.startedAt
+        val finished = attempt.finishedAt
+        if (started != null && finished != null) {
+            val elapsed = (finished.coerceAtLeast(0) - started.coerceAtLeast(0)).coerceAtLeast(0)
+            timeLeft = timeLeft?.let { (it - elapsed).coerceAtLeast(0) }
+        }
+        tokensLeft = tokensLeft?.let { (it - attempt.tokens.coerceAtLeast(0)).coerceAtLeast(0) }
+        callsLeft = callsLeft?.let { (it - attempt.toolCalls.coerceAtLeast(0)).coerceAtLeast(0) }
     }
     if (timeLeft != null && timeLeft <= 0) throw RunLimit(RunFailure.TIMEOUT, "Task time budget exhausted")
     if (tokensLeft != null && tokensLeft <= 0) throw RunLimit(RunFailure.TOKEN_LIMIT, "Task token budget exhausted")

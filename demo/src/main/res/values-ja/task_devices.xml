@@ -7,4 +7,14 @@
     <string name="task_target_empty">該当するエージェントがありません。リモート設定を確認してください。</string>
     <string name="task_target_offline">スキルを取得できません</string>
     <string name="task_target_stale">実行先が無効になりました。別の実行先を選択してください。</string>
+    <string name="remote_existing_task">%1$s のタスク</string>
+    <string name="remote_attach">既存のタスクを開く</string>
+    <string name="remote_attach_help">元のタスクの ID を入力します。実行先と所属を確認し、この会話で開きます。</string>
+    <string name="remote_reference">タスクの識別情報</string>
+    <string name="remote_reference_help">別の端末で同じ実行先を選び、以下の 2 つの ID を入力してください。</string>
+    <string name="remote_task_id">タスク ID</string>
+    <string name="remote_context_id">コンテキスト ID</string>
+    <string name="remote_attach_error">実行先、2 つの ID、別の会話に紐付いていないかを確認してください。</string>
+    <string name="remote_open">確認して開く</string>
+    <string name="remote_verifying">確認中…</string>
 </resources>

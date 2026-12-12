@@ -116,7 +116,7 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
     return TaskAlertDelivery(
         tasks.tasks, TaskOutbox(filesDir.resolve("personal-alerts.json")), personalAutomation.policy,
         cancel = { manager.cancel(it, 0) },
-        post = { task, retry -> deliverAlert(task, retry, notifications, manager) },
+        post = { task, retry, key -> deliverAlert(task, retry, key, notifications, manager) },
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
         bind = personalAutomation::bindResult,
     )
@@ -128,10 +128,10 @@ internal class TaskAlertDelivery(
     private val outbox: TaskOutbox,
     private val policy: StateFlow<DeliveryPreferences>,
     private val cancel: (String) -> Unit,
-    private val post: (task: AgentTask, retry: Boolean) -> Boolean,
+    private val post: (task: AgentTask, retry: Boolean, deliveryKey: String) -> Boolean,
     private val report: suspend (AgentTask) -> Unit,
     private val forget: suspend (String) -> Unit,
-    private val wake: (Long) -> Unit,
+    private val wake: suspend (Long) -> Unit,
     private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel> = { _, requested -> requested },
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
@@ -140,6 +140,7 @@ internal class TaskAlertDelivery(
     val pending = outstanding.asStateFlow()
     private var previous = emptyMap<String, AgentTask>()
     private var lastPolicy: DeliveryPreferences? = null
+    private var scheduledWake: Long? = null
 
     suspend fun observe(resumes: StateFlow<Long>) {
         val changes = snapshots.map { list ->
@@ -157,13 +158,19 @@ internal class TaskAlertDelivery(
         }
     }
 
-    suspend fun reconcile() = lock.withLock {
+    suspend fun reconcile(): Long? = lock.withLock {
         val current = snapshots.value.associateBy { it.id }
         // The empty projection before task restoration cannot invalidate old receipts.
-        if (current.isEmpty() && previous.isEmpty()) return@withLock
+        if (current.isEmpty() && previous.isEmpty()) return@withLock null
         val config = policy.value
         val now = clock()
+        val millis = now.toInstant().toEpochMilli()
         val quietUntil = config.quietUntil(now)
+        // A pending alert can belong to an earlier process. Mark it due now outside of
+        // quiet hours, before admitting new alerts, so the old item is still a retry.
+        if (quietUntil > 0 || lastPolicy?.quiet != config.quiet || lastPolicy?.endHour != config.endHour ||
+            lastPolicy?.startHour != config.startHour
+        ) outbox.rescheduleAlerts(quietUntil.takeIf { it > 0 } ?: millis)
         for (id in previous.keys - current.keys) {
             cancel(id)
             outbox.forget(id)
@@ -174,23 +181,23 @@ internal class TaskAlertDelivery(
             if (old == task && lastPolicy == config) continue
             // StateFlow can coalesce a finished run and an immediate follow-up. Recreate
             // only chat receipts from the original message IDs, never an old human request.
-            if (old == null || old.runId != task.runId || old.attempts != task.attempts) {
+            if (old == null || old.runId != task.runId || old.attempts.size != task.attempts.size) {
                 for (attempt in task.attempts) {
                     val historical = task.previousReport(attempt.runId) ?: continue
                     outbox.enqueue(historical, bind(historical, config.destinations(historical)))
                 }
             }
-            val requested = config.destinations(task)
-            val channels = if (task.isActive || task.inlinePending || task.reportedInline ||
-                task.status == AgentTaskStatus.CANCELLED) requested else bind(task, requested)
+            // Capture the full selection on the first observation, while most runs are
+            // still queued. New channels must never receive an older, silent assignment.
+            val allowed = bind(task, config.channels)
+            val channels = config.destinations(task).intersect(allowed)
             if (task.needsAttention && DeliveryChannel.REQUIRE_ATTENTION !in channels ||
                 !task.needsAttention && (DeliveryChannel.NOTIFY !in channels || old?.needsAttention == true ||
                     task.status == AgentTaskStatus.INTERRUPTED)
             ) cancel(id)
             outbox.enqueue(task, channels, quietUntil)
         }
-        outbox.rescheduleAlerts(quietUntil)
-        val millis = now.toInstant().toEpochMilli()
+        var crossedIntoQuietHours = 0L
         val left = outbox.flush(millis) { item ->
             currentCoroutineContext().ensureActive()
             // A stale request can be answered or removed while the file write suspends.
@@ -208,13 +215,27 @@ internal class TaskAlertDelivery(
                     true
                 }
                 DeliveryChannel.INBOX -> true // The persisted unread flag is the inbox item.
-                else -> post(task, previous[task.id] == task || item.notBeforeMs > 0)
+                else -> {
+                    // A file write or a long batch may have crossed the start of quiet hours.
+                    val until = policy.value.quietUntil(clock())
+                    if (until > 0) {
+                        crossedIntoQuietHours = until
+                        false
+                    } else {
+                        post(task, previous[task.id] == task || item.notBeforeMs > 0, item.key)
+                    }
+                }
             }
         }
+        if (crossedIntoQuietHours > 0) outbox.rescheduleAlerts(crossedIntoQuietHours)
         outstanding.value = left.size
-        left.filter { it.notBeforeMs > millis }.minOfOrNull { it.notBeforeMs }?.let(wake)
+        val deadline = crossedIntoQuietHours.takeIf { it > 0 }
+            ?: left.filter { it.notBeforeMs > millis }.minOfOrNull { it.notBeforeMs }
+        if (deadline != null && deadline != scheduledWake) wake(deadline)
+        scheduledWake = deadline
         previous = current
         lastPolicy = config
+        deadline
     }
 
     private fun DeliveryPreferences.destinations(task: AgentTask): Set<DeliveryChannel> = when {
@@ -241,15 +262,24 @@ internal class TaskAlertDelivery(
 private fun DemoApplication.deliverAlert(
     task: AgentTask,
     retry: Boolean,
+    deliveryKey: String,
     notifications: AgentRunNotifications,
     manager: NotificationManager,
 ): Boolean {
     if (!retry && !task.needsAttention && isVisible()) return true
     if (!manager.areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT >= 26 &&
+        manager.getNotificationChannel(notifications.channelId)?.importance == NotificationManager.IMPORTANCE_NONE
+    ) return false
     if (Build.VERSION.SDK_INT >= 33 &&
         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
     ) return false
 
+    // A process can die between posting and committing its receipt. Reuse only a matching
+    // active alert. A newer approval in the same task needs its own notification.
+    if (manager.activeNotifications.any {
+        it.tag == task.id && it.id == 0 && it.notification.extras.getString(DELIVERY_KEY) == deliveryKey
+    }) return true
     // Keep prompts, tool arguments and generated content out of the system notification.
     val title = getString(R.string.personal_center)
     val alert = when (task.status) {
@@ -261,9 +291,12 @@ private fun DemoApplication.deliverAlert(
             notifications.finished(AgentProgress(AgentProgress.Phase.FAILED), title, openTask(task))
         else -> return true
     }
+    alert.extras.putString(DELIVERY_KEY, deliveryKey)
     manager.notify(task.id, 0, alert)
     return true
 }
+
+private const val DELIVERY_KEY = "dev.ai.elements.demo.DELIVERY_KEY"
 
 private fun isVisible(): Boolean = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
     .importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND

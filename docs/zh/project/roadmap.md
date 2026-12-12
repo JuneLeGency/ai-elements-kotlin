@@ -1,5 +1,7 @@
 # 项目进度
 
+第三轮把按需组合写入项目首要定义。独立示例支持审批、收件箱、定向追问与恢复。实体平板发起的任务已通过模拟器中的 Demo 界面接续，原端重连后核对了完成和撤销状态。[跨端接续](../protocols/a2a.md)
+
 第二轮本地验收覆盖 23 个库和 BOM 的分组与依赖。6 个独立消费工程通过 Debug、Release 和 Lint。模拟器与实体平板通过同一参考服务核对双端任务接续和撤销，双实体设备漫游仍待验证。
 
 开发分支已加入[个人助理接入指南](../guides/personal-agent.md)和离线示例。完整目标与阶段验收见[实施计划](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md)。

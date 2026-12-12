@@ -34,6 +34,7 @@ import dev.ai.elements.harness.runtime.TaskAgent
 import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.a2a.discoverAgents
+import dev.ai.elements.a2a.verifiedReceipt
 import dev.ai.elements.harness.device.DeviceFeature
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,12 +180,13 @@ class AgentRuntime(
     }
 
     internal suspend fun taskDevices(): List<TaskDevice> {
-        val peers = agents.settings.value.remoteAgents.filter { it.enabled }.distinctBy { it.url }
+        val peers = agents.settings.value.remoteAgents.filter { it.enabled }.distinctBy { it.url.trimEnd('/') }
         val discovered = discoverAgents(peers.map { a2aAgent(it.url) }, timeoutMs = 2_000)
             .associateBy { it.agent.agentUrl }
         return peers.map { def ->
-            val target = discovered[def.url]
-            TaskDevice(def.route().key, def.url, target?.card?.name() ?: def.name.ifBlank { def.url }, target)
+            val endpoint = def.url.trimEnd('/')
+            val target = discovered[endpoint]
+            TaskDevice(def.route().key, endpoint, target?.card?.name() ?: def.name.ifBlank { def.url }, target)
         }
     }
     val canScheduleLocally: Boolean get() = !providers.selected.kind.serverSideAgent
@@ -216,6 +218,39 @@ class AgentRuntime(
     private fun remoteEndpoint(key: String): String? = when {
         key.startsWith("a2a:") -> agents.settings.value.remoteAgents.firstOrNull { it.enabled && it.route().key == key }?.url
         else -> providers.profiles.value.firstOrNull { it.kind == ProviderKind.A2A && it.taskKey() == key }?.baseUrl
+    }?.trimEnd('/')
+
+    /** Only show references belonging to this task's configured destination. */
+    internal fun reference(task: AgentTask): RemoteReference? {
+        val endpoint = remoteEndpoint(task.agent) ?: return null
+        val record = remoteReceipt(task) ?: return null
+        val id = (record["taskId"] as? JsonPrimitive)?.content ?: return null
+        val context = (record["contextId"] as? JsonPrimitive)?.content ?: return null
+        return RemoteReference(endpoint, id, context)
+    }
+
+    internal suspend fun attachRemote(
+        tasks: TaskRuntime, parent: String, device: TaskDevice, id: String, context: String,
+    ): String {
+        require(remoteEndpoint(device.key) == device.endpoint)
+        val verified = a2aAgent(device.endpoint).verifiedReceipt(id, context)
+        require(remoteEndpoint(device.key) == device.endpoint)
+        val target = RemoteReference(device.endpoint, id, context)
+        tasks.restore()
+        val prior = tasks.tasks.value.firstOrNull { item ->
+            remoteEndpoint(item.agent) == device.endpoint && item.messages.any { message ->
+                val info = message.metadata?.get(A2aBackend.METADATA_KEY) as? JsonObject
+                (info?.get("taskId") as? JsonPrimitive)?.content == id &&
+                    (info["contextId"] as? JsonPrimitive)?.content == context
+            }
+        }
+        if (prior != null) {
+            require(prior.conversationId == parent && reference(prior) == target) {
+                "This receipt belongs to another conversation or an earlier turn"
+            }
+            return prior.id
+        }
+        return tasks.attach(parent, device.key, appContext.getString(R.string.remote_existing_task, device.label), verified)
     }
 
     fun canReconnect(task: AgentTask): Boolean {
@@ -242,6 +277,7 @@ class AgentRuntime(
                 val request = InputRequest(task.runId, appContext.getString(R.string.task_send_remote, endpoint, outgoing.text))
                 check(approver.input(request) is InputResponse.Accept) { "Remote handoff declined" }
             }
+            check(remoteEndpoint(task.agent) == endpoint) { "The configured endpoint changed during confirmation" }
             val remote = A2aTaskBackend(
                 a2aAgent(endpoint), approver, resume,
                 resumeContextId = (receipt?.get("contextId") as? JsonPrimitive)?.content,

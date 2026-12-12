@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Independent adoption and device continuity · local verification
+
+Keep the three integration paths in [GOAL.md §0](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/GOAL.md) independently viable. Exit criteria for this pass are an offline consumer with targeted follow-ups and recovery, a visible handoff from one configured A2A endpoint to a second client, verified user decisions, and no duplicate submission across import, failure or restart. Check the real task UI, isolated Maven consumers, API compatibility and bilingual guides. Record the verification environment explicitly.
+
+API compatibility, lint and the Demo release build passed. The JVM report recorded 302 passes and 21 environment-dependent skips. The standalone offline sample passed its inbox, approval, chat continuity and queued follow-up test. A physical tablet originated two requests. An isolated emulator used the Demo to verify the original task and context, reject a mismatch and answer one request. The other was cancelled. The tablet reconnected and observed both terminal states. The API 36 regression run passed 25 Demo tests and the two process recovery phases with the same deadlines after reducing emulator rendering load. See the [acceptance record](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md) for limits.
+
 ## Composable personal agents · local acceptance
 
 The [implementation plan and acceptance cases](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md) track the full feature set. A–F group the 0.5–0.9 design milestones by capability. The second pass adds targeted conversation control, local checkpoints, renewed approval, cumulative budgets, event subscriptions and A2A handoff. The acceptance record distinguishes emulator, physical device and local reference-service coverage. Release numbering is separate. The [SDK guide](../guides/personal-agent.md) covers assembly and recovery.

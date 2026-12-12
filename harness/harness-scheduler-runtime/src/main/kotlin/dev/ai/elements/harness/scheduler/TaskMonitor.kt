@@ -7,6 +7,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -52,9 +53,15 @@ class TaskMonitor(
     private val serializer = ListSerializer(TaskWatch.serializer())
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun watches(): List<TaskWatch> = lock.withLock {
-        val now = clock()
-        read().map { if (it.expired(now)) it.copy(enabled = false) else it }
+    suspend fun watches(): List<TaskWatch> = lock.withLock { activeSnapshot(clock()) }
+
+    /** Persist the first observed expiry so a clock correction cannot silently rearm it. */
+    private suspend fun activeSnapshot(now: Long): List<TaskWatch> {
+        val watches = read()
+        if (watches.none { it.enabled && it.expired(now) }) return watches
+        val current = watches.map { if (it.enabled && it.expired(now)) it.copy(enabled = false) else it }
+        write(current)
+        return current
     }
 
     /**
@@ -103,9 +110,10 @@ class TaskMonitor(
     }
 
     suspend fun setEnabled(id: String, enabled: Boolean): Boolean = lock.withLock {
-        val watches = read()
+        val now = clock()
+        val watches = activeSnapshot(now)
         val watch = watches.firstOrNull { it.id == id } ?: return@withLock false
-        if (enabled && watch.expired(clock())) return@withLock false
+        if (enabled && watch.expired(now)) return@withLock false
         write(watches.map { if (it.id == id) it.copy(enabled = enabled) else it })
         true
     }
@@ -124,9 +132,9 @@ class TaskMonitor(
      * event. A repeated observation after a failed write reuses the same task ID.
      */
     suspend fun observe(id: String, sequence: Long, value: String, matches: Boolean = true): String? = lock.withLock {
-        val watches = read()
         val now = clock()
-        val watch = watches.firstOrNull { it.id == id && it.enabled && !it.expired(now) } ?: return@withLock null
+        val watches = activeSnapshot(now)
+        val watch = watches.firstOrNull { it.id == id && it.enabled } ?: return@withLock null
         if (watch.lastSequence != null && sequence <= watch.lastSequence) return@withLock null
         val taskId = if (matches && (!watch.lastMatched || watch.lastValue != value)) {
             runtime.submitOnce(watch.conversationId, watch.agent, watch.goal, "watch:$id:$sequence")
@@ -137,7 +145,8 @@ class TaskMonitor(
             lastDispatchedAtMs = if (taskId != null) now else watch.lastDispatchedAtMs,
             enabled = !(taskId != null && watch.stopAfterMatch),
         )
-        write(watches.map { if (it.id == id) updated else it })
+        // submitOnce may have completed while the caller was cancelled. Always finish its cursor.
+        withContext(NonCancellable) { write(watches.map { if (it.id == id) updated else it }) }
         taskId
     }
 

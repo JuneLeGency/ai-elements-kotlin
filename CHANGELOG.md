@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Open an existing A2A task in another client by checking its task and context IDs. Reconcile stale answers and retain the original conversation across duplicate imports.
+- Extend the standalone personal agent sample with an inbox, targeted follow-ups, attempt review and recovery. Keep pending work and delivery receipts through cancellation and retry.
+
 - Keep WorkManager scheduling independently consumable. Add the optional `harness-scheduler-runtime` bridge for personal task dispatch and event watches.
 - Add run history, cumulative budgets, explicit recovery of pending follow-ups, scoped checkpoint reuse and renewed approval. Support conversation reports, task controls, power watches, quiet hours and a task destination picker.
 - Verify the context and final state when cancelling A2A tasks. Discover peers by Agent Card skills and support explicit status-only reconnection.

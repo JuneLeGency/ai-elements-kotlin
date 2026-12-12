@@ -5,7 +5,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,12 +30,6 @@ class TaskCommandTest {
     private fun tap(tag: String) {
         compose.waitUntilAtLeastOneExists(hasTestTag(tag), 10_000)
         compose.onNodeWithTag(tag).performClick()
-    }
-
-    private fun ActivityScenario<MainActivity>.send(text: String) {
-        compose.onNodeWithTag("prompt-input").performClick().performTextInput(text)
-        hideKeyboard()
-        tap("send-button")
     }
 
     @Test fun onlyAddressedCommandsAreHandledLocally() {
@@ -65,20 +58,20 @@ class TaskCommandTest {
                 compose.waitUntil(15_000) {
                     runtime.tasks.value.count { it.conversationId == parent && it.needsAttention } == 2
                 }
-                scenario.send("/follow $goal | include prices")
+                compose.submitTaskText("/follow $goal | include prices")
                 tap("task-choice-$first")
                 tap("task-command-confirm")
                 compose.waitUntil(5_000) { runtime.tasks.value.single { it.id == first }.followUps == listOf("include prices") }
                 assertTrue(runtime.tasks.value.single { it.id == second }.followUps.isEmpty())
                 tap("close-tasks")
-                scenario.send("停止任务 $goal")
+                compose.submitTaskText("停止任务 $goal")
                 tap("task-choice-$second")
                 val prompt = requireNotNull(vm.command.value)
                 assertTrue(runtime.tasks.value.single { it.id == second }.isActive)
                 tap("task-command-confirm")
                 compose.waitUntil(5_000) { runtime.tasks.value.single { it.id == second }.status == AgentTaskStatus.CANCELLED }
                 tap("close-tasks")
-                scenario.send("/status $first")
+                compose.submitTaskText("/status $first")
                 tap("task-history")
                 val runId = runtime.tasks.value.single { it.id == first }.runId
                 compose.onNodeWithTag("attempt-$runId").assertExists()
@@ -129,7 +122,7 @@ class TaskCommandTest {
                 compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-$resultId"), 5_000)
                 assertTrue(vm.chatState.value.messages.isEmpty())
                 app.settings.setExecutionMode(ExecutionMode.AUTO)
-                scenario.send("wait: What is 5 + 5")
+                compose.submitTaskText("wait: What is 5 + 5")
                 compose.waitUntil(30_000) { vm.chatState.value.messages.size == 2 && !vm.chatState.value.isBusy }
                 val last = app.tasks.tasks.value.last { it.conversationId == parent }
                 assertTrue(last.reportedInline)

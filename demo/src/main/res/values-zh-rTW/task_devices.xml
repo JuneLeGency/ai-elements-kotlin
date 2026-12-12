@@ -7,4 +7,14 @@
     <string name="task_target_empty">找不到符合的智慧體，請檢查遠端設定。</string>
     <string name="task_target_offline">暫時無法取得技能</string>
     <string name="task_target_stale">原執行端已失效，請選擇其他執行端。</string>
+    <string name="remote_existing_task">%1$s 上的任務</string>
+    <string name="remote_attach">接續現有任務</string>
+    <string name="remote_attach_help">輸入原任務的兩個編號。核對執行端與任務歸屬後，在目前對話中開啟。</string>
+    <string name="remote_reference">任務編號</string>
+    <string name="remote_reference_help">在另一台裝置的「任務執行端」中選擇同一服務，長按複製並填入以下兩個編號。</string>
+    <string name="remote_task_id">任務 ID</string>
+    <string name="remote_context_id">內容識別碼</string>
+    <string name="remote_attach_error">無法接續。請核對執行端與兩個編號，並確認任務是否已屬於其他對話。</string>
+    <string name="remote_open">核對並開啟</string>
+    <string name="remote_verifying">正在核對…</string>
 </resources>

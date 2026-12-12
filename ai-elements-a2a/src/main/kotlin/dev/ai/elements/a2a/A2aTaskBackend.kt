@@ -108,6 +108,13 @@ class A2aTaskBackend(
                     require(prompt.isNotBlank()) { "Remote task requires input without a text prompt" }
                     val request = InputRequest(UUID.randomUUID().toString(), prompt, replySchema(), source = card.name())
                     val answer = (approver.input(request) as? InputResponse.Accept)?.content?.get("reply")
+                    // Another client can answer or cancel during a human wait. The old
+                    // decision must never become a new message or cancel a later question.
+                    val latest = agent.getTask(id)
+                    check(latest.contextId() == contextId) { "Remote conversation changed" }
+                    if (latest.status().state() != TaskState.TASK_STATE_INPUT_REQUIRED ||
+                        latest.status().message()?.messageId() != question?.messageId()
+                    ) continue
                     val text = (answer as? JsonPrimitive)?.takeIf { it.isString }?.content
                     if (text.isNullOrBlank()) {
                         val stopped = agent.cancelAndConfirm(id, snapshot.contextId())
@@ -123,21 +130,23 @@ class A2aTaskBackend(
             }
         } catch (cancelled: CancellationException) {
             val id = remoteId
-            if (cancelOnDisconnect && id != null) withContext(NonCancellable) { withTimeoutOrNull(5_000) { agent.cancel(id) } }
+            val owner = contextId
+            if (cancelOnDisconnect && id != null && !owner.isNullOrBlank()) {
+                withContext(NonCancellable) {
+                    try {
+                        withTimeoutOrNull(5_000) { agent.cancelAndConfirm(id, owner) }
+                    } catch (failure: Exception) {
+                        cancelled.addSuppressed(failure)
+                    }
+                }
+            }
             throw cancelled
         }
     }
 
     private fun continuation(task: Task, text: String): List<Message> {
-        val metadata = buildJsonObject {
-            putJsonObject(A2aBackend.METADATA_KEY) {
-                put("taskId", task.id())
-                put("contextId", task.contextId())
-                put("state", task.status().state().name)
-            }
-        }
         return listOf(
-            Message(task.id(), Role.ASSISTANT, metadata = metadata),
+            task.receipt(),
             Message(UUID.randomUUID().toString(), Role.USER, listOf(TextPart("reply", text))),
         )
     }
@@ -148,3 +157,30 @@ class A2aTaskBackend(
         putJsonArray("required") { add(JsonPrimitive("reply")) }
     }
 }
+
+/**
+ * Verify an existing task against this endpoint via A2A §3.1.3 Get Task. The result
+ * carries only the identity and state used by [A2aBackend]. Never send a new prompt to
+ * recover an existing task. The host must bind this receipt to the verified endpoint.
+ */
+suspend fun A2aAgent.verifiedReceipt(taskId: String, contextId: String): Message {
+    require(taskId.isNotBlank() && contextId.isNotBlank())
+    val snapshot = getTask(taskId)
+    require(snapshot.contextId() == contextId) { "Remote conversation changed" }
+    // Keep the local identity stable across status transitions; a recycled task ID in
+    // another context must never reopen the earlier user's conversation.
+    val origin = agentUrl.trimEnd('/')
+    val binding = "${origin.length}:$origin${contextId.length}:$contextId$taskId"
+    return snapshot.receipt().copy(id = UUID.nameUUIDFromBytes(binding.toByteArray()).toString())
+}
+
+private fun Task.receipt(): Message = Message(
+    id(), Role.ASSISTANT,
+    metadata = buildJsonObject {
+        putJsonObject(A2aBackend.METADATA_KEY) {
+            put("taskId", id())
+            put("contextId", contextId())
+            put("state", status().state().name)
+        }
+    },
+)

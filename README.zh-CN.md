@@ -65,7 +65,7 @@ UI 只依赖 ai-elements-chat，不依赖网络模块。主题、工具/数据 r
 
 ## 个人助理（开发分支）
 
-用同一组 Compose 组件搭建传统对话和个人助理。发送一条聊天消息，也可以把长任务交给后台，切换对话后再回来审批、追加要求或查看结果。[无需密钥的独立样例](samples/personal-agent)使用公开 API。[接入指南](docs/zh/guides/personal-agent.md)说明怎样选择模型、能力和存储。新模块随源码提供，发布状态见 CHANGELOG。
+用同一组 Compose 组件搭建传统对话和个人助理。发送一条聊天消息，也可以把长任务交给后台，切换对话后再回来审批、追加要求或查看结果。使用 A2A 时，另一台设备可核对任务与上下文编号，接续已有工作。[无需密钥的独立样例](samples/personal-agent)使用公开 API。[接入指南](docs/zh/guides/personal-agent.md)说明怎样选择模型、能力和存储。新模块随源码提供，发布状态见 CHANGELOG。
 
 只接任务卡片时，用 `ai-elements-ui` 展示自己的 `AgentTaskView`。需要独立任务时再接 `harness-runtime`。普通 WorkManager 定时任务仍可单独使用 `harness-scheduler`。要将定时与订阅接入同一个任务中心，请选 `harness-scheduler-runtime`。
 

@@ -38,6 +38,24 @@ class TaskPolicyTest {
     }
 
     @Test
+    fun aRevisedToolNameCannotBorrowAnAllowedCallId() = runTest {
+        val runtime = TaskRuntime(this, Store(), policy = { TaskPolicy(allowedTools = setOf("read")) }) { _, _ ->
+            ChatBackend {
+                flowOf(
+                    ChatEvent.ToolInputAvailable("same", "read", "{}"),
+                    ChatEvent.ToolInputAvailable("same", "write", "{}"),
+                    ChatEvent.TextDelta("t", "unexpected"),
+                )
+            }
+        }
+        runtime.submit("owner", "assistant", "review")
+        runCurrent()
+        val task = runtime.tasks.value.single()
+        assertEquals(AgentTaskStatus.FAILED, task.status)
+        assertEquals("TOOL_NOT_ALLOWED", task.attempts.single().failure)
+    }
+
+    @Test
     fun conflictingWorkIsFairWithoutStallingIndependentLeases() = runTest {
         val order = mutableListOf<String>()
         val release = CompletableDeferred<Unit>()

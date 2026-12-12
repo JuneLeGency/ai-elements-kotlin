@@ -7,10 +7,25 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertTextEquals
+import dev.ai.elements.a2a.A2aAgent
+import kotlinx.coroutines.flow.toList
+import org.a2aproject.sdk.client.TaskEvent
+import org.a2aproject.sdk.spec.Message
+import org.a2aproject.sdk.spec.TextPart
+import org.a2aproject.sdk.spec.TaskState
+import java.util.UUID
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.demo.data.CapabilitySettings
@@ -59,6 +74,102 @@ class TaskDeviceTest {
         } finally {
             app.agents.update { it.copy(remoteAgents = listOf(peer)) }
             runtime.selectDevice(null)
+        }
+    }
+
+    @Test fun removalWhileAwaitingConsentStopsTheHandOff() = runBlocking<Unit> {
+        val app = resetDemoApp()
+        val peer = app.agents.settings.value.remoteAgents.first()
+        val key = with(app.runtime) { peer.route().key }
+        val task = AgentTask("remote", "chat", "new", key, "Check progress", 0)
+        val decisions = object : ToolApprover {
+            override suspend fun approve(toolCallId: String) = false
+            override suspend fun input(request: InputRequest): InputResponse {
+                app.agents.update { it.copy(remoteAgents = emptyList()) }
+                return InputResponse.Accept()
+            }
+        }
+        val message = dev.ai.elements.core.model.Message(
+            "u", Role.USER, listOf(dev.ai.elements.core.model.TextPart("t", task.goal)),
+        )
+        try {
+            val result = runCatching { app.runtime.taskBackend(task, decisions).stream(listOf(message)).toList() }
+            assertEquals("The configured endpoint changed during confirmation", result.exceptionOrNull()?.message)
+        } finally {
+            app.agents.update { it.copy(remoteAgents = listOf(peer)) }
+        }
+    }
+
+    @Test fun attachFromAnotherClientRejectsWrongContextAndOpensOriginalTaskOnce() {
+        val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val peer = app.agents.settings.value.remoteAgents.first()
+        val origin = A2aAgent(peer.url)
+        val args = InstrumentationRegistry.getArguments()
+        val suppliedId = args.getString("receipt")
+        if (suppliedId == null) assumeTrue(runBlocking { origin.cardOrNull() != null })
+        val remote = runBlocking {
+            if (suppliedId != null) {
+                val waiting = origin.getTask(suppliedId)
+                assertEquals(args.getString("conversation"), waiting.contextId())
+                assertEquals(TaskState.TASK_STATE_INPUT_REQUIRED, waiting.status().state())
+                return@runBlocking waiting
+            }
+            val request = Message.builder().role(Message.Role.ROLE_USER).messageId(UUID.randomUUID().toString())
+                .parts(listOf(TextPart(" "))).build()
+            val id = origin.send(request).toList().filterIsInstance<TaskEvent>().first().task.id()
+            origin.getTask(id)
+        }
+        fun tap(tag: String, scroll: Boolean = false) {
+            compose.waitUntilAtLeastOneExists(hasTestTag(tag), 15_000)
+            val node = compose.onNodeWithTag(tag)
+            if (scroll) node.performScrollTo()
+            node.performClick()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var model: ChatViewModel
+            scenario.onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
+            val parent = model.conversationId.value
+            val device = runBlocking { app.runtime.taskDevices().first { it.endpoint == peer.url } }
+            fun owned() = app.tasks.tasks.value.filter { it.conversationId == parent }
+            try {
+                tap("chat-mode")
+                tap("task-device", true)
+                tap("attach-peer-${device.key}", true)
+                compose.onNodeWithTag("attach-id").performTextReplacement(remote.id())
+                compose.onNodeWithTag("attach-context").performTextReplacement("wrong")
+                scenario.hideKeyboard()
+                tap("attach-confirm")
+                compose.waitUntilAtLeastOneExists(hasTestTag("attach-error"), 10_000)
+                assertTrue(owned().isEmpty())
+                compose.onNodeWithTag("attach-context").performTextReplacement(remote.contextId())
+                scenario.hideKeyboard()
+                tap("attach-confirm")
+                compose.waitUntilAtLeastOneExists(hasTestTag("input-field-reply"), 15_000)
+                assertEquals(AgentTaskStatus.WAITING_INPUT, owned().single().status)
+                tap("remote-reference")
+                compose.onNodeWithTag("reference-id").assertTextEquals(remote.id())
+                compose.onNodeWithTag("reference-context").assertTextEquals(remote.contextId())
+                tap("close-reference")
+                compose.onNodeWithTag("input-field-reply").performTextReplacement("What is AG-UI?")
+                scenario.hideKeyboard()
+                tap("input-submit")
+                compose.waitUntil(25_000) { owned().single().isActive.not() }
+                val result = owned().single()
+                assertEquals(result.error, AgentTaskStatus.COMPLETED, result.status)
+                runBlocking {
+                    assertEquals(TaskState.TASK_STATE_COMPLETED, origin.getTask(remote.id()).status().state())
+                    assertEquals(result.id, app.runtime.attachRemote(app.tasks, parent, device, remote.id(), remote.contextId()))
+                    assertTrue(runCatching {
+                        app.runtime.attachRemote(app.tasks, "another", device, remote.id(), remote.contextId())
+                    }.isFailure)
+                }
+                assertEquals(1, owned().size)
+            } finally {
+                runBlocking {
+                    owned().filter { it.isActive }.forEach { app.tasks.cancel(it.id, it.runId) }
+                    app.tasks.forgetConversation(parent)
+                }
+            }
         }
     }
 

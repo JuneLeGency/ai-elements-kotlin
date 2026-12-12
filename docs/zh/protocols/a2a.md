@@ -43,3 +43,17 @@ SDK 使用 Java 17 库 API，因此需要 [core library desugaring](https://deve
 `discoverAgents` 为每个可达端点返回 `AgentTarget`。用 `supports` 检查技能，多个匹配时把选择交给用户。`cancelAndConfirm` 根据上下文核实归属，发出取消后再查询最终状态。遇到超时、断网、任务已完成或上下文不一致时，请保留结果供用户核对。使用 `TaskRuntime` 时可设置 `cancelOnDisconnect = false`，并将主动取消交给宿主的 `cancelRemote` 回调。
 
 [双客户端验证脚本](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-a2a-handoff.py)在两个 Android 客户端之间传递同一个参考服务的任务回执。测试只断开自己的 USB 转发。它验证远程提问、接续、上下文拒绝和取消终态。
+
+## 在另一台设备接续任务
+
+在任务详情打开**任务编号**，长按复制任务 ID 和上下文 ID。另一台设备打开聊天模式菜单，进入**任务执行端**，在同一服务下点**接续已有任务**，填入两个编号并核对。该操作只读取已存在的任务。用户接下来可以在本机查看结果、回答问题或请求撤销。服务端仍按当前设备的授权检查访问权限。
+
+应用用受信配置将 `endpointKey` 绑定到具体客户端。在运行时的 `canReconnect` 中核实该执行端和回执，在后端工厂把远端 ID 和上下文 ID 交给 `A2aTaskBackend`。接续路径收到空历史，不能把标签作为新提示词发送。重复导入同一任务会返回已有记录，已有归属的任务不能重新绑定到另一会话。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:attach-existing-task"
+```
+
+如果在等待回答期间另一台设备已办完或更换了问题，当前客户端会重新读取任务状态并丢弃旧回答。已配置端点在批准前被移除时，后台任务会中止发送。
+
+使用 `tools/check-a2a-handoff.py` 的 `--through-demo` 选项，可从测试客户端发起，再由隔离模拟器操作 Demo 界面接续。两端安装 A2A 测试包，接收端额外安装 Demo 与仪器测试包。接收端测试会重置 Demo 的偏好和对话记录。

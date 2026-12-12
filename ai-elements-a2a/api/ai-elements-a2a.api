@@ -33,6 +33,10 @@ public final class dev/ai/elements/a2a/A2aTaskBackend : dev/ai/elements/core/cha
 	public fun stream (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 }
 
+public final class dev/ai/elements/a2a/A2aTaskBackendKt {
+	public static final fun verifiedReceipt (Ldev/ai/elements/a2a/A2aAgent;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/a2a/AgentDiscoveryKt {
 	public static final fun discoverAgents (Ljava/util/List;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun discoverAgents$default (Ljava/util/List;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;

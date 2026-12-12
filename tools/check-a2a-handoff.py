@@ -1,6 +1,8 @@
 """Check A2A handoff between two test clients with the same local reference service.
 
 Install :ai-elements-a2a:assembleDebugAndroidTest's test APK on both clients first.
+Use --through-demo only on an isolated Android emulator with the Demo and its
+instrumentation APK installed. It resets that test app's preferences and chat history.
 Only this check's own reverse forwarding is removed. The clients' networks stay up.
 """
 import argparse
@@ -30,7 +32,11 @@ def phase(device, action, binding=None):
     if binding:
         for key, value in binding.items():
             args.extend(["-e", key, value])
-    output = adb(device, *args, RUNNER)
+    runner = RUNNER
+    if action == "answer-ui":
+        runner = "dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner"
+        args.extend(["-e", "class", "dev.ai.elements.demo.TaskDeviceTest#attachFromAnotherClientRejectsWrongContextAndOpensOriginalTaskOnce"])
+    output = adb(device, *args, runner)
     if "OK (1 test)" not in output or "FAILURES" in output:
         raise RuntimeError(f"{action} failed:\n{output}")
     print(action, "passed", flush=True)
@@ -45,7 +51,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sender", required=True)
     parser.add_argument("--receiver", required=True)
+    parser.add_argument("--through-demo", action="store_true", help="Answer using the Demo on an isolated emulator")
     args = parser.parse_args()
+    if args.through_demo and not args.receiver.startswith("emulator-"):
+        parser.error("The Demo test resets the app. Choose an isolated emulator as receiver.")
     if args.sender == args.receiver:
         parser.error("Choose two distinct clients")
     with connected(args.sender):
@@ -53,7 +62,7 @@ def main():
         second = phase(args.sender, "begin")
     phase(args.sender, "offline", receipt)
     with connected(args.receiver):
-        phase(args.receiver, "answer", receipt)
+        phase(args.receiver, "answer-ui" if args.through_demo else "answer", receipt)
         phase(args.receiver, "cancel", second)
     with connected(args.sender):
         phase(args.sender, "verify", receipt)

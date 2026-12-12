@@ -7,4 +7,14 @@
     <string name="task_target_empty">No matching agents. Check remote agents in settings.</string>
     <string name="task_target_offline">Unavailable · skills unknown</string>
     <string name="task_target_stale">That destination is no longer configured. Choose another destination.</string>
+    <string name="remote_existing_task">Task on %1$s</string>
+    <string name="remote_attach">Open existing task</string>
+    <string name="remote_attach_help">Use the IDs from the original task. This checks the selected endpoint and opens the task in this chat.</string>
+    <string name="remote_reference">Task reference</string>
+    <string name="remote_reference_help">On the other device, open Task destination, choose this same endpoint and enter both IDs.</string>
+    <string name="remote_task_id">Task ID</string>
+    <string name="remote_context_id">Context ID</string>
+    <string name="remote_attach_error">Could not open this task. Check the endpoint, both IDs, and whether another chat owns it.</string>
+    <string name="remote_open">Verify and open</string>
+    <string name="remote_verifying">Checking…</string>
 </resources>

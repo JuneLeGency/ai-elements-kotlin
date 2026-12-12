@@ -51,3 +51,17 @@ Choose a task destination in the Demo chat menu. Discovery queries configured A2
 `discoverAgents` returns an `AgentTarget` for each reachable peer. Use `supports` to check skills and let the user choose among matching peers. `cancelAndConfirm` checks the context and queries the final state after cancellation. Treat offline, timeout, mismatched context and prior completion as outcomes requiring reconciliation. For `TaskRuntime`, set `cancelOnDisconnect = false` and wire explicit cancellation through the host's `cancelRemote` callback.
 
 The [two-client check](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-a2a-handoff.py) passes the same reference server's task receipts between two Android clients. It disconnects only its own USB port forwarding and exercises remote input, reattachment, mismatched contexts and confirmed cancellation.
+
+## Open an existing task on another device
+
+In the task detail, open **Task reference** and select the task and context IDs. On the second device, open **Task destination** in the chat mode menu, select **Open existing task** under the same service, then verify both IDs. This reads existing work. You can see its result, answer an outstanding question or request cancellation. The service checks access for the current client.
+
+Bind `endpointKey` to the configured client in the host. Check that binding and the receipt in `canReconnect`, then pass the remote task ID and context ID to `A2aTaskBackend` in the backend factory. An attached task receives empty history. Keep its label local. Duplicate imports reuse the existing record and cannot move it to another chat.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:attach-existing-task"
+```
+
+If another device finishes the work or changes the question while you are responding, the client checks the task state and discards the stale answer. Removing a configured destination before approval stops the handoff.
+
+Run `tools/check-a2a-handoff.py` with `--through-demo` to start from a test client and continue through the Demo UI on an isolated emulator. Install the A2A test APK on both devices and the Demo and its instrumentation APK on the receiver. The receiver test resets Demo preferences and chat history.

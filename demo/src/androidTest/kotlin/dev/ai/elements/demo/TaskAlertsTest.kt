@@ -35,7 +35,7 @@ class TaskAlertsTest {
                 snapshots, TaskOutbox(file), MutableStateFlow(DeliveryPreferences()),
                 report = {}, forget = {}, wake = {},
                 cancel = { cancellations.trySend(it) },
-                post = { task, retry ->
+                post = { task, retry, _ ->
                     attempts.trySend(task.id to retry)
                     task.id == first.id && resumes.value > 0
                 },

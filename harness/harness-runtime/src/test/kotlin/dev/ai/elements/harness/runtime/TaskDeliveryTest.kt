@@ -11,6 +11,9 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -149,5 +152,36 @@ class TaskDeliveryTest {
         val sent = mutableListOf<String>()
         assertTrue(outbox.flush(75) { sent += it.key; true }.isEmpty())
         assertEquals(listOf(original.key), sent)
+    }
+
+    @Test fun quietHoursChangedDuringAnotherDeliveryApplyBeforeTheNextAlert() = runTest {
+        val outbox = TaskOutbox(file)
+        outbox.enqueue(result, setOf(DeliveryChannel.INBOX, DeliveryChannel.NOTIFY))
+        val sent = mutableListOf<DeliveryChannel>()
+        val remaining = outbox.flush(10) { item ->
+            sent += item.channel
+            if (item.channel == DeliveryChannel.INBOX) outbox.rescheduleAlerts(100)
+            true
+        }
+        assertEquals(listOf(DeliveryChannel.INBOX), sent)
+        assertEquals(100L, remaining.single().notBeforeMs)
+        TaskOutbox(file).flush(100) { sent += it.channel; true }
+        assertEquals(listOf(DeliveryChannel.INBOX, DeliveryChannel.NOTIFY), sent)
+    }
+
+    @Test fun cancellationAfterAnAcceptedPostLeavesOnlyUnsentChannelsOnDisk() = runTest {
+        val outbox = TaskOutbox(file)
+        outbox.enqueue(result, setOf(DeliveryChannel.INBOX, DeliveryChannel.NOTIFY))
+        val sent = mutableListOf<DeliveryChannel>()
+        launch {
+            outbox.flush {
+                sent += it.channel
+                currentCoroutineContext().cancel()
+                true
+            }
+        }.join()
+        assertEquals(listOf(DeliveryChannel.INBOX), sent)
+        TaskOutbox(file).flush { sent += it.channel; true }
+        assertEquals(listOf(DeliveryChannel.INBOX, DeliveryChannel.NOTIFY), sent)
     }
 }

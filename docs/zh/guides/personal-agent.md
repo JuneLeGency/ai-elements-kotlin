@@ -2,6 +2,8 @@
 
 用 `./gradlew :samples:personal-agent:installDebug` 安装[离线示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/personal-agent)。输入「12 * 8 等于多少」，选择后台执行。在聊天里继续提问，再从任务栏查看计算结果。示例只依赖公开 API，离线可用，无需账号、模型密钥或服务端。新模块随开发分支提供，发版前请从源码构建。
 
+点击 **Save a note in the background**，在审批卡片等待期间用普通发送计算 `12 * 8`。打开 **Inbox**，给笔记任务排入 `6 * 7`，拒绝写入。主会话应保留 96，笔记内容不变，任务第二轮返回 42。这个流程只用本地示例模型和公开组件。跨客户端操作见[接续已有任务](../protocols/a2a.md)。
+
 ## 给聊天加上独立任务
 
 组合 `ai-elements-ui` 和 `io.github.junelegency.harness:harness-runtime`。普通消息沿用 `ChatController`。下方示例的 `start` 在宿主启动时调用 `TaskRuntime.restore()`，`assign` 在用户派单时调用 `submit`。若任务需跨页面运行，把作用域放在 Application 或 Service。最小示例使用 ViewModel 生命周期，完整 Demo 使用应用级作用域和前台服务。Android 仍可能回收进程。

@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -122,14 +121,11 @@ class PersonalTasksTest {
             try {
                 tap("chat-mode")
                 compose.onNodeWithTag("execution-auto").performScrollTo().performClick()
-                compose.onNodeWithTag("prompt-input").performClick().performTextInput("wait: long report")
-                scenario.hideKeyboard()
-                tap("send-button")
+                compose.submitTaskText("wait: long report")
                 tap("detach-task")
                 compose.waitUntil(10_000) { !vm.chatState.value.isBusy }
                 assertTrue(app.tasks.tasks.value.any { it.conversationId == parent && it.goal == "long report" && it.isActive })
-                compose.onNodeWithTag("prompt-input").performClick().performTextInput("What is 2 + 2")
-                tap("send-button")
+                compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
                     !vm.chatState.value.isBusy && vm.chatState.value.messages.count { it.role == Role.ASSISTANT } == 2
                 }
@@ -158,9 +154,7 @@ class PersonalTasksTest {
                 compose.onNodeWithTag("new-chat").assertDoesNotExist()
                 tap("chat-mode")
                 compose.onNodeWithTag("execution-background").performScrollTo().performClick()
-                compose.onNodeWithTag("prompt-input").performClick().performTextInput("Copy a pinned task")
-                scenario.hideKeyboard()
-                tap("send-button")
+                compose.submitTaskText("Copy a pinned task")
                 compose.waitUntil(20_000) { app.tasks.tasks.value.any { it.conversationId == origin && it.needsAttention } }
                 assertTrue(vm.chatState.value.messages.isEmpty())
                 tap("chat-mode")
@@ -189,13 +183,8 @@ class PersonalTasksTest {
             scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
             val parent = vm.conversationId.value
             fun tasks() = runtime.tasks.value.filter { it.conversationId == parent }
-            fun type(text: String) {
-                compose.onNodeWithTag("prompt-input").performClick().performTextInput(text)
-                scenario.hideKeyboard()
-            }
             fun delegate(prompt: String): AgentTask {
-                type(prompt)
-                tap("delegate-task")
+                compose.submitTaskText(prompt, action = "delegate-task")
                 compose.waitUntil(20_000) {
                     tasks().any { it.goal == prompt && it.status == AgentTaskStatus.WAITING_APPROVAL }
                 }
@@ -207,8 +196,7 @@ class PersonalTasksTest {
                 tap("mode-personal")
                 val first = delegate("Copy first to my clipboard")
                 val second = delegate("Copy second to my clipboard")
-                type("What is 2 + 2")
-                tap("send-button")
+                compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
                     val state = vm.chatState.value
                     !state.isBusy && state.messages.lastOrNull()?.role == Role.ASSISTANT
@@ -227,8 +215,7 @@ class PersonalTasksTest {
                 tap("agent-task-bar")
                 tap("agent-task-${first.id}")
                 val addition = "What is 6 * 7"
-                compose.onNodeWithTag("task-followup").performClick().performTextInput(addition)
-                tap("task-followup-send")
+                compose.submitTaskText(addition, action = "task-followup-send", field = "task-followup")
                 compose.waitUntil(5_000) { tasks().any { it.id == first.id && it.followUps == listOf(addition) } }
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("deny", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

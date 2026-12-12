@@ -18,10 +18,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -40,6 +42,96 @@ class TaskRecoveryTest {
     }
 
     private fun TaskRuntime.only() = tasks.value.single()
+
+    @Test
+    fun repeatedAdmissionFailuresPreserveTheFirstQueuedInstructionExactlyOnce() = runTest {
+        val store = Store()
+        val prompts = mutableListOf<List<String>>()
+        var enabled = true
+        fun runtime() = TaskRuntime(this, store, policy = { check(enabled); TaskPolicy() }) { _, _ ->
+            ChatBackend { messages ->
+                prompts += messages.map { it.text }
+                flowOf(ChatEvent.TextDelta("t", "ok"))
+            }
+        }
+        val initial = runtime()
+        val id = initial.submit("owner", "agent", "initial")
+        val run = initial.only().runId
+        initial.followUp(id, run, "next")
+        initial.followUp(id, run, "last")
+        enabled = false
+        runCurrent()
+        assertEquals(listOf("next", "last"), initial.only().followUps)
+        val restored = runtime()
+        restored.restore()
+        assertTrue(restored.resumeFollowUps(id, restored.only().runId))
+        assertEquals(listOf("next", "last"), restored.only().followUps)
+        enabled = true
+        assertTrue(restored.resumeFollowUps(id, restored.only().runId))
+        runCurrent()
+        assertEquals(listOf("initial", "ok", "next", "ok", "last"), prompts.last())
+        assertEquals(3, prompts.size)
+    }
+
+    @Test
+    fun approvalExpiringDuringSlowCommitCannotLeaveAPhantomGrant() = runTest {
+        val store = object : TaskStore {
+            var saved = emptyList<AgentTask>()
+            override suspend fun load() = saved
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (tasks.single().attempts.last().decisions.lastOrNull()?.outcome == "APPROVED") delay(200)
+                saved = tasks
+            }
+        }
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow {
+                val allowed = withTimeoutOrNull(50) { approver.approve("save") }
+                check(allowed == null)
+                emit(ChatEvent.TextDelta("t", "expired"))
+            } }
+        }
+        val id = runtime.submit("owner", "agent", "verify")
+        runCurrent()
+        assertFalse(runtime.decide(id, runtime.only().runId, "save", ToolDecision(true)))
+        runCurrent()
+        assertEquals("EXPIRED", store.saved.single().attempts.single().decisions.single().outcome)
+        assertEquals("expired", runtime.only().messages.last().text)
+    }
+
+    @Test
+    fun retryOfAnExistingOccurrenceFlushesItsPreviouslyFailedAdmission() = runTest {
+        val store = object : TaskStore {
+            var fail = true
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (fail && tasks.single().status == AgentTaskStatus.RUNNING) throw IOException("disk busy")
+            }
+        }
+        var calls = 0
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            calls++
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "done")) }
+        }
+        val id = runtime.submitOnce("a", "worker", "check", "first")
+        assertEquals(AgentTaskStatus.QUEUED, runtime.only().status)
+        store.fail = false
+        assertEquals(id, runtime.submitOnce("a", "worker", "check", "first"))
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.only().status)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun priorCostsCannotOverflowIntoMoreBudget() {
+        val history = List(2) { index ->
+            TaskAttempt("past-$index", AgentTaskStatus.FAILED, 0, 0, Long.MAX_VALUE, tokens = Long.MAX_VALUE)
+        }
+        val queued = AgentTask("id", "chat", "new", "agent", "prompt", 1, attempts = history)
+        val time = runCatching { TaskPolicy(maxTaskMillis = 1000).remaining(queued) }.exceptionOrNull()
+        val tokens = runCatching { TaskPolicy(maxTaskTokens = 1000).remaining(queued) }.exceptionOrNull()
+        assertEquals(RunFailure.TIMEOUT, (time as RunLimit).reason)
+        assertEquals(RunFailure.TOKEN_LIMIT, (tokens as RunLimit).reason)
+    }
 
     @Test
     fun queuedFollowUpsSurviveFailureAndRestartWithoutReplayingFailedPrompt() = runTest {
