@@ -1,5 +1,7 @@
 package dev.ai.elements.ui.chat
 
+import dev.ai.elements.ui.theme.LocalAiElementStyle
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -113,6 +115,7 @@ fun Conversation(
     ) {
         val scope = rememberCoroutineScope()
         val stick = rememberStickToBottomState(listState)
+        val turnSpacing = LocalAiElementStyle.current.turnSpacing
         val reports = LocalConversationReports.current
         val ordered = remember(reports) { reports.associateBy { it.id }.values.sortedBy { it.createdAt } }
         val afterMessage = remember(ordered, state.messages) {
@@ -165,7 +168,7 @@ fun Conversation(
                     reports(afterMessage[-1], maxContentWidth)
                     state.messages.forEachIndexed { index, message ->
                         // Space between turns; slices of one reply sit closer together.
-                        val turnGap = Modifier.padding(top = if (index == 0) 0.dp else AiSpacing.turn)
+                        val turnGap = Modifier.padding(top = if (index == 0) 0.dp else turnSpacing)
                         if (message.role == Role.USER) {
                             item(key = message.id, contentType = "user") {
                                 MessageItem(message, turnGap.widthIn(max = maxContentWidth).fillMaxWidth())
@@ -202,7 +205,7 @@ fun Conversation(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(top = AiSpacing.turn).widthIn(max = maxContentWidth).fillMaxWidth().testTag("pending"),
+                                modifier = Modifier.padding(top = turnSpacing).widthIn(max = maxContentWidth).fillMaxWidth().testTag("pending"),
                             ) {
                                 AssistantAvatar(active = true)
                                 LoadingIndicator(Modifier.size(36.dp))

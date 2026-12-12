@@ -46,6 +46,7 @@ nav = [
   ] },
   { "Guides" = [
     "guides/elements.md",
+    "guides/element-styles.md",
     "guides/human-in-the-loop.md",
     "guides/steps-and-replay.md",
     "guides/notifications.md",

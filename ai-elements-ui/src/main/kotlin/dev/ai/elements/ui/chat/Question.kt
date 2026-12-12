@@ -20,6 +20,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -73,7 +76,14 @@ fun Question(
         onSubmit(QuestionAnswer(selected, other.trim().ifEmpty { null }))
     }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().testTag("question")) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Form]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
+    Surface(
+        color = container, contentColor = style?.contentColor ?: contentColorFor(container),
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border, shadowElevation = style?.shadowElevation ?: 0.dp,
+        modifier = modifier.fillMaxWidth().testTag("question"),
+    ) {
         Column(Modifier.padding(vertical = AiSpacing.l), verticalArrangement = Arrangement.spacedBy(AiSpacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), modifier = Modifier.padding(horizontal = AiSpacing.l)) {
                 Icon(AiIcons.HelpOutline, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)

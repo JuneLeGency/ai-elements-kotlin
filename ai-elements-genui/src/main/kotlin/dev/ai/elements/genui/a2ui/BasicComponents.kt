@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -33,7 +36,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.RadioButton
@@ -71,6 +73,8 @@ import dev.ai.elements.genui.R
 import dev.ai.elements.genui.icons.GenUiIcons
 import dev.ai.elements.ui.chat.FileImage
 import dev.ai.elements.ui.markdown.MarkdownContent
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.voice.AudioPlayer
 import dev.ai.elements.ui.voice.rememberAudioPlayerState
 import kotlinx.serialization.json.JsonArray
@@ -85,7 +89,7 @@ import java.time.ZoneOffset
 /**
  * The A2UI Basic Catalog in Material 3, per the basic catalog implementation guide: invisible
  * containers add no spacing, leaves and outlined containers carry a uniform [LeafMargin], colours
- * come from the theme (`LocalContentColor`), cards are outlined so nesting stays readable.
+ * come from the theme (`LocalContentColor`), cards use the host's Generated style or an outline.
  */
 object BasicComponents {
     val LeafMargin: Dp = 6.dp
@@ -99,7 +103,9 @@ object BasicComponents {
         "Row" to A2uiComponent { s, m -> RowComponent(s, m) },
         "Column" to A2uiComponent { s, m -> ColumnComponent(s, m) },
         "List" to A2uiComponent { s, m -> ListComponent(s, m) },
-        "Card" to A2uiComponent { s, m -> OutlinedCard(m.padding(LeafMargin).fillWidth()) { Box(Modifier.padding(10.dp)) { s.Render(s.child()) } } },
+        "Card" to A2uiComponent { s, m ->
+            GeneratedCard(m.padding(LeafMargin).fillWidth()) { Box(Modifier.padding(10.dp)) { s.Render(s.child()) } }
+        },
         "Tabs" to A2uiComponent { s, m -> TabsComponent(s, m) },
         "Modal" to A2uiComponent { s, m -> ModalComponent(s, m) },
         "Divider" to A2uiComponent { s, m ->
@@ -138,6 +144,22 @@ object BasicComponents {
 }
 
 private val LeafMargin: Dp get() = BasicComponents.LeafMargin
+
+/** One stable content subtree keeps form state when the host switches between presets. */
+@Composable
+internal fun GeneratedCard(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Generated]
+    Card(
+        modifier = modifier,
+        shape = style?.shape ?: CardDefaults.outlinedShape,
+        colors = if (style == null) CardDefaults.outlinedCardColors()
+            else CardDefaults.outlinedCardColors(containerColor = style.containerColor, contentColor = style.contentColor),
+        elevation = if (style == null) CardDefaults.outlinedCardElevation()
+            else CardDefaults.outlinedCardElevation(defaultElevation = style.shadowElevation),
+        border = if (style == null) CardDefaults.outlinedCardBorder() else style.border,
+        content = content,
+    )
+}
 
 /** True inside a Row: nested containers size to their content instead of filling the width. */
 private val LocalInRow = androidx.compose.runtime.staticCompositionLocalOf { false }

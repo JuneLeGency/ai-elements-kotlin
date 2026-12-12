@@ -32,6 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -184,10 +187,13 @@ fun DocumentAttachment(file: FilePart, modifier: Modifier = Modifier) {
             }
         }.onFailure { android.util.Log.w("AiElements", "PDF preview of ${file.filename ?: file.mediaType} failed", it) }.getOrNull()
     }
+    val style = LocalAiElementStyle.current[AiElementSlot.Media]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
         onClick = { if (file.isPdf) viewing = true else scope.launch { openExternally(context, file, loader) } },
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.large,
+        color = container, contentColor = style?.contentColor ?: contentColorFor(container),
+        shape = style?.shape ?: MaterialTheme.shapes.large,
+        border = style?.border, shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.widthIn(max = 360.dp).testTag("file-document"),
     ) {
         Column {

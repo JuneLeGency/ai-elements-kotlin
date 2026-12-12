@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +56,10 @@ import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.code.AnsiText
 import dev.ai.elements.ui.icons.AiIcons
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSize
+import dev.ai.elements.ui.theme.AiSurfaceStyle
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.theme.AiSpacing
 import dev.ai.elements.ui.theme.AiType
 import dev.ai.elements.ui.theme.LocalCodeFontFamily
@@ -84,35 +89,53 @@ fun ToolCall(
     var open by rememberSaveable(part.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
 
-    // One line — icon, name, a preview of the arguments (or live progress), status — that opens
-    // to the input and output, the way assistant apps list tool calls without taking the screen.
+    val slot = if (part.state == ToolState.APPROVAL_REQUESTED) AiElementSlot.Approval else AiElementSlot.Tool
+    val style = LocalAiElementStyle.current[slot]
+    val background = style?.containerColor ?: scheme.surfaceContainerLow
     val expansion = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
     Surface(
         onClick = { open = !open },
-        color = scheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+        color = background,
+        contentColor = style?.contentColor ?: contentColorFor(background),
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth().semantics { stateDescription = expansion }.testTag("tool-${part.name}"),
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            TraceHeader(8.dp, Modifier.heightIn(min = 24.dp)) {
-                // What kind of tool: a skill, a provider's (e.g. an MCP server's), or a plain function.
-                Icon(part.icon, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
-                ToolTitle(part)
-                Text(
-                    text = subtitle(part),
-                    style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                StatusPill(part.state)
-                Icon(
-                    AiIcons.ExpandMore,
-                    contentDescription = if (open) stringResource(R.string.ai_collapse) else stringResource(R.string.ai_expand),
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp).rotate(if (open) 180f else 0f),
-                )
+            if (style != null) {
+                StyledTraceHeader(
+                    style, part.icon, if (open) 180f else 0f,
+                    toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand),
+                    status = part.state,
+                    title = { ToolTitle(part) },
+                ) {
+                    Text(
+                        subtitle(part), style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
+                        color = style.supportingColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                TraceHeader(8.dp, Modifier.heightIn(min = 24.dp)) {
+                    // What kind of tool: a skill, a provider's (e.g. an MCP server's), or a plain function.
+                    Icon(part.icon, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
+                    ToolTitle(part)
+                    Text(
+                        text = subtitle(part),
+                        style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(part.state)
+                    Icon(
+                        AiIcons.ExpandMore,
+                        contentDescription = if (open) stringResource(R.string.ai_collapse) else stringResource(R.string.ai_expand),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp).rotate(if (open) 180f else 0f),
+                    )
+                }
             }
             if (part.state == ToolState.APPROVAL_REQUESTED) {
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
@@ -133,16 +156,48 @@ fun ToolCall(
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
             ) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Section(stringResource(R.string.ai_tool_input), part.input.prettyJson().ifBlank { "{}" })
+                    val labelColor = style?.supportingColor ?: scheme.onSurfaceVariant
+                    Section(stringResource(R.string.ai_tool_input), part.input.prettyJson().ifBlank { "{}" }, labelColor)
                     when {
-                        part.state == ToolState.OUTPUT_DENIED -> Section(stringResource(R.string.ai_tool_output), stringResource(R.string.ai_denied_by_user), scheme.error)
-                        part.errorText != null -> Section(stringResource(R.string.ai_tool_error), part.errorText!!, scheme.error)
-                        part.output != null && AnsiText.isTerminalOutput(part.output!!) -> TerminalSection(stringResource(R.string.ai_tool_output), part.output!!)
-                        part.output != null -> Section(stringResource(R.string.ai_tool_output), part.output!!.prettyJson())
+                        part.state == ToolState.OUTPUT_DENIED -> Section(
+                            stringResource(R.string.ai_tool_output), stringResource(R.string.ai_denied_by_user), labelColor, scheme.error,
+                        )
+                        part.errorText != null -> Section(stringResource(R.string.ai_tool_error), part.errorText!!, labelColor, scheme.error)
+                        part.output != null && AnsiText.isTerminalOutput(part.output!!) ->
+                            TerminalSection(stringResource(R.string.ai_tool_output), part.output!!, labelColor)
+                        part.output != null -> Section(stringResource(R.string.ai_tool_output), part.output!!.prettyJson(), labelColor)
                     }
                 }
             }
         }
+    }
+}
+
+/** Keep the chevron and state accessible even when a long name forces the status to wrap. */
+@Composable
+internal fun StyledTraceHeader(
+    style: AiSurfaceStyle,
+    icon: ImageVector,
+    rotation: Float,
+    toggleLabel: String?,
+    modifier: Modifier = Modifier,
+    status: ToolState? = null,
+    title: @Composable () -> Unit,
+    supporting: @Composable () -> Unit,
+) {
+    TraceHeader(AiSpacing.s, modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+        val glyph = if (style.decorated) {
+            Modifier.background(style.accentColor.copy(alpha = 0.10f), style.shape).padding(7.dp)
+        } else Modifier
+        Icon(icon, null, glyph.size(18.dp), style.accentColor)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(AiSpacing.m), itemVerticalAlignment = Alignment.CenterVertically) {
+                title()
+                if (status != null) StatusPill(status, style.supportingColor)
+            }
+            supporting()
+        }
+        Icon(AiIcons.ExpandMore, toggleLabel, Modifier.size(18.dp).rotate(rotation), style.supportingColor)
     }
 }
 
@@ -202,12 +257,12 @@ private fun subtitle(part: ToolPart): String =
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun StatusPill(state: ToolState) {
+internal fun StatusPill(state: ToolState, neutral: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     val scheme = MaterialTheme.colorScheme
     // Quiet when all is well; colour only where the user should look (approval, error, denial).
     val (label, content) = when (state) {
-        ToolState.INPUT_STREAMING, ToolState.INPUT_AVAILABLE -> stringResource(R.string.ai_tool_running) to scheme.onSurfaceVariant
-        ToolState.OUTPUT_AVAILABLE -> stringResource(R.string.ai_tool_done) to scheme.onSurfaceVariant
+        ToolState.INPUT_STREAMING, ToolState.INPUT_AVAILABLE -> stringResource(R.string.ai_tool_running) to neutral
+        ToolState.OUTPUT_AVAILABLE -> stringResource(R.string.ai_tool_done) to neutral
         ToolState.APPROVAL_REQUESTED -> stringResource(R.string.ai_tool_approval) to scheme.tertiary
         ToolState.OUTPUT_ERROR -> stringResource(R.string.ai_tool_error) to scheme.error
         ToolState.OUTPUT_DENIED -> stringResource(R.string.ai_tool_denied) to scheme.error
@@ -231,24 +286,24 @@ internal fun StatusPill(state: ToolState) {
 
 /** Output written for a terminal (colors, progress redraws), shown as a terminal would. */
 @Composable
-private fun TerminalSection(title: String, output: String) {
+private fun TerminalSection(title: String, output: String, labelColor: Color) {
     val scheme = MaterialTheme.colorScheme
     val dark = MaterialTheme.isDark
     val hidden = stringResource(R.string.ai_earlier_lines)
     val text = remember(output, dark) {
         AnsiText.parse(output, scheme.onSurface, scheme.surfaceContainerHighest, darkSurface = dark, scrollback = 1_000, hiddenNote = { n -> hidden.format(n) })
     }
-    StyledSection(title, text)
+    StyledSection(title, text, labelColor)
 }
 
 @Composable
-private fun Section(title: String, body: String, color: Color = MaterialTheme.colorScheme.onSurface) =
-    StyledSection(title, AnnotatedString(body), color)
+private fun Section(title: String, body: String, labelColor: Color, color: Color = MaterialTheme.colorScheme.onSurface) =
+    StyledSection(title, AnnotatedString(body), labelColor, color)
 
 @Composable
-private fun StyledSection(title: String, body: AnnotatedString, color: Color = MaterialTheme.colorScheme.onSurface) {
+private fun StyledSection(title: String, body: AnnotatedString, labelColor: Color, color: Color = MaterialTheme.colorScheme.onSurface) {
     Column {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.labelMedium, color = labelColor)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             shape = MaterialTheme.shapes.medium,

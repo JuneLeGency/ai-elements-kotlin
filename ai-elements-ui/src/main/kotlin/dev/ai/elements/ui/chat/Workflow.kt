@@ -21,6 +21,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import dev.ai.elements.ui.theme.AiType
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +43,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSpacing
+import dev.ai.elements.ui.theme.AiSurfaceStyle
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.theme.LocalCodeFontFamily
 
 /** Progress of a plan / task / chain-of-thought step. */
@@ -80,10 +84,11 @@ fun Plan(
     modifier: Modifier = Modifier,
     streaming: Boolean = false,
 ) {
-    Collapsible(title, AiIcons.Checklist, streaming = streaming, subtitle = description, modifier = modifier) {
+    val surface = LocalAiElementStyle.current[AiElementSlot.Plan]
+    Collapsible(title, AiIcons.Checklist, streaming = streaming, subtitle = description, modifier = modifier, surface = surface) {
         steps.forEach { step ->
             Row(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), verticalAlignment = Alignment.Top) {
-                StatusIcon(step.status, Modifier.padding(top = 2.dp))
+                StatusIcon(step.status, Modifier.padding(top = 2.dp), surface)
                 Text(step.label, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -96,10 +101,11 @@ fun Plan(
  */
 @Composable
 fun Task(title: String, items: List<WorkflowStep>, modifier: Modifier = Modifier) {
-    Collapsible(title, AiIcons.Checklist, streaming = items.any { it.status == StepStatus.ACTIVE }, modifier = modifier) {
+    val surface = LocalAiElementStyle.current[AiElementSlot.Task]
+    Collapsible(title, AiIcons.Checklist, streaming = items.any { it.status == StepStatus.ACTIVE }, modifier = modifier, surface = surface) {
         items.forEach { item ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.label, style = MaterialTheme.typography.bodyMedium, color = surface?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
                 Badges(item.badges)
             }
         }
@@ -145,12 +151,13 @@ private fun Badges(badges: List<String>) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatusIcon(status: StepStatus, modifier: Modifier = Modifier) {
+private fun StatusIcon(status: StepStatus, modifier: Modifier = Modifier, surface: AiSurfaceStyle? = null) {
     val scheme = MaterialTheme.colorScheme
     when (status) {
-        StepStatus.COMPLETE -> Icon(AiIcons.CheckCircle, stringResource(R.string.ai_step_done), modifier.size(18.dp), scheme.primary)
-        StepStatus.ACTIVE -> LoadingIndicator(modifier.size(18.dp))
-        StepStatus.PENDING -> Icon(AiIcons.RadioButtonUnchecked, stringResource(R.string.ai_step_pending), modifier.size(18.dp), scheme.outline)
+        StepStatus.COMPLETE -> Icon(AiIcons.CheckCircle, stringResource(R.string.ai_step_done), modifier.size(18.dp), surface?.accentColor ?: scheme.primary)
+        StepStatus.ACTIVE -> if (surface == null) LoadingIndicator(modifier.size(18.dp))
+            else LoadingIndicator(modifier.size(18.dp), color = surface.accentColor)
+        StepStatus.PENDING -> Icon(AiIcons.RadioButtonUnchecked, stringResource(R.string.ai_step_pending), modifier.size(18.dp), surface?.supportingColor ?: scheme.outline)
     }
 }
 
@@ -163,43 +170,66 @@ private fun Collapsible(
     streaming: Boolean,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    surface: AiSurfaceStyle? = null,
     content: @Composable () -> Unit,
 ) {
     var open by rememberSaveable(title) { mutableStateOf(true) }
     val rotation by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     val expansion = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
+    val background = surface?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
     Surface(
         onClick = { open = !open },
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+        color = background,
+        contentColor = surface?.contentColor ?: contentColorFor(background),
+        shape = surface?.shape ?: MaterialTheme.shapes.medium,
+        border = surface?.border,
+        shadowElevation = surface?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth().semantics { stateDescription = expansion },
     ) {
         // Same shape and rhythm as a tool call: one header line, then the items.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            TraceHeader(AiSpacing.s, Modifier.heightIn(min = 24.dp)) {
-                Icon(icon, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-                ShimmerText(title, active = streaming, style = MaterialTheme.typography.labelLarge)
-                Text(
-                    subtitle.orEmpty(),
-                    style = AiType.small,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    AiIcons.ExpandMore,
-                    if (open) stringResource(R.string.ai_collapse) else stringResource(R.string.ai_expand),
-                    Modifier.size(18.dp).rotate(rotation),
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (surface != null) {
+                StyledTraceHeader(
+                    surface, icon, rotation,
+                    toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand),
+                    title = {
+                        if (streaming) ShimmerText(title, style = MaterialTheme.typography.titleSmall)
+                        else Text(title, style = MaterialTheme.typography.titleSmall)
+                    },
+                ) {
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(subtitle, style = AiType.small, color = surface.supportingColor)
+                    }
+                }
+            } else {
+                TraceHeader(AiSpacing.s, Modifier.heightIn(min = 24.dp)) {
+                    Icon(icon, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                    ShimmerText(title, active = streaming, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        subtitle.orEmpty(),
+                        style = AiType.small,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        AiIcons.ExpandMore,
+                        if (open) stringResource(R.string.ai_collapse) else stringResource(R.string.ai_expand),
+                        Modifier.size(18.dp).rotate(rotation),
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = open,
                 enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
             ) {
-                Column(Modifier.padding(top = AiSpacing.s, bottom = 2.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    Modifier.padding(top = AiSpacing.s, bottom = 2.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(if (surface?.decorated == true) AiSpacing.m else 6.dp),
+                ) {
                     content()
                 }
             }

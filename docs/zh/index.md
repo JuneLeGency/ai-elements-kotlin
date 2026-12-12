@@ -15,7 +15,7 @@ hide:
 <p class="aie-lead">从一个聊天界面开始，接入已有服务，或让 Agent 在手机上调用工具。把耗时的事交给个人助理，主对话随时可以继续。</p>
 
 [开始接入](getting-started/choose.md){ .md-button .md-button--primary }
-[浏览 65 个示例](components/index.md){ .md-button }
+[浏览 68 个示例](components/index.md){ .md-button }
 
 <div class="aie-release" markdown>
 
@@ -75,7 +75,7 @@ hide:
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal"
 ```
 
-[安装 UI](getting-started/installation.md) · [运行参考服务](getting-started/pure-client.md) · [定制界面](guides/customizing.md)
+[安装 UI](getting-started/installation.md) · [运行参考服务](getting-started/pure-client.md) · [对比四种风格](guides/element-styles.md)
 
 </div>
 </div>
@@ -137,6 +137,6 @@ hide:
 </figure>
 </div>
 
-每项都提供真实截图、imports、经过编译的示例与 API 链接。[浏览全部 65 个场景 →](components/index.md)
+每项都提供真实截图、imports、经过编译的示例与 API 链接。[浏览全部 68 个场景 →](components/index.md)
 
 [自定义后端](guides/custom-backend.md) · [API 参考（英文）](/ai-elements-kotlin/api/index.html) · [兼容性承诺](develop/api-compatibility.md) · [常见问题](getting-started/faq.md) · [English](/ai-elements-kotlin/)

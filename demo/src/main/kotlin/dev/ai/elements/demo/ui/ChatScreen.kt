@@ -107,6 +107,10 @@ import dev.ai.elements.ui.chat.AgentComputerState
 import dev.ai.elements.ui.chat.ChatEmptyState
 import dev.ai.elements.ui.chat.Conversation
 import dev.ai.elements.ui.chat.LocalConversationReports
+import dev.ai.elements.ui.chat.LocalSuggestionIcon
+import dev.ai.elements.ui.icons.AiIcons
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.chat.PromptInput
 import dev.ai.elements.ui.chat.Queue
 import dev.ai.elements.ui.chat.RunReplay
@@ -437,13 +441,20 @@ private fun ChatPane(
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (state.messages.isEmpty() && !state.isBusy && reports.isEmpty()) {
-                        ChatEmptyState(
-                            title = stringResource(R.string.empty_title),
-                            suggestions = demoSuggestions(),
-                            onSelect = { submit(it.text) },
-                            showHero = !compactHeight,
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                        )
+                        val suggestions = demoSuggestions()
+                        val icons = remember(suggestions) {
+                            suggestions.zip(listOf(AiIcons.Language, AiIcons.Edit, AiIcons.AccountTree, AiIcons.ContentCopy)).toMap()
+                        }
+                        val styled = LocalAiElementStyle.current[AiElementSlot.Suggestion] != null
+                        CompositionLocalProvider(LocalSuggestionIcon provides if (styled) icons::get else null) {
+                            ChatEmptyState(
+                                title = stringResource(R.string.empty_title),
+                                suggestions = suggestions,
+                                onSelect = { submit(it.text) },
+                                showHero = !compactHeight,
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        }
                     } else {
                         CompositionLocalProvider(LocalConversationReports provides reports) {
                             Conversation(

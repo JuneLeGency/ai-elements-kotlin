@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +38,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSize
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.theme.compactIconButton
 import kotlinx.coroutines.delay
 
@@ -51,7 +54,7 @@ internal fun ElementCard(
     title: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconTint: Color = LocalAiElementStyle.current[AiElementSlot.Developer]?.accentColor ?: MaterialTheme.colorScheme.primary,
     subtitle: String? = null,
     collapsible: Boolean = false,
     initiallyExpanded: Boolean = true,
@@ -59,9 +62,14 @@ internal fun ElementCard(
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val style = LocalAiElementStyle.current[AiElementSlot.Developer]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.large,
+        color = container,
+        contentColor = style?.contentColor ?: contentColorFor(container),
+        shape = style?.shape ?: MaterialTheme.shapes.large,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.animateContentSize()) {
@@ -78,7 +86,11 @@ internal fun ElementCard(
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     subtitle?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            it, style = MaterialTheme.typography.bodySmall,
+                            color = style?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 actions()

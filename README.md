@@ -16,6 +16,7 @@
 
 [Documentation](https://junelegency.github.io/ai-elements-kotlin/) ·
 [Components](https://junelegency.github.io/ai-elements-kotlin/components/) ·
+[Styles](https://junelegency.github.io/ai-elements-kotlin/guides/element-styles/) ·
 [Quick start](https://junelegency.github.io/ai-elements-kotlin/getting-started/choose/) ·
 [API reference](https://junelegency.github.io/ai-elements-kotlin/api/)
 
@@ -26,7 +27,7 @@
 
 Build a complete chat screen or use individual elements with your existing backend. The Android UI depends only on `ai-elements-chat` within this library. Model clients, tools and background execution are optional. This is the Compose counterpart of [Vercel AI Elements](https://elements.ai-sdk.dev), built on open protocols.
 
-The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) includes **65 illustrated scenarios**, compiled examples and API links. The screenshots above show native components with sample data, captured on an emulator and a Xiaomi 17 Pro Max.
+The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) includes **68 illustrated scenarios**, compiled examples and API links. The screenshots above show native components with sample data, captured on an emulator and a Xiaomi 17 Pro Max.
 
 ## Choose a starting point
 
@@ -88,6 +89,8 @@ Prompt → plan and reasoning → tool approval → on-device execution → stre
 </p>
 
 ## Explore the elements
+
+Compare [Plain, Bloom, Ink and Mist](https://junelegency.github.io/ai-elements-kotlin/guides/element-styles/) in the source build. Switch in **Settings → Appearance → Element style** or from the **Components** palette. The library keeps its original defaults.
 
 | Tools and approvals | Native generated UI | Developer tools |
 |:---:|:---:|:---:|

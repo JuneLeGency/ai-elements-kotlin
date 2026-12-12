@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -70,10 +72,12 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
         responded = true
         onRespond(response)
     }
+    val style = LocalAiElementStyle.current[AiElementSlot.Form]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.secondaryContainer
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        shape = MaterialTheme.shapes.medium,
+        color = container, contentColor = style?.contentColor ?: MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border, shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth().testTag("input-request"),
     ) {
         Column(Modifier.padding(AiSpacing.l), verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {

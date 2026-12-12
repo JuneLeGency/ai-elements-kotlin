@@ -26,6 +26,37 @@ import dev.ai.elements.ui.markdown.MarkdownContent
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:component-markdown"
 ```
 
+## 代码审阅 { #code-review }
+
+显示行号、折行和增删标记，示例在标题栏提供切换动作。
+
+![代码审阅](../../assets/components/code-review.webp){ loading=lazy width="400" }
+
+| | |
+|---|---|
+| API | `CodeBlock(code, language, options)` |
+| AI Elements | `CodeBlock` |
+| 依赖模块 | `ai-elements-ui` |
+| API 文档 | [CodeBlock](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.markdown/-code-block.html) |
+
+使用源码版。标记范围按传入文本从第 1 行开始计数，起始行号只影响显示。复制得到原始代码。
+
+```kotlin
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import dev.ai.elements.ui.markdown.CodeBlock
+import dev.ai.elements.ui.markdown.CodeBlockOptions
+```
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:component-code-review"
+```
+
 ## 代码块 { #code-block }
 
 带语法高亮、语言标签与复制按钮的代码块。

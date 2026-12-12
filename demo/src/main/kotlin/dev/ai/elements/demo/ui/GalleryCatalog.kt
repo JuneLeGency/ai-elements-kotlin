@@ -59,7 +59,8 @@ val GalleryCatalog: List<GallerySample> by lazy {
         sample("shimmer", "Shimmer", GalleryCategory.CONVERSATION, "Text with a moving highlight, for work in progress.", "ShimmerText(text, active)", "Shimmer"),
         // Message content
         sample("markdown", "Markdown", GalleryCategory.CONTENT, "GitHub-flavoured Markdown, rendered as it streams.", "MarkdownContent(markdown)", "Response"),
-        sample("code-block", "Code block", GalleryCategory.CONTENT, "Code with syntax highlighting, a language label and copy.", "CodeBlock(code, language)", "CodeBlock"),
+        sample("code-review", "Code review", GalleryCategory.CONTENT, "Line numbers, wrapping and marked changes with a custom header action.", "CodeBlock(code, language, options)", "CodeBlock"),
+    sample("code-block", "Code block", GalleryCategory.CONTENT, "Code with syntax highlighting, a language label and copy.", "CodeBlock(code, language)", "CodeBlock"),
         sample("math", "Math (KaTeX)", GalleryCategory.CONTENT, "Inline and display math, offline.", "MarkdownContent(\"\$…\$\")"),
         sample("mermaid-flowchart", "Mermaid · flowchart", GalleryCategory.CONTENT, "Mermaid diagrams, bundled and offline: a flowchart.", "MermaidDiagram(source)"),
         sample("mermaid-sequence", "Mermaid · sequence", GalleryCategory.CONTENT, "A sequence diagram.", "MermaidDiagram(source)"),
@@ -81,7 +82,9 @@ val GalleryCatalog: List<GallerySample> by lazy {
         sample("question", "Question", GalleryCategory.HITL, "The agent can offer choices or accept a typed answer. In single-choice mode, typing replaces the selected option, and selecting an option clears the typed answer. In multiple-choice mode, both are submitted together. The card locks when the user submits.", "Question(prompt, options, multiple, onSubmit)"),
         sample("input-request", "Input request (form)", GalleryCategory.HITL, "A form the agent asks the user to fill, from a JSON Schema (AG-UI interrupts, MCP elicitation).", "InputRequestCard(request, onRespond)"),
         // Agent structure
-        sample("plan", "Plan", GalleryCategory.STRUCTURE, "The agent's plan and the step it is on.", "Plan(title, description, steps)", "Plan"),
+        sample("agent-work-queue", "Agent work queue", GalleryCategory.STRUCTURE, "Review open work and finished runs with their outcomes.", "AgentWorkQueue(tasks, onOpen)", "Queue"),
+    sample("agent-trace", "Agent trace", GalleryCategory.STRUCTURE, "Expand one step and inspect its result without losing your place.", "AgentTrace { TraceStep(title, status) }", "Trace"),
+    sample("plan", "Plan", GalleryCategory.STRUCTURE, "The agent's plan and the step it is on.", "Plan(title, description, steps)", "Plan"),
         sample("task", "Task", GalleryCategory.STRUCTURE, "A task and the files it touched.", "Task(title, steps)", "Task"),
         sample("chain-of-thought", "Chain of thought", GalleryCategory.STRUCTURE, "The steps of the agent's reasoning, with their sources.", "ChainOfThought(steps)", "ChainOfThought"),
         sample("data-parts", "Data parts (data-plan, data-task)", GalleryCategory.STRUCTURE, "Custom data parts: known names render as elements, others as data.", "DataPartView(part)"),

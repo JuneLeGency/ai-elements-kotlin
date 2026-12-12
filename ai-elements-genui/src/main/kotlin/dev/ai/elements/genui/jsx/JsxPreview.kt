@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,8 +24,11 @@ import dev.ai.elements.genui.a2ui.A2uiAction
 import dev.ai.elements.genui.a2ui.A2uiCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
+import dev.ai.elements.genui.a2ui.GeneratedCard
 import dev.ai.elements.ui.chat.CodeBlockRenderer
 import dev.ai.elements.ui.markdown.CodeBlock
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -79,10 +82,15 @@ fun JsxPreview(
  */
 fun jsxCodeBlocks(onAction: (A2uiAction) -> Unit = {}): CodeBlockRenderer = CodeBlockRenderer { source, _ ->
     var showCode by rememberSaveable(source.take(64)) { mutableStateOf(false) }
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Generated]
+    GeneratedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(8.dp)) {
             TextButton(onClick = { showCode = !showCode }, modifier = Modifier.testTag("jsx-code-toggle")) {
-                Text(stringResource(if (showCode) R.string.genui_preview else R.string.genui_code), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(if (showCode) R.string.genui_preview else R.string.genui_code),
+                    color = style?.accentColor ?: Color.Unspecified,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
             if (showCode) CodeBlock(source, "jsx") else JsxPreview(source, onAction = onAction)
         }

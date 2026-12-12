@@ -1,6 +1,8 @@
 package dev.ai.elements.ui.chat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,10 +17,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -27,7 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -47,42 +54,63 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.icons.AiIcons
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSize
 import dev.ai.elements.ui.theme.AiSpacing
+import dev.ai.elements.ui.theme.AiSurfaceStyle
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 
 /** Compact entry point to [AgentTaskList]. Pass the tasks for the desired conversation or the whole app. */
 @Composable
 fun AgentTaskBar(tasks: List<AgentTaskView>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val active = tasks.count(TaskFilter.ACTIVE::includes)
     val inbox = tasks.count(TaskFilter.INBOX::includes)
+    val style = LocalAiElementStyle.current[AiElementSlot.Task]
+    val background = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainer
     Surface(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().semantics { role = Role.Button }.testTag("agent-task-bar"),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
+        color = background,
+        contentColor = style?.contentColor ?: contentColorFor(background),
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
     ) {
-        Row(
-            Modifier.heightIn(min = AiSize.touchTarget).padding(horizontal = AiSpacing.m, vertical = AiSpacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(AiSpacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(AiIcons.Checklist, null, Modifier.size(20.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (active == 0) stringResource(R.string.ai_tasks) else stringResource(R.string.ai_tasks_active_count, active),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                if (inbox > 0) {
-                    Text(
-                        stringResource(R.string.ai_tasks_inbox_count, inbox),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
+        if (style == null) {
+            TaskBarContent(active, inbox, null, compact = false)
+        } else {
+            BoxWithConstraints {
+                // When the composer shares this row, reserve space for counts before decoration.
+                TaskBarContent(active, inbox, style, compact = maxWidth < 174.dp * LocalDensity.current.fontScale)
             }
-            Icon(AiIcons.ChevronRight, null, Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun TaskBarContent(active: Int, inbox: Int, style: AiSurfaceStyle?, compact: Boolean) {
+    Row(
+        Modifier.heightIn(min = AiSize.touchTarget).padding(horizontal = AiSpacing.m, vertical = AiSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(AiSpacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val accent = style?.accentColor ?: LocalContentColor.current
+        if (!compact) Icon(AiIcons.Checklist, null, Modifier.taskGlyph(style, accent).size(20.dp), tint = accent)
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (active == 0) stringResource(R.string.ai_tasks) else stringResource(R.string.ai_tasks_active_count, active),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            if (inbox > 0) {
+                Text(
+                    stringResource(R.string.ai_tasks_inbox_count, inbox),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = style?.accentColor ?: MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+        if (!compact) Icon(AiIcons.ChevronRight, null, Modifier.size(18.dp), tint = style?.supportingColor ?: LocalContentColor.current)
     }
 }
 
@@ -103,15 +131,29 @@ fun AgentReport(task: AgentTaskView, onOpen: () -> Unit, modifier: Modifier = Mo
 
 @Composable
 private fun TaskSummary(task: AgentTaskView, onOpen: () -> Unit, modifier: Modifier, report: Boolean) {
+    val style = LocalAiElementStyle.current[if (report) AiElementSlot.Report else AiElementSlot.Task]
+    val decorated = style?.decorated == true
+    val colors = MaterialTheme.colorScheme
+    val background = style?.containerColor ?: if (report) colors.surfaceContainer else colors.surfaceContainerLow
     Surface(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().semantics { role = Role.Button }.testTag("agent-task-${task.id}"),
-        shape = MaterialTheme.shapes.medium,
-        color = if (report) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        color = background,
+        contentColor = style?.contentColor ?: contentColorFor(background),
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
     ) {
-        Column(Modifier.padding(AiSpacing.m), verticalArrangement = Arrangement.spacedBy(AiSpacing.xs)) {
-            TaskStatusLine(task)
-            Text(task.goal, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.padding(if (decorated) AiSpacing.l else AiSpacing.m),
+            verticalArrangement = Arrangement.spacedBy(if (decorated) AiSpacing.s else AiSpacing.xs),
+        ) {
+            TaskStatusLine(task, style)
+            Text(
+                task.goal,
+                style = if (decorated) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             val preview = when (task.status) {
                 AgentTaskStatus.COMPLETED -> task.messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.text
                 AgentTaskStatus.WAITING_INPUT -> task.input?.message
@@ -119,14 +161,15 @@ private fun TaskSummary(task: AgentTaskView, onOpen: () -> Unit, modifier: Modif
             }
             if (!preview.isNullOrBlank()) {
                 Text(
-                    preview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    preview, style = MaterialTheme.typography.bodyMedium,
+                    color = style?.supportingColor ?: colors.onSurfaceVariant,
                     maxLines = if (report) 4 else 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (report) {
                 Text(
                     stringResource(R.string.ai_task_details),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge, color = style?.accentColor ?: colors.primary,
                 )
             }
         }
@@ -178,10 +221,11 @@ fun AgentInbox(tasks: List<AgentTaskView>, onOpen: (AgentTaskView) -> Unit, modi
 @Composable
 private fun TaskRows(tasks: List<AgentTaskView>, filter: TaskFilter, onOpen: (AgentTaskView) -> Unit, modifier: Modifier) {
     val visible = tasks.filter(filter::includes)
+    val styled = LocalAiElementStyle.current[AiElementSlot.Task]?.decorated == true
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(AiSpacing.l),
-        verticalArrangement = Arrangement.spacedBy(AiSpacing.s),
+        verticalArrangement = Arrangement.spacedBy(if (styled) AiSpacing.m else AiSpacing.s),
     ) {
         if (visible.isEmpty()) {
             item { Text(stringResource(filter.empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -190,8 +234,12 @@ private fun TaskRows(tasks: List<AgentTaskView>, filter: TaskFilter, onOpen: (Ag
     }
 }
 
+/** A tinted backing for the status glyph, including on custom shapes. */
+private fun Modifier.taskGlyph(style: AiSurfaceStyle?, tint: Color): Modifier =
+    if (style?.decorated == true) background(tint.copy(alpha = 0.10f), style.shape).padding(6.dp) else this
+
 @Composable
-private fun TaskStatusLine(task: AgentTaskView) {
+private fun TaskStatusLine(task: AgentTaskView, style: AiSurfaceStyle?) {
     val (label, icon) = when (task.status) {
         AgentTaskStatus.QUEUED -> R.string.ai_task_queued to AiIcons.Schedule
         AgentTaskStatus.RUNNING -> R.string.ai_tool_running to AiIcons.PlayCircle
@@ -205,13 +253,40 @@ private fun TaskStatusLine(task: AgentTaskView) {
     val color = when {
         task.status == AgentTaskStatus.FAILED -> MaterialTheme.colorScheme.error
         task.needsAttention -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        task.status == AgentTaskStatus.RUNNING && style != null -> style.accentColor
+        else -> style?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val decorated = style?.decorated == true
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
-        Icon(icon, null, Modifier.size(AiSize.badgeIcon), tint = color)
-        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = color)
-        if (task.unread) {
-            Text(stringResource(R.string.ai_task_unread), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        Icon(icon, null, Modifier.taskGlyph(style, color).size(if (decorated) 18.dp else AiSize.badgeIcon), tint = color)
+        if (style == null) {
+            Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = color)
+            if (task.unread) {
+                Text(stringResource(R.string.ai_task_unread), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            }
+        } else {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(AiSpacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(label), modifier = Modifier.padding(end = AiSpacing.s),
+                    style = if (decorated) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                    color = color,
+                )
+                if (task.unread) {
+                    val badge = if (decorated) {
+                        Modifier.background(style.accentColor.copy(alpha = 0.09f), style.shape)
+                            .padding(horizontal = AiSpacing.s, vertical = AiSpacing.xs)
+                    } else Modifier
+                    Text(
+                        stringResource(R.string.ai_task_unread), modifier = badge, color = style.accentColor,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
         }
     }
 }
@@ -232,12 +307,18 @@ fun AgentTaskDetail(
         val list = rememberLazyListState()
         val stick = rememberStickToBottomState(list)
         val pending = task.pendingTool()
+        val style = LocalAiElementStyle.current[AiElementSlot.Task]
+        val background = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
         Column(modifier.fillMaxSize().testTag("agent-task-detail")) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = background,
+                contentColor = style?.contentColor ?: contentColorFor(background),
+                shape = style?.shape ?: RectangleShape,
+                border = style?.border,
+                shadowElevation = style?.shadowElevation ?: 0.dp,
                 modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             ) {
-                Column(Modifier.padding(AiSpacing.m)) { TaskStatusLine(task) }
+                Column(Modifier.padding(AiSpacing.m)) { TaskStatusLine(task, style) }
             }
             LazyColumn(
                 state = list,

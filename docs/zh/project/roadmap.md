@@ -1,5 +1,9 @@
 # 项目进度
 
+组件样式沿用按需接入的分层约定。应用可以[切换整页风格或单独调整某个组件](../guides/element-styles.md)。[前端交互对照表](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/ai-elements-frontend-parity.md)逐项核对 21 种模式。源码新增[任务队列和执行轨迹](../components/agent-structure.md#agent-work-queue)以及[代码审阅示例](../components/content.md#code-review)。
+
+在专用 API 35 模拟器上，68 个场景分别切换四种风格与明暗主题，共检查 544 组布局。另行验证草稿、审批、筛选、重建、大字号和 TalkBack 焦点。布局检查不替代逐项交互测试。[设计参考与验收范围](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/material-element-styles.md)
+
 [接入指南](../getting-started/choose.md)区分聊天界面、应用内 Agent 和个人助理。0.4.3 支持前两种用法，个人助理请从源码安装。中英文站点构建时检查语言菜单、站点地图、搜索索引和页面资源。
 
 小米 17 Pro Max（API 37）上使用隔离包验证了独立离线示例、18 项任务与自动化用例、两项 A2A 用例，以及 PDF 翻页和失败重试。A2A 使用本地参考服务和脚本模型，在一部手机上核对任务上下文、审批、完成状态和重复接续。API 35 模拟器上还复现了 PDF 加载后的跨线程重组异常。组件测试改用 v2 测试调度器，验证两页图片实际显示，并校验损坏缓存后的重新加载。详见[测试方法](../develop/testing.md)和[站点部署记录](https://github.com/JuneLeGency/ai-elements-kotlin/actions/workflows/ci.yml)。

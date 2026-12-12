@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Component styles and upstream interaction patterns · device verification
+
+The UI library keeps its existing Material defaults. Host apps can set [a preset or a single role](../guides/element-styles.md) independently of theme, protocol and runtime. The Demo shares one preference between Appearance and the component gallery. Existing consumers opt into the visual layer without a new artifact. The [upstream comparison](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/ai-elements-frontend-parity.md) distinguishes the 21 web patterns from the Android usage scenarios. New source examples include [agent work and traces](../components/agent-structure.md#agent-work-queue) and [code review](../components/content.md#code-review).
+
+On a disposable API 35 emulator, 68 examples rendered across four styles and two color modes (544 layouts). Five acceptance cases exercised saved preferences, a pending approval, the draft, filter preservation and large text. The UI suite ran 49 regular tests. The opt-in screenshot case and both TalkBack cases ran separately. The generated UI suite ran 10 tests. The [design notes](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/material-element-styles.md) explain the visual references and accessibility boundaries. These checks cover the source build, independently of Maven release status.
+
 ## ✅ Documentation and handset acceptance · local verification
 
 Start with [three integration paths](../getting-started/choose.md). Chat and in-app agents are available in 0.4.3. The [offline personal agent](../guides/personal-agent.md) uses the source build. Both languages include the sample, API links and task screenshots. The site build checks the language menu, reciprocal sitemaps, search indexes, assets and deep links.

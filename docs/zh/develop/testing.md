@@ -148,6 +148,22 @@ done
 
 组件目录截图由 `ComponentCatalogScreenshots` 在 `-e catalog true` 下生成。另一个可选测试 `ScreenshotMatrixTest` 接受 `-e screenshots true`，用于检查聊天在不同语言和设备尺寸下的效果。
 
+## 风格与全图册回归 { #style-regression }
+
+使用上面的专用模拟器。下列命令安装调试包并生成中英文、浅色和深色对照图。再逐个渲染组件图册，检查每项是否可以在不重建内容的情况下切换全部风格。最后验证偏好、筛选、草稿、审批和大字号。
+
+```bash
+tools/capture-element-styles.sh "$ANDROID_SERIAL"
+adb -s "$ANDROID_SERIAL" shell am instrument -w -e styleMatrix true \
+  -e class dev.ai.elements.demo.GalleryStylesTest \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+adb -s "$ANDROID_SERIAL" shell am instrument -w \
+  -e class dev.ai.elements.demo.ElementLookTest,dev.ai.elements.demo.ElementLookLayoutTest \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+核对每条命令的 JUnit 结果。图册检查覆盖布局和重组。逐项操作、截图及 TalkBack 焦点分别验证。参阅[组件风格](../guides/element-styles.md)。
+
 ## 双语文档与预览 { #bilingual-documentation-and-preview }
 
 英文源文件位于 `docs/`，中文位于 `docs/zh/`。示例代码来自 `DocsSamples.kt` 的标记段，Gradle 片段来自 `tools/doc-snippets/`。组件说明的中文源文件为 `tools/component-usage.zh.json`。修改源文件后运行 `python3 tools/check-doc-parity.py`，核对代码块、标题结构和表格中的 API 名称。

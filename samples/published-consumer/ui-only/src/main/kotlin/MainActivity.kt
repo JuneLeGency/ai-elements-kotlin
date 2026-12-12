@@ -16,6 +16,9 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.ui.chat.Chat
 import dev.ai.elements.ui.chat.rememberChat
 import dev.ai.elements.ui.theme.AiElementsTheme
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.AiElementStyles
+import dev.ai.elements.ui.theme.ProvideAiElementStyle
 import kotlinx.coroutines.flow.flowOf
 
 class MainActivity : ComponentActivity() {
@@ -32,7 +35,11 @@ class MainActivity : ComponentActivity() {
                     ))
                 }
                 Column {
-                    AgentTaskCard(task, onOpen = { task = task.copy(unread = false) })
+                    // Apply one visual role locally. The chat below still uses its original theme.
+                    val card = AiElementStyles.mist()[AiElementSlot.Task]
+                    ProvideAiElementStyle(AiElementStyles.Plain.withSurface(AiElementSlot.Task, card)) {
+                        AgentTaskCard(task, onOpen = { task = task.copy(unread = false) })
+                    }
                     Chat(chat)
                 }
             }

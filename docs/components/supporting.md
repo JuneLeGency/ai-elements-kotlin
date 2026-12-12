@@ -26,6 +26,9 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentInbox](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-inbox.html) | `ai-elements-ui` |
 | [AgentTaskDetail](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-detail.html) | `ai-elements-ui` |
 | [AgentAttentionCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-attention-card.html) | `ai-elements-ui` |
+| [AgentTrace](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) | `ai-elements-ui` |
+| [TraceStep](../api/ai-elements-ui/dev.ai.elements.ui.chat/-trace-step.html) | `ai-elements-ui` |
+| [AgentWorkQueue](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) | `ai-elements-ui` |
 | [FileImage](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-image.html) | `ai-elements-ui` |
 | [FileAttachment](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-attachment.html) | `ai-elements-ui` |
 | [AttachmentStrip](../api/ai-elements-ui/dev.ai.elements.ui.chat/-attachment-strip.html) | `ai-elements-ui` |
@@ -87,6 +90,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [MarkdownContent](../api/ai-elements-ui/dev.ai.elements.ui.markdown/-markdown-content.html) | `ai-elements-ui` |
 | [MathBlock](../api/ai-elements-ui/dev.ai.elements.ui.markdown/-math-block.html) | `ai-elements-ui` |
 | [MermaidDiagram](../api/ai-elements-ui/dev.ai.elements.ui.markdown/-mermaid-diagram.html) | `ai-elements-ui` |
+| [ProvideAiElementStyle](../api/ai-elements-ui/dev.ai.elements.ui.theme/-provide-ai-element-style.html) | `ai-elements-ui` |
 | [AiElementsTheme](../api/ai-elements-ui/dev.ai.elements.ui.theme/-ai-elements-theme.html) | `ai-elements-ui` |
 | [rememberAudioPlayerState](../api/ai-elements-ui/dev.ai.elements.ui.voice/remember-audio-player-state.html) | `ai-elements-ui` |
 | [AudioPlayer](../api/ai-elements-ui/dev.ai.elements.ui.voice/-audio-player.html) | `ai-elements-ui` |

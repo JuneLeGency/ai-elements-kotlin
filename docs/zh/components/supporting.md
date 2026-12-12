@@ -24,6 +24,9 @@
 | [AgentInbox](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-inbox.html) | `ai-elements-ui` |
 | [AgentTaskDetail](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-detail.html) | `ai-elements-ui` |
 | [AgentAttentionCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-attention-card.html) | `ai-elements-ui` |
+| [AgentTrace](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) | `ai-elements-ui` |
+| [TraceStep](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-trace-step.html) | `ai-elements-ui` |
+| [AgentWorkQueue](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) | `ai-elements-ui` |
 | [FileImage](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-file-image.html) | `ai-elements-ui` |
 | [FileAttachment](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-file-attachment.html) | `ai-elements-ui` |
 | [AttachmentStrip](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-attachment-strip.html) | `ai-elements-ui` |
@@ -85,6 +88,7 @@
 | [MarkdownContent](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.markdown/-markdown-content.html) | `ai-elements-ui` |
 | [MathBlock](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.markdown/-math-block.html) | `ai-elements-ui` |
 | [MermaidDiagram](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.markdown/-mermaid-diagram.html) | `ai-elements-ui` |
+| [ProvideAiElementStyle](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.theme/-provide-ai-element-style.html) | `ai-elements-ui` |
 | [AiElementsTheme](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.theme/-ai-elements-theme.html) | `ai-elements-ui` |
 | [rememberAudioPlayerState](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.voice/remember-audio-player-state.html) | `ai-elements-ui` |
 | [AudioPlayer](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.voice/-audio-player.html) | `ai-elements-ui` |

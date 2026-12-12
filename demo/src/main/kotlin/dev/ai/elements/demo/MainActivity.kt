@@ -40,14 +40,18 @@ import dev.ai.elements.demo.data.AppLocale
 import dev.ai.elements.demo.data.DiagramSize
 import dev.ai.elements.demo.data.ThemeMode
 import dev.ai.elements.demo.ui.DemoApp
+import dev.ai.elements.demo.ui.GalleryLookMenu
+import dev.ai.elements.demo.ui.LocalGalleryLookMenu
 import dev.ai.elements.demo.ui.PersonalTaskPanel
 import dev.ai.elements.demo.ui.family
+import dev.ai.elements.demo.ui.style
 import dev.ai.elements.mermaid.NativeMermaidRenderer
 import dev.ai.elements.ui.markdown.LocalMermaidRenderer
 import dev.ai.elements.ui.markdown.LocalMermaidSizing
 import dev.ai.elements.ui.markdown.MermaidRenderer
 import dev.ai.elements.ui.markdown.MermaidSizing
 import dev.ai.elements.ui.theme.AiElementsTheme
+import dev.ai.elements.ui.theme.ProvideAiElementStyle
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -123,17 +127,24 @@ class MainActivity : ComponentActivity() {
                             codeBlocks = mapOf("jsx" to jsxCodeBlocks(send), "tsx" to jsxCodeBlocks(send)),
                         )
                     }
-                    CompositionLocalProvider(
-                        LocalMermaidRenderer provides renderer,
-                        LocalMermaidSizing provides sizing,
-                        LocalDensity provides scaled,
-                        LocalAiElementsRenderers provides renderers,
-                        LocalSpeechSettings provides appearance.speech,
-                    ) {
-                        DemoApp(viewModel)
+                    ProvideAiElementStyle(appearance.elementLook.style()) {
+                        CompositionLocalProvider(
+                            LocalMermaidRenderer provides renderer,
+                            LocalMermaidSizing provides sizing,
+                            LocalDensity provides scaled,
+                            LocalAiElementsRenderers provides renderers,
+                            LocalSpeechSettings provides appearance.speech,
+                            LocalGalleryLookMenu provides {
+                                GalleryLookMenu(appearance.elementLook) { look ->
+                                    viewModel.settings.update(viewModel.settings.appearance.value.copy(elementLook = look))
+                                }
+                            },
+                        ) {
+                            DemoApp(viewModel)
+                        }
+                        // Main chat's interactive renderers target the main conversation only.
+                        PersonalTaskPanel(viewModel)
                     }
-                    // Main chat's interactive renderers target the main conversation only.
-                    PersonalTaskPanel(viewModel)
                 }
             }
             // The window background only covers startup; once Compose has drawn,

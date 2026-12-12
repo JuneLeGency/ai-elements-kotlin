@@ -123,6 +123,15 @@ public final class dev/ai/elements/ui/chat/AgentToolSpec {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/ui/chat/AgentTraceKt {
+	public static final fun AgentTrace (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun TraceStep (Ljava/lang/String;Ldev/ai/elements/core/chat/AgentTaskStatus;Landroidx/compose/ui/Modifier;Ljava/lang/String;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class dev/ai/elements/ui/chat/AgentWorkQueueKt {
+	public static final fun AgentWorkQueue (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class dev/ai/elements/ui/chat/AiElementsFileProvider : androidx/core/content/FileProvider {
 	public static final field $stable I
 	public fun <init> ()V
@@ -171,6 +180,12 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentTasksKt {
 	public final fun getLambda$2078701256$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 }
 
+public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentWorkQueueKt {
+	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AgentWorkQueueKt;
+	public fun <init> ()V
+	public final fun getLambda$8966938$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+}
+
 public final class dev/ai/elements/ui/chat/ComposableSingletons$ChatKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$ChatKt;
 	public fun <init> ()V
@@ -181,17 +196,16 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$ConfirmationKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$ConfirmationKt;
 	public fun <init> ()V
 	public final fun getLambda$-1190473961$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-1575500421$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-1785019576$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-1864649980$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-194225147$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-2009464102$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-365472989$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-2764629$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-352728861$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1039990048$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1232651799$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1473953729$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$1595087013$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$1621455209$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$1961786208$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$2075984039$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1732109281$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1996353635$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$798688118$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$806427356$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 }
 
@@ -523,6 +537,7 @@ public final class dev/ai/elements/ui/chat/SubagentKt {
 public final class dev/ai/elements/ui/chat/SuggestionsKt {
 	public static final fun ChatEmptyState (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
 	public static final fun Suggestions (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun getLocalSuggestionIcon ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class dev/ai/elements/ui/chat/ToolCallKt {
@@ -878,6 +893,35 @@ public final class dev/ai/elements/ui/link/CustomTabsUriHandlerKt {
 
 public final class dev/ai/elements/ui/markdown/CodeBlockKt {
 	public static final fun CodeBlock (Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun CodeBlock (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/ui/markdown/CodeBlockOptions;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class dev/ai/elements/ui/markdown/CodeBlockOptions {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;ZZILjava/util/List;Ljava/util/List;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/String;ZZILjava/util/List;Ljava/util/List;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Z
+	public final fun copy (Ljava/lang/String;ZZILjava/util/List;Ljava/util/List;Ljava/util/List;Z)Ldev/ai/elements/ui/markdown/CodeBlockOptions;
+	public static synthetic fun copy$default (Ldev/ai/elements/ui/markdown/CodeBlockOptions;Ljava/lang/String;ZZILjava/util/List;Ljava/util/List;Ljava/util/List;ZILjava/lang/Object;)Ldev/ai/elements/ui/markdown/CodeBlockOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddedLines ()Ljava/util/List;
+	public final fun getCompact ()Z
+	public final fun getHighlightedLines ()Ljava/util/List;
+	public final fun getLineNumbers ()Z
+	public final fun getRemovedLines ()Ljava/util/List;
+	public final fun getStartLine ()I
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getWrap ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/ui/markdown/ComposableSingletons$MarkdownContentKt {
@@ -892,7 +936,6 @@ public final class dev/ai/elements/ui/markdown/ComposableSingletons$MarkdownCont
 public final class dev/ai/elements/ui/markdown/ComposableSingletons$MermaidDiagramKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/markdown/ComposableSingletons$MermaidDiagramKt;
 	public fun <init> ()V
-	public final fun getLambda$555800650$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$772675420$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 }
 
@@ -954,6 +997,59 @@ public final class dev/ai/elements/ui/theme/AiContrast : java/lang/Enum {
 	public static fun values ()[Ldev/ai/elements/ui/theme/AiContrast;
 }
 
+public final class dev/ai/elements/ui/theme/AiElementSlot {
+	public static final field $stable I
+	public static final field Companion Ldev/ai/elements/ui/theme/AiElementSlot$Companion;
+	public fun <init> ()V
+}
+
+public final class dev/ai/elements/ui/theme/AiElementSlot$Companion {
+	public final fun getApproval ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getCode ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getComposer ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getDeveloper ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getDiagram ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getForm ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getGenerated ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getHero ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getMedia ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getPlan ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getReport ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getSuggestion ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getTask ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getTool ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getUserBubble ()Ldev/ai/elements/ui/theme/AiElementSlot;
+}
+
+public final class dev/ai/elements/ui/theme/AiElementStyle {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun get (Ldev/ai/elements/ui/theme/AiElementSlot;)Ldev/ai/elements/ui/theme/AiSurfaceStyle;
+	public final fun getBody ()Landroidx/compose/ui/text/TextStyle;
+	public final fun getShapes ()Landroidx/compose/material3/Shapes;
+	public final fun getTurnSpacing-D9Ej5fM ()F
+	public final fun getTypography ()Landroidx/compose/material3/Typography;
+	public final fun withConversation-D5KLDUw (FLandroidx/compose/ui/text/TextStyle;)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public static synthetic fun withConversation-D5KLDUw$default (Ldev/ai/elements/ui/theme/AiElementStyle;FLandroidx/compose/ui/text/TextStyle;ILjava/lang/Object;)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public final fun withMaterial (Landroidx/compose/material3/Shapes;Landroidx/compose/material3/Typography;)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public static synthetic fun withMaterial$default (Ldev/ai/elements/ui/theme/AiElementStyle;Landroidx/compose/material3/Shapes;Landroidx/compose/material3/Typography;ILjava/lang/Object;)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public final fun withSurface (Ldev/ai/elements/ui/theme/AiElementSlot;Ldev/ai/elements/ui/theme/AiSurfaceStyle;)Ldev/ai/elements/ui/theme/AiElementStyle;
+}
+
+public final class dev/ai/elements/ui/theme/AiElementStyleKt {
+	public static final fun ProvideAiElementStyle (Ldev/ai/elements/ui/theme/AiElementStyle;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun getLocalAiElementStyle ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class dev/ai/elements/ui/theme/AiElementStyles {
+	public static final field $stable I
+	public static final field INSTANCE Ldev/ai/elements/ui/theme/AiElementStyles;
+	public final fun bloom (Landroidx/compose/runtime/Composer;I)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public final fun getPlain ()Ldev/ai/elements/ui/theme/AiElementStyle;
+	public final fun ink (Landroidx/compose/runtime/Composer;I)Ldev/ai/elements/ui/theme/AiElementStyle;
+	public final fun mist (ZLandroidx/compose/runtime/Composer;II)Ldev/ai/elements/ui/theme/AiElementStyle;
+}
+
 public final class dev/ai/elements/ui/theme/AiElementsThemeKt {
 	public static final fun AiElementsTheme (ZZLdev/ai/elements/ui/theme/AiPalette;Ldev/ai/elements/ui/theme/AiContrast;Landroidx/compose/ui/text/font/FontFamily;Landroidx/compose/ui/text/font/FontFamily;Landroidx/compose/material3/ColorScheme;Landroidx/compose/material3/Typography;Landroidx/compose/material3/Shapes;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun getLocalCodeFontFamily ()Landroidx/compose/runtime/ProvidableCompositionLocal;
@@ -998,6 +1094,33 @@ public final class dev/ai/elements/ui/theme/AiSpacing {
 	public final fun getXl-D9Ej5fM ()F
 	public final fun getXs-D9Ej5fM ()F
 	public final fun getXxl-D9Ej5fM ()F
+}
+
+public final class dev/ai/elements/ui/theme/AiSurfaceStyle {
+	public static final field $stable I
+	public synthetic fun <init> (JJLandroidx/compose/ui/graphics/Shape;JJLandroidx/compose/foundation/BorderStroke;FZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJLandroidx/compose/ui/graphics/Shape;JJLandroidx/compose/foundation/BorderStroke;FZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-0d7_KjU ()J
+	public final fun component2-0d7_KjU ()J
+	public final fun component3 ()Landroidx/compose/ui/graphics/Shape;
+	public final fun component4-0d7_KjU ()J
+	public final fun component5-0d7_KjU ()J
+	public final fun component6 ()Landroidx/compose/foundation/BorderStroke;
+	public final fun component7-D9Ej5fM ()F
+	public final fun component8 ()Z
+	public final fun copy-34BcAjI (JJLandroidx/compose/ui/graphics/Shape;JJLandroidx/compose/foundation/BorderStroke;FZ)Ldev/ai/elements/ui/theme/AiSurfaceStyle;
+	public static synthetic fun copy-34BcAjI$default (Ldev/ai/elements/ui/theme/AiSurfaceStyle;JJLandroidx/compose/ui/graphics/Shape;JJLandroidx/compose/foundation/BorderStroke;FZILjava/lang/Object;)Ldev/ai/elements/ui/theme/AiSurfaceStyle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccentColor-0d7_KjU ()J
+	public final fun getBorder ()Landroidx/compose/foundation/BorderStroke;
+	public final fun getContainerColor-0d7_KjU ()J
+	public final fun getContentColor-0d7_KjU ()J
+	public final fun getDecorated ()Z
+	public final fun getShadowElevation-D9Ej5fM ()F
+	public final fun getShape ()Landroidx/compose/ui/graphics/Shape;
+	public final fun getSupportingColor-0d7_KjU ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/ui/theme/AiTokensKt {

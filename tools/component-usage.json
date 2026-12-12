@@ -389,5 +389,23 @@
     "symbol": "WorkflowCanvas",
     "artifact": "ai-elements-ui",
     "package": "dev.ai.elements.ui.workflow"
+  },
+  "agent-work-queue": {
+    "note": "Use the source build. The queue groups work by state. Open the exact conversation, task and run selected by the user. For messages waiting to be sent use Queue.",
+    "symbol": "AgentWorkQueue",
+    "artifact": "ai-elements-ui",
+    "package": "dev.ai.elements.ui.chat"
+  },
+  "agent-trace": {
+    "note": "Use the source build. Steps can have a leading icon, independent action and expandable detail. Use stable keys for steps that can be reordered.",
+    "symbol": "AgentTrace",
+    "artifact": "ai-elements-ui",
+    "package": "dev.ai.elements.ui.chat"
+  },
+  "code-review": {
+    "note": "Use the source build. Line ranges are one-based positions in the supplied text. The starting number changes only the gutter. Copy keeps the source intact.",
+    "symbol": "CodeBlock",
+    "artifact": "ai-elements-ui",
+    "package": "dev.ai.elements.ui.markdown"
   }
 }

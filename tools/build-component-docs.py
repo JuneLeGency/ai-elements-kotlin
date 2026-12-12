@@ -89,7 +89,8 @@ def main() -> None:
         "`setContent`; function parameters are the state or callbacks your app supplies.",
         "See [Installation](../getting-started/installation.md) for Gradle and manifest setup.",
         "",
-        "These 65 entries are usage scenarios (some share an API), not the complete public symbol list.",
+        f"The catalog contains {len(catalog)} usage scenarios. Some share an API.",
+        "Compare [four visual styles](../guides/element-styles.md) with the same content and color palette.",
         "State factories, standalone forms and other supporting APIs are in [Supporting APIs](supporting.md).",
         "",
         "| Group | Components |",
@@ -182,7 +183,10 @@ def main() -> None:
                     continue
                 name = match[1]
                 file = re.sub(r"([A-Z])", lambda m: "-" + m[1].lower(), name) + ".html"
-                supporting.append(f"| [{name}](../api/{module}/{package}/{file}) | `{module}` |")
+                # Dokka groups overloads on one symbol page.
+                row = f"| [{name}](../api/{module}/{package}/{file}) | `{module}` |"
+                if row not in supporting:
+                    supporting.append(row)
     write(PAGES / "supporting.md", "\n".join(supporting) + "\n")
     write_chinese(catalog, usage, rendered, write)
     print(f"{len(catalog)} components in {len(categories)} groups → {PAGES.relative_to(ROOT)}")
@@ -198,8 +202,9 @@ def write_chinese(catalog, usage, rendered, write):
     target.mkdir(parents=True, exist_ok=True)
     index = [
         "# 组件图册", "",
-        "这里有 65 个展示场景，分为 10 个类别。截图由 Demo 的组件测试实际渲染，",
+        f"这里有 {len(catalog)} 个展示场景，分为 {len(groups)} 个类别。截图由 Demo 的组件测试实际渲染，",
         "每项都包含依赖模块、imports、可编译示例、交互说明和 API 链接。",
+        "使用同样的内容和色板[对比四种视觉风格](../guides/element-styles.md)。",
         "多个场景可能使用同一个 API；完整公开接口见 [API 参考（英文）](/ai-elements-kotlin/api/index.html)。", "",
         "先完成[安装](../getting-started/installation.md)，再把示例放进 activity 的 `setContent`，",
         "并由 `AiElementsTheme` 包裹。示例函数参数表示由应用提供的状态或回调。",
@@ -263,6 +268,7 @@ def component_imports() -> dict[str, str]:
         "Modifier": "androidx.compose.ui.Modifier",
         "dp": "androidx.compose.ui.unit.dp",
         "Text": "androidx.compose.material3.Text",
+        "TextButton": "androidx.compose.material3.TextButton",
         "buildJsonObject": "kotlinx.serialization.json.buildJsonObject",
         "put": "kotlinx.serialization.json.put",
     })

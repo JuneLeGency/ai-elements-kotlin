@@ -6,6 +6,12 @@ Demo 把 Compose 组件、本地工具和离线脚本模型组合成完整的 An
 ./gradlew :demo:installDebug
 ```
 
+## 切换组件风格 { #switch-element-styles }
+
+从**设置 → 外观 → 组件样式**选择素雅、花漾、墨线或雾面。想比较某一个组件时，打开**组件**，先筛选类别，再点筛选栏末端的调色板。换风格后仍停在当前场景。深浅色、颜色来源、对比度和字体可独立调整。
+
+[查看同一段对话的四种外观](../guides/element-styles.md) · [任务队列与执行轨迹](../components/agent-structure.md#agent-work-queue) · [带行号的代码审阅](../components/content.md#code-review)
+
 ## 在等待审批时继续聊天 { #try-a-task-while-chatting }
 
 1. 保持选中离线演示模型。在顶栏打开**聊天模式与任务**，选择**个人助理**和**在对话中执行**。

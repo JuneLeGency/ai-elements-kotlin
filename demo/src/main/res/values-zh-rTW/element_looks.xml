@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="element_look">元件樣式</string>
+    <string name="look_plain">素雅</string>
+    <string name="look_bloom">花漾</string>
+    <string name="look_ink">墨線</string>
+    <string name="look_plain_summary">柔和色調，簡潔輪廓</string>
+    <string name="look_bloom_summary">明亮氣泡，浮動輸入框</string>
+    <string name="look_ink_summary">細緻描邊，緊湊間距</string>
+    <string name="look_question">今天呢？</string>
+    <string name="look_reply">有通電話</string>
+    <string name="look_time">下午 3:30</string>
+    <string name="look_input">回覆</string>
+    <string name="look_mist">霧面</string>
+    <string name="look_mist_summary">柔和圓角，輕盈細邊</string>
+</resources>

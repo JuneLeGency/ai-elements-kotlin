@@ -16,6 +16,7 @@
 
 [中文文档](https://junelegency.github.io/ai-elements-kotlin/zh/) ·
 [组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/) ·
+[风格对比](https://junelegency.github.io/ai-elements-kotlin/zh/guides/element-styles/) ·
 [快速开始](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/choose/) ·
 [API 参考](https://junelegency.github.io/ai-elements-kotlin/api/)
 
@@ -26,7 +27,7 @@
 
 从一个聊天界面开始，或者挑选单个组件接到现有后端。在本仓库中，UI 层只依赖 `ai-elements-chat`。模型客户端、工具和后台执行都可以按需添加。项目使用公开协议，是 [Vercel AI Elements](https://elements.ai-sdk.dev) 的 Compose 实现。
 
-[组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/)提供 **65 个带实图的场景**、可编译代码和 API 链接。上图由 Android 原生组件渲染，聊天界面来自模拟器，任务中心来自小米 17 Pro Max，均使用示例数据。
+[组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/)提供 **68 个带实图的场景**、可编译代码和 API 链接。上图由 Android 原生组件渲染，聊天界面来自模拟器，任务中心来自小米 17 Pro Max，均使用示例数据。
 
 ## 选择接入方式
 
@@ -87,6 +88,8 @@ AiElementsTheme {
 </p>
 
 ## 组件效果
+
+在源码版 Demo 的**设置 → 外观 → 组件样式**或**组件**页的调色板里，可以切换[素雅、花漾、墨线、雾面](https://junelegency.github.io/ai-elements-kotlin/zh/guides/element-styles/)。库默认延用原有外观。
 
 | 工具与审批 | 原生生成式界面 | 开发者工具 |
 |:---:|:---:|:---:|

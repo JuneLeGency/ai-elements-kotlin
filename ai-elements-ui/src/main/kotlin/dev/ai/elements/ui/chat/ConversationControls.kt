@@ -25,6 +25,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,9 +122,12 @@ fun Queue(
 ) {
     var open by rememberSaveable { mutableStateOf(true) }
     AnimatedVisibility(items.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut(), modifier = modifier) {
+        val style = LocalAiElementStyle.current[AiElementSlot.Task]
+        val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainer
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.large,
+            color = container, contentColor = style?.contentColor ?: contentColorFor(container),
+            shape = style?.shape ?: MaterialTheme.shapes.large,
+            border = style?.border, shadowElevation = style?.shadowElevation ?: 0.dp,
             modifier = Modifier.fillMaxWidth().testTag("queue"),
         ) {
             Column(Modifier.padding(vertical = 4.dp)) {

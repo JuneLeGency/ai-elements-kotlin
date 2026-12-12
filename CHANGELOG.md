@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep the default library look, or use `ProvideAiElementStyle` for Bloom, Ink, Mist or custom style slots. The Demo shares its selection across Appearance and Components.
+- Add `AgentWorkQueue`, `AgentTrace` and `TraceStep` for reviewing independent runs, with new samples and a `CodeBlockOptions` overload for line numbers, wrapping, changes and header actions.
+
 - Show loading and retry controls in the PDF viewer, with page labels for accessibility.
 - Add an offline personal agent walkthrough and task-center screenshots to the English and Chinese guides. Keep readers on the same page when switching languages.
 

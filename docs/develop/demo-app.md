@@ -6,6 +6,12 @@ Use the Demo to try a complete Android assistant with real Compose controls, loc
 ./gradlew :demo:installDebug
 ```
 
+## Switch element styles
+
+Open **Settings → Appearance → Element style** to choose Plain, Bloom, Ink or Mist. To compare one element, go to **Components**, filter the catalog and use the palette at the end of the filter row. The current example stays in view. Dark mode, dynamic color, contrast and fonts remain independent.
+
+[Compare the same conversation](../guides/element-styles.md) · [Task queue and trace](../components/agent-structure.md#agent-work-queue) · [Code review with line numbers](../components/content.md#code-review)
+
 ## Try a task while chatting
 
 1. Keep the offline provider selected. Open **Chat mode and tasks** in the top bar. Choose **Personal assistant** and **Send in chat**.

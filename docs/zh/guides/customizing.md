@@ -27,6 +27,8 @@
 
 ## 主题
 
+参阅[组件风格](element-styles.md)，了解如何切换整页风格、保留控制器或单独修改卡片。
+
 ```kotlin
 AiElementsTheme(colorScheme = brandColors, typography = brandType, shapes = brandShapes) {
     Chat(controller)

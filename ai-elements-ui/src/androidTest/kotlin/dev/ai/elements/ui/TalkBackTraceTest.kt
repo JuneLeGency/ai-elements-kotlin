@@ -86,9 +86,11 @@ class TalkBackTraceTest {
         }
         checkNotNull(header) { "Delegation header unavailable: ${label(automation.rootInActiveWindow).take(1800)}" }
         instrumentation.waitForIdleSync()
+        // The main looper can be idle before TalkBack picks the first visible message.
+        // Let that initial accessibility event settle before moving focus in either scenario.
+        automation.waitForIdle(500, 5_000)
         val approve = context.getString(R.string.ai_approve)
         if (walkToButton) {
-            SystemClock.sleep(800)
             assertTrue(header.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
             SystemClock.sleep(400)
             assertTrue("Starting focus: ${focusedLabel()}", "Research assistant" in focusedLabel())

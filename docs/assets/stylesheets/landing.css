@@ -123,3 +123,17 @@
   .aie-workflow video { order: 1; }
   .aie-sample figure { max-width: 16rem; margin: auto; }
 }
+
+/* Equal content, palette and scale make the differences between presets comparable. */
+.aie-looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  margin: 1rem auto 1.3rem;
+  max-width: 31rem;
+}
+.aie-looks figure { width: 100%; margin: 0; }
+.aie-looks figure p { margin: 0; }
+.aie-looks img { width: 100%; height: auto; filter: drop-shadow(0 4px 11px #211a3317); }
+.aie-looks figcaption { margin-top: 0; font-size: .8rem; font-weight: 600; font-style: normal; }
+@media (max-width: 24rem) { .aie-looks { gap: .25rem; } }

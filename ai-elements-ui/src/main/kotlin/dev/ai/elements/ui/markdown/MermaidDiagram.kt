@@ -28,6 +28,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +46,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.theme.compactIconButton
 import dev.ai.elements.ui.theme.isDark
 import kotlinx.coroutines.delay
@@ -73,9 +76,16 @@ fun MermaidDiagram(
     val renderer = LocalMermaidRenderer.current
     var fullscreen by remember { mutableStateOf(false) }
 
+    // Style the inline frame only. Diagram colors and the full-screen canvas belong to the renderer.
+    val style = LocalAiElementStyle.current[AiElementSlot.Diagram]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
+    val secondary = style?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+        color = container,
+        contentColor = style?.contentColor ?: contentColorFor(container),
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("mermaid"),
     ) {
         // No animateContentSize here: inside a lazy list it would report an animating
@@ -86,11 +96,11 @@ fun MermaidDiagram(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 2.dp),
             ) {
-                Icon(AiIcons.AccountTree, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(AiIcons.AccountTree, null, Modifier.size(16.dp), style?.accentColor ?: secondary)
                 Text(
                     "Mermaid",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondary,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(
@@ -99,7 +109,7 @@ fun MermaidDiagram(
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.compactIconButton(),
                 ) {
-                    Icon(AiIcons.OpenInFull, stringResource(R.string.ai_open_diagram_full), Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(AiIcons.OpenInFull, stringResource(R.string.ai_open_diagram_full), Modifier.size(18.dp), secondary)
                 }
             }
             if (!complete) {

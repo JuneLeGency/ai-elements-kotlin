@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="element_look">Element style</string>
+    <string name="look_plain">Plain</string>
+    <string name="look_bloom">Bloom</string>
+    <string name="look_ink">Ink</string>
+    <string name="look_plain_summary">Soft tones and simple shapes</string>
+    <string name="look_bloom_summary">Vivid bubbles and a raised composer</string>
+    <string name="look_ink_summary">Fine outlines and compact spacing</string>
+    <string name="look_question">Today?</string>
+    <string name="look_reply">One call</string>
+    <string name="look_time">3:30 PM</string>
+    <string name="look_input">Reply</string>
+    <string name="look_mist">Mist</string>
+    <string name="look_mist_summary">Soft corners and delicate edges</string>
+</resources>

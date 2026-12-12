@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -78,6 +79,12 @@ import dev.ai.elements.ui.chat.PromptInput
 import dev.ai.elements.ui.chat.ToolRenderer
 import dev.ai.elements.ui.chat.rememberChat
 import dev.ai.elements.ui.theme.AiElementsTheme
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.AiElementStyles
+import dev.ai.elements.ui.theme.AiSurfaceStyle
+import dev.ai.elements.ui.theme.LocalAiElementStyle
+import dev.ai.elements.ui.theme.ProvideAiElementStyle
+import androidx.compose.material3.MaterialTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonElement
@@ -90,6 +97,33 @@ import java.io.File
 
 // The code shown on the documentation site (docs/, `--8<--` sections) and in the README, compiled
 // with the demo so it cannot rot. Keep each section self-explanatory: it is read out of context.
+
+// --8<-- [start:style-chat]
+@Composable
+fun StyledChat(controller: ChatController, compact: Boolean) {
+    AiElementsTheme {
+        val style = if (compact) AiElementStyles.ink() else AiElementStyles.bloom()
+        ProvideAiElementStyle(style) { Chat(controller) }
+    }
+}
+// --8<-- [end:style-chat]
+
+// --8<-- [start:style-card]
+@Composable
+fun BrandedTask(task: AgentTaskView, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val card = AiSurfaceStyle(
+        containerColor = colors.secondaryContainer,
+        contentColor = colors.onSecondaryContainer,
+        shape = MaterialTheme.shapes.extraLarge,
+        decorated = true,
+    )
+    val scoped = LocalAiElementStyle.current.withSurface(AiElementSlot.Task, card)
+    ProvideAiElementStyle(scoped) {
+        AgentTaskCard(task, onOpen = open)
+    }
+}
+// --8<-- [end:style-card]
 
 @Composable
 fun MinimalChat() {
@@ -447,6 +481,23 @@ object ComponentExamples {
     }
     // --8<-- [end:component-markdown]
 
+    // --8<-- [start:component-code-review]
+    @Composable
+    fun CodeReviewExample() {
+        var wrap by rememberSaveable { mutableStateOf(true) }
+        CodeBlock(
+            code = "val app = release()\nval target = app.channel\nval preview = false\nval preview = true",
+            language = "kotlin",
+            options = CodeBlockOptions(
+                title = "Release.kt", lineNumbers = true, startLine = 40, wrap = wrap,
+                highlightedLines = listOf(1..2), removedLines = listOf(3..3), addedLines = listOf(4..4),
+            ),
+        ) {
+            TextButton(onClick = { wrap = !wrap }) { Text(if (wrap) "Scroll" else "Wrap") }
+        }
+    }
+    // --8<-- [end:component-code-review]
+
     // --8<-- [start:component-code-block]
     @Composable
     fun CodeBlockExample() {
@@ -584,6 +635,39 @@ object ComponentExamples {
         InputRequestCard(request, onRespond = { controller.respondToInput(request.id, it) })
     }
     // --8<-- [end:component-input-request]
+
+    // --8<-- [start:component-agent-work-queue]
+    @Composable
+    fun WorkQueueExample() {
+        val draft = AgentTaskView("draft", "notes", "r1", "Draft the weekly update", 1L, AgentTaskStatus.RUNNING)
+        val jobs = listOf(
+            draft,
+            draft.copy(id = "send", runId = "r2", goal = "Send the update", status = AgentTaskStatus.QUEUED),
+            draft.copy(id = "review", runId = "r3", goal = "Review changes", status = AgentTaskStatus.COMPLETED),
+        )
+        var selected by rememberSaveable { mutableStateOf<String?>(null) }
+        Column {
+            AgentWorkQueue(jobs, onOpen = { selected = it.runId }, sourceLabel = { "Project notes" })
+            jobs.firstOrNull { it.runId == selected }?.let { Text("Viewing ${it.goal}") }
+        }
+    }
+    // --8<-- [end:component-agent-work-queue]
+
+    // --8<-- [start:component-agent-trace]
+    @Composable
+    fun TraceExample() {
+        AgentTrace {
+            TraceStep(
+                "Read project notes", AgentTaskStatus.COMPLETED,
+                description = "3 documents", initiallyExpanded = true,
+            ) { Text("Launch plan, research notes and release checklist") }
+            TraceStep("Draft summary", AgentTaskStatus.RUNNING) {
+                Text("Organizing the changes by feature")
+            }
+            TraceStep("Send for review", AgentTaskStatus.QUEUED)
+        }
+    }
+    // --8<-- [end:component-agent-trace]
 
     // --8<-- [start:component-plan]
     @Composable

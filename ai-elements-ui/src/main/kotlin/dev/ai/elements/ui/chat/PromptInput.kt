@@ -1,5 +1,7 @@
 package dev.ai.elements.ui.chat
 
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.icons.AiIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
@@ -35,6 +37,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -103,17 +106,22 @@ fun PromptInput(
     // send; the toolbar comes back with the room. Buttons keep their size either way.
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val oneRow = maxHeight < TWO_ROW_HEIGHT
+        val style = LocalAiElementStyle.current[AiElementSlot.Composer]
+        val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = RoundedCornerShape(28.dp),
+            color = container,
+            contentColor = style?.contentColor ?: contentColorFor(container),
+            shape = style?.shape ?: RoundedCornerShape(28.dp),
+            border = style?.border,
+            shadowElevation = style?.shadowElevation ?: 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             val field = @Composable { fieldModifier: Modifier ->
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = style?.contentColor ?: MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(style?.accentColor ?: MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     maxLines = if (oneRow) 2 else 6,
                     modifier = fieldModifier
@@ -131,7 +139,7 @@ fun PromptInput(
                     decorationBox = { inner ->
                         Box {
                             if (value.isEmpty()) {
-                                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = style?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
                             inner()
                         }

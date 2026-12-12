@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="element_look">コンポーネントのスタイル</string>
+    <string name="look_plain">プレーン</string>
+    <string name="look_bloom">ブルーム</string>
+    <string name="look_ink">インク</string>
+    <string name="look_plain_summary">落ち着いた色とシンプルな形</string>
+    <string name="look_bloom_summary">鮮やかな吹き出しと浮き上がる入力欄</string>
+    <string name="look_ink_summary">細い輪郭線とコンパクトな余白</string>
+    <string name="look_question">今日は？</string>
+    <string name="look_reply">通話が1件</string>
+    <string name="look_time">15:30</string>
+    <string name="look_input">返信</string>
+    <string name="look_mist">ミスト</string>
+    <string name="look_mist_summary">なめらかな角と繊細な縁取り</string>
+</resources>

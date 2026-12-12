@@ -1,6 +1,7 @@
 package dev.ai.elements.demo.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import dev.ai.elements.ui.theme.AiContrast
 import dev.ai.elements.ui.theme.AiPalette
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,6 +9,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Stable on-disk IDs, independent of translated labels and enum ordering. */
+enum class ElementLook(val id: String) { PLAIN("plain"), BLOOM("bloom"), INK("ink"), MIST("mist") }
+
+private const val ELEMENT_LOOK = "element_look"
+
+internal fun SharedPreferences.restoreElementLook(firstInstall: () -> Boolean): ElementLook {
+    val entries = all
+    if (entries.containsKey(ELEMENT_LOOK)) {
+        return ElementLook.entries.firstOrNull { it.id == entries[ELEMENT_LOOK] } ?: ElementLook.PLAIN
+    }
+    // Save the initial choice once. Upgrading a Bloom installation must not revert it to Plain.
+    val initial = if (entries.isEmpty() && firstInstall()) ElementLook.BLOOM else ElementLook.PLAIN
+    edit().putString(ELEMENT_LOOK, initial.id).apply()
+    return initial
+}
 
 enum class ExecutionMode { INLINE, BACKGROUND, AUTO }
 
@@ -41,6 +58,7 @@ data class Appearance(
     val ttsEngine: String? = null,
     val ttsVoice: String? = null,
     val speechRate: Float = 1f,
+    val elementLook: ElementLook = ElementLook.PLAIN,
 )
 
 class AppSettings(context: Context) {
@@ -74,6 +92,11 @@ class AppSettings(context: Context) {
 
     private val _appearance = MutableStateFlow(
         Appearance(
+            elementLook = prefs.restoreElementLook {
+                @Suppress("DEPRECATION")
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                info.firstInstallTime == info.lastUpdateTime
+            },
             themeMode = runCatching { ThemeMode.valueOf(prefs.getString("theme", null)!!) }.getOrDefault(ThemeMode.SYSTEM),
             dynamicColor = prefs.getBoolean("dynamic_color", true),
             nativeMermaid = prefs.getBoolean("native_mermaid", false),
@@ -96,6 +119,7 @@ class AppSettings(context: Context) {
     fun update(appearance: Appearance) {
         _appearance.value = appearance
         prefs.edit()
+            .putString(ELEMENT_LOOK, appearance.elementLook.id)
             .putString("theme", appearance.themeMode.name)
             .putBoolean("dynamic_color", appearance.dynamicColor)
             .putBoolean("native_mermaid", appearance.nativeMermaid)

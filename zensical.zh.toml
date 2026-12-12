@@ -37,7 +37,8 @@ nav = [
     "components/developer-tools.md", "components/workflow.md", "components/supporting.md",
   ] },
   { "使用指南" = [
-    "guides/elements.md", "guides/customizing.md", "guides/human-in-the-loop.md", "guides/harness.md",
+    "guides/elements.md",
+    "guides/element-styles.md", "guides/customizing.md", "guides/human-in-the-loop.md", "guides/harness.md",
     "guides/generative-ui.md", "guides/steps-and-replay.md", "guides/notifications.md",
     "guides/custom-backend.md",
   ] },

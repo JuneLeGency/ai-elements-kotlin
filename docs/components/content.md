@@ -26,6 +26,37 @@ import dev.ai.elements.ui.markdown.MarkdownContent
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:component-markdown"
 ```
 
+## Code review
+
+Line numbers, wrapping and marked changes with a custom header action.
+
+![Code review](../assets/components/code-review.webp){ loading=lazy width="400" }
+
+| | |
+|---|---|
+| API | `CodeBlock(code, language, options)` |
+| AI Elements | `CodeBlock` |
+| Artifact | `ai-elements-ui` |
+| Reference | [CodeBlock](../api/ai-elements-ui/dev.ai.elements.ui.markdown/-code-block.html) |
+
+Use the source build. Line ranges are one-based positions in the supplied text. The starting number changes only the gutter. Copy keeps the source intact.
+
+```kotlin
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import dev.ai.elements.ui.markdown.CodeBlock
+import dev.ai.elements.ui.markdown.CodeBlockOptions
+```
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:component-code-review"
+```
+
 ## Code block
 
 Code with syntax highlighting, a language label and copy.

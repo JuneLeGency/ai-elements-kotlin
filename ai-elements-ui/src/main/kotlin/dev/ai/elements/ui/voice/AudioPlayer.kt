@@ -20,6 +20,9 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -144,7 +147,14 @@ fun rememberAudioPlayerState(source: String): AudioPlayerState {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AudioPlayer(state: AudioPlayerState, modifier: Modifier = Modifier, title: String? = null) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth().testTag("audio-player")) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Media]
+    val container = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
+    Surface(
+        color = container, contentColor = style?.contentColor ?: contentColorFor(container),
+        shape = style?.shape ?: MaterialTheme.shapes.large,
+        border = style?.border, shadowElevation = style?.shadowElevation ?: 0.dp,
+        modifier = modifier.fillMaxWidth().testTag("audio-player"),
+    ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             title?.let { Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp)) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

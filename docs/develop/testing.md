@@ -162,6 +162,22 @@ done
 
 `ComponentCatalogScreenshots` captures the component gallery with `-e catalog true`. A separate opt-in suite, `ScreenshotMatrixTest`, accepts `-e screenshots true` for reviewing chat at different locales and screen sizes.
 
+## Style regression
+
+Use the disposable emulator above. Install the debug app and generate the light and dark comparisons in both languages. Then exercise every sample while changing the active theme and style in place. The final command checks preferences, filtering, drafts, approvals and large text.
+
+```bash
+tools/capture-element-styles.sh "$ANDROID_SERIAL"
+adb -s "$ANDROID_SERIAL" shell am instrument -w -e styleMatrix true \
+  -e class dev.ai.elements.demo.GalleryStylesTest \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+adb -s "$ANDROID_SERIAL" shell am instrument -w \
+  -e class dev.ai.elements.demo.ElementLookTest,dev.ai.elements.demo.ElementLookLayoutTest \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Check the JUnit summary for each command. The matrix exercises layout and recomposition. Test individual actions, visual output and TalkBack focus separately. See [Element styles](../guides/element-styles.md).
+
 ## Bilingual documentation and preview
 
 Edit English sources under `docs/` and Chinese sources under `docs/zh/`. Examples use named sections in `DocsSamples.kt` and Gradle fragments in `tools/doc-snippets/`. Component usage translations live in `tools/component-usage.zh.json`. Run `python3 tools/check-doc-parity.py` to compare code fences, section structure and API names in tables.

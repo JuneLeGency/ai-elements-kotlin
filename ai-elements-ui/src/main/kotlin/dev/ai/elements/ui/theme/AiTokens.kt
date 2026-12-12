@@ -65,7 +65,9 @@ object AiType {
     /** Message text, in both the user bubble and assistant Markdown. */
     val body: TextStyle
         @Composable @ReadOnlyComposable
-        get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.15.sp)
+        get() = MaterialTheme.typography.bodyLarge
+            .copy(fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.15.sp)
+            .merge(LocalAiElementStyle.current.body)
 
     /** Code blocks. */
     val code: TextStyle

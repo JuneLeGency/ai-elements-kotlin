@@ -1,8 +1,10 @@
 package dev.ai.elements.ui.chat
 
 import dev.ai.elements.ui.icons.AiIcons
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -41,8 +44,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSize
 import dev.ai.elements.ui.theme.AiSpacing
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 
 /** Richer approval answers for the tool calls below (see [Conversation]'s `onToolDecision`). */
 internal val LocalToolDecision = staticCompositionLocalOf<((toolCallId: String, decision: ToolDecision) -> Unit)?> { null }
@@ -66,10 +71,13 @@ fun Confirmation(
     onDecide: ((ToolDecision) -> Unit)? = null,
     withReason: Boolean = true,
 ) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Approval]
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.medium,
+        color = style?.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = style?.contentColor ?: MaterialTheme.colorScheme.onSurface,
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         ConfirmationContent(title, description, onApprove, onDeny, Modifier.padding(16.dp), input, onDecide, withReason)
@@ -93,13 +101,24 @@ internal fun ConfirmationContent(
     var reason by rememberSaveable { mutableStateOf("") }
     var edited by rememberSaveable(input) { mutableStateOf(input.orEmpty().ifBlank { "{}" }) }
     val editedJson = remember(edited) { runCatching { Json.parseToJsonElement(edited) as? JsonObject }.getOrNull() }
+    val style = LocalAiElementStyle.current[AiElementSlot.Approval]
+    val decorated = style?.decorated == true
+    val hand = MaterialTheme.colorScheme.tertiary
     // The hand in the accent colour marks it as waiting on the user.
     Column(modifier.fillMaxWidth().testTag("confirmation"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(AiSpacing.s), verticalAlignment = Alignment.CenterVertically) {
-            Icon(AiIcons.PanTool, null, Modifier.size(AiSize.compactIcon), MaterialTheme.colorScheme.tertiary)
+            val badge = if (style?.decorated == true) {
+                Modifier.background(hand.copy(alpha = 0.10f), style.shape).padding(7.dp)
+            } else Modifier
+            Icon(AiIcons.PanTool, null, badge.size(AiSize.compactIcon), hand)
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(description, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(title, style = if (decorated) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style?.supportingColor ?: LocalContentColor.current,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         when {
@@ -110,7 +129,7 @@ internal fun ConfirmationContent(
                     label = { Text(stringResource(R.string.ai_deny_reason)) },
                     modifier = Modifier.fillMaxWidth().testTag("deny-reason"),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                ApprovalActions(wrap = style != null) {
                     TextButton(onClick = { mode = DecisionMode.NONE }) { Text(stringResource(R.string.ai_cancel)) }
                     Button(onClick = { onDecide(ToolDecision(false, reason = reason.trim().ifEmpty { null })) }, modifier = Modifier.testTag("deny-with-reason-send")) {
                         Text(stringResource(R.string.ai_deny))
@@ -127,7 +146,7 @@ internal fun ConfirmationContent(
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.fillMaxWidth().testTag("edit-arguments"),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
+                ApprovalActions(wrap = style != null) {
                     TextButton(onClick = { mode = DecisionMode.NONE }) { Text(stringResource(R.string.ai_cancel)) }
                     Button(
                         onClick = { editedJson?.let { onDecide(ToolDecision(true, editedInput = it)) } },
@@ -146,7 +165,7 @@ internal fun ConfirmationContent(
                 var more by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { more = true }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("approval-more")) {
-                        Icon(AiIcons.MoreHoriz, stringResource(R.string.ai_more_answers))
+                        Icon(AiIcons.MoreHoriz, stringResource(R.string.ai_more_answers), tint = style?.accentColor ?: LocalContentColor.current)
                     }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                         // Allow this tool for the rest of the conversation.
@@ -168,16 +187,32 @@ internal fun ConfirmationContent(
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
+            if (style == null) Spacer(Modifier.weight(1f))
             if (onApprove != null && onDeny != null) {
-                OutlinedButton(onClick = onDeny, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("deny")) {
-                    Text(stringResource(R.string.ai_deny), maxLines = 1)
+                val answers = @Composable {
+                    OutlinedButton(onClick = onDeny, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("deny")) {
+                        Text(stringResource(R.string.ai_deny), maxLines = 1)
+                    }
+                    Button(onClick = onApprove, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("approve")) {
+                        Text(stringResource(R.string.ai_approve), maxLines = 1)
+                    }
                 }
-                Button(onClick = onApprove, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("approve")) {
-                    Text(stringResource(R.string.ai_approve), maxLines = 1)
-                }
+                if (style != null) ApprovalActions(true, Modifier.weight(1f), answers) else answers()
             }
         }
+    }
+}
+
+/** On a narrow card, each action can move to its own line without reducing the hit target. */
+@Composable
+private fun ApprovalActions(wrap: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val spacing = Arrangement.spacedBy(AiSpacing.s, Alignment.End)
+    if (wrap) {
+        FlowRow(modifier.fillMaxWidth(), horizontalArrangement = spacing, verticalArrangement = Arrangement.spacedBy(AiSpacing.xs)) {
+            content()
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = spacing) { content() }
     }
 }
 

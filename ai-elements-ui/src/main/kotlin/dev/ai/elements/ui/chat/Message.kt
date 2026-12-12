@@ -1,5 +1,7 @@
 package dev.ai.elements.ui.chat
 
+import dev.ai.elements.ui.theme.AiElementSlot
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -110,17 +112,21 @@ fun UserMessage(message: Message, modifier: Modifier = Modifier) {
 
 @Composable
 private fun UserBubble(text: String, modifier: Modifier) {
+    val style = LocalAiElementStyle.current[AiElementSlot.UserBubble]
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp),
+        color = style?.containerColor ?: MaterialTheme.colorScheme.primaryContainer,
+        contentColor = style?.contentColor ?: MaterialTheme.colorScheme.onPrimaryContainer,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
+        shape = style?.shape ?: RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp),
         modifier = modifier.testTag("user-message"),
     ) {
         SelectionContainer {
             Text(
                 text,
                 style = AiType.body,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = if (style?.decorated == true) Modifier.padding(horizontal = AiSpacing.l, vertical = AiSpacing.m)
+                else Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             )
         }
     }

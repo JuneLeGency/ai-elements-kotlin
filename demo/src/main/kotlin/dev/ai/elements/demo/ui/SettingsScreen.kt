@@ -185,7 +185,8 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
             item {
                 val theme = stringResource(when (appearance.themeMode) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark })
                 val color = if (appearance.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stringResource(R.string.dynamic_color) else stringResource(appearance.palette.label)
-                HomeRow(SettingsPage.APPEARANCE, DemoIcons.Palette, R.string.appearance, "$theme · $color", highlighted, onOpen)
+                val look = stringResource(appearance.elementLook.label)
+                HomeRow(SettingsPage.APPEARANCE, DemoIcons.Palette, R.string.appearance, "$look · $theme · $color", highlighted, onOpen)
             }
             item {
                 val size = stringResource(when (appearance.textSize) { TextSize.SMALL -> R.string.text_small; TextSize.DEFAULT -> R.string.text_default; TextSize.LARGE -> R.string.text_large; TextSize.EXTRA_LARGE -> R.string.text_extra_large })
@@ -222,7 +223,7 @@ private fun HomeRow(key: String, icon: ImageVector, title: Int, summary: String,
     ) { Text(stringResource(title)) }
 }
 
-/** Theme, color and contrast. */
+/** Theme, element style, color and contrast. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppearancePane(viewModel: ChatViewModel, showBack: Boolean, onClose: () -> Unit, modifier: Modifier) {
@@ -260,11 +261,17 @@ private fun AppearancePane(viewModel: ChatViewModel, showBack: Boolean, onClose:
                     ListItem(
                         checked = appearance.dynamicColor,
                         colors = switchRowColors(),
-        onCheckedChange = { viewModel.settings.update(appearance.copy(dynamicColor = it)) },
+                        onCheckedChange = { viewModel.settings.update(appearance.copy(dynamicColor = it)) },
                         supportingContent = { Text(stringResource(R.string.dynamic_color_desc)) },
                         trailingContent = { Switch(checked = appearance.dynamicColor, onCheckedChange = null) },
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     ) { Text(stringResource(R.string.dynamic_color)) }
+                }
+            }
+            item {
+                SettingLabel(stringResource(R.string.element_look), stringResource(appearance.elementLook.description))
+                ElementLookPicker(appearance.elementLook) { look ->
+                    viewModel.settings.update(appearance.copy(elementLook = look))
                 }
             }
             item {

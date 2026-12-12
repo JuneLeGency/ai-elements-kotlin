@@ -32,6 +32,8 @@ renderer recursively.
 
 ## Theme
 
+See [Element styles](element-styles.md) to switch looks without recreating the controller or to change a single card.
+
 ```kotlin
 AiElementsTheme(colorScheme = brandColors, typography = brandType, shapes = brandShapes) {
     Chat(controller)

@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -62,7 +63,9 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.markdown.MarkdownContent
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSize
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 import dev.ai.elements.ui.theme.AiSpacing
 
 /**
@@ -93,41 +96,57 @@ fun Subagent(
     var open by rememberSaveable(part.id) { mutableStateOf(false) }
     LaunchedEffect(needsApproval) { if (needsApproval) open = true }
     val scheme = MaterialTheme.colorScheme
+    val style = LocalAiElementStyle.current[AiElementSlot.Tool]
+    val background = style?.containerColor ?: scheme.surfaceContainerLow
 
     val expansionState = stringResource(if (open) R.string.ai_expanded else R.string.ai_collapsed)
     val toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand)
     Surface(
-        color = scheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+        color = background,
+        contentColor = style?.contentColor ?: contentColorFor(background),
+        shape = style?.shape ?: MaterialTheme.shapes.medium,
+        border = style?.border,
+        shadowElevation = style?.shadowElevation ?: 0.dp,
         modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true },
     ) {
         // One line like a tool call — agent, what it is doing, status — opening to its run.
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            TraceHeader(
-                spacing = 8.dp,
-                modifier = Modifier.fillMaxWidth()
-                    .testTag("subagent-$agentName")
-                    .semantics { stateDescription = expansionState }
-                    .clickable(role = Role.Button, onClickLabel = toggleLabel) { open = !open }
-                    .heightIn(min = 48.dp),
-            ) {
-                Icon(AiIcons.SmartToy, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
-                Text(agentName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
-                Text(
-                    text = activity(part, run, task),
-                    style = AiType.small,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).testTag("subagent-activity"),
-                )
-                StatusPill(part.state)
-                Icon(
-                    AiIcons.ExpandMore,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp).rotate(if (open) 180f else 0f),
-                )
+            val header = Modifier.fillMaxWidth()
+                .testTag("subagent-$agentName")
+                .semantics { stateDescription = expansionState }
+                .clickable(role = Role.Button, onClickLabel = toggleLabel) { open = !open }
+                .heightIn(min = AiSize.touchTarget)
+            if (style != null) {
+                StyledTraceHeader(
+                    style, AiIcons.SmartToy, if (open) 180f else 0f,
+                    toggleLabel = null, modifier = header, status = part.state,
+                    title = { Text(agentName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                ) {
+                    Text(
+                        activity(part, run, task), style = AiType.small, color = style.supportingColor,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("subagent-activity"),
+                    )
+                }
+            } else {
+                TraceHeader(AiSpacing.s, header) {
+                    Icon(AiIcons.SmartToy, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
+                    Text(agentName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+                    Text(
+                        text = activity(part, run, task),
+                        style = AiType.small,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).testTag("subagent-activity"),
+                    )
+                    StatusPill(part.state)
+                    Icon(
+                        AiIcons.ExpandMore,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp).rotate(if (open) 180f else 0f),
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = open,
@@ -173,11 +192,13 @@ fun ToolPartView(
 
 @Composable
 private fun TaskQuote(task: String) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Tool]
+    val accent = style?.accentColor ?: MaterialTheme.colorScheme.secondary
     Row(Modifier.height(IntrinsicSize.Min)) {
-        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.secondary))
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(accent))
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(stringResource(R.string.ai_subagent_task), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ai_subagent_task), style = MaterialTheme.typography.labelMedium, color = style?.supportingColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
             Text(task, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -186,7 +207,8 @@ private fun TaskQuote(task: String) {
 /** The sub-agent's parts on a rail, so nesting reads at a glance. */
 @Composable
 private fun NestedRun(run: Message, onToolApproval: ((String, Boolean) -> Unit)?) {
-    val rail = MaterialTheme.colorScheme.outlineVariant
+    val style = LocalAiElementStyle.current[AiElementSlot.Tool]
+    val rail = style?.accentColor?.copy(alpha = 0.28f) ?: MaterialTheme.colorScheme.outlineVariant
     Row(Modifier.height(IntrinsicSize.Min).semantics { isTraversalGroup = true }) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(rail))
         Spacer(Modifier.width(12.dp))

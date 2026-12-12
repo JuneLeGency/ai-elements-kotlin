@@ -15,7 +15,7 @@ hide:
 <p class="aie-lead">Connect a chat screen to your backend, run tools on Android, or let a personal agent work in the background while you keep chatting.</p>
 
 [Get started](getting-started/choose.md){ .md-button .md-button--primary }
-[Explore 65 examples](components/index.md){ .md-button }
+[Explore 68 examples](components/index.md){ .md-button }
 
 <div class="aie-release" markdown>
 
@@ -75,7 +75,7 @@ To connect the same chat UI to an AG-UI server, provide a backend to `rememberCh
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal"
 ```
 
-[Install the UI](getting-started/installation.md) · [Run the reference server](getting-started/pure-client.md) · [Customize the UI](guides/customizing.md)
+[Install the UI](getting-started/installation.md) · [Run the reference server](getting-started/pure-client.md) · [Compare four styles](guides/element-styles.md)
 
 </div>
 </div>
@@ -138,6 +138,6 @@ Start a note in the background. While the write waits for approval, ask the chat
 </div>
 
 Every catalog entry includes a real screenshot, imports, a compiled example and API links.
-[Browse all 65 examples →](components/index.md)
+[Browse all 68 examples →](components/index.md)
 
 [Custom backend](guides/custom-backend.md) · [API reference](api/index.html) · [Compatibility](develop/api-compatibility.md) · [FAQ](getting-started/faq.md) · [中文文档](/ai-elements-kotlin/zh/)

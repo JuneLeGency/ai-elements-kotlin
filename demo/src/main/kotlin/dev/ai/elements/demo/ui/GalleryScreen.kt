@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.core.chat.QueuedMessage
+import dev.ai.elements.demo.samples.ComponentExamples
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
@@ -137,17 +138,21 @@ fun GalleryScreen(onBack: (() -> Unit)? = null) {
                 navigationIcon = { onBack?.let { BackArrow(it) } },
                 colors = transparentAppBarColors(),
             )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                modifier = Modifier.testTag("gallery-filters"),
-            ) {
-                item(key = "all") {
-                    FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.gallery_all)) }, modifier = Modifier.testTag("gallery-filter-all"))
+            // Keep style switching reachable even when the category strip scrolls off its start.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.weight(1f).testTag("gallery-filters"),
+                ) {
+                    item(key = "all") {
+                        FilterChip(selected = category == null, onClick = { category = null }, label = { Text(stringResource(R.string.gallery_all)) }, modifier = Modifier.testTag("gallery-filter-all"))
+                    }
+                    items(GalleryCategory.entries, key = { it.slug }) { c ->
+                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(stringResource(c.label)) }, modifier = Modifier.testTag("gallery-filter-${c.slug}"))
+                    }
                 }
-                items(GalleryCategory.entries, key = { it.slug }) { c ->
-                    FilterChip(selected = category == c, onClick = { category = c }, label = { Text(stringResource(c.label)) }, modifier = Modifier.testTag("gallery-filter-${c.slug}"))
-                }
+                LocalGalleryLookMenu.current()
             }
         }
     }) { padding ->
@@ -367,6 +372,8 @@ internal val BaseSamples: Map<String, @Composable () -> Unit> = listOf<Pair<Stri
             ),
         )
     },
+    "Agent work queue" to { ComponentExamples.WorkQueueExample() },
+    "Agent trace" to { ComponentExamples.TraceExample() },
     "Plan" to {
         Plan(
             title = "Add tablet support",
@@ -481,6 +488,7 @@ internal val BaseSamples: Map<String, @Composable () -> Unit> = listOf<Pair<Stri
         Sources(sampleAssistant.parts.filterIsInstance<SourcePart>())
     },
     "Markdown" to { MarkdownContent(SampleMarkdown.trim()) },
+    "Code review" to { ComponentExamples.CodeReviewExample() },
     "Code block" to {
         CodeBlock(
             "data class Message(\n    val id: String,\n    val role: Role,\n    val parts: List<Part>,\n)",
