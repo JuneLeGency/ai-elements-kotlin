@@ -49,7 +49,7 @@
 
 打开[独立示例](samples/personal-agent)，点 **Save a note in the background**。回到主对话问 `What is 12 * 8?`，应收到 **96**。此时 **Inbox** 里的笔记写入仍在等待你确认。整个过程无需服务端或模型密钥。
 
-已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。独立 WorkManager 任务只需 `harness-scheduler`，希望定时任务和事件订阅进入同一任务中心时，再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
+已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。在 Demo 的「设置 → 后台运行检查」查看本机引导并执行离线自测。普通 Android 后台检查可以从源码引入 [`ai-elements-scheduler-bom` 和 `ai-elements-scheduler`](docs/zh/getting-started/installation.md#background-work)。定时运行 Agent 使用 `harness-scheduler`，需要任务中心时再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
 
 ## 安装
 

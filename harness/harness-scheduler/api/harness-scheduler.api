@@ -9,6 +9,7 @@ public abstract interface class dev/ai/elements/harness/scheduler/ScheduledAgent
 }
 
 public final class dev/ai/elements/harness/scheduler/ScheduledAgentWorker : androidx/work/CoroutineWorker {
+	public static final field CHANNEL Ljava/lang/String;
 	public static final field Companion Ldev/ai/elements/harness/scheduler/ScheduledAgentWorker$Companion;
 	public static final field KEY_TASK Ljava/lang/String;
 	public fun <init> (Landroid/content/Context;Landroidx/work/WorkerParameters;)V

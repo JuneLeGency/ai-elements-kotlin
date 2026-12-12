@@ -1,0 +1,90 @@
+public final class dev/ai/elements/scheduler/BackgroundAccess {
+	public static final field Companion Ldev/ai/elements/scheduler/BackgroundAccess$Companion;
+	public fun <init> (Ljava/lang/String;ZZLjava/lang/Boolean;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/lang/Boolean;
+	public final fun copy (Ljava/lang/String;ZZLjava/lang/Boolean;)Ldev/ai/elements/scheduler/BackgroundAccess;
+	public static synthetic fun copy$default (Ldev/ai/elements/scheduler/BackgroundAccess;Ljava/lang/String;ZZLjava/lang/Boolean;ILjava/lang/Object;)Ldev/ai/elements/scheduler/BackgroundAccess;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundRestricted ()Ljava/lang/Boolean;
+	public final fun getBatteryExempt ()Z
+	public final fun getManufacturer ()Ljava/lang/String;
+	public final fun getNotificationsEnabled ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/scheduler/BackgroundAccess$Companion {
+	public final fun guidance (Landroid/content/Context;)Ljava/lang/String;
+	public final fun launchSettings (Landroid/content/Context;Ldev/ai/elements/scheduler/BackgroundSettings;)Ldev/ai/elements/scheduler/BackgroundSettings;
+	public final fun openSettings (Landroid/content/Context;Ldev/ai/elements/scheduler/BackgroundSettings;)Z
+	public final fun read (Landroid/content/Context;)Ldev/ai/elements/scheduler/BackgroundAccess;
+}
+
+public final class dev/ai/elements/scheduler/BackgroundSettings : java/lang/Enum {
+	public static final field APP_DETAILS Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static final field APP_POWER Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static final field AUTO_START Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static final field BATTERY Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static final field NOTIFICATIONS Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static final field POWER_SAVER Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/scheduler/BackgroundSettings;
+	public static fun values ()[Ldev/ai/elements/scheduler/BackgroundSettings;
+}
+
+public abstract interface class dev/ai/elements/scheduler/ScheduledWorkHost {
+	public abstract fun runScheduledWork (Ldev/ai/elements/scheduler/WorkRun;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/scheduler/WorkMode : java/lang/Enum {
+	public static final field EXPEDITED Ldev/ai/elements/scheduler/WorkMode;
+	public static final field ONCE Ldev/ai/elements/scheduler/WorkMode;
+	public static final field PERIODIC Ldev/ai/elements/scheduler/WorkMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/scheduler/WorkMode;
+	public static fun values ()[Ldev/ai/elements/scheduler/WorkMode;
+}
+
+public final class dev/ai/elements/scheduler/WorkRun {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/scheduler/WorkMode;JJJII)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/scheduler/WorkMode;
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/scheduler/WorkMode;JJJII)Ldev/ai/elements/scheduler/WorkRun;
+	public static synthetic fun copy$default (Ldev/ai/elements/scheduler/WorkRun;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/scheduler/WorkMode;JJJIIILjava/lang/Object;)Ldev/ai/elements/scheduler/WorkRun;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttempt ()I
+	public final fun getEnqueuedAt ()J
+	public final fun getMode ()Ldev/ai/elements/scheduler/WorkMode;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPid ()I
+	public final fun getProcessStartedAt ()J
+	public final fun getStartedAt ()J
+	public final fun getWorkId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/scheduler/WorkScheduler {
+	public fun <init> (Landroid/content/Context;)V
+	public final fun cancel (Ljava/lang/String;Z)Landroidx/work/Operation;
+	public final fun cancelAll ()Landroidx/work/Operation;
+	public final fun clearHistory (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun expedited (Ljava/lang/String;)Landroidx/work/Operation;
+	public final fun getWork ()Lkotlinx/coroutines/flow/Flow;
+	public final fun history (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe (Ljava/lang/String;Z)Lkotlinx/coroutines/flow/Flow;
+	public final fun once (Ljava/lang/String;Ljava/time/Duration;Landroidx/work/Constraints;)Landroidx/work/Operation;
+	public static synthetic fun once$default (Ldev/ai/elements/scheduler/WorkScheduler;Ljava/lang/String;Ljava/time/Duration;Landroidx/work/Constraints;ILjava/lang/Object;)Landroidx/work/Operation;
+	public final fun periodic (Ljava/lang/String;Ljava/time/Duration;Ljava/time/Duration;Landroidx/work/Constraints;)Landroidx/work/Operation;
+	public static synthetic fun periodic$default (Ldev/ai/elements/scheduler/WorkScheduler;Ljava/lang/String;Ljava/time/Duration;Ljava/time/Duration;Landroidx/work/Constraints;ILjava/lang/Object;)Landroidx/work/Operation;
+}
+

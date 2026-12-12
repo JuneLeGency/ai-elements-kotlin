@@ -1,0 +1,9 @@
+<resources>
+    <string name="scheduler_xiaomi">セキュリティまたは設定で「自動起動」を検索し、このアプリを許可します。遅延する場合はアプリ情報のバッテリー設定で「制限なし」を確認してください。</string>
+    <string name="scheduler_huawei">設定で「アプリの起動」を検索し、このアプリを手動管理にして、自動起動とバックグラウンドでの実行を許可します。</string>
+    <string name="scheduler_oppo">設定または端末マネージャーで「自動起動」を検索して許可し、アプリのバッテリー管理でバックグラウンド動作を確認します。</string>
+    <string name="scheduler_vivo">権限管理で自動起動を許可し、電池のバックグラウンド消費管理でこのアプリの設定を確認します。</string>
+    <string name="scheduler_meizu">セキュリティの権限管理で自動起動とバックグラウンド実行を確認します。</string>
+    <string name="scheduler_samsung">バッテリーのバックグラウンド使用制限で、このアプリがディープスリープの対象か確認してください。</string>
+    <string name="scheduler_generic">アプリ情報でバッテリーとバックグラウンド動作を確認します。機種によっては設定で「自動起動」を検索できます。</string>
+</resources>

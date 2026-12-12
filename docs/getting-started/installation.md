@@ -39,6 +39,44 @@ Open the app, tap **Save a note in the background**, then review the write reque
 
 To use the development modules in another app, run the [verification script](#verify-the-packages) from the checkout root. It writes a BOM and AARs to `build/consumer-repository`. Add that directory to your consumer's repositories as in the [standalone consumer settings](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/settings.gradle.kts). Resolve the BOM, UI and `io.github.junelegency.harness:harness-runtime` from that same build. `AgentTaskView`, `PersonalAgentChat` and `harness-scheduler-runtime` also require the source version.
 
+## Background work { #background-work }
+
+For a regular Android app, run `tools/check-published-consumer.sh 0.4.4-local-scheduler` from the source checkout and add `build/consumer-repository` to the consumer's repositories. This example uses a local candidate version. The scheduler BOM aligns the plain AAR, `harness-scheduler` and `harness-scheduler-runtime`. Choose the artifacts you use. The full BOM also covers all three.
+
+```kotlin
+dependencies {
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.4.4-local-scheduler"))
+    implementation("io.github.junelegency:ai-elements-scheduler")
+}
+```
+
+Register your Application in the manifest and call `registerCheck` after the user opts in. The host reads current consent and task data by opaque name, handles delivery and returns a WorkManager result. An Activity callback cannot survive process death.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:plain-background-work"
+```
+
+- `periodic` keeps existing work of the same name. Cancel it before changing its interval. `once` and `expedited` replace pending one-time work of the same name. `cancelAll()` affects only this scheduler.
+- WorkManager can defer work. Periodic intervals start at 15 minutes. Expedited work runs as ordinary work on API 26–30 or when quota runs out. After a force-stop, reopen the app.
+- Use `observe(name, recurring)` for WorkInfo and `history()` for the last 100 worker starts in the default process. A start record includes the request ID, requested mode, enqueue and start times, process start, PID and attempt. The host owns business and notification receipts. Use `clearHistory()` to erase diagnostics.
+- Refresh `BackgroundAccess.read(context)` on resume. From a user action, `launchSettings(context, page)` returns the requested destination, `APP_DETAILS` on fallback, or null if no page opened. The existing `openSettings` returns a Boolean. Show `guidance(context)` for manual steps. A settings launch does not confirm auto-start access.
+
+### Check background execution in the Demo { #background-guide }
+
+Open **Settings → Background checks**, or use the same guide under scheduled tasks or proactive services. Start the 30-second local test, return Home and revisit the guide. It shows elapsed time, whether a new process executed the check and whether a notification was submitted to Android. The test uses no model or network. Notification permission is optional. A successful run does not guarantee future timing or notification delivery.
+
+| Check | What to review |
+|---|---|
+| Task notifications | App permission and blocked agent or scheduler channels. On Android 13+, request permission in context. If already asked, open notification settings. |
+| App battery usage | Review background restrictions for this app. A system restriction and an OEM power policy are separate. |
+| Auto-start | Xiaomi/Redmi/POCO, Huawei/Honor, OPPO/realme/OnePlus, vivo/iQOO and Meizu use vendor-specific candidates. Samsung and unknown devices get manual guidance and app info. |
+| Battery optimization | Open the Android optimization list. Exemption may increase power use. |
+| Battery saver | Show the global state and open the system control. |
+
+The host retains control over changes. A reclaimed process can restart for eligible work. Swiping away a task varies by device, and a force-stopped app requires user interaction before it can run again. See [Android stopped state](https://developer.android.com/about/versions/15/behavior-changes-all#package-stopped-state) and [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby).
+
+See the [standalone consumer and emulator check](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer#cold-start-check) and [Android work requests](https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work).
+
 ## Artifacts
 
 The following modules use group `io.github.junelegency`.
@@ -56,6 +94,8 @@ The following modules use group `io.github.junelegency`.
 | `ai-elements-acp` | Agent Client Protocol on the official Kotlin SDK: coding agents as providers. | 24 |
 | `ai-elements-koog` | A JetBrains Koog agent as a `ChatBackend` or harness model binding. | 26 |
 | `ai-elements-mermaid-native` | Mermaid drawn with Compose Canvas instead of a WebView (experimental). | 24 |
+| `ai-elements-scheduler` | Plain host work, diagnostics and background settings (source build). | 26 |
+| `ai-elements-scheduler-bom` | Aligns three scheduling artifacts (source build). | — |
 | `ai-elements-bom` | Aligns the versions of everything here. | — |
 
 In-app agent capabilities (group `io.github.junelegency.harness`):

@@ -13,7 +13,9 @@ flowchart BT
     adapters["ai-elements-a2a / acp / koog"] --> core
     harness["harness-core"] --> core
     runtime["harness-runtime"] --> harness
+    plain["ai-elements-scheduler"] --> wm["AndroidX WorkManager"]
     scheduler["harness-scheduler"] --> harness
+    scheduler --> wm
     bridge["harness-scheduler-runtime"] --> scheduler
     bridge --> runtime
     views["ai-elements-genui / notifications"] --> ui
@@ -22,7 +24,7 @@ flowchart BT
 ```
 
 - **展示层**。`ai-elements-ui` 依赖 `ai-elements-chat`。应用可以直接把自己的任务投影为 `AgentTaskView`，传给 `AgentTaskCard` 或 `AgentInbox`。
-- **传统 Agent**。`harness-core` 用 `AgentHarness` 组合模型及能力。`harness-scheduler` 可以独立运行 WorkManager 任务。
+- **传统 Agent**。`harness-core` 用 `AgentHarness` 组合模型及能力。`harness-scheduler` 调度 Agent 提示词。普通后台检查可以单独使用 `ai-elements-scheduler`。
 - **个人助理**。`harness-runtime` 提供独立任务、路由、存储和交付。`harness-scheduler-runtime` 把定时任务和条件订阅接入同一个运行时。
 
 ## 聊天轮次 { #chat-turns }

@@ -8,6 +8,14 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## Android background guidance
+
+The [Demo guide](../getting-started/installation.md#background-guide) refreshes on resume and opens settings only on request. Xiaomi 17 Pro Max (HyperOS 4), Xiaomi 12 Pro and Pad 6S Pro (HyperOS 3) resolved the auto-start, battery usage and standard settings intents. Resolution checks do not establish delivery or vendor-specific process recovery. Other brands use tested routing rules with manual fallbacks.
+
+## Standalone Android scheduling
+
+The [scheduler BOM](../getting-started/installation.md#background-work) covers plain jobs and the two optional agent artifacts. The plain consumer resolved only `ai-elements-scheduler` from this project. On API 35, the host tests covered one-time, expedited, unique periodic and cancellation paths. Three 30-second one-time probes started in a fresh process after about 53 seconds. This validates process recreation on that emulator. Exact timing and device-specific battery policies need separate testing.
+
 ## ✅ Component styles and upstream interaction patterns · device verification
 
 The UI library keeps its existing Material defaults. Host apps can set [a preset or a single role](../guides/element-styles.md) independently of theme, protocol and runtime. The Demo shares one preference between Appearance and the component gallery. Existing consumers opt into the visual layer without a new artifact. The [upstream comparison](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/ai-elements-frontend-parity.md) distinguishes the 21 web patterns from the Android usage scenarios. New source examples include [agent work and traces](../components/agent-structure.md#agent-work-queue) and [code review](../components/content.md#code-review).

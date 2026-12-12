@@ -124,7 +124,10 @@ private fun InAppAgentItems(viewModel: ChatViewModel, settings: dev.ai.elements.
     CapabilitySwitch(DemoIcons.Checklist, R.string.cap_planning, stringResource(R.string.cap_planning_desc), settings.planning, "cap-planning") { on -> viewModel.agents.update { it.copy(planning = on) } }
     CapabilitySwitch(DemoIcons.RecordVoiceOver, R.string.cap_speech, stringResource(R.string.cap_speech_desc), settings.speech, "cap-speech") { on -> viewModel.agents.update { it.copy(speech = on) } }
     CapabilitySwitch(DemoIcons.Schedule, R.string.cap_schedule, stringResource(R.string.cap_schedule_desc), settings.scheduledTasks, "cap-schedule") { on -> viewModel.agents.update { it.copy(scheduledTasks = on) } }
-    if (settings.scheduledTasks) ScheduledTaskItems(viewModel.runtime.scheduler)
+    if (settings.scheduledTasks) {
+        BackgroundGuideButton(Modifier.padding(start = 56.dp))
+        ScheduledTaskItems(viewModel.runtime.scheduler)
+    }
 }
 
 /** Folders shared through the system picker, mounted at /mnt/<name>; each can be removed. */

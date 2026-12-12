@@ -1,0 +1,9 @@
+<resources>
+    <string name="scheduler_xiaomi">在安全中心或設定中搜尋「自動啟動」或「背景自動啟動」，允許此應用程式。若工作仍延遲，請到應用程式資訊 → 省電策略選擇「無限制」。</string>
+    <string name="scheduler_huawei">在設定中搜尋「應用程式啟動管理」。關閉此應用程式的自動管理，手動允許自動啟動及背景活動。</string>
+    <string name="scheduler_oppo">在設定或手機管家中搜尋「自動啟動管理」並允許此應用程式。在應用程式耗電管理中檢查「允許背景活動」。</string>
+    <string name="scheduler_vivo">在權限管理 → 自動啟動中允許此應用程式。再到電池 → 背景耗電管理，檢查背景高耗電設定。</string>
+    <string name="scheduler_meizu">在手機管家中找到權限管理，檢查此應用程式的自動啟動和背景執行權限。</string>
+    <string name="scheduler_samsung">在電池 → 背景使用限制中檢查此應用程式。若工作延遲，可將其移出「深度休眠應用程式」。</string>
+    <string name="scheduler_generic">在應用程式資訊中檢查電池與背景執行權限。部分裝置可在系統設定搜尋「自動啟動」。</string>
+</resources>

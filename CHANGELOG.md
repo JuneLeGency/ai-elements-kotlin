@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Guide Android users to app battery usage, auto-start, notifications and power settings. Add localized OEM fallbacks and a cancellable Demo probe that reports elapsed time and process recreation independently of notification access.
+
+- Add `ai-elements-scheduler` for named Android jobs, bounded worker start history and background settings. The optional `ai-elements-scheduler-bom` aligns this library with both scheduler artifacts in the harness group.
+
 - Keep the default library look, or use `ProvideAiElementStyle` for Bloom, Ink, Mist or custom style slots. The Demo shares its selection across Appearance and Components.
 - Add `AgentWorkQueue`, `AgentTrace` and `TraceStep` for reviewing independent runs, with new samples and a `CodeBlockOptions` overload for line numbers, wrapping, changes and header actions.
 

@@ -69,6 +69,7 @@ private fun AutomationSettings(viewModel: ChatViewModel, close: () -> Unit) {
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.close)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BackgroundGuideButton()
                 Text(stringResource(R.string.automation_delivery), style = MaterialTheme.typography.titleSmall)
                 for (channel in DeliveryChannel.entries) {
                     val label = when (channel) {

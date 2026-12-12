@@ -69,7 +69,7 @@
 两种形态共用同一套 UI 组件与 `ChatController`，在 Demo 里可以按会话切换。
 
 **开发者接入体验**同样是目标的一部分：
-- 一个 BOM（`ai-elements-bom`）统一版本；按需引入 artifact，可选能力不强加依赖。
+- `ai-elements-bom` 统一全部库的版本。`ai-elements-scheduler-bom` 仅约束定时相关的三个库，宿主按需选择。
 - README 里每种形态都有 5 分钟上手示例（纯前端连 AI SDK / AG-UI / A2A；内置 Harness 连模型 API），代码可以直接复制运行。
 - 一行接入的便捷 API：例如 `rememberChat(backend)`、`Capabilities(...)` 组合、`ProviderProfile` 预设；默认值安全且好看。
 - 完整 KDoc 加 Dokka 站点；`samples/` 放最小示例工程；Demo 就是最佳实践参考。
@@ -93,6 +93,8 @@
 | | `ai-elements-genui-google` | 可选 Google A2UI 实现，独立于默认渲染器 | AndroidX A2UI |
 | | `ai-elements-mcp-apps` | MCP 应用的交互界面与服务端通信 | ui、core |
 | | `ai-elements-notifications` | Android 运行通知 | ui |
+| | `ai-elements-scheduler` | 独立 Android 后台检查、执行记录和设置入口 | AndroidX WorkManager |
+| | `ai-elements-scheduler-bom` | 对齐独立调度、Agent 调度和运行时桥接 | 仅版本约束 |
 | | `ai-elements-bom` | 统一两组全部版本 | 仅版本约束 |
 | `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider | ai-elements-core |
 | | `harness-runtime` | 任务调度、路由、执行预算、持久化、审批和交付回执 | harness-core |

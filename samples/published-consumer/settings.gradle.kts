@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "published-consumer"
 include(":ui-only", ":pure-client", ":in-app-agent", ":integrations")
-include(":personal-agent", ":scheduler-only")
+include(":personal-agent", ":scheduler-only", ":background-work")

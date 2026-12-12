@@ -23,7 +23,8 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `pure-client` | Minimal AG-UI app, minSdk 24 |
 | `in-app-agent` | Minimal harness with filesystem and planning, minSdk 26 |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |
-| `scheduler-only` | Standalone WorkManager host without Compose or runtime, minSdk 26 |
+| `background-work` | Plain WorkManager app using only the scheduler BOM and standalone AAR, minSdk 26 |
+| `scheduler-only` | Scheduled agent via the scheduler BOM without Compose or runtime, minSdk 26 |
 | `integrations` | Resolves every optional artifact together; desugaring, native packaging and R8 |
 
 Use a JDK 21 and the Android SDK specified in Installation. Set `ANDROID_HOME` (or an untracked
@@ -31,3 +32,23 @@ Use a JDK 21 and the Android SDK specified in Installation. Set `ANDROID_HOME` (
 sample, not to compile it. The in-app agent needs the local Ollama model described in `samples/README.md`.
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
+
+## Cold start check
+
+Build the library and sample from the project root. Select one test emulator and install the sample and its instrumentation APK. The probe clears the sample's diagnostic history. The first invocation enqueues three independent requests with a minimum 30-second delay. Wait until the scheduler has recorded all three starts before running the second invocation. Keep the app closed between phases.
+
+```bash
+tools/check-published-consumer.sh 0.4.4-local-scheduler
+./gradlew -p samples/published-consumer :background-work:assembleDebugAndroidTest -PlibraryVersion=0.4.4-local-scheduler -PartifactRepository="$PWD/build/consumer-repository"
+apk_dir=samples/published-consumer/background-work/build/outputs/apk
+pkg=dev.ai.elements.samples.backgroundwork
+adb install -r -t "$apk_dir/debug/background-work-debug.apk"
+adb install -r -t "$apk_dir/androidTest/debug/background-work-debug-androidTest.apk"
+adb shell am instrument -w -e class "$pkg.WorkSchedulerTest" "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+adb shell am instrument -w -e class "$pkg.ColdStartProbe" -e probe enqueue "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+# Repeat this read until the three probe records appear. Android may batch the jobs.
+adb shell run-as "$pkg" cat no_backup/ai-elements-work-starts.json
+adb shell am instrument -w -e class "$pkg.ColdStartProbe" -e probe verify "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+```
+
+For manual checks, open Scheduler sample, schedule a delayed or periodic run and return Home. Compare the PID and process start time in the history. The notification is optional. Cancel the sample work when finished.

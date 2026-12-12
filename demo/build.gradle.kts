@@ -92,6 +92,7 @@ dependencies {
     implementation(project(":harness:harness-browser"))
     implementation(project(":harness:harness-device"))
     implementation(project(":harness:harness-speech"))
+    implementation(project(":ai-elements-scheduler"))
     implementation(project(":harness:harness-scheduler"))
     implementation(project(":harness:harness-scheduler-runtime"))
     implementation(libs.androidx.work.runtime)

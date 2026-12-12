@@ -32,6 +32,7 @@ dependencies {
     implementation("io.github.junelegency:ai-elements-genui-google")
     implementation("io.github.junelegency:ai-elements-mcp-apps")
     implementation("io.github.junelegency:ai-elements-notifications")
+    implementation("io.github.junelegency:ai-elements-scheduler")
     implementation("io.github.junelegency:ai-elements-mermaid-native")
     implementation("io.github.junelegency.harness:harness-core")
     implementation("io.github.junelegency.harness:harness-runtime")

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Independently enforce the published layering contract in GOAL.md. Internal dependencies
 # are deliberately explicit: publishing a new library requires deciding where it belongs.
 EDGES = {
+    "ai-elements-scheduler": set(),
     "ai-elements-chat": set(),
     "ai-elements-core": {"ai-elements-chat"},
     "ai-elements-ui": {"ai-elements-chat"},
@@ -37,7 +38,11 @@ def check(repository, version):
                  for path in ROOT.glob(pattern)}
     if baselines != EDGES.keys():
         raise ValueError(f"Classify these libraries before publication: {baselines ^ EDGES.keys()}")
-    for name, expected in {**EDGES, "ai-elements-bom": set()}.items():
+    boms = {
+        "ai-elements-bom": set(EDGES),
+        "ai-elements-scheduler-bom": {"ai-elements-scheduler", "harness-scheduler", "harness-scheduler-runtime"},
+    }
+    for name, expected in {**EDGES, **{key: set() for key in boms}}.items():
         group, _, _ = coordinate(name, version)
         folder = repository.joinpath(*group.split("."), name, version)
         pom = ElementTree.parse(folder / f"{name}-{version}.pom").getroot()
@@ -51,11 +56,11 @@ def check(repository, version):
         internal = {d for d in direct if d[0] in {GROUP, HARNESS} or d[1] in EDGES}
         if internal != {coordinate(dep, version) for dep in expected}:
             raise ValueError(f"{name}: expected edges {expected}, found {internal}")
-        if name == "ai-elements-bom":
+        if name in boms:
             constraints = [identity(dep) for dep in pom.findall("./{*}dependencyManagement/{*}dependencies/{*}dependency")]
-            if direct or sorted(constraints) != sorted(coordinate(dep, version) for dep in EDGES):
-                raise ValueError("BOM must constrain every library exactly once and install none")
-    print(f"Verified {len(EDGES)} published libraries, two Maven groups and the BOM")
+            if direct or sorted(constraints) != sorted(coordinate(dep, version) for dep in boms[name]):
+                raise ValueError(f"{name} must constrain its libraries exactly once and install none")
+    print(f"Verified {len(EDGES)} published libraries, two Maven groups and both BOMs")
 
 
 if __name__ == "__main__":

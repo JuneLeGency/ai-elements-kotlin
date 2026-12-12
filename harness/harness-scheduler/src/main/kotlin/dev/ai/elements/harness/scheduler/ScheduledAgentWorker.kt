@@ -69,7 +69,8 @@ class ScheduledAgentWorker(context: Context, params: WorkerParameters) : Corouti
 
     companion object {
         const val KEY_TASK = "task_id"
-        private const val CHANNEL = "ai_elements_scheduled_tasks"
+        /** Notification channel for headless results. Hosts can inspect its system settings. */
+        const val CHANNEL = "ai_elements_scheduled_tasks"
         private const val MAX_RESULT = 4_000
     }
 }

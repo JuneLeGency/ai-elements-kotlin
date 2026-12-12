@@ -1,0 +1,9 @@
+<resources>
+    <string name="scheduler_xiaomi">In Security or Settings, search for Background autostart. Allow this app. If tasks run late, check App info → Battery saver → No restrictions.</string>
+    <string name="scheduler_huawei">Search Settings for App launch. Choose manual management for this app, then allow auto-launch and background activity.</string>
+    <string name="scheduler_oppo">Search Settings or Phone Manager for Auto launch. In App battery usage, allow background activity for this app.</string>
+    <string name="scheduler_vivo">Check Auto start in Permission management. In Battery → Background power consumption, review this app’s background usage.</string>
+    <string name="scheduler_meizu">In Security, check auto-launch and background permissions for this app.</string>
+    <string name="scheduler_samsung">Check Battery → Background usage limits. Remove this app from deep sleeping apps if tasks are delayed.</string>
+    <string name="scheduler_generic">In App info, check battery and background activity. Some phones also have an Auto start option in Settings.</string>
+</resources>

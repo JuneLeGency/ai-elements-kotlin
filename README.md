@@ -49,7 +49,7 @@ With one Android API 26+ device or emulator connected, run this from the reposit
 
 Open the [sample](samples/personal-agent) and tap **Save a note in the background**. Ask `What is 12 * 8?` in the main chat. You should get **96** while the write still awaits your decision in **Inbox**. No server or model key is needed.
 
-Already have a task engine? Map its state to `AgentTaskView` for the Compose task list. For standalone WorkManager jobs use `harness-scheduler`. Add `harness-scheduler-runtime` to route schedules and events through the same task center. See [module boundaries](docs/concepts/architecture.md).
+Already have a task engine? Map its state to `AgentTaskView` for the Compose task list. Try **Settings → Background checks** for per-device instructions and an offline wake-up test. For plain Android jobs, use the source build of [`ai-elements-scheduler-bom` and `ai-elements-scheduler`](docs/getting-started/installation.md#background-work). For scheduled agent prompts use `harness-scheduler`. Add `harness-scheduler-runtime` to route schedules and events through the same task center. See [module boundaries](docs/concepts/architecture.md).
 
 ## Install
 

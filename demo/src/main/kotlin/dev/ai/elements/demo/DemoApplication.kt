@@ -1,6 +1,8 @@
 package dev.ai.elements.demo
 
 import android.app.Application
+import dev.ai.elements.scheduler.ScheduledWorkHost
+import dev.ai.elements.scheduler.WorkRun
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.McpServerStore
@@ -26,7 +28,9 @@ import kotlinx.coroutines.launch
  * Owns the agent so it outlives the UI: the chat and scheduled background runs
  * (`harness-scheduler`) use the same providers, capabilities and settings.
  */
-class DemoApplication : Application(), ScheduledTaskRuntimeHost {
+class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHost {
+    override suspend fun runScheduledWork(run: WorkRun) = BackgroundProbe.execute(this, run)
+
     val providers by lazy { ProviderStore(this, DemoPresets) }
     val mcpServers by lazy { McpServerStore(this, providers.secrets, clientCapabilities = McpApps.CLIENT_CAPABILITIES) }
     val agents by lazy { AgentsStore(this) }

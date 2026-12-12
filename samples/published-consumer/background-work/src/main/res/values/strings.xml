@@ -1,0 +1,25 @@
+<resources>
+    <string name="title">后台任务验证</string>
+    <string name="executed">任务已在后台启动</string>
+    <string name="process">%1$s · PID %2$d</string>
+    <string name="once">30 秒后执行一次</string>
+    <string name="urgent">立即提交加急任务</string>
+    <string name="periodic">每 15 分钟 · 首次延时 1 分钟</string>
+    <string name="cancel">取消示例任务</string>
+    <string name="clear">清空启动记录</string>
+    <string name="notifications">通知设置</string>
+    <string name="battery">电池优化</string>
+    <string name="auto_start">自启动设置</string>
+    <string name="unavailable">系统没有提供此设置入口</string>
+    <string name="settings">%1$s · 当前 PID %2$d\n通知 %3$s · 电池豁免 %4$s · 后台受限 %5$s</string>
+    <string name="yes">是</string>
+    <string name="no">否</string>
+    <string name="unknown">未知</string>
+    <string name="counts">%1$d 个待执行或运行中 · 最近 %2$d 次启动</string>
+    <string name="record">%1$s · PID %2$d · 第 %3$d 次尝试\n入队 %4$s · 启动 %5$s\n进程启动 %6$s</string>
+    <string name="hint">先安排任务，再返回桌面。稍后对照进程号与启动时间。系统可能延迟执行，强行停止后需重新打开应用。</string>
+    <string name="app_power">应用后台用电</string>
+    <string name="saver">系统省电模式</string>
+    <string name="details">应用详情</string>
+    <string name="fallback">专用入口不可用，已打开应用详情。请按机型提示手动检查。</string>
+</resources>

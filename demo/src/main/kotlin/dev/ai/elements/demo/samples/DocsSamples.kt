@@ -364,6 +364,25 @@ object InAppAgent {
     }
 }
 
+// --8<-- [start:plain-background-work]
+class CheckApp : android.app.Application(), dev.ai.elements.scheduler.ScheduledWorkHost {
+    override suspend fun runScheduledWork(
+        run: dev.ai.elements.scheduler.WorkRun,
+    ): androidx.work.ListenableWorker.Result {
+        // Replace this local check with the app's authorized work for the key.
+        if (run.name != "check") return androidx.work.ListenableWorker.Result.failure()
+        getSharedPreferences("checks", MODE_PRIVATE).edit().putLong("last", run.startedAt).apply()
+        return androidx.work.ListenableWorker.Result.success()
+    }
+}
+
+fun registerCheck(context: Context) = dev.ai.elements.scheduler.WorkScheduler(context).periodic(
+    name = "check",
+    interval = java.time.Duration.ofMinutes(15),
+    initialDelay = java.time.Duration.ofMinutes(1),
+)
+// --8<-- [end:plain-background-work]
+
 // Stand-ins for the app's own types in the samples above.
 interface MyClient { fun run(prompt: String): Flow<MyEvent> }
 sealed interface MyEvent

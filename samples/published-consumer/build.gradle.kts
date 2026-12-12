@@ -16,6 +16,7 @@ subprojects {
         "ui-only" -> setOf("ai-elements-chat", "ai-elements-ui")
         "pure-client" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core")
         "in-app-agent" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core", "harness-core", "harness-filesystem", "harness-planning")
+        "background-work" -> setOf("ai-elements-scheduler")
         "scheduler-only" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-scheduler")
         "personal-agent" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core", "harness-core", "harness-runtime")
         else -> emptySet()

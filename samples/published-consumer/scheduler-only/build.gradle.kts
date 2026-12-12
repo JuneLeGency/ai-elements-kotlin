@@ -11,6 +11,6 @@ android {
 }
 
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:${providers.gradleProperty("libraryVersion").get()}"))
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:${providers.gradleProperty("libraryVersion").get()}"))
     implementation("io.github.junelegency.harness:harness-scheduler")
 }

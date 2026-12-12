@@ -132,6 +132,7 @@ fun SettingsScreen(viewModel: ChatViewModel, twoPane: Boolean, onBack: (() -> Un
                     key == null -> Unit
                     CapabilityPage.isCapability(key) -> CapabilityPane(viewModel, key, showBack, close, paneModifier)
                     key == SettingsPage.PROVIDERS -> ProvidersPane(viewModel, showBack, close, paneModifier)
+                    key == SettingsPage.BACKGROUND -> BackgroundGuidePane(showBack, close, paneModifier)
                     key == SettingsPage.DEVICE -> OnDevicePane(viewModel, showBack, close, paneModifier)
                     key == SettingsPage.APPEARANCE -> AppearancePane(viewModel, showBack, close, paneModifier)
                     key == SettingsPage.TEXT -> TextPane(viewModel, showBack, close, paneModifier)
@@ -148,6 +149,7 @@ fun SettingsScreen(viewModel: ChatViewModel, twoPane: Boolean, onBack: (() -> Un
 internal object SettingsPage {
     const val PROVIDERS = "page:providers"
     const val DEVICE = "page:device"
+    const val BACKGROUND = "page:background"
     const val APPEARANCE = "page:appearance"
     const val TEXT = "page:text"
     const val DIAGRAMS = "page:diagrams"
@@ -181,6 +183,10 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
             item { HomeRow(CapabilityPage.SKILLS, DemoIcons.AutoStories, R.string.cap_skills, if (settings.skillsEnabled) stringResource(R.string.cap_enabled_count, skills.count { it.skill.name !in settings.disabledSkills }) else off, highlighted, onOpen) }
             item { HomeRow(CapabilityPage.AGENTS, DemoIcons.Groups, R.string.cap_agents, stringResource(R.string.cap_enabled_count, settings.subAgents.count { it.enabled } + settings.remoteAgents.count { it.enabled }), highlighted, onOpen) }
             item { HomeRow(SettingsPage.DEVICE, DemoIcons.PhoneAndroid, R.string.cap_in_app, stringResource(R.string.cap_enabled_count, onDevice), highlighted, onOpen) }
+            item {
+                HomeRow(SettingsPage.BACKGROUND, DemoIcons.Schedule, R.string.scheduler_title,
+                    stringResource(R.string.scheduler_summary), highlighted, onOpen)
+            }
             item { SectionHeader(stringResource(R.string.settings_app)) }
             item {
                 val theme = stringResource(when (appearance.themeMode) { ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark })

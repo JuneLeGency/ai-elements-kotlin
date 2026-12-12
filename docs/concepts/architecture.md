@@ -13,7 +13,9 @@ flowchart BT
     adapters["ai-elements-a2a / acp / koog"] --> core
     harness["harness-core"] --> core
     runtime["harness-runtime"] --> harness
+    plain["ai-elements-scheduler"] --> wm["AndroidX WorkManager"]
     scheduler["harness-scheduler"] --> harness
+    scheduler --> wm
     bridge["harness-scheduler-runtime"] --> scheduler
     bridge --> runtime
     views["ai-elements-genui / notifications"] --> ui
@@ -22,7 +24,7 @@ flowchart BT
 ```
 
 - **Presentation.** `ai-elements-ui` depends on `ai-elements-chat`. An app can project tasks from its own engine into `AgentTaskView` for `AgentTaskCard` or `AgentInbox`.
-- **Classic agents.** `harness-core` composes a model and capabilities with `AgentHarness`. `harness-scheduler` supports standalone WorkManager jobs.
+- **Classic agents.** `harness-core` composes a model and capabilities with `AgentHarness`. `harness-scheduler` runs agent prompts. Plain host jobs can use `ai-elements-scheduler` independently.
 - **Personal agents.** `harness-runtime` adds independent execution, routing, storage and delivery. `harness-scheduler-runtime` connects schedules and event watches to that same runtime.
 
 ## Chat turns
