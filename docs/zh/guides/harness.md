@@ -78,7 +78,7 @@
 
 `harness-scheduler` 提供 WorkManager 调度和三个计划工具，Android 最低版本为 API 26。只接入定时能力的应用可在 `Application` 实现 `ScheduledAgentHost`，由 Worker 调用 `runHeadless` 并发送结果通知。这个模块只依赖核心 Harness 和 WorkManager。
 
-0.4.3 已提供独立调度器。在开发分支上，要让定时任务使用现有的任务中心，请添加可选模块 `io.github.junelegency.harness:harness-scheduler-runtime`。它引入调度器和 `harness-runtime`，并提供 `ScheduledRoute` 和 `TaskMonitor`。在 `Application` 实现 `ScheduledTaskRuntimeHost`，用 `scheduledRoute(task)` 返回 `ScheduledRoute(runtime, conversationId, agent)`。自有执行器可直接实现基础模块的 `ScheduledAgentRoute`。没有固定路由的计划可返回 `null`，继续使用无界面执行。
+0.5.0 已提供独立调度器。要让定时任务使用现有的任务中心，请添加可选模块 `io.github.junelegency.harness:harness-scheduler-runtime`。它引入调度器和 `harness-runtime`，并提供 `ScheduledRoute` 和 `TaskMonitor`。在 `Application` 实现 `ScheduledTaskRuntimeHost`，用 `scheduledRoute(task)` 返回 `ScheduledRoute(runtime, conversationId, agent)`。自有执行器可直接实现基础模块的 `ScheduledAgentRoute`。没有固定路由的计划可返回 `null`，继续使用无界面执行。
 
 向前台助理提供 `scheduler.forConversation(conversationId, agent)`，由宿主绑定原对话和执行目标。创建或取消计划时需要用户批准。此工具集只能列出和取消相同绑定的计划。执行时通过 `scheduler.destination(task.id)` 恢复绑定。绑定缺失或不匹配时，已绑定的计划会拒绝派发。无人值守的执行器应拒绝需要审批的工具，并移除创建新计划的能力。
 

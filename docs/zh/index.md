@@ -19,7 +19,7 @@ hide:
 
 <div class="aie-release" markdown>
 
-[下载演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.4.3/ai-elements-demo-0.4.3.apk) · [v0.4.3](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) · Apache 2.0
+[下载演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.5.0/ai-elements-demo-0.5.0.apk) · [v0.5.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) · Apache 2.0
 
 </div>
 </div>
@@ -52,7 +52,7 @@ hide:
 
 ## 个人助理
 
-后台任务独立运行，遇到问题或完成工作时再通知你。当前从源码接入。
+后台任务独立运行，遇到问题或完成工作时再通知你。0.5.0 起可用。
 
 [运行离线示例 →](guides/personal-agent.md)
 

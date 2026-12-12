@@ -14,7 +14,7 @@ android {
         // 26: the optional A2A module (official A2A Java SDK) needs it.
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = providers.gradleProperty("VERSION_NAME").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

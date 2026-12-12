@@ -2,7 +2,7 @@
 
 用户把一件事交给后台后，可以继续聊天，等到需要审批或查看结果时再回到任务。每个任务都有自己的历史和生命周期。应用可以单独接入 Compose 组件或任务运行时，也可以同时使用两者。
 
-**版本说明。** 本文对应开发分支。已发布的 0.4.3 BOM 尚未包含 `harness-runtime` 和 `harness-scheduler-runtime`。可以从当前源码运行示例，或用 `tools/check-published-consumer.sh 0.5.0-local-check` 构建本地 Maven 产物。命令里的版本号仅用于本地验证。
+**版本说明**　使用 [0.5.0 BOM](../getting-started/installation.md) 和 `harness-runtime`。定时任务与条件订阅另加 `harness-scheduler-runtime`。
 
 ## 运行离线示例 { #try-the-offline-sample }
 

@@ -2,11 +2,11 @@
 
 ## 可以只用一个 Compose 组件吗？
 
-可以。在[安装](installation.md)中引入 `ai-elements-ui`，即可获得渲染所需的聊天模型。复制[组件示例](../guides/elements.md)及其导入，在 `AiElementsTheme` 里传入应用自己的状态和回调。对于已有任务引擎，源码版的 `AgentTaskView` 可直接供任务组件使用。
+可以。在[安装](installation.md)中引入 `ai-elements-ui`，即可获得渲染所需的聊天模型。复制[组件示例](../guides/elements.md)及其导入，在 `AiElementsTheme` 里传入应用自己的状态和回调。对于已有任务引擎，`AgentTaskView` 可直接供任务组件使用。
 
 ## 为什么 Gradle 找不到任务运行时？
 
-Maven Central 0.4.3 覆盖传统聊天和应用内 Agent。独立任务模块 `harness-runtime`、调度桥接模块 `harness-scheduler-runtime`，以及 `PersonalAgentChat` 等界面 API 由开发版提供。按[源码构建说明](installation.md#use-the-source-build)安装示例，或让应用从同一个本地仓库解析开发版 BOM 和全部所需模块。请同时检查两个 group，即 `io.github.junelegency` 和 `io.github.junelegency.harness`。
+请使用 Maven Central 和 [0.5.0 BOM](installation.md)。任务运行时坐标是 `io.github.junelegency.harness:harness-runtime`。需要接入定时任务时再引入 `io.github.junelegency.harness:harness-scheduler-runtime`。
 
 ## 必须部署参考服务或使用 Pydantic AI 吗？
 

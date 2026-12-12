@@ -63,7 +63,7 @@
 
 ## 文档
 
-- **PDF**：平台 `PdfRenderer` 在消息中显示首屏与页数，`PdfViewerDialog` 显示所有页面。源码版为各页提供无障碍页码，文件或页面加载失败后可在当前窗口重试。需要选择和搜索时可升级到 Android 9+ 的 `androidx.pdf` viewer。
+- **PDF**：平台 `PdfRenderer` 在消息中显示首屏与页数，`PdfViewerDialog` 显示所有页面。为各页提供无障碍页码，文件或页面加载失败后可在当前窗口重试。需要选择和搜索时可升级到 Android 9+ 的 `androidx.pdf` viewer。
 - **Word / Excel / PowerPoint**：平台无 renderer，`openExternally` 通过库 `FileProvider` 的 `content:` URI 分享给 WPS、Office、Google Docs 等应用。Agent 能生成 PDF 时建议同时发送以便内联预览。
 - 不嵌入在线文档 viewer：会向第三方发送 URL，要求公开地址，且部分地区不可用。
 

@@ -1,6 +1,6 @@
 # 安装与环境
 
-选择与应用匹配的[接入方式](choose.md)。Maven Central 上的 **0.4.3** 支持 Compose 组件、协议客户端和传统应用内 Agent。独立任务、任务界面及调度桥接使用下方的[源码构建](#use-the-source-build)。
+先[选择接入方式](choose.md)。**0.5.0** BOM 统一管理界面、协议客户端、应用内 Agent、任务运行时和调度模块的版本。按需添加对应的依赖。
 
 ## 从 Maven Central 接入
 
@@ -37,15 +37,15 @@
 
 打开应用后点 **Save a note in the background**，在 **Inbox** 审核写入请求。完整操作见[个人助理](../guides/personal-agent.md)。
 
-在其他项目中试用开发版时，先从源码根目录运行[验证脚本](#verify-the-packages)。它会把 BOM 和 AAR 写入 `build/consumer-repository`。将该目录加入消费项目的仓库列表，参照[独立消费工程的仓库配置](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/settings.gradle.kts)，统一使用同一次构建的 BOM、UI 和 `io.github.junelegency.harness:harness-runtime`。`AgentTaskView`、`PersonalAgentChat` 和 `harness-scheduler-runtime` 也来自该源码版本。
+如需验证本地改动，运行[验证脚本](#verify-the-packages)，从 `build/consumer-repository` 解析全部模块。使用 Maven Central 时直接引入上方的 0.5.0 BOM。
 
 ## 独立后台调度 { #background-work }
 
-在源码根目录运行 `tools/check-published-consumer.sh 0.4.4-local-scheduler`，将 `build/consumer-repository` 加入消费工程的仓库列表。下面使用本地候选版本。调度 BOM 只约束普通调度库、`harness-scheduler` 和 `harness-scheduler-runtime` 三个版本。按需引入对应的库。全量 BOM 也覆盖这三个库。
+普通 Android 应用可以只用调度 BOM，统一管理独立调度库、`harness-scheduler` 和 `harness-scheduler-runtime` 的版本。全量 BOM 也包含三者。
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.4.4-local-scheduler"))
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.5.0"))
     implementation("io.github.junelegency:ai-elements-scheduler")
 }
 ```
@@ -94,8 +94,8 @@ dependencies {
 | `ai-elements-acp` | 基于官方 Kotlin SDK 的 Agent Client Protocol，将编码 Agent 作为 provider。 | 24 |
 | `ai-elements-koog` | 将 JetBrains Koog Agent 用作 `ChatBackend` 或 harness 模型绑定。 | 26 |
 | `ai-elements-mermaid-native` | 使用 Compose Canvas 而非 WebView 绘制 Mermaid；实验性模块。 | 24 |
-| `ai-elements-scheduler` | 普通后台任务、启动记录和设置入口（源码版）。 | 26 |
-| `ai-elements-scheduler-bom` | 对齐三个调度库（源码版）。 | — |
+| `ai-elements-scheduler` | 普通后台任务、启动记录和设置入口。 | 26 |
+| `ai-elements-scheduler-bom` | 对齐三个调度库。 | — |
 | `ai-elements-bom` | 对齐这里所有模块的版本。 | — |
 
 应用内 Agent 能力的 group 为 `io.github.junelegency.harness`：
@@ -103,7 +103,7 @@ dependencies {
 | 模块 | 工具与职责 | minSdk |
 |---|---|---|
 | `harness-core` | `AgentHarness` 将模型与能力组合为 `ChatBackend`，支持本地及远程子 Agent。 | 24 |
-| `harness-runtime` | 端侧任务调度、路由、持久化与结果交付（开发分支）。 | 24 |
+| `harness-runtime` | 端侧任务调度、路由、持久化与结果交付。 | 24 |
 | `harness-filesystem` | `read_file`、`write_file`、`edit_file`、`list_directory`、`search_files`、`find_files`、`create_directory`、`file_info`，操作工作区及用户分享的文件夹。 | 26 |
 | `harness-memory` | `write_memory`、`read_memory`、`delete_memory`、`search_memory`；每轮注入 `MEMORY.md`。 | 26 |
 | `harness-planning` | `write_plan`、`read_plan`、`add_task`、`update_task_status(es)`、`remove_task`；驱动 `Plan` 组件。 | 26 |
@@ -113,7 +113,7 @@ dependencies {
 | `harness-device` | 设备信息、剪贴板、日历、联系人、定位、闹钟和通知；按需申请权限。 | 26 |
 | `harness-speech` | 使用平台 TTS 引擎提供 `speak`、`stop_speaking`。 | 26 |
 | `harness-scheduler` | `schedule_task`、`list_scheduled_tasks`、`cancel_scheduled_task`：使用 WorkManager 在后台运行。 | 26 |
-| `harness-scheduler-runtime` | 把定时任务和事件条件接入个人助理运行时（开发分支）。 | 26 |
+| `harness-scheduler-runtime` | 把定时任务和事件条件接入个人助理运行时。 | 26 |
 
 按需添加 `harness-scheduler-runtime` 可把 WorkManager 任务和事件订阅接到同一任务中心，它会传递引入调度模块和运行时。库随附 R8 consumer rules。
 

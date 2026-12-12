@@ -1,6 +1,6 @@
 # Installation
 
-[Choose a setup](choose.md) for your app. Maven Central **0.4.3** includes Compose elements, protocol clients and classic in-app agents. For independent tasks, task UI and the scheduler bridge, [use the source build](#use-the-source-build).
+[Choose a setup](choose.md). The **0.5.0** BOM aligns the UI, protocol clients, in-app agents, task runtime and scheduling modules. Add only the libraries you need.
 
 ## Install from Maven Central
 
@@ -37,15 +37,15 @@ From the checkout root, install the offline sample on an Android API 26+ device 
 
 Open the app, tap **Save a note in the background**, then review the write request in **Inbox**. See [Personal agents](../guides/personal-agent.md) for the full flow.
 
-To use the development modules in another app, run the [verification script](#verify-the-packages) from the checkout root. It writes a BOM and AARs to `build/consumer-repository`. Add that directory to your consumer's repositories as in the [standalone consumer settings](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/settings.gradle.kts). Resolve the BOM, UI and `io.github.junelegency.harness:harness-runtime` from that same build. `AgentTaskView`, `PersonalAgentChat` and `harness-scheduler-runtime` also require the source version.
+For a local build, use the [verification script](#verify-the-packages) and resolve all artifacts from `build/consumer-repository`. For Maven Central use the 0.5.0 BOM above.
 
 ## Background work { #background-work }
 
-For a regular Android app, run `tools/check-published-consumer.sh 0.4.4-local-scheduler` from the source checkout and add `build/consumer-repository` to the consumer's repositories. This example uses a local candidate version. The scheduler BOM aligns the plain AAR, `harness-scheduler` and `harness-scheduler-runtime`. Choose the artifacts you use. The full BOM also covers all three.
+Use the scheduler BOM for a standalone Android app. It aligns the plain AAR, `harness-scheduler` and `harness-scheduler-runtime`. The full BOM covers all three too.
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.4.4-local-scheduler"))
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.5.0"))
     implementation("io.github.junelegency:ai-elements-scheduler")
 }
 ```
@@ -94,8 +94,8 @@ The following modules use group `io.github.junelegency`.
 | `ai-elements-acp` | Agent Client Protocol on the official Kotlin SDK: coding agents as providers. | 24 |
 | `ai-elements-koog` | A JetBrains Koog agent as a `ChatBackend` or harness model binding. | 26 |
 | `ai-elements-mermaid-native` | Mermaid drawn with Compose Canvas instead of a WebView (experimental). | 24 |
-| `ai-elements-scheduler` | Plain host work, diagnostics and background settings (source build). | 26 |
-| `ai-elements-scheduler-bom` | Aligns three scheduling artifacts (source build). | — |
+| `ai-elements-scheduler` | Plain host work, diagnostics and background settings. | 26 |
+| `ai-elements-scheduler-bom` | Aligns three scheduling artifacts. | — |
 | `ai-elements-bom` | Aligns the versions of everything here. | — |
 
 In-app agent capabilities (group `io.github.junelegency.harness`):
@@ -103,7 +103,7 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | Artifact | Tools | minSdk |
 |---|---|---|
 | `harness-core` | `AgentHarness`: a model plus capabilities make a `ChatBackend`; local and remote sub-agents. | 24 |
-| `harness-runtime` | Task dispatch, routing, storage and delivery on the development branch. | 24 |
+| `harness-runtime` | Task dispatch, routing, storage and delivery. | 24 |
 | `harness-filesystem` | `read_file`, `write_file`, `edit_file`, `list_directory`, `search_files`, `find_files`, `create_directory`, `file_info`, in the workspace and in folders the user shares. | 26 |
 | `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory`; `MEMORY.md` injected each turn. | 26 |
 | `harness-planning` | `write_plan`, `read_plan`, `add_task`, `update_task_status(es)`, `remove_task`; drives the `Plan` element. | 26 |
@@ -113,7 +113,7 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | `harness-device` | Device info, clipboard, calendar, contacts, location, alarms, notifications (asks for permissions). | 26 |
 | `harness-speech` | `speak`, `stop_speaking` on the platform text-to-speech engine. | 26 |
 | `harness-scheduler` | `schedule_task`, `list_scheduled_tasks`, `cancel_scheduled_task`: background runs on WorkManager. | 26 |
-| `harness-scheduler-runtime` | Connect scheduled runs and event watches to the optional task runtime on the development branch. | 26 |
+| `harness-scheduler-runtime` | Connect scheduled runs and event watches to the optional task runtime. | 26 |
 
 Add `harness-scheduler-runtime` to share the task center with WorkManager jobs and event watches. This bridge brings in both scheduling and the task runtime. The libraries ship R8 consumer rules.
 

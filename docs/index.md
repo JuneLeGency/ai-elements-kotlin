@@ -19,7 +19,7 @@ hide:
 
 <div class="aie-release" markdown>
 
-[Download demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.4.3/ai-elements-demo-0.4.3.apk) · [v0.4.3](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) · Apache 2.0
+[Download demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.5.0/ai-elements-demo-0.5.0.apk) · [v0.5.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) · Apache 2.0
 
 </div>
 </div>
@@ -52,7 +52,7 @@ Run the agent loop in Kotlin. Choose a model and add tools for files, memory or 
 
 ## Personal agent
 
-Delegate a task, switch chats and return when the agent needs a decision or has a result. Available from source.
+Delegate a task, switch chats and return when the agent needs a decision or has a result. Included in 0.5.0.
 
 [Try the offline sample →](guides/personal-agent.md)
 

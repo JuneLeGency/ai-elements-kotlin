@@ -39,7 +39,7 @@ Line numbers, wrapping and marked changes with a custom header action.
 | Artifact | `ai-elements-ui` |
 | Reference | [CodeBlock](../api/ai-elements-ui/dev.ai.elements.ui.markdown/-code-block.html) |
 
-Use the source build. Line ranges are one-based positions in the supplied text. The starting number changes only the gutter. Copy keeps the source intact.
+Available in 0.5.0. Line ranges are one-based positions in the supplied text. The starting number changes only the gutter. Copy keeps the source intact.
 
 ```kotlin
 import androidx.compose.material3.Text

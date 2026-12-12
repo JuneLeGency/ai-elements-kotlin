@@ -104,7 +104,7 @@ checksum-verified) downloads on first use. Package native libraries extracted
 later. For standalone schedules, implement `ScheduledAgentHost` on your `Application`. The worker
 calls `runHeadless` and posts the result. This artifact depends on the core harness and WorkManager.
 
-The standalone scheduler is available in 0.4.3. To share the task center on the development branch, add the optional `io.github.junelegency.harness:harness-scheduler-runtime`
+The standalone scheduler is available in 0.5.0. To share the task center, add the optional `io.github.junelegency.harness:harness-scheduler-runtime`
 artifact. It brings in the scheduler and `harness-runtime`, and provides `ScheduledRoute` and
 `TaskMonitor`. Implement `ScheduledTaskRuntimeHost` on your `Application` and return
 `ScheduledRoute(runtime, conversationId, agent)` from `scheduledRoute(task)`. Hosts with their own

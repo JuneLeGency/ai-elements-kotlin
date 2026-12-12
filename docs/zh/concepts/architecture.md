@@ -4,7 +4,7 @@
 
 ## 模块依赖 { #artifacts }
 
-箭头从使用方指向依赖。图中展示主要模块，任务运行时和调度桥接来自[源码版](../getting-started/installation.md#use-the-source-build)。
+箭头从使用方指向依赖。图中展示主要模块，任务运行时和调度桥接来自[0.5.0 BOM](../getting-started/installation.md)。
 
 ```mermaid
 flowchart BT

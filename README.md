@@ -35,9 +35,9 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 |---|---|---|
 | Render a chat or use an existing backend | `ai-elements-ui` and your protocol adapter, if needed | [Chat UI](https://junelegency.github.io/ai-elements-kotlin/getting-started/pure-client/) |
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
-| Delegate work and keep chatting | `harness-runtime` from the source build | [Personal agent](docs/guides/personal-agent.md) |
+| Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
-**Maven Central 0.4.3** covers chat and classic agents. The [demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) matches that release. Build the new task UI, runtime and scheduler bridge from the same source checkout.
+**0.5.0** includes independent tasks, the scheduler and four visual styles. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) and open **Settings → Background checks** for a local test.
 
 ## Try a personal agent offline
 
@@ -49,13 +49,13 @@ With one Android API 26+ device or emulator connected, run this from the reposit
 
 Open the [sample](samples/personal-agent) and tap **Save a note in the background**. Ask `What is 12 * 8?` in the main chat. You should get **96** while the write still awaits your decision in **Inbox**. No server or model key is needed.
 
-Already have a task engine? Map its state to `AgentTaskView` for the Compose task list. Try **Settings → Background checks** for per-device instructions and an offline wake-up test. For plain Android jobs, use the source build of [`ai-elements-scheduler-bom` and `ai-elements-scheduler`](docs/getting-started/installation.md#background-work). For scheduled agent prompts use `harness-scheduler`. Add `harness-scheduler-runtime` to route schedules and events through the same task center. See [module boundaries](docs/concepts/architecture.md).
+Already have a task engine? Map its state to `AgentTaskView` for the Compose task list. Try **Settings → Background checks** for per-device instructions and an offline wake-up test. For plain Android jobs, use [`ai-elements-scheduler-bom` and `ai-elements-scheduler`](docs/getting-started/installation.md#background-work). For scheduled agent prompts use `harness-scheduler`. Add `harness-scheduler-runtime` to route schedules and events through the same task center. See [module boundaries](docs/concepts/architecture.md).
 
 ## Install
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.5.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }
@@ -90,7 +90,7 @@ Prompt → plan and reasoning → tool approval → on-device execution → stre
 
 ## Explore the elements
 
-Compare [Plain, Bloom, Ink and Mist](https://junelegency.github.io/ai-elements-kotlin/guides/element-styles/) in the source build. Switch in **Settings → Appearance → Element style** or from the **Components** palette. The library keeps its original defaults.
+Compare [Plain, Bloom, Ink and Mist](https://junelegency.github.io/ai-elements-kotlin/guides/element-styles/). Switch in **Settings → Appearance → Element style** or from the **Components** palette. The library keeps its original defaults.
 
 | Tools and approvals | Native generated UI | Developer tools |
 |:---:|:---:|:---:|

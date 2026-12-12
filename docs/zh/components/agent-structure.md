@@ -15,7 +15,7 @@
 | 依赖模块 | `ai-elements-ui` |
 | API 文档 | [AgentWorkQueue](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) |
 
-使用源码版。打开条目时核对会话、任务和运行 ID。尚未发出的聊天消息使用 Queue。
+0.5.0 起可用。打开条目时核对会话、任务和运行 ID。尚未发出的聊天消息使用 Queue。
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -47,7 +47,7 @@ import dev.ai.elements.ui.chat.AgentWorkQueue
 | 依赖模块 | `ai-elements-ui` |
 | API 文档 | [AgentTrace](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) |
 
-使用源码版。每一步都能提供图标、独立操作与可展开内容。可能重排的步骤需要稳定的键。
+0.5.0 起可用。每一步都能提供图标、独立操作与可展开内容。可能重排的步骤需要稳定的键。
 
 ```kotlin
 import androidx.compose.material3.Text

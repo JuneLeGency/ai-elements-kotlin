@@ -2,7 +2,7 @@
 
 打开 [Demo](../develop/demo-app.md) 的**设置 → 外观 → 组件样式**。也可以在**组件**页点筛选栏旁的调色板。两处共用同一个设置。试着在有草稿或待审批请求时切换，回到原对话继续操作。
 
-**版本说明**　样式 API 和最新的[组件示例](../components/index.md)需要[从源码构建](../getting-started/installation.md#use-the-source-build)。使用已发布的 0.4.3 时，原来的界面保持不变。
+**0.5.0 起可用**　按[安装说明](../getting-started/installation.md)引入 UI 即可，无需额外的样式依赖。
 
 ## 对比同一段对话
 

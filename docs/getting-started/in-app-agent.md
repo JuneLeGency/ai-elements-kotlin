@@ -1,6 +1,6 @@
 # Quick start · In-app agent
 
-Use `harness-core` to compose a model, tools and instructions into an `AgentHarness`. Your app runs the agent loop on Android. Inference can run on a different machine. The screen still uses `ChatController` and `Chat`. This path works with Maven Central 0.4.3.
+Use `harness-core` to compose a model, tools and instructions into an `AgentHarness`. Your app runs the agent loop on Android. Inference can run on a different machine. The screen still uses `ChatController` and `Chat`. This path works with Maven Central 0.5.0.
 
 To run the [complete sample](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent), start Ollama on your computer with `qwen3:4b` installed. Run `./gradlew :samples:in-app-agent:installDebug` from the checkout root. Open the app and ask it to list workspace files or make a plan. Look for a corresponding tool step in chat. For a self-contained example without a model service, try the [offline personal agent](../guides/personal-agent.md).
 

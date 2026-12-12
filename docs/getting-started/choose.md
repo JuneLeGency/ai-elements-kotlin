@@ -6,9 +6,9 @@ Start with who should execute the work. [Installation](installation.md) lists th
 |---|---|---|
 | Compose elements or a client for an existing agent | `ai-elements-ui`, plus the adapter for your protocol | Send `plan` to the reference server in [the pure client](pure-client.md) and see a plan card. |
 | A model and tools running through the app's agent loop | `ai-elements-ui` + `harness-core`, plus selected capabilities | Ask the [in-app agent](in-app-agent.md) to make a plan or read a workspace file. |
-| Independent tasks while the chat stays responsive | `ai-elements-ui` + `harness-runtime` (source build) | Start a note in the [offline personal agent](../guides/personal-agent.md), then keep chatting while it waits for approval. |
+| Independent tasks while the chat stays responsive | `ai-elements-ui` + `harness-runtime` | Start a note in the [offline personal agent](../guides/personal-agent.md), then keep chatting while it waits for approval. |
 
-If you already have a task engine, map its state to `AgentTaskView` and use the source build of `ai-elements-ui` for the task list and inbox. Your app keeps its model, tools, storage and execution policies.
+If you already have a task engine, map its state to `AgentTaskView` and use `ai-elements-ui` for the task list and inbox. Your app keeps its model, tools, storage and execution policies.
 
 ## 1. How do you connect to the agent?
 
@@ -18,7 +18,7 @@ If you already have a task engine, map its state to `AgentTaskView` and use the 
 | Vercel AI SDK or Pydantic AI's `VercelAIAdapter` | `ai-elements-ui`, `ai-elements-core` | `UiMessageStreamBackend` | [AI SDK](../protocols/ai-sdk.md) |
 | AG-UI server | `ai-elements-ui`, `ai-elements-core` | `AgUiBackend` | [AG-UI](../protocols/ag-ui.md) |
 | Coding agent over ACP | `ai-elements-ui`, `ai-elements-acp` | `AcpBackend` | [ACP](../protocols/acp.md) |
-| Remote agent with an Agent Card | `ai-elements-ui`, `ai-elements-a2a` | `A2aBackend`, also `A2aTaskBackend` in source | [A2A](../protocols/a2a.md) |
+| Remote agent with an Agent Card | `ai-elements-ui`, `ai-elements-a2a` | `A2aBackend`, also `A2aTaskBackend` | [A2A](../protocols/a2a.md) |
 
 For [MCP](../protocols/mcp.md) tools on the device, use `ai-elements-core`. The in-app harness brings it in transitively. A server agent can also connect to MCP itself.
 
@@ -27,7 +27,7 @@ For [MCP](../protocols/mcp.md) tools on the device, use `ai-elements-core`. The 
 | Level | Use | You keep control of |
 |---|---|---|
 | Everything | `Chat(controller)` | the theme |
-| Personal assistant (source build) | `PersonalAgentChat` | Task ownership, handoff, navigation and read receipts |
+| Personal assistant | `PersonalAgentChat` | Task ownership, handoff, navigation and read receipts |
 | Your own screen | `Conversation` + `PromptInput` (+ `AgentComputerScaffold` for the agent's computer) | layout, app bars, input, where state lives |
 | Your own rendering of some parts | `LocalAiElementsRenderers` (tools by name, data parts by name) | how one tool or data part looks |
 | Single elements | `ToolCall`, `Terminal`, `CodeBlock`, `Plan`, `AgentComputerPanel`, … | everything else |
@@ -81,7 +81,7 @@ store, when to compact, what to keep). The demo app shows one policy.
 | Compact logs | AG-UI `compactEvents` | `AgUiEventLog.compact` (ported from the reference implementation) | when to compact, e.g. when archiving a thread. Compaction reorders a run's state to its end, so keep logs uncompacted while you still want event-level replay. |
 | Replay a run | AG-UI event log; ACP `session/load` | `AgUiEventLog.replayOf`, `AcpBackend.replayOf`; `Chat(replay = …)` | which replies offer it |
 | Replay a retained response | AI SDK 7 WebSocket | `UiMessageStreamBackend.resume(chatId)` | The server must retain the response. Replay into a fresh assistant message. Retry after an HTTP interruption sends another request. |
-| Reattach to an independent task (source build) | A2A | `A2aTaskBackend`, `TaskRuntime.reconnect` | Keep the endpoint, task and context IDs. Verify the remote receipt before attaching. |
+| Reattach to an independent task | A2A | `A2aTaskBackend`, `TaskRuntime.reconnect` | Keep the endpoint, task and context IDs. Verify the remote receipt before attaching. |
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:replay"

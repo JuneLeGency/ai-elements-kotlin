@@ -203,7 +203,7 @@
     <string name="cap_speech">语音朗读</string>
     <string name="cap_speech_desc">用设备的文字转语音朗读回答</string>
     <string name="cap_schedule">定时任务</string>
-    <string name="cap_schedule_desc">在后台按时运行提示词并通知你</string>
+    <string name="cap_schedule_desc">请支持工具调用的本机智能体稍后执行任务，确认计划后可在这里查看或取消。重复间隔至少 15 分钟，系统可能延迟执行。</string>
     <string name="cap_schedule_none">暂无定时任务</string>
     <string name="schedule_every">每 %1$d 分钟</string>
     <string name="schedule_cancel">取消</string>

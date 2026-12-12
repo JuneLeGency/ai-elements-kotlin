@@ -203,7 +203,7 @@
     <string name="cap_speech">読み上げ</string>
     <string name="cap_speech_desc">端末の音声合成で回答を読み上げます</string>
     <string name="cap_schedule">スケジュール</string>
-    <string name="cap_schedule_desc">プロンプトをバックグラウンドで予定どおり実行して通知します</string>
+    <string name="cap_schedule_desc">ツール対応のアプリ内エージェントに実行を依頼し、承認後にここで確認や取り消しができます。繰り返しは最短15分で、実行が遅れる場合があります。</string>
     <string name="cap_schedule_none">予定されたタスクはありません</string>
     <string name="schedule_every">%1$d 分ごと</string>
     <string name="schedule_cancel">キャンセル</string>

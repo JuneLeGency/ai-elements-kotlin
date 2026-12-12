@@ -2,7 +2,7 @@
 
 Open **Settings → Appearance → Element style** in the [Demo](../develop/demo-app.md). Or use the palette button next to the filters in **Components**. Both controls update the same preference. Try switching with a draft or approval open. The conversation stays in place.
 
-**Source build.** The style API and the latest [component examples](../components/index.md) require the [development checkout](../getting-started/installation.md#use-the-source-build). Published 0.4.3 callers keep their existing appearance.
+**Available in 0.5.0.** Follow [Installation](../getting-started/installation.md). No additional styling dependency is required.
 
 ## Compare the same conversation
 

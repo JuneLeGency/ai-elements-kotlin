@@ -6,6 +6,14 @@ Use the Demo to try a complete Android assistant with real Compose controls, loc
 ./gradlew :demo:installDebug
 ```
 
+## Try background work
+
+1. Open **Settings → Background checks**. Start the 30-second test and return Home. Reopen this screen to see the actual delay and whether the app process restarted. The probe needs no model, and works without notification access.
+2. For an agent task, enable **Settings → In-app agent → Scheduled tasks**. Select a tool-capable model and ask it to remind you to check the report in ten minutes. Inspect the prompt and time before approving. Return to **Scheduled tasks** to inspect or cancel the job.
+3. Repeating work has a minimum interval of 15 minutes. Android may defer it. If work is delayed, check the app battery and startup guidance. If a job ran but no alert appeared, check notifications and quiet hours.
+
+[Choose scheduling modules](../getting-started/installation.md#background-work)
+
 ## Switch element styles
 
 Open **Settings → Appearance → Element style** to choose Plain, Bloom, Ink or Mist. To compare one element, go to **Components**, filter the catalog and use the palette at the end of the filter row. The current example stays in view. Dark mode, dynamic color, contrast and fonts remain independent.

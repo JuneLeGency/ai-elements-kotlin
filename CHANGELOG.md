@@ -1,43 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-- Guide Android users to app battery usage, auto-start, notifications and power settings. Add localized OEM fallbacks and a cancellable Demo probe that reports elapsed time and process recreation independently of notification access.
+This release brings independent background tasks to Android, four switchable Material 3 styles and a standalone WorkManager scheduler. Try **Settings → Background checks** in the Demo. The local probe needs no model or API key.
 
-- Add `ai-elements-scheduler` for named Android jobs, bounded worker start history and background settings. The optional `ai-elements-scheduler-bom` aligns this library with both scheduler artifacts in the harness group.
+Use `ai-elements-bom:0.5.0` for the full library or `ai-elements-scheduler-bom:0.5.0` for scheduling alone. Existing Compose callers keep the original appearance. The Demo APK uses a CI debug signing key. Back up any data before replacing an older build if Android reports a signing mismatch.
 
-- Keep the default library look, or use `ProvideAiElementStyle` for Bloom, Ink, Mist or custom style slots. The Demo shares its selection across Appearance and Components.
-- Add `AgentWorkQueue`, `AgentTrace` and `TraceStep` for reviewing independent runs, with new samples and a `CodeBlockOptions` overload for line numbers, wrapping, changes and header actions.
+### Scheduling and personal agents
 
-- Show loading and retry controls in the PDF viewer, with page labels for accessibility.
-- Add an offline personal agent walkthrough and task-center screenshots to the English and Chinese guides. Keep readers on the same page when switching languages.
+- Schedule ordinary Android work with `ai-elements-scheduler`, agent prompts with `harness-scheduler`, or route them to the task center with `harness-scheduler-runtime`. The scheduler BOM aligns these three modules.
+- Check notifications, auto-start and app battery settings in the Demo. Run or cancel the local probe and see the actual delay and whether Android recreated the process.
+- Delegate independent tasks with `harness-runtime`. The standalone offline sample demonstrates an inbox, approvals, targeted follow-ups, cancellation and recovery. The Demo adds event watches, quiet hours, task routing and conversation reports.
+- Track attempts and cumulative budgets, review interrupted work before retrying and verify the endpoint, task and context before resuming an A2A task on another client.
 
-- Open an existing A2A task in another client by checking its task and context IDs. Reconcile stale answers and retain the original conversation across duplicate imports.
-- Extend the standalone personal agent sample with an inbox, targeted follow-ups, attempt review and recovery. Keep pending work and delivery receipts through cancellation and retry.
+### Compose and generated interfaces
 
-- Keep WorkManager scheduling independently consumable. Add the optional `harness-scheduler-runtime` bridge for personal task dispatch and event watches.
-- Add run history, cumulative budgets, explicit recovery of pending follow-ups, scoped checkpoint reuse and renewed approval. Support conversation reports, task controls, power watches, quiet hours and a task destination picker.
-- Verify the context and final state when cancelling A2A tasks. Discover peers by Agent Card skills and support explicit status-only reconnection.
-
-- Add optional `harness-runtime` with independent tasks, bounded admission, targeted decisions, recovery, delivery receipts and model-directed delegation. Add the shared AgentTask model and Compose task, inbox and personal chat components.
-- Add task-specific plans, layered memory, conditional event watches, opt-in WorkManager routing and A2A status-based reconnection. The Demo supports separate interaction, history and execution choices. A standalone offline consumer demonstrates the public SDK.
-
-- Add search, empty states and selection-preserving pagination to the appointment gallery.
-
-- Let reference Agent cards request a PDF through Android’s picker and acknowledge receipt over AG-UI or AI SDK.
-
-- Send AG-UI user attachments as standard image, document, audio or video content parts.
-- Add native A2UI source links and user-initiated attachment previews.
-
-- Add a reference appointment flow with server-validated selection, editing, confirmation and receipts.
-- Add A2UI task progress, per-step actions, and a reference report workflow over AG-UI and AI SDK.
-- Accept A2UI v1.0 function, validation and accessibility property names alongside legacy messages.
-- Add an Android A2UI Playground for local JSON import, step-by-step rendering and action inspection.
-- Add an optional native A2UI carousel, responsive comparison table and accessible trend chart with a Catalog schema and mixed-catalog rendering coverage.
-- Update the bundled x86_64 PRoot to fix Alpine command execution on Android 15 emulators.
-- Add an adaptive A2UI appointment sample with result filters, comparison, time selection and a simulated receipt.
-
-- Demonstrate a custom A2UI v1.0 financial catalog with selectable trend ranges, grouped holdings and a simulated deposit maturity review flow.
+- Choose Plain, Bloom, Ink or Mist in Appearance or the component gallery. Customize individual surfaces with `ProvideAiElementStyle`. The bilingual catalog now covers 68 illustrated scenarios.
+- Review work with `AgentWorkQueue`, `AgentTrace` and `TraceStep`. Use the optional `CodeBlockOptions` overload for line numbers, wrapping, highlighted changes and header actions.
+- Retry failed PDF previews in the viewer. View page labels with a screen reader. Send user-selected attachments with AG-UI or the AI SDK.
+- Explore A2UI source links, on-demand previews, per-step actions, financial charts, carousels, comparison tables and the local JSON playground. The appointment sample includes search, pagination, review and server confirmation.
 
 ## 0.4.3
 

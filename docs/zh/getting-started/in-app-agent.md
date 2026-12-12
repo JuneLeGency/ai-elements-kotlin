@@ -1,6 +1,6 @@
 # 快速开始 · 应用内 Agent
 
-用 `harness-core` 将模型、工具和指令组合成 `AgentHarness`。应用在 Android 上执行 Agent 循环，模型推理可以在另一台设备上完成。聊天页仍然使用 `ChatController` 和 `Chat`。这个路径可使用 Maven Central 0.4.3。
+用 `harness-core` 将模型、工具和指令组合成 `AgentHarness`。应用在 Android 上执行 Agent 循环，模型推理可以在另一台设备上完成。聊天页仍然使用 `ChatController` 和 `Chat`。这个路径可使用 Maven Central 0.5.0。
 
 想直接运行完整示例，可在电脑上启动 Ollama，准备好 `qwen3:4b`，然后从仓库根目录运行 `./gradlew :samples:in-app-agent:installDebug`。打开[示例应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent)后，请它列出工作区文件或制订计划。对话中应出现对应的工具步骤。需要无需模型服务的本地演示时，可运行[离线个人助理](../guides/personal-agent.md)。
 

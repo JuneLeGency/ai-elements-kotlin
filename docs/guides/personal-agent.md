@@ -2,7 +2,7 @@
 
 Let a user hand off a task, keep chatting and come back to approve an action or read the result. The task has its own history and lifetime. An app can adopt the Compose controls, the execution runtime or both.
 
-**Availability.** This guide uses the development branch. The published 0.4.3 BOM predates `harness-runtime` and `harness-scheduler-runtime`. Run the samples from this checkout, or build local Maven artifacts with `tools/check-published-consumer.sh 0.5.0-local-check`. The version in that command is a local test label.
+**Availability.** Use the [0.5.0 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
 
 ## Try the offline sample
 

@@ -39,7 +39,7 @@ import dev.ai.elements.ui.markdown.MarkdownContent
 | 依赖模块 | `ai-elements-ui` |
 | API 文档 | [CodeBlock](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.markdown/-code-block.html) |
 
-使用源码版。标记范围按传入文本从第 1 行开始计数，起始行号只影响显示。复制得到原始代码。
+0.5.0 起可用。标记范围按传入文本从第 1 行开始计数，起始行号只影响显示。复制得到原始代码。
 
 ```kotlin
 import androidx.compose.material3.Text

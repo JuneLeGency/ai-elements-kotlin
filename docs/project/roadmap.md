@@ -8,6 +8,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## 0.5.0 release
+
+[Demo background checks](../develop/demo-app.md#try-background-work) cover scheduling, cancellation and delivery diagnostics. The release workflow verifies the independent background-work consumer before publishing.
+
 ## Android background guidance
 
 The [Demo guide](../getting-started/installation.md#background-guide) refreshes on resume and opens settings only on request. Xiaomi 17 Pro Max (HyperOS 4), Xiaomi 12 Pro and Pad 6S Pro (HyperOS 3) resolved the auto-start, battery usage and standard settings intents. Resolution checks do not establish delivery or vendor-specific process recovery. Other brands use tested routing rules with manual fallbacks.
@@ -18,13 +22,13 @@ The [scheduler BOM](../getting-started/installation.md#background-work) covers p
 
 ## ✅ Component styles and upstream interaction patterns · device verification
 
-The UI library keeps its existing Material defaults. Host apps can set [a preset or a single role](../guides/element-styles.md) independently of theme, protocol and runtime. The Demo shares one preference between Appearance and the component gallery. Existing consumers opt into the visual layer without a new artifact. The [upstream comparison](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/ai-elements-frontend-parity.md) distinguishes the 21 web patterns from the Android usage scenarios. New source examples include [agent work and traces](../components/agent-structure.md#agent-work-queue) and [code review](../components/content.md#code-review).
+The UI library keeps its existing Material defaults. Host apps can set [a preset or a single role](../guides/element-styles.md) independently of theme, protocol and runtime. The Demo shares one preference between Appearance and the component gallery. Existing consumers opt into the visual layer without a new artifact. The [upstream comparison](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/ai-elements-frontend-parity.md) distinguishes the 21 web patterns from the Android usage scenarios. New examples include [agent work and traces](../components/agent-structure.md#agent-work-queue) and [code review](../components/content.md#code-review).
 
 On a disposable API 35 emulator, 68 examples rendered across four styles and two color modes (544 layouts). Five acceptance cases exercised saved preferences, a pending approval, the draft, filter preservation and large text. The UI suite ran 49 regular tests. The opt-in screenshot case and both TalkBack cases ran separately. The generated UI suite ran 10 tests. The [design notes](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/material-element-styles.md) explain the visual references and accessibility boundaries. These checks cover the source build, independently of Maven release status.
 
 ## ✅ Documentation and handset acceptance · local verification
 
-Start with [three integration paths](../getting-started/choose.md). Chat and in-app agents are available in 0.4.3. The [offline personal agent](../guides/personal-agent.md) uses the source build. Both languages include the sample, API links and task screenshots. The site build checks the language menu, reciprocal sitemaps, search indexes, assets and deep links.
+Start with [three integration paths](../getting-started/choose.md). The 0.5.0 BOM includes the [personal agent](../guides/personal-agent.md) and scheduling modules. Both languages include the sample, API links and task screenshots. The site build checks the language menu, reciprocal sitemaps, search indexes, assets and deep links.
 
 On a Xiaomi 17 Pro Max (API 37), isolated test packages passed the standalone offline sample, 18 task and automation tests, two A2A tests using the reference server's scripted model, and the PDF viewer and retry tests. The A2A tests verified task context, consent, completion and duplicate import on one handset. They do not measure cross-phone roaming, battery use or long-term background survival. An API 35 stress run exposed a Compose test rule applying recomposition from a worker thread after PDF loading. The element tests now use the queued v2 test dispatcher. The PDF checks wait for both rendered images and retry a failed load with fresh bytes. See [test instructions](../develop/testing.md) and [CI and Pages runs](https://github.com/JuneLeGency/ai-elements-kotlin/actions/workflows/ci.yml) for deployment status.
 

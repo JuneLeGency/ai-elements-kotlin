@@ -15,7 +15,7 @@ Review open work and finished runs with their outcomes.
 | Artifact | `ai-elements-ui` |
 | Reference | [AgentWorkQueue](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) |
 
-Use the source build. The queue groups work by state. Open the exact conversation, task and run selected by the user. For messages waiting to be sent use Queue.
+Available in 0.5.0. The queue groups work by state. Open the exact conversation, task and run selected by the user. For messages waiting to be sent use Queue.
 
 ```kotlin
 import androidx.compose.foundation.layout.Column
@@ -47,7 +47,7 @@ Expand one step and inspect its result without losing your place.
 | Artifact | `ai-elements-ui` |
 | Reference | [AgentTrace](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) |
 
-Use the source build. Steps can have a leading icon, independent action and expandable detail. Use stable keys for steps that can be reordered.
+Available in 0.5.0. Steps can have a leading icon, independent action and expandable detail. Use stable keys for steps that can be reordered.
 
 ```kotlin
 import androidx.compose.material3.Text

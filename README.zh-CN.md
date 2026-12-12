@@ -35,9 +35,9 @@
 |---|---|---|
 | 只展示界面或连接已有后端 | `ai-elements-ui`，按需添加协议适配器 | [聊天界面](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/pure-client/) |
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
-| 把工作交给后台，主对话继续聊天 | 从源码构建 `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
+| 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-**Maven Central 0.4.3** 支持聊天和传统 Agent。[演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) 对应该版本。新的任务界面、运行时和调度桥接模块需要使用同一份源码构建。
+**0.5.0** 包含独立任务、定时调度和四种组件风格。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0)，打开**设置 → 后台运行检查**即可在本地自测。
 
 ## 离线体验个人助理
 
@@ -49,13 +49,13 @@
 
 打开[独立示例](samples/personal-agent)，点 **Save a note in the background**。回到主对话问 `What is 12 * 8?`，应收到 **96**。此时 **Inbox** 里的笔记写入仍在等待你确认。整个过程无需服务端或模型密钥。
 
-已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。在 Demo 的「设置 → 后台运行检查」查看本机引导并执行离线自测。普通 Android 后台检查可以从源码引入 [`ai-elements-scheduler-bom` 和 `ai-elements-scheduler`](docs/zh/getting-started/installation.md#background-work)。定时运行 Agent 使用 `harness-scheduler`，需要任务中心时再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
+已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。在 Demo 的「设置 → 后台运行检查」查看本机引导并执行离线自测。普通 Android 后台检查可以直接引入 [`ai-elements-scheduler-bom` 和 `ai-elements-scheduler`](docs/zh/getting-started/installation.md#background-work)。定时运行 Agent 使用 `harness-scheduler`，需要任务中心时再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
 
 ## 安装
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.5.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }
@@ -89,7 +89,7 @@ AiElementsTheme {
 
 ## 组件效果
 
-在源码版 Demo 的**设置 → 外观 → 组件样式**或**组件**页的调色板里，可以切换[素雅、花漾、墨线、雾面](https://junelegency.github.io/ai-elements-kotlin/zh/guides/element-styles/)。库默认延用原有外观。
+在 Demo 的**设置 → 外观 → 组件样式**或**组件**页的调色板里，可以切换[素雅、花漾、墨线、雾面](https://junelegency.github.io/ai-elements-kotlin/zh/guides/element-styles/)。库默认延用原有外观。
 
 | 工具与审批 | 原生生成式界面 | 开发者工具 |
 |:---:|:---:|:---:|

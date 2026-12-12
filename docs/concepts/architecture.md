@@ -4,7 +4,7 @@
 
 ## Artifacts
 
-Arrows point from a consumer to its dependency. This diagram covers the main modules. Task runtime and scheduler bridge features use the [source build](../getting-started/installation.md#use-the-source-build).
+Arrows point from a consumer to its dependency. This diagram covers the main modules. Task runtime and scheduler bridge features use the [0.5.0 BOM](../getting-started/installation.md).
 
 ```mermaid
 flowchart BT

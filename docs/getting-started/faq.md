@@ -2,11 +2,11 @@
 
 ## Can I use a single Compose element?
 
-Yes. [Install](installation.md) `ai-elements-ui` to get the chat models it renders. Copy the [element example](../guides/elements.md) and its imports, then supply your own state and callbacks inside `AiElementsTheme`. If you already have a task engine, use the source build's `AgentTaskView` to feed task components directly.
+Yes. [Install](installation.md) `ai-elements-ui` to get the chat models it renders. Copy the [element example](../guides/elements.md) and its imports, then supply your own state and callbacks inside `AiElementsTheme`. If you already have a task engine, use `AgentTaskView` to feed task components directly.
 
 ## Why can't Gradle find the task runtime?
 
-Maven Central 0.4.3 covers classic chat and in-app agents. The independent `harness-runtime`, the `harness-scheduler-runtime` bridge and UI APIs such as `PersonalAgentChat` belong to the development build. Follow the [source instructions](installation.md#use-the-source-build) to install a sample or resolve the development BOM and all selected modules from the same local repository. Check both groups, `io.github.junelegency` and `io.github.junelegency.harness`.
+Use the [0.5.0 BOM](installation.md) with Maven Central. The runtime is `io.github.junelegency.harness:harness-runtime`. Add `io.github.junelegency.harness:harness-scheduler-runtime` to connect scheduled work to it.
 
 ## Do I need the reference server or Pydantic AI?
 
