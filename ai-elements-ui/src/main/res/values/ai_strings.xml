@@ -253,4 +253,6 @@
     <string name="ai_task_delegate">Run in background</string>
     <string name="ai_task_submit_failed">Could not start the task. Try again.</string>
     <string name="ai_task_details">View task details</string>
+    <string name="ai_pdf_page">Page %1$d</string>
+    <string name="ai_pdf_unavailable">Couldn’t display this PDF. Try again or open it in another app.</string>
 </resources>

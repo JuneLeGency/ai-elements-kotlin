@@ -100,13 +100,24 @@ class TaskDeviceTest {
         }
     }
 
-    @Test fun attachFromAnotherClientRejectsWrongContextAndOpensOriginalTaskOnce() {
+    // Physical devices reach the reference server through adb reverse tcp:18788 tcp:8788.
+    private val localA2a get() = InstrumentationRegistry.getArguments().getString("localA2a") == "true"
+
+    private fun remoteTestApp(): DemoApplication {
         val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        if (localA2a) app.agents.update { settings ->
+            settings.copy(remoteAgents = settings.remoteAgents.map { it.copy(url = "http://127.0.0.1:18788") })
+        }
+        return app
+    }
+
+    @Test fun attachFromAnotherClientRejectsWrongContextAndOpensOriginalTaskOnce() {
+        val app = remoteTestApp()
         val peer = app.agents.settings.value.remoteAgents.first()
         val origin = A2aAgent(peer.url)
         val args = InstrumentationRegistry.getArguments()
         val suppliedId = args.getString("receipt")
-        if (suppliedId == null) assumeTrue(runBlocking { origin.cardOrNull() != null })
+        if (suppliedId == null && !localA2a) assumeTrue(runBlocking { origin.cardOrNull() != null })
         val remote = runBlocking {
             if (suppliedId != null) {
                 val waiting = origin.getTask(suppliedId)
@@ -174,9 +185,9 @@ class TaskDeviceTest {
     }
 
     @Test fun selectBySkillReviewAndReceiveRemoteResult() {
-        val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val app = remoteTestApp()
         val peer = app.agents.settings.value.remoteAgents.first()
-        assumeTrue(runCatching {
+        if (!localA2a) assumeTrue(runCatching {
             val connection = URL(peer.url + "/health").openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 2000

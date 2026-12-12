@@ -1,21 +1,27 @@
 # 测试
 
+从仓库根目录运行命令。先做本地 API、单元测试、录制样本和 Lint 检查。工具链要求见[安装说明](../getting-started/installation.md)。
+
 ```bash
-./gradlew testDebugUnitTest lintDebug                 # unit and recorded-fixture tests, lint
-./gradlew :demo:connectedDebugAndroidTest            # UI end to end on an emulator or device
+./gradlew apiCheck testDebugUnitTest lintDebug
 ```
 
 ## 录制 fixture
 
 协议行为使用真实实现录制的响应验证，见 [录制 fixture](reference-server.md#recording-fixtures)：Pydantic AI adapter 的 AI SDK / AG-UI 流、官方 `mcp` SDK 的 elicitation、经官方 `a2ui-core` processor 校验的 A2UI surface，以及重放给官方 ACP Kotlin SDK 的 session。
 
-## Live test
+## 真实服务测试
 
-Live test 连接真实服务，未传入地址时跳过：
+在单独的终端启动[参考服务](reference-server.md)。默认使用脚本模型，无需模型密钥。若还要运行旧版 MCP 和 OAuth 测试，另开两个终端分别运行 `uv run --directory server python legacy_mcp_server.py` 和 `uv run --directory server python mcp_auth_server.py`。
 
 ```bash
-cd server && uv run uvicorn main:app --port 8788     # in another terminal
+uv run --directory server uvicorn main:app --host 127.0.0.1 --port 8788
+```
 
+在另一终端确认服务健康，再运行对应的测试。检查测试报告中的跳过数，缺少相应的 Gradle 参数时部分用例会跳过。
+
+```bash
+curl -fsS http://127.0.0.1:8788/health
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveHarnessServerTest*' -PliveAgentServer=http://localhost:8788
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveMcpTest*' -PliveMcp=http://localhost:8788/mcp -PliveMcpLegacy=http://localhost:8790/mcp
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveMcpOAuthTest*' -PliveMcpOAuth=http://127.0.0.1:8791/mcp
@@ -24,12 +30,43 @@ cd server && uv run uvicorn main:app --port 8788     # in another terminal
     -PliveAcpCommand="uv run --directory server python acp_agent.py" -PliveAcp=ws://localhost:8788/acp
 ```
 
-## 端到端测试
+## Android 端到端测试
 
-`demo/src/androidTest` 驱动 Demo。需要参考服务的用例在不可达时跳过；通过 `-e agentServer http://<host>:8788` 指定地址，默认模拟器 `10.0.2.2`。`ScreenshotMatrixTest` 使用 `-e screenshots true` 捕获同一会话在各语言、浅色和深色下的截图。
+**仅使用可清空数据的专用测试环境。** Demo 测试会重置服务配置、已保存的对话和工具设置。文件选择器用例会在共享存储中读写测试文件。连接无个人数据的模拟器，保持解锁、亮屏和竖屏。将下方示例序列号换成 `adb devices -l` 列出的目标。命令默认沿用同一个终端中的 `ANDROID_SERIAL`。
 
-!!! tip "Xiaomi / HyperOS 设备"
-    后台启动 instrumentation 需要 `adb shell appops set dev.ai.elements.demo 10021 allow`，结束后以 `… 10021 default` 恢复；测试期间设备保持唤醒和竖屏。
+```bash
+adb devices -l
+export ANDROID_SERIAL=emulator-5554
+./gradlew connectedDebugAndroidTest --max-workers=2
+python3 tools/check-android-test-results.py
+```
+
+完整检查与 `.github/workflows/verify.yml` 一致。CI 使用 API 35、Pixel 6、x86_64 模拟器，预先构建测试 APK，再通过 `10.0.2.2:8788` 访问宿主服务。部分 Demo 测试支持 `-e agentServer <url>`。只运行 `:demo:connectedDebugAndroidTest` 时，请单独查看 Demo 结果。全量校验器要求每个有 Android 测试源码的模块都产生非空报告，包括独立的个人助理示例，并检查测试进程崩溃标记。
+
+### 通过 USB 端口转发验证 A2A { #test-a2a-through-adb-reverse }
+
+在专用模拟器或可重置的测试机上，运行以下指令安装当前源码的调试版 Demo 和测试 APK。这里会覆盖同包名的测试应用。后面的单独截图步骤也使用这两个 APK。
+
+```bash
+./gradlew :demo:assembleDebug :demo:assembleDebugAndroidTest --max-workers=2
+adb -s "$ANDROID_SERIAL" install -r -t demo/build/outputs/apk/debug/demo-debug.apk
+adb -s "$ANDROID_SERIAL" install -r -t demo/build/outputs/apk/androidTest/debug/demo-debug-androidTest.apk
+```
+
+保持参考服务运行。`TaskDeviceTest` 的 `localA2a` 选项会访问设备上的 `127.0.0.1:18788`。以下 Bash 子进程将它转发到电脑上的 `8788`，端口已被占用时停止，结束时只移除本次建立的映射。
+
+```bash
+(
+  set -e
+  adb -s "$ANDROID_SERIAL" reverse --no-rebind tcp:18788 tcp:8788
+  trap 'adb -s "$ANDROID_SERIAL" reverse --remove tcp:18788' EXIT
+  adb -s "$ANDROID_SERIAL" shell am instrument -w \
+    -e class dev.ai.elements.demo.TaskDeviceTest -e localA2a true \
+    dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+)
+```
+
+当前整个测试类应报告 `OK (5 tests)`，同时检查有无跳过、失败或崩溃。用例覆盖按技能选择执行端、发送前确认、拒绝错误上下文，以及对同一远端任务重复接续时的去重。它检查一台客户端与本地参考服务之间的行为。双端验证见[跨客户端接续脚本](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-a2a-handoff.py)。
 
 ## 性能
 
@@ -39,20 +76,22 @@ cd server && uv run uvicorn main:app --port 8788     # in another terminal
 |---|---|
 | `startup` | 冷启动 `StartupTimingMetric` |
 | `scrollLongConversation` | 快速上下滚动长回复 |
+| `scrollComponentGalleryFirstPass` | 初次滚动组件目录 |
+| `scrollComponentGalleryReturnPass` | 返回已浏览过的目录区段 |
 | `streamLongAnswer` | 流式输出 24 节 Markdown |
 | `openHistoryAndSwitchConversation` | 打开历史抽屉并切换到另一长会话 |
 
-各运行两种模式：不使用 ahead-of-time compilation（全新安装），以及使用 Baseline Profile（用户实际配置）。查看 `frameDurationCpuMs` 的 P50 / P90 / P99 和 `frameOverrunMs`，后者大于 0 表示 missed frame。应在真机运行，模拟器数据不具代表性。
+各运行两种模式：不使用 ahead-of-time compilation（全新安装），以及使用 Baseline Profile（用户实际配置）。查看 `frameDurationCpuMs` 的 P50 / P90 / P99 和 `frameOverrunMs`，后者大于 0 表示 missed frame。测性能时，请将 `ANDROID_SERIAL` 设为专用测试真机的序列号。
 
 ```bash
-ANDROID_SERIAL=<device> ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest \
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=dev.ai.elements.benchmark.ChatBenchmarks
 ```
 
 Demo 附带 [Baseline Profile](https://developer.android.com/topic/performance/baselineprofiles/overview)，位于 `demo/src/release/generated/baselineProfiles/`，由 `BaselineProfileGenerator` 通过相同路径生成。重大 UI 变更后重新生成：
 
 ```bash
-ANDROID_SERIAL=<device> ./gradlew :demo:generateReleaseBaselineProfile
+./gradlew :demo:generateReleaseBaselineProfile
 ```
 
 消费应用应针对自己的页面生成 profile，路径经过的本库代码也会包含在内。
@@ -74,24 +113,52 @@ python3 -m unittest discover -s tools -p 'test_*.py'
 
 消费工程使用独立 Gradle settings 和 exclusive file Maven 仓库。导出的组件示例使用与网站完全相同的 imports 编译。网站检查验证每个库都有 Dokka symbol 页面，而不仅是索引。主动调整 baseline 前参见 [API 兼容性](api-compatibility.md)。
 
-连接多个设备时，设置 `ANDROID_SERIAL=emulator-...` 只使用目标模拟器。Gradle task 成功不代表 live test 实际执行：检查 skipped 数量，并在协议 E2E 前启动参考服务。云端模型测试仍需 opt-in 和独立证据。
+## 双语首页截图 { #bilingual-landing-screenshots }
 
-## 双语首页截图
+请安装 `adb` 和 `cwebp`，再将 `ANDROID_SERIAL` 指向专用的竖屏模拟器。脚本会安装调试版应用和测试 APK，直接运行 Android 仪器测试并检查 JUnit 结果。这样可在应用卸载前取回截图。
 
 ```bash
-tools/capture-release-screenshots.sh emulator-5582
+export ANDROID_SERIAL=emulator-5554
+tools/capture-release-screenshots.sh "$ANDROID_SERIAL"
 ```
 
-使用 `adb devices` 中的模拟器 ID。脚本运行 `ReleaseScreenshotsTest`，以受控消息和真实 Compose 组件捕获中英文、浅深色四张 WebP。不调用模型，也不修改系统语言或夜间模式。直接 instrumentation 避免 Gradle 测试后卸载应用导致截图丢失。提交前逐张检查。
+脚本运行 `ReleaseScreenshotsTest` 生成聊天截图，运行 `PersonalAgentScreenshotsTest#taskCenter` 生成任务中心截图。两组都使用真实 Compose 组件和固定示例数据，覆盖英文、简体中文以及浅色、深色主题。检查 `docs/assets/screenshots/` 下的八个 `landing-*.webp` 和 `tasks-*.webp`，确认内容完整、语言正确、圆角外侧透明。分辨率和字体缩放会影响布局。
 
-## 双语文档
+只更新任务中心的原始 PNG 时，先按[调试 APK 安装步骤](#test-a2a-through-adb-reverse)装好两个 APK，然后执行以下命令。该截图无需启动服务。
 
-英文位于 `docs/`，中文位于 `docs/zh/`。两份 Zensical 配置分别构建 `site/` 和 `site/zh/`，共用组件图、可编译 Kotlin 示例和英文 Dokka。`tools/check-docs.py` 检查语言标签、链接、截图以及每篇英文指南的中文对应页。组件翻译在 `tools/component-usage.zh.json` 修改，不直接改生成页。
+```bash
+adb -s "$ANDROID_SERIAL" shell am instrument -w \
+  -e class 'dev.ai.elements.demo.PersonalAgentScreenshotsTest#taskCenter' \
+  -e personalScreenshots true \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+```
 
-`SharedFoldersTest` 从系统 picker 的当前目录导航，支持不显示设备名称的存储根目录。仍通过应用选取目录、读写真实 SAF 文件，并验证共享存储字节。
+确认输出含 `OK (1 test)` 后，再从调试应用的私有目录取回图片。运行 `run-as` 时要使用应用包名。
 
-Picker 测试在模拟器上注册 UI Automator watcher，仅关闭 CI 中观察到的精确 Pixel Launcher ANR 对话框，测试后取消注册；不会关闭 Demo 的 ANR 或 crash 对话框。
+```bash
+mkdir -p build/task-screens
+for lang in en zh-CN; do
+  for theme in light dark; do
+    name="tasks-$theme-$lang.png"
+    adb -s "$ANDROID_SERIAL" exec-out run-as dev.ai.elements.demo \
+      cat "files/task-screens/$name" > "build/task-screens/$name"
+  done
+done
+```
 
-中英文安装示例共用 `tools/doc-snippets/installation-*.gradle.kts`。
-`tools/check-doc-parity.py` 在网站构建前检查全部 45 对页面的 fenced example 一致性。
-在代码块之外翻译说明，共享依赖只修改一次。
+组件目录截图由 `ComponentCatalogScreenshots` 在 `-e catalog true` 下生成。另一个可选测试 `ScreenshotMatrixTest` 接受 `-e screenshots true`，用于检查聊天在不同语言和设备尺寸下的效果。
+
+## 双语文档与预览 { #bilingual-documentation-and-preview }
+
+英文源文件位于 `docs/`，中文位于 `docs/zh/`。示例代码来自 `DocsSamples.kt` 的标记段，Gradle 片段来自 `tools/doc-snippets/`。组件说明的中文源文件为 `tools/component-usage.zh.json`。修改源文件后运行 `python3 tools/check-doc-parity.py`，核对代码块、标题结构和表格中的 API 名称。
+
+用 `uvx zensical serve` 快速检查英文页面。要复现 CI 预览，请在仓库根目录执行以下命令。完整构建会编译 Demo 中的文档片段、生成 Dokka API 参考并检查中英文链接、语言切换、锚点和图片。预览目录模拟 Pages 的路径前缀。
+
+```bash
+tools/build-docs.sh
+mkdir -p build/docs-preview
+ln -sfn ../../site build/docs-preview/ai-elements-kotlin
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/docs-preview
+```
+
+在浏览器打开 `http://127.0.0.1:8000/ai-elements-kotlin/`，切换到中文并抽查同一页面的示例、截图和 API 链接。

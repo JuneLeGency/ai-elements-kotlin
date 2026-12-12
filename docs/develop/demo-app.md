@@ -1,41 +1,41 @@
 # Demo app
 
-`demo/` is a complete assistant app built from the libraries. It runs offline out of the box (a
-scripted provider) and connects to the [reference server](reference-server.md) or real providers.
+Use the Demo to try a complete Android assistant with real Compose controls, local tools and a scripted offline model. From the repository root, connect one device or emulator and install the app.
 
 ```bash
 ./gradlew :demo:installDebug
 ```
 
-## What it shows
+## Try a task while chatting
 
-- **Providers**: the offline demo, the reference server over AI SDK, AG-UI, A2A and ACP, OpenAI,
-  Anthropic, Gemini, OpenRouter, Ollama and any OpenAI-compatible endpoint. Sign in with OAuth where
-  a provider supports it; API keys are stored encrypted.
-- **Conversations**: history with search, branches, checkpoints, a message queue, attachments and
-  voice input. Tablets show the history as a side pane.
-- **Agent capabilities**: MCP servers (with OAuth and MCP Apps), skills (bundled from the
-  repository's `skills/` folder, or imported as `.zip`), sub-agents and remote A2A agents, the
-  workspace, the Linux sandbox, memory, planning, the browser, device tools and scheduled tasks.
-- **Components**: every element with sample data, grouped in ten categories with a filter per
-  group. The same samples make the [component catalog](../components/index.md): regenerate it with
-  `ComponentCatalogScreenshots` and `tools/build-component-docs.py`.
-- **Offline demos**: the offline provider's suggestions include a scripted browser run on the
-  agent's computer (**Browse a web page**) and an answer with interface (**Generative UI (JSX form)**).
-- **Settings**, two levels deep: a grouped home (Agent: providers, MCP servers, skills,
-  sub-agents, the on-device agent; App: appearance, text and language, diagrams), each entry with
-  where it stands now, opening its page. Editors (a provider, an MCP server, a sub-agent) open as
-  dialogs. Tablets show the home and the open page side by side.
+1. Keep the offline provider selected. Open **Chat mode and tasks** in the top bar. Choose **Personal assistant** and **Send in chat**.
+2. Enter `Copy to clipboard` and tap **Run as task**. The clipboard tool waits for approval. Keep that request open.
+3. Use ordinary Send for `What is 12 * 8?`. The calculation returns **96** while the other task waits.
+4. Open **Task center**, select the clipboard task, check its arguments and deny the write. Reopen the task to inspect **Run history**.
+
+For automatic delegation, select **Let the agent choose**. With the offline provider, send `wait: long report` and tap **Continue in background** or send another question. See [mode settings](../guides/harness.md#try-the-task-controls-in-the-demo) and [task commands](../guides/personal-agent.md#control-a-task-from-the-demo).
+
+## What else to try
+
+- **Proactive assistant** in **Task center** lets you choose delivery channels, set quiet hours and add a power condition. A matching condition can run immediately when you save it. See [event triggers](../guides/harness.md#react-to-a-change).
+- **Execution device** in **Chat mode and tasks** opens **Task destination**. Configure an A2A endpoint first. Select a matching agent or choose **Open existing task** with the original task and context IDs. See [A2A handoff](../protocols/a2a.md).
+- **Connections** connects to the [reference server](reference-server.md) over AI SDK, AG-UI, A2A or ACP. You can also configure model APIs such as OpenAI, Anthropic, Gemini, OpenRouter and Ollama. The agent runs in the app when you select a model API.
+- **Settings** controls MCP servers and apps, skills, sub-agents, files, shell, memory, planning, browser, speech and device tools. Some tools require permission or an initial download. The shell uses the optional Alpine sandbox.
+- **Conversations** includes search, branches, checkpoints, queued messages, attachments and voice input. **Components** offers a filterable [catalog](../components/index.md) of standalone examples.
 
 ## Where things live
 
-| File | Role |
-|---|---|
-| `AgentRuntime.kt` | builds the backend for the selected provider: protocol backends, or `AgentHarness` with the capabilities |
-| `ChatViewModel.kt` | the `ChatController`, conversation persistence, model lists |
-| `ui/ChatScreen.kt` | the chat screen: top bar with the provider picker, drawer, composer |
-| `ui/SettingsScreen.kt` | providers, sign-in, MCP servers, capabilities, appearance |
-| `ui/GalleryCatalog.kt` | the Components screen's samples by category, with what the docs catalog says about each |
-| `samples/DocsSamples.kt` | the code on this site, compiled with the demo |
+The following paths are relative to [the Demo Kotlin package](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/demo/src/main/kotlin/dev/ai/elements/demo).
 
-`samples/pure-client` and `samples/in-app-agent` are minimal single-screen apps for each mode.
+| File | Responsibility |
+| --- | --- |
+| `DemoApplication.kt` | Own the application scope, task store, recovery and schedule binding. |
+| `AgentRuntime.kt` / `TaskToolProfile.kt` | Resolve provider and worker identities, choose capabilities and enforce resource budgets. |
+| `ChatViewModel.kt` / `TaskCommands.kt` | Drive the active chat, resolve user commands and recheck the selected run. |
+| `ui/ChatScreen.kt` / `ui/PersonalTasks.kt` | Connect the composer, mode controls, task center, approvals and follow-ups. |
+| `PersonalAutomation.kt` / `PersonalTaskService.kt` | Observe power changes, schedule checks and reconcile background delivery. |
+| `ui/TaskHistory.kt` | Show earlier attempts and reports in the originating chat. |
+| `ui/SettingsScreen.kt` / `ui/GalleryCatalog.kt` | Configure the app and explore components by category. |
+| `samples/DocsSamples.kt` | Compile the code examples embedded in this guide. |
+
+For a smaller starting point, choose one of the [three single-file apps](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples). `pure-client` uses an AG-UI server, `in-app-agent` connects to a model API and `personal-agent` runs offline with a note tool and an inbox.

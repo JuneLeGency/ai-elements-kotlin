@@ -247,4 +247,6 @@
     <string name="ai_task_delegate">バックグラウンドで実行</string>
     <string name="ai_task_submit_failed">タスクを開始できませんでした。もう一度お試しください。</string>
     <string name="ai_task_details">タスクの詳細を見る</string>
+    <string name="ai_pdf_page">%1$d ページ目</string>
+    <string name="ai_pdf_unavailable">PDF を表示できません。再試行するか、別のアプリで開いてください。</string>
 </resources>

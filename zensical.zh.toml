@@ -27,6 +27,7 @@ nav = [
     { "安装与环境" = "getting-started/installation.md" },
     { "连接服务端 Agent" = "getting-started/pure-client.md" },
     { "在 App 内运行 Agent" = "getting-started/in-app-agent.md" },
+    { "搭建个人助理" = "guides/personal-agent.md" },
     { "常见问题" = "getting-started/faq.md" },
   ] },
   { "组件图册" = [
@@ -37,15 +38,13 @@ nav = [
   ] },
   { "使用指南" = [
     "guides/elements.md", "guides/customizing.md", "guides/human-in-the-loop.md", "guides/harness.md",
-    "guides/personal-agent.md",
     "guides/generative-ui.md", "guides/steps-and-replay.md", "guides/notifications.md",
     "guides/custom-backend.md",
   ] },
   { "协议" = ["protocols/index.md", "protocols/ai-sdk.md", "protocols/ag-ui.md", "protocols/mcp.md", "protocols/mcp-apps.md", "protocols/a2a.md", "protocols/acp.md", "protocols/model-apis.md"] },
   { "架构" = ["concepts/architecture.md", "concepts/open-protocols.md"] },
-  { "开发与发布" = ["develop/reference-server.md", "develop/demo-app.md", "develop/testing.md", "develop/contributing.md", "develop/releasing.md"] },
+  { "开发与发布" = ["develop/reference-server.md", "develop/demo-app.md", "develop/testing.md", "develop/contributing.md", "develop/releasing.md", { "版本与兼容性" = "develop/api-compatibility.md" }] },
   { "项目" = ["project/roadmap.md", "project/changelog.md", "project/security.md"] },
-  { "版本与兼容性" = "develop/api-compatibility.md" },
   { "API 参考（英文）" = "/ai-elements-kotlin/api/index.html" },
 ]
 

@@ -247,4 +247,6 @@
     <string name="ai_task_delegate">后台执行</string>
     <string name="ai_task_submit_failed">任务未能启动，请重试。</string>
     <string name="ai_task_details">查看任务详情</string>
+    <string name="ai_pdf_page">第 %1$d 页</string>
+    <string name="ai_pdf_unavailable">无法显示这份 PDF。请重试，或用其他应用打开。</string>
 </resources>

@@ -1,12 +1,12 @@
-# 快速开始：应用内 Agent
+# 快速开始 · 应用内 Agent
 
-先完成 [安装](installation.md) 和 [网络 manifest 配置](pure-client.md#app-setup)。按能力添加 harness 模块，注意其 minSdk 可能高于 UI 模块。
+用 `harness-core` 将模型、工具和指令组合成 `AgentHarness`。应用在 Android 上执行 Agent 循环，模型推理可以在另一台设备上完成。聊天页仍然使用 `ChatController` 和 `Chat`。这个路径可使用 Maven Central 0.4.3。
 
-此模式在设备上运行 Agent 循环，直接调用模型 API。`AgentHarness` 将模型与能力（工具及说明）组合为 `ChatBackend`，仍由同一组组件渲染。
+想直接运行完整示例，可在电脑上启动 Ollama，准备好 `qwen3:4b`，然后从仓库根目录运行 `./gradlew :samples:in-app-agent:installDebug`。打开[示例应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent)后，请它列出工作区文件或制订计划。对话中应出现对应的工具步骤。需要无需模型服务的本地演示时，可运行[离线个人助理](../guides/personal-agent.md)。
 
 ## 最小应用
 
-先使用文件和计划能力，不要求沙箱、已安装技能或 MCP 服务器：
+先按[安装说明](installation.md)添加 BOM 和 Compose 依赖。再把以下模块合并到应用模块的 `dependencies` 中，已声明的依赖保留一份即可。文件和计划两个功能要求应用的 `minSdk` 至少为 26。
 
 ```kotlin title="build.gradle.kts"
 dependencies {
@@ -18,7 +18,7 @@ dependencies {
 }
 ```
 
-使用 minSdk 26。示例连接电脑上已安装 `qwen3:4b` 的本地 Ollama；确保模拟器可以访问该端点，并按实际情况替换端点和模型。此本地配置不需要云端模型凭证。
+本地 HTTP 调试需要[网络配置](pure-client.md#app-setup)。模拟器访问 `http://10.0.2.2:11434`，真机请换成手机能访问的模型端点。把以下导入放在 Kotlin 文件顶部。
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -39,7 +39,7 @@ import java.io.File
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal-in-app-agent"
 ```
 
-在 activity 的 `setContent` 中调用 `AppAgentScreen()`，发送让它制定计划或读取工作区文件的 prompt。完整应用位于 `samples/in-app-agent`，其源码也在独立 Maven 消费工程中编译。通过 [完整 harness 示例](../guides/harness.md) 添加其他能力。
+在 Activity 的 `setContent` 中调用 `AppAgentScreen()`。能力工厂每轮都会执行。最小示例每次创建新的 `Planning()`。若要跨轮次保留计划，请为每个会话保存一个 `Planning` 实例，或提供自己的 `PlanStore`。详见 [Harness 指南](../guides/harness.md)。
 
 ## 各项能力
 
@@ -55,19 +55,17 @@ import java.io.File
 
 ## 默认安全策略
 
-改变数据的工具先询问用户，包括文件写入、非只读 MCP 工具和沙箱外的 shell。审批显示在对话中，见 [人工参与](../guides/human-in-the-loop.md)。
+文件写入会请求审批。请把控制器提供的 approver 传给后端工厂，让决定到达正在等待的工具。MCP 的审批取决于服务器配置。使用 `McpApproval.ALWAYS` 时，即使服务器将工具标记为只读，也会请求审批。见[人工参与](../guides/human-in-the-loop.md)。
 
 ## Linux 沙箱
 
-PRoot 从原生库目录执行，因此应用必须解压原生库：
+需要 Linux 沙箱时，添加 `io.github.junelegency.harness:harness-sandbox-proot`，它会引入 `harness-shell`。PRoot 从原生库目录执行，因此还要配置解压原生库。
 
 ```kotlin title="build.gradle.kts"
 android { packaging { jniLibs.useLegacyPackaging = true } }
 ```
 
 Alpine root filesystem 约 4 MB，版本固定并校验 checksum，在首次使用时下载；`AlpineSandbox.state` 报告进度。
-
-仓库的 `samples/in-app-agent` 是此模式的完整最小应用。
 
 ## 凭证与生命周期
 

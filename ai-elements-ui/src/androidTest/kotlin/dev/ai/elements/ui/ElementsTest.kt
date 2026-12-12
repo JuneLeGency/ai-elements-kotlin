@@ -24,7 +24,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -87,6 +87,8 @@ import org.junit.runner.RunWith
 /** Interaction contracts of individual elements (what callers rely on). */
 @RunWith(AndroidJUnit4::class)
 class ElementsTest {
+    // Queue recompositions on the test clock. An unconfined rule can apply PDF
+    // state changes from the renderer's IO thread and touch the Android view there.
     @get:Rule
     val compose = createComposeRule()
 
@@ -512,15 +514,26 @@ class ElementsTest {
         compose.onNodeWithTag("video-player").assertDoesNotExist()
     }
 
-    /** A PDF previews its first page and page count, and reads page by page; other documents open in an app. */
-    @Test fun documents_pdfPreviewAndViewer_officeOpensWith() {
+    private fun twoPagePdf(): ByteArray {
         val pdf = android.graphics.pdf.PdfDocument()
         repeat(2) { i ->
             val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 400, i + 1).create())
             page.canvas.drawText("Page ${i + 1}", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
             pdf.finishPage(page)
         }
-        val bytes = java.io.ByteArrayOutputStream().also { pdf.writeTo(it); pdf.close() }.toByteArray()
+        return java.io.ByteArrayOutputStream().also { pdf.writeTo(it); pdf.close() }.toByteArray()
+    }
+
+    private fun awaitPdfElement(tag: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** A PDF previews its first page and page count, and reads page by page; other documents open in an app. */
+    @Test fun documents_pdfPreviewAndViewer_officeOpensWith() {
+        val bytes = twoPagePdf()
         val report = dev.ai.elements.core.model.FilePart("d1", "application/pdf", "data:application/pdf;base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP), filename = "report.pdf")
         val word = dev.ai.elements.core.model.FilePart("d2", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "data:application/octet-stream;base64,AAAA", filename = "plan.docx")
         compose.setContent {
@@ -531,16 +544,52 @@ class ElementsTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("document-preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        awaitPdfElement("document-preview")
         compose.onNodeWithText("PDF · 2", substring = true).assertExists()
         compose.onNodeWithText("Word", substring = true).assertExists()
         compose.onAllNodesWithTag("file-document")[0].performClick()
         compose.onNodeWithTag("pdf-viewer").assertExists()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pdf-page-0").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pdf-pages").performScrollToIndex(1)
-        compose.onNodeWithTag("pdf-page-1").assertExists()
+        awaitPdfElement("pdf-pages")
+        repeat(2) { index ->
+            compose.onNodeWithTag("pdf-pages", useUnmergedTree = true).performScrollToIndex(index)
+            // This tag belongs to the rendered Image, never the pre-render placeholder.
+            awaitPdfElement("pdf-page-$index")
+        }
         compose.onNodeWithTag("pdf-close").performClick()
         compose.onNodeWithTag("pdf-viewer").assertDoesNotExist()
+    }
+
+    @Test fun documents_unavailablePdfCanRetryWithoutClosingTheDialog() {
+        val bytes = twoPagePdf()
+        val attempts = java.util.concurrent.atomic.AtomicInteger()
+        val loader = dev.ai.elements.ui.chat.FileLoader {
+            when (attempts.incrementAndGet()) {
+                1 -> null
+                2 -> "incomplete download".toByteArray()
+                else -> bytes
+            }
+        }
+        val file = dev.ai.elements.core.model.FilePart(
+            "retry", "application/pdf", "https://example.test/${java.util.UUID.randomUUID()}.pdf",
+        )
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                androidx.compose.runtime.CompositionLocalProvider(dev.ai.elements.ui.chat.LocalFileLoader provides loader) {
+                    dev.ai.elements.ui.chat.PdfViewerDialog(file, onDismiss = {})
+                }
+            }
+        }
+        awaitPdfElement("pdf-error")
+        compose.onNodeWithTag("pdf-open").assertIsEnabled()
+        compose.onNodeWithTag("pdf-close").assertIsEnabled()
+        compose.onNodeWithTag("pdf-retry").performClick()
+        // An incomplete response reaches the disk cache. Retry must fetch fresh bytes.
+        compose.waitUntil(10_000) { attempts.get() == 2 }
+        awaitPdfElement("pdf-error")
+        compose.onNodeWithTag("pdf-retry").performClick()
+        awaitPdfElement("pdf-page-0")
+        compose.onNodeWithTag("pdf-error").assertDoesNotExist()
+        assertEquals(3, attempts.get())
     }
 
     /** Screenshots follow their tool call as a compact strip, and open the run playback at that step. */

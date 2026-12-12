@@ -1,79 +1,105 @@
 ---
-description: 使用 Kotlin 和 Jetpack Compose 构建 Android AI 对话应用。完整聊天界面、组件实图和新手指南。
+description: 用 Kotlin 和 Jetpack Compose 构建 Android 聊天界面、应用内 Agent 和可在后台处理任务的个人助理。
 hide:
   - navigation
   - toc
 ---
 
 <div class="aie-hero" markdown>
-<div markdown>
+<div class="aie-intro" markdown>
 
-<p class="aie-eyebrow">Kotlin · Jetpack Compose · Material 3 Expressive</p>
+<p class="aie-eyebrow">Android · Kotlin · Material 3</p>
 
-# 把 AI 对话带进你的 App。
+# 用 Compose 构建<span>你的 AI 助手</span>
 
-<p class="aie-lead">从一个聊天界面开始，也可以只选需要的组件。流式回复、工具审批、子 Agent 和生成式界面，连接你自己的 Agent 后端。</p>
+<p class="aie-lead">从一个聊天界面开始，接入已有服务，或让 Agent 在手机上调用工具。把耗时的事交给个人助理，主对话随时可以继续。</p>
 
-[开始接入](getting-started/installation.md){ .md-button .md-button--primary }
-[查看组件实图](components/index.md){ .md-button }
+[开始接入](getting-started/choose.md){ .md-button .md-button--primary }
+[浏览 65 个示例](components/index.md){ .md-button }
 
-[v0.4.3 · 下载演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3)
+<div class="aie-release" markdown>
 
-<div class="aie-facts"><span>65 个组件展示场景</span><span>Android · minSdk 24 / 26</span><span>Apache 2.0</span><span>中文 · English</span></div>
+[下载演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.4.3/ai-elements-demo-0.4.3.apk) · [v0.4.3](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) · Apache 2.0
 
-[English](/ai-elements-kotlin/) · [GitHub 源码](https://github.com/JuneLeGency/ai-elements-kotlin) · [API 参考（英文）](/ai-elements-kotlin/api/index.html)
-
+</div>
 </div>
 <div class="aie-shots">
-<img src="../assets/screenshots/landing-light-zh-CN.webp" alt="中文浅色主题：对话中的计划、代码与工具审批" width="280" height="620">
-<img src="../assets/screenshots/landing-dark-zh-CN.webp" alt="中文深色主题下的同一组聊天组件" width="280" height="620">
+<img class="aie-chat-shot" src="../assets/screenshots/landing-light-zh-CN.webp" alt="包含计划、代码和工具审批的 Compose 对话" width="1080" height="2226" fetchpriority="high">
+<img class="aie-task-shot" src="../assets/screenshots/tasks-dark-zh-CN.webp" alt="任务中心里有待答复的问题、正在执行的任务和未读结果" width="1176" height="1368">
 </div>
 </div>
 
-## 完整交互流程
+<div class="aie-cards" markdown>
+<div class="aie-card" markdown>
+
+## 聊天界面
+
+展示流式回复和工具审批。既可以用自己的消息模型做映射，也可以接入 AI SDK、AG-UI、A2A 或 ACP。
+
+[接入已有后端 →](getting-started/pure-client.md)
+
+</div>
+<div class="aie-card" markdown>
+
+## 应用内 Agent
+
+在 Android 上用 Kotlin 运行 Agent 循环。自行选择模型，按需添加文件、记忆或规划能力。
+
+[组合模型与工具 →](getting-started/in-app-agent.md)
+
+</div>
+<div class="aie-card" markdown>
+
+## 个人助理
+
+后台任务独立运行，遇到问题或完成工作时再通知你。当前从源码接入。
+
+[运行离线示例 →](guides/personal-agent.md)
+
+</div>
+</div>
 
 <div class="aie-workflow" markdown>
-<video controls muted loop playsinline preload="none" poster="../assets/workflows/agent-flow-zh-CN.webp" aria-label="完整交互流程">
+<video controls muted playsinline preload="none" poster="../assets/workflows/agent-flow-zh-CN.webp" aria-label="离线 Agent 请求审批、执行工具并流式返回结果">
 <source src="../assets/workflows/agent-flow-zh-CN.mp4" type="video/mp4">
 </video>
 <div markdown>
 
-输入 → 计划与推理 → 工具审批 → 设备端执行 → 流式回复。来自 Android 模拟器的真实录屏，使用确定性的离线演示 Agent；不需要模型密钥。
+## 从一句话到一次工具调用
 
-[播放 GIF 动画](../assets/workflows/agent-flow-zh-CN.gif)
+离线 Demo 先列出计划，等待用户确认，再执行工具，逐步返回结果。[查看 GIF 录屏](../assets/workflows/agent-flow-zh-CN.gif)。
 
-</div>
-</div>
-
-## 从一个界面开始
+要把同一套界面接到 AG-UI 服务端，只需把后端传给 `rememberChat`。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal"
 ```
 
-`Chat` 把消息列表和输入框连接到 controller。正式 App 中建议由 ViewModel 持有 controller。
-[纯客户端入门](getting-started/pure-client.md)包含依赖、权限、本地参考服务和完整接入步骤。
-
-<div class="aie-cards" markdown>
-<div class="aie-card" markdown>
-
-### 连接已有 Agent
-
-服务端运行 AI SDK、AG-UI、A2A 或 ACP Agent，App 负责展示消息、进度和人工审批。
-你可以继续使用现有服务端运行时。
-
-[构建纯客户端 →](getting-started/pure-client.md)
+[安装 UI](getting-started/installation.md) · [运行参考服务](getting-started/pure-client.md) · [定制界面](guides/customizing.md)
 
 </div>
-<div class="aie-card" markdown>
+</div>
 
-### 在 App 内运行 Agent
+<div class="aie-sample" markdown>
+<div markdown>
 
-把模型 API 与文件、计划、记忆等可选能力组合起来。端侧 Agent 和服务端 Agent 共用聊天组件。
+## 任务等你审批，对话照常继续
 
-[构建端侧 Agent →](getting-started/in-app-agent.md)
+在源码根目录安装个人助理示例。它可在 Android API 26 及以上设备离线运行，无需模型密钥。
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+让助理在后台保存笔记。等它请求写入权限时，在主对话里问 `12 * 8`。你会收到 **96**，而笔记仍在等你决定。
+
+[完整操作步骤](guides/personal-agent.md) · [查看分层设计](concepts/architecture.md) · [示例源码](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/personal-agent)
 
 </div>
+<figure>
+<img src="../assets/screenshots/tasks-light-zh-CN.webp" loading="lazy" alt="规划旅行、查找咖啡馆和保存地点的任务列表" width="1176" height="1368">
+<figcaption>小米 17 Pro Max 上的任务中心示例数据</figcaption>
+</figure>
 </div>
 
 ## 看看组件的实际效果
@@ -113,13 +139,4 @@ hide:
 
 每项都提供真实截图、imports、经过编译的示例与 API 链接。[浏览全部 65 个场景 →](components/index.md)
 
-## 保留你的后端与设计
-
-- **按需组合界面：** 整页 `Chat`、消息列表与输入框，或单独使用一个组件。
-- **自定义展示：** 主题、工具与数据 renderer、附件加载方式都可替换。
-- **按需引入依赖：** UI 只依赖聊天模型；协议、Agent 能力和其他集成独立分包。
-- **使用公开协议：** 支持 AI SDK、AG-UI、MCP/MCP Apps、A2A、ACP 和 A2UI。
-- **明确升级预期：** 从首个公开版本起保留稳定 API；原生 Mermaid 需要显式实验性 opt-in。
-
-[选择接入方式](getting-started/choose.md) · [自定义界面](guides/customizing.md) ·
-[兼容性承诺](develop/api-compatibility.md) · [常见问题](getting-started/faq.md)
+[自定义后端](guides/custom-backend.md) · [API 参考（英文）](/ai-elements-kotlin/api/index.html) · [兼容性承诺](develop/api-compatibility.md) · [常见问题](getting-started/faq.md) · [English](/ai-elements-kotlin/)

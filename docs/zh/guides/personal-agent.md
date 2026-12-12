@@ -1,74 +1,108 @@
 # 个人助理
 
-用 `./gradlew :samples:personal-agent:installDebug` 安装[离线示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/personal-agent)。输入「12 * 8 等于多少」，选择后台执行。在聊天里继续提问，再从任务栏查看计算结果。示例只依赖公开 API，离线可用，无需账号、模型密钥或服务端。新模块随开发分支提供，发版前请从源码构建。
+用户把一件事交给后台后，可以继续聊天，等到需要审批或查看结果时再回到任务。每个任务都有自己的历史和生命周期。应用可以单独接入 Compose 组件或任务运行时，也可以同时使用两者。
 
-点击 **Save a note in the background**，在审批卡片等待期间用普通发送计算 `12 * 8`。打开 **Inbox**，给笔记任务排入 `6 * 7`，拒绝写入。主会话应保留 96，笔记内容不变，任务第二轮返回 42。这个流程只用本地示例模型和公开组件。跨客户端操作见[接续已有任务](../protocols/a2a.md)。
+**版本说明。** 本文对应开发分支。已发布的 0.4.3 BOM 尚未包含 `harness-runtime` 和 `harness-scheduler-runtime`。可以从当前源码运行示例，或用 `tools/check-published-consumer.sh 0.5.0-local-check` 构建本地 Maven 产物。命令里的版本号仅用于本地验证。
 
-## 给聊天加上独立任务
+## 运行离线示例 { #try-the-offline-sample }
 
-组合 `ai-elements-ui` 和 `io.github.junelegency.harness:harness-runtime`。普通消息沿用 `ChatController`。下方示例的 `start` 在宿主启动时调用 `TaskRuntime.restore()`，`assign` 在用户派单时调用 `submit`。若任务需跨页面运行，把作用域放在 Application 或 Service。最小示例使用 ViewModel 生命周期，完整 Demo 使用应用级作用域和前台服务。Android 仍可能回收进程。
+连接一台 Android 设备或启动一个模拟器，在仓库根目录运行以下命令。
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+打开安装好的示例。脚本模型和笔记工具均可离线使用。
+
+1. 点 **Save a note in the background**。如果屏幕较小，看不到快捷按钮，可以输入 `save_note {"text":"Review the report"}`，选择 **Run in background**。
+2. 笔记等待审批时，在主输入框中输入 `What is 12 * 8?`，正常发送。计算器返回 **96**。
+3. 打开 **Inbox**，选中笔记任务，在 **Instructions for the next turn** 输入 `What is 6 * 7?`，点 **Queue**。原来的写入请求仍在等待确认。
+4. 核对写入内容并选择拒绝。笔记内容保持原样。任务进入 **Attempt 2**，计算结果为 **42**。返回主会话，仍可看到原来的 **96**。
+
+[单文件示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent/src/main/kotlin/dev/ai/elements/samples/personalagent/MainActivity.kt)还演示了取消任务和处理存储故障。要体验主动交付和多会话，请安装[完整 Demo](../develop/demo-app.md)。
+
+## 给聊天加上独立任务 { #add-independent-work-to-a-chat }
+
+| 需求 | 需要接入的模块 |
+| --- | --- |
+| 已有执行器，只需展示任务 | 引入 `ai-elements-ui`，它会带入 `ai-elements-chat`。用自己的数据构造 `AgentTaskView`。 |
+| 需要管理任务，界面独立实现 | 引入 `io.github.junelegency.harness:harness-runtime`。提供协程作用域、`TaskStore` 和为每次运行创建 `ChatBackend` 的工厂。 |
+| 同时接入运行时和界面 | 调用 `AgentTask.asView()` 把运行记录转成界面需要的状态。完整依赖见[独立消费方的构建文件](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/build.gradle.kts)。 |
+
+普通聊天继续使用 `ChatController`。每个账号使用独立的存储和一个 `TaskRuntime` 实例。宿主启动时调用 `start()`，用户明确交办任务时调用 `assign`。下面的示例用同一个离线 Agent 处理所有任务。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-runtime"
 ```
 
-`PersonalAgentChat` 同时提供普通发送和后台委托，传入当前会话的任务即可。也可以单独使用 `AgentTaskBar`、`AgentTaskCard`、`AgentTaskList`、`AgentTaskDetail`、`AgentAttentionCard`、`AgentReport` 或 `AgentInbox`。操作时携带界面上的任务 ID 和运行 ID，审批和回答还要带具体请求 ID。返回 false 时刷新卡片。结果展示后再标记该轮已读。切换展示模式后仍应保留任务入口。
+界面接入分三步。
 
-界面只需要 `ai-elements-chat` 的 `AgentTaskView`。使用自己的执行器时，直接构造这份视图状态并接入任务卡片。使用 `harness-runtime` 时，调用 `AgentTask.asView()` 即可，执行端键、历史尝试和恢复游标留在宿主。普通聊天和任务详情都通过宿主回调提交决定。
+1. 收集 `tasks.tasks`，按当前 `conversationId` 筛选，再对每条记录调用 `asView()`。把控制器、任务视图和提交任务、打开列表、打开详情的回调传给 `PersonalAgentChat`。运行时受理后，`onDelegate` 返回 `true`。
+2. 自定义布局可以单独使用 `AgentTaskBar`、`AgentTaskCard`、`AgentTaskList`、`AgentTaskDetail`、`AgentAttentionCard`、`AgentReport` 或 `AgentInbox`。[纯 UI 示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/ui-only)使用自有任务数据。
+3. 从用户看到的任务上取 `id` 和 `runId`。调用 `decide` 或 `answer` 时还要传入具体请求 ID。若操作返回 `false`，先刷新界面，再决定是否重试。展示结果后，对当前这次运行调用 `markRead`。
 
-任务的公开展示投影属于 `ai-elements-chat`，`AgentTask`、`TaskAttempt` 和 `TaskDecisionRecord` 位于可选的 `harness-runtime`。查看[仅 UI 的独立消费者](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/ui-only)，该应用直接使用自有数据构造任务卡片。Demo 给模型附带任务上下文时，按会话、原模型配置和聊天交付策略过滤。在一个模型下运行的任务不会因为用户切换模型就自动发给另一个模型。
+示例使用 `viewModelScope`。旋转屏幕时 ViewModel 会保留，结束 Activity 时这一作用域随之结束。需要跨页面运行时，用应用或服务级的作用域，由宿主管理 Android 生命周期。完整 Demo 使用应用级作用域，并在执行期间启动前台服务。Android 仍可能回收进程。
+
+<figure>
+<img src="../../assets/screenshots/tasks-light-zh-CN.webp" width="355" loading="lazy" alt="任务列表里有待答复的问题、进行中的任务和未读结果">
+<figcaption>小米 17 Pro Max 上的 AgentTaskList，使用旅行任务示例数据。</figcaption>
+</figure>
 
 ## 在 Demo 中控制任务 { #control-a-task-from-the-demo }
 
-从 Demo 顶栏打开**聊天模式与任务**，选择**个人助理**或**由助理决定**。前者会在输入框旁增加手动派单入口，后者允许应用内 Agent 判断何时委派。会话历史和执行偏好见[模式说明](harness.md#try-the-task-controls-in-the-demo)。
+从顶栏打开**聊天模式与任务**。选择**个人助理**可增加手动派单按钮，选择**由助理决定**可启用自动路由。详见[模式设置](harness.md#try-the-task-controls-in-the-demo)。
 
-在已经派发过「周报」任务的对话中，可以试试以下纯文字指令。
+在任务所属的对话中发送纯文字指令。下例假设原任务描述恰好是 `Report` 或 `周报`。
 
 | 输入 | 效果 |
 | --- | --- |
-| `/status Report` / `查看任务 周报` | 打开任务，查看进度、问题和审批详情。 |
-| `/follow Report: Add prices` / `补充任务 周报：加上价格` | 核对目标和要求，确认后排入下一轮。 |
-| `/stop Report` / `停止任务 周报` | 确认要停止的任务，其他任务继续执行。 |
-| `/status` | 在当前会话的任务列表中选择。 |
+| `/status Report` / `查看任务 周报` | 打开任务，查看进度和待处理请求。 |
+| `/follow Report: Add prices` / `补充任务 周报：加上价格` | 核对目标，确认后把补充要求排入下一轮。 |
+| `/stop Report` / `停止任务 周报` | 确认要停止的运行中任务。 |
+| `/status` | 从当前会话中选择任务。 |
 
-可以用完整任务描述或任务 ID 定位。同名时会弹出选择列表。Demo 还识别「做到哪了」「停止这个任务」等常用表达。指令只从输入框解析，未识别的消息按当前执行模式处理。追加要求在**当前轮次成功结束后**执行。当前轮次正在等人时，请直接使用任务里的提问或审批卡。
+Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出列表供用户选择。追加要求在当前轮次成功后运行。如果当前轮次正等人处理，直接使用提问或审批卡片即可。
 
-选择离线 Agent 和**由助理决定**，发送 `等待：写一份长报告`，再点**转到后台**或直接追问。原任务会保留在**任务中心**。体验远端委派时，先配置远程 Agent，再打开**执行设备**，按远端 Agent Card 声明的技能筛选。新选择只影响后续派单，已经提交的任务继续使用原端点。
+## 分派工作 { #route-work }
 
-## 分派工作
+把每个执行目标键绑定到已授权的端点、模型和能力集合。排队任务开始执行时，重新核对这个键。如果原配置已经移除，向用户显示失败原因。密钥保存在宿主的凭据存储中。
 
-应用提供稳定的执行目标键和后端工厂。将键绑定到实际端点和模型，排队期间若原配置消失，向用户报告失败。密钥留在应用的凭据存储中。给前台模型装配 `TaskRouter` 的能力后，可以通过既有的 `delegate_task` 委派独立任务。普通 `SubAgents` 继续等待最终答案。前台和工作任务可以分别使用轻量模型与专用模型。
+普通 `SubAgents` 会等待受托方给出答案。要让用户在等待期间继续聊天，可以给前台模型提供 `TaskRouter` 的委派能力，沿用 `delegate_task` 的参数约定。以下示例给写作 Agent 两秒时间直接答复。运行时的后端工厂需要能识别 `writer` 这个键。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-router"
 ```
 
-保留路由实例，收到新消息时调用 `detach(conversationId)`。任务完成、需要用户参与、等待到期或手动切到后台都会结束等待。执行仍使用原任务 ID。用 `resolveTarget` 在当前会话内定位任务，同名时让用户选择。追加指令进入下一轮并取得新的运行 ID。用户操作必须绑定到他实际看到的卡片。
+保留路由实例。用户发来下一条消息时调用 `detach(conversationId)`。任务完成、需要用户参与或等待超时也会结束等待。后台执行沿用原任务 ID，每个新轮次会获得新的运行 ID。
 
-调用 `route` 可接入现有规则或分类模型。它返回候选动作，宿主决定是否执行。需要澄清时展示同一会话内的候选。通过 `withTaskContext` 给当前用户消息的副本附加最多八项任务状态和最近完成的一份摘要，主会话持久记录保持精简。
+用 `withTaskContext` 包装整个前台轮次。它在最新用户消息的副本上附带最多八条任务记录和一份最近完成的结果摘要。如果应用允许切换模型服务商，可以用 `include` 在附加上下文之前按服务商和交付偏好筛选。
 
-接入方式可参考 Demo 的[指令解析](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt)和[宿主逻辑](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt)。分类器返回 `TaskIntent`。收到 `CLARIFY` 时展示 `choices`，记录用户选中的任务和运行 ID。用户确认时再次核对来源会话，用这三个 ID 调用 `TaskRouter.followUp` 或 `cancel`。目标已失效时请用户重新选择。审批和回答还要匹配当前等待中的请求 ID。
+要解释任务指令，把返回 `TaskIntent` 的分类器传给 `route`，由应用决定是否执行。收到 `CLARIFY` 时，展示当前会话内的 `choices`。用户确认时再次核对来源会话，使用会话、任务、运行三个 ID 调用 `TaskRouter.followUp` 或 `cancel`。审批交给用户处理。实现见[指令解析](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt)和[宿主逻辑](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt)。
 
 ## 每次运行只汇报一次 { #deliver-one-report-per-run }
 
-调用 `TaskRouter.dispatch` 时，正数 `waitMillis` 让主会话有机会直接使用答案。`inlinePending` 为真时暂缓交付终态。`reportedInline` 为真表示答案已交回主会话。等待时间设为零时立即返回派单回执，结果稍后通过后台渠道交付。
+`waitMillis` 为零时，调用方收到派单回执。正数表示主会话可以等待一段时间，直接使用及时返回的结果。`inlinePending` 为真时暂缓交付终态，`reportedInline` 为真时跳过重复汇报。使用 `withTaskContext` 后，如果主会话回复失败、取消或未输出有效内容，任务结果仍可通过后台渠道送达。
 
-Demo 按运行 ID 单独保存已回投的聊天摘要。渲染 `Conversation` 时，通过 `LocalConversationReports` 提供当前会话的 `ConversationReport(id, createdAt, content)` 列表。使用稳定的运行 ID、Unix 毫秒时间戳和点击后打开任务的可组合组件。时间线会保留同一 ID 的最新内容。这些条目只用于展示，不进入模型历史，也不会出现重新生成和回退操作。查看结果会清除收件箱未读标记，重新打开对话仍能看到原摘要。点击较早轮次的汇报会打开对应的执行记录。详见 [Demo 的汇报组件](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ui/TaskHistory.kt)。
+为消息时间线设置 `LocalConversationReports`，传入当前会话的 `ConversationReport(id, createdAt, content)` 列表。用运行 ID 作为稳定键，时间使用 Unix 毫秒时间戳，点击内容可打开对应的执行记录。同一 ID 只保留最新内容。汇报仅用于展示，与模型历史分开保存。查看结果会清除收件箱未读标记，原对话仍保留汇报。详见 [Demo 时间线](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ui/TaskHistory.kt)。
 
-## 隔离执行
+## 隔离执行 { #isolate-execution }
 
-通过 `TaskPolicy` 配置独占资源、超时、工具白名单、调用次数和 Token 预算。资源冲突的工作依次执行。在 Harness 的能力工厂中调用 `selectedCapabilities`，让本地工具执行前先检查策略。修改数据的工具仍需审批。用量统计可能在模型请求结束后才送达，最后一次调用可能超过阈值。`RunMetrics` 记录耗时和计数，排除提示词。每个账号的存储交由一个运行时管理。
+用 `TaskPolicy.resources` 声明工作区、浏览器会话等独占资源。无资源冲突的任务可并发执行。在能力工厂中调用 `selectedCapabilities`，让本地工具执行前先检查权限和预算。修改用户数据的工具应声明 `requiresApproval`，每个后端都要接入运行时提供的审批器。
 
-用 `Planning(TaskPlanStore(directory, taskId, runId))` 追踪最近修改每个步骤的运行。`LayeredMemory.files` 读取有长度上限的用户、项目、会话、任务记忆，工具写入最具体的一层。任务停下后通过 `forgetConversation` 的清理回调删除对应文件。记录存入应用私有目录，附件保留期限由应用决定。
+`timeoutMillis`、`maxToolCalls` 和 `maxTokens` 限制单次运行。`maxTaskMillis`、`maxTaskToolCalls` 和 `maxTaskTokens` 累计此前尝试和追加轮次的消耗。用量来自模型服务商的回报，最后一次请求可能超过阈值。`RunMetrics` 提供耗时、用量和失败类型，省略提示词正文。
 
-## 恢复和交付
+使用 `Planning(TaskPlanStore(directory, taskId, runId))` 持久化计划。`LayeredMemory.files` 给用户、项目、会话和任务四层记忆设置上下文长度上限。工具只写入最具体的一层。任务全部停止后，通过 `forgetConversation` 的清理回调删除应用持有的数据，清理逻辑应允许重复调用。
 
-展示历史前调用 `restore()`。尚未执行的排队任务可以重新派发。进程丢失时，已开始的本地任务标记为中断。页面重建后可以重新连接仍在等待的运行。原等待者已消失时旧审批失效。结果和未读标记共用一条记录。观察 `storageError`，处理故障后重试保存。
+## 恢复和交付 { #restore-and-deliver }
 
-打开任务的**执行记录**可查看 `AgentTask.attempts`。每次尝试都有运行 ID、时间、用量、失败类型和决定回执。回执不保存用户回答的内容。任务级预算 `maxTaskMillis`、`maxTaskToolCalls` 和 `maxTaskTokens` 累计此前尝试和追加轮次的消耗。
+启动时调用 `restore()`。观察 `storageError`，存储恢复可用后再次调用 `restore()`。在**执行记录**中查看 `AgentTask.attempts` 的时间、用量和决定回执。回执省略用户回答的正文。
 
-失败或中断后，先核对外部操作是否已经生效。**执行排队中的要求**调用 `resumeFollowUps`，使用新上下文继续处理剩余要求。**重试上一条指令**调用 `restart`，仅对符合条件的本地运行开放。只有在所有外部操作都经过 `selectedCapabilities` 时才应启用 `TaskPolicy.allowLocalRestart`。`readOnlyTools` 只列出结果可安全复用的确定性读取工具。其他工具一旦开始执行，本次运行就失去重试资格。重新执行会生成新的运行 ID，需要时重新申请审批。
+| 情况 | 处理方式 |
+| --- | --- |
+| 界面重建 | 重新订阅任务。仍存活的请求沿用原运行 ID 和请求 ID。 |
+| 进程退出时仍在排队 | `restore()` 可重新派发尚未开跑的任务。 |
+| 本地执行期间进程退出 | 打开中断记录，先核对外部操作是否已生效。旧审批已失效。`resumeFollowUps` 可单独处理未执行的追加要求。 |
+| 本地步骤可安全重试 | 只有在工具执行受运行时管控时才启用 `allowLocalRestart`。仅将结果可安全复用的确定性读取加入 `readOnlyTools`。`restart` 会创建新的运行，必要时重新请求审批。 |
+| 远端已有任务 | 核对原服务端点、任务 ID 和上下文 ID。保留了失败或中断记录时用 `reconnect`，另一台客户端可用 `attach` 打开已核实的回执。 |
 
-应用事件接入 `TaskMonitor`，定时唤醒接入 [WorkManager](harness.md)。`TaskOutbox` 按渠道和附件记录回执。传入空渠道集合可静默处理，也可选择收件箱、聊天、通知或需要参与的提醒。用 `quietUntilMs` 推迟打扰，宿主负责在启动时、安静时段结束或网络恢复后调用 `flush`。送达前核对运行身份。目标渠道应按稳定的投递键去重，覆盖发出后尚未保存回执就退出的情况。
-
-对接 [A2A](../protocols/a2a.md) 时，将远端任务 ID 和上下文 ID 绑定到原端点。只有能查询已有工作状态的后端才启用 `canReconnect`。构建 `A2aTaskBackend` 时把保存的值分别传给 `resumeTaskId` 和 `resumeContextId`。重连时运行时传入空历史。失败或中断的远端任务如果有有效回执，可以点**查询远程任务状态**调用 `reconnect`。远端要求身份认证时，先在该服务完成登录。若需核实远端停止结果，可将 `cancelRemote` 接到 `A2aAgent.cancelAndConfirm`。重做外部操作前应核对服务端最终状态。
+`TaskMonitor`、WorkManager 和 `TaskOutbox` 的用法见[定时运行和交付](harness.md#scheduled-runs)。[A2A 接入指南](../protocols/a2a.md)介绍了 `verifiedReceipt`、`canReconnect`、空历史查询和取消确认。

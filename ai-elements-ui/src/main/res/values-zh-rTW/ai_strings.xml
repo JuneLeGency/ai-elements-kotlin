@@ -247,4 +247,6 @@
     <string name="ai_task_delegate">背景執行</string>
     <string name="ai_task_submit_failed">無法啟動任務，請重試。</string>
     <string name="ai_task_details">查看任務詳細資料</string>
+    <string name="ai_pdf_page">第 %1$d 頁</string>
+    <string name="ai_pdf_unavailable">無法顯示這份 PDF。請重試，或用其他應用程式開啟。</string>
 </resources>

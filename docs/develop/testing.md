@@ -1,8 +1,9 @@
 # Testing
 
+Run these commands from the repository root. Start with local API, unit, recorded-fixture and lint checks. See [Installation](../getting-started/installation.md) for the toolchain.
+
 ```bash
-./gradlew testDebugUnitTest lintDebug                 # unit and recorded-fixture tests, lint
-./gradlew :demo:connectedDebugAndroidTest            # UI end to end on an emulator or device
+./gradlew apiCheck testDebugUnitTest lintDebug
 ```
 
 ## Recorded fixtures
@@ -15,11 +16,16 @@ Kotlin SDK.
 
 ## Live tests
 
-Live tests run against real servers and are skipped unless you pass their address:
+Start the [reference server](reference-server.md) in a separate terminal. Its default scripted model requires no credentials. For legacy MCP and OAuth coverage, start `uv run --directory server python legacy_mcp_server.py` and `uv run --directory server python mcp_auth_server.py` in two additional terminals.
 
 ```bash
-cd server && uv run uvicorn main:app --port 8788     # in another terminal
+uv run --directory server uvicorn main:app --host 127.0.0.1 --port 8788
+```
 
+Check the server in another terminal, then run the matching tests. Review skipped counts in the reports. Some cases skip when their Gradle property is absent.
+
+```bash
+curl -fsS http://127.0.0.1:8788/health
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveHarnessServerTest*' -PliveAgentServer=http://localhost:8788
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveMcpTest*' -PliveMcp=http://localhost:8788/mcp -PliveMcpLegacy=http://localhost:8790/mcp
 ./gradlew :ai-elements-core:testDebugUnitTest --tests '*LiveMcpOAuthTest*' -PliveMcpOAuth=http://127.0.0.1:8791/mcp
@@ -28,17 +34,43 @@ cd server && uv run uvicorn main:app --port 8788     # in another terminal
     -PliveAcpCommand="uv run --directory server python acp_agent.py" -PliveAcp=ws://localhost:8788/acp
 ```
 
-## End-to-end tests
+## Android end-to-end tests
 
-`demo/src/androidTest` drives the demo app. Cases that need the reference server skip when it is
-unreachable; pass its address with `-e agentServer http://<host>:8788` (the default is the
-emulator's `10.0.2.2`). `ScreenshotMatrixTest` captures the same conversation in light and dark, in
-every language (`-e screenshots true`); the screenshots on this site come from it.
+**Use a disposable test environment.** Demo tests reset providers, saved chats and tool settings. The picker tests read and write test files in shared storage. Connect an emulator with no personal data and keep it awake, unlocked and in portrait. Replace the example serial with the target shown by `adb devices -l`. The following sections reuse `ANDROID_SERIAL` in this terminal.
 
-!!! tip "Xiaomi / HyperOS devices"
-    Instrumentation started in the background needs
-    `adb shell appops set dev.ai.elements.demo 10021 allow` (reset with `… 10021 default`), and the
-    device must stay awake and in portrait during the run.
+```bash
+adb devices -l
+export ANDROID_SERIAL=emulator-5554
+./gradlew connectedDebugAndroidTest --max-workers=2
+python3 tools/check-android-test-results.py
+```
+
+The full run follows `.github/workflows/verify.yml`. CI prebuilds the test APKs and uses an API 35 Pixel 6 x86_64 emulator with the host service at `10.0.2.2:8788`. Some Demo tests accept `-e agentServer <url>`. For a targeted `:demo:connectedDebugAndroidTest` run, inspect the Demo report alone. The full validator requires nonempty results from every module with Android tests, including the personal agent sample, and checks for crashed runners.
+
+### Test A2A through adb reverse
+
+On a disposable emulator or a dedicated test handset, install the current debug Demo and its test APK. These replace matching app installations. The standalone screenshot instructions below use the same APKs.
+
+```bash
+./gradlew :demo:assembleDebug :demo:assembleDebugAndroidTest --max-workers=2
+adb -s "$ANDROID_SERIAL" install -r -t demo/build/outputs/apk/debug/demo-debug.apk
+adb -s "$ANDROID_SERIAL" install -r -t demo/build/outputs/apk/androidTest/debug/demo-debug-androidTest.apk
+```
+
+Leave the reference server running. The `localA2a` option sends `TaskDeviceTest` to `127.0.0.1:18788` on the device. This Bash subshell forwards it to port `8788` on your computer, refuses to replace another mapping and removes its own mapping on exit.
+
+```bash
+(
+  set -e
+  adb -s "$ANDROID_SERIAL" reverse --no-rebind tcp:18788 tcp:8788
+  trap 'adb -s "$ANDROID_SERIAL" reverse --remove tcp:18788' EXIT
+  adb -s "$ANDROID_SERIAL" shell am instrument -w \
+    -e class dev.ai.elements.demo.TaskDeviceTest -e localA2a true \
+    dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+)
+```
+
+The full class currently reports `OK (5 tests)`. Check for skips, failures or runner crashes as well. The class covers skill selection, handoff consent, rejection of the wrong context and deduplication when reattaching to a remote task. It exercises one client against a local service. For a two-client run, see the [handoff script](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-a2a-handoff.py).
 
 ## Performance
 
@@ -49,15 +81,17 @@ on a release build, in the `:benchmark` module, over the chat's hot paths:
 |---|---|
 | `startup` | cold start (`StartupTimingMetric`) |
 | `scrollLongConversation` | flinging a long answer up and down |
+| `scrollComponentGalleryFirstPass` | first pass through the component gallery |
+| `scrollComponentGalleryReturnPass` | returning to previously rendered gallery entries |
 | `streamLongAnswer` | a 24-section Markdown answer streaming in |
 | `openHistoryAndSwitchConversation` | opening the history drawer and another long conversation |
 
 Each runs twice: without ahead-of-time compilation (a fresh install) and with the Baseline Profile
 (what users get). Read `frameDurationCpuMs` (P50 / P90 / P99) and `frameOverrunMs` (above 0 is a
-missed frame) in the results. Run them on a real device; emulator numbers are not representative.
+missed frame) in the results. For performance measurements, set `ANDROID_SERIAL` to the ID of a dedicated physical test device.
 
 ```bash
-ANDROID_SERIAL=<device> ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest \
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=dev.ai.elements.benchmark.ChatBenchmarks
 ```
 
@@ -66,7 +100,7 @@ The demo ships a [Baseline Profile](https://developer.android.com/topic/performa
 same journeys. Regenerate it after large UI changes:
 
 ```bash
-ANDROID_SERIAL=<device> ./gradlew :demo:generateReleaseBaselineProfile
+./gradlew :demo:generateReleaseBaselineProfile
 ```
 
 Apps using AI Elements should generate their own profile over their screens: the library's code on
@@ -93,38 +127,52 @@ Its exported component examples are compiled with the exact imports printed on t
 site checker verifies that Dokka emitted symbol pages for every library, not just an index page.
 See [API compatibility](api-compatibility.md) for reviewing intentional baseline changes.
 
-When several devices are connected, set `ANDROID_SERIAL=emulator-...` to target just the emulator.
-A successful Gradle task does not prove live tests ran: inspect skipped counts and start the
-reference server before protocol E2E. Hosted-model tests remain opt-in and require separate evidence.
-
-
 ## Bilingual landing screenshots
 
+Install `adb` and `cwebp`, then select a disposable portrait emulator with `ANDROID_SERIAL`. The script installs both debug APKs, runs instrumentation directly and checks the JUnit output. Direct instrumentation leaves the app in place while screenshots are collected.
+
 ```bash
-tools/capture-release-screenshots.sh emulator-5582
+export ANDROID_SERIAL=emulator-5554
+tools/capture-release-screenshots.sh "$ANDROID_SERIAL"
 ```
 
-Use the emulator id from `adb devices`. The script runs `ReleaseScreenshotsTest` with curated
-message data and the real Compose components, captures light/dark in English/Simplified Chinese,
-and updates four WebP assets. It does not call a model or change system language/night settings.
-It uses direct instrumentation so Gradle's post-test app uninstall cannot delete the screenshots
-before collection. Inspect all four images before committing them.
+`ReleaseScreenshotsTest` captures chat and `PersonalAgentScreenshotsTest#taskCenter` captures the task center. Both use the real Compose components and fixed example data, in English and Simplified Chinese with light and dark themes. Inspect all eight `landing-*.webp` and `tasks-*.webp` files under `docs/assets/screenshots/` for clipping, localization and transparent gutters. Screen size and font scale affect the result.
 
-## Bilingual documentation
+To capture just the task center PNGs, first [install both debug APKs](#test-a2a-through-adb-reverse), then run the following. This capture works offline.
 
-English lives in `docs/`, Chinese in `docs/zh/`. The two Zensical configurations build into `site/`
-and `site/zh/`, sharing component images, compiled Kotlin examples and the English Dokka reference.
-`tools/check-docs.py` verifies language tags, links, screenshots and Chinese counterparts for every
-English guide. Component translations belong in `tools/component-usage.zh.json`, not generated pages.
+```bash
+adb -s "$ANDROID_SERIAL" shell am instrument -w \
+  -e class 'dev.ai.elements.demo.PersonalAgentScreenshotsTest#taskCenter' \
+  -e personalScreenshots true \
+  dev.ai.elements.demo.test/androidx.test.runner.AndroidJUnitRunner
+```
 
-`SharedFoldersTest` navigates the system picker from its current directory, including a direct
-storage-root view without a device-name entry. It still selects the folder through the app,
-reads and edits the real SAF files, and checks the resulting shared-storage bytes.
+Check for `OK (1 test)` before collecting images. Use the debug app's package name with `run-as` to read the private output directory.
 
-The picker test registers an emulator-only UI Automator watcher for the exact Pixel Launcher
-ANR dialog found in CI. It closes that unrelated launcher overlay and unregisters after the case;
-it does not dismiss the demo app's ANR or crash dialogs.
+```bash
+mkdir -p build/task-screens
+for lang in en zh-CN; do
+  for theme in light dark; do
+    name="tasks-$theme-$lang.png"
+    adb -s "$ANDROID_SERIAL" exec-out run-as dev.ai.elements.demo \
+      cat "files/task-screens/$name" > "build/task-screens/$name"
+  done
+done
+```
 
-The English and Chinese installation examples share `tools/doc-snippets/installation-*.gradle.kts`.
-`tools/check-doc-parity.py` rejects differing fenced examples in all 45 page pairs and runs before
-the site build. Translate explanations outside those examples; update shared dependencies once.
+`ComponentCatalogScreenshots` captures the component gallery with `-e catalog true`. A separate opt-in suite, `ScreenshotMatrixTest`, accepts `-e screenshots true` for reviewing chat at different locales and screen sizes.
+
+## Bilingual documentation and preview
+
+Edit English sources under `docs/` and Chinese sources under `docs/zh/`. Examples use named sections in `DocsSamples.kt` and Gradle fragments in `tools/doc-snippets/`. Component usage translations live in `tools/component-usage.zh.json`. Run `python3 tools/check-doc-parity.py` to compare code fences, section structure and API names in tables.
+
+Use `uvx zensical serve` for a quick English preview. To inspect the same site that CI builds, run the following from the repository root. The full build compiles the Demo snippets, generates the Dokka API reference and checks both languages, alternate links, anchors and assets. The preview directory mirrors the Pages URL prefix.
+
+```bash
+tools/build-docs.sh
+mkdir -p build/docs-preview
+ln -sfn ../../site build/docs-preview/ai-elements-kotlin
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/docs-preview
+```
+
+Open `http://127.0.0.1:8000/ai-elements-kotlin/` in a browser. Switch languages on a guide and check its code, screenshots and API links.

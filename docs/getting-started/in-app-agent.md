@@ -1,15 +1,12 @@
-# Quick start: in-app agent
+# Quick start · In-app agent
 
-First complete [Installation](installation.md) and the [network manifest setup](pure-client.md#app-setup).
-Add the harness artifacts used by your capabilities; their minSdk may exceed the UI module's.
+Use `harness-core` to compose a model, tools and instructions into an `AgentHarness`. Your app runs the agent loop on Android. Inference can run on a different machine. The screen still uses `ChatController` and `Chat`. This path works with Maven Central 0.4.3.
 
-In this mode the agent loop runs on the device and calls a model API directly. `AgentHarness`
-combines a model with capabilities (tools and their instructions) into a `ChatBackend`, so the same
-elements render it.
+To run the [complete sample](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent), start Ollama on your computer with `qwen3:4b` installed. Run `./gradlew :samples:in-app-agent:installDebug` from the checkout root. Open the app and ask it to list workspace files or make a plan. Look for a corresponding tool step in chat. For a self-contained example without a model service, try the [offline personal agent](../guides/personal-agent.md).
 
 ## Minimal app
 
-Start with files and planning, without requiring a sandbox, installed skills or MCP servers:
+Follow [Installation](installation.md) for the BOM and Compose dependencies. Merge the following modules into your app's `dependencies` block, keeping each entry once. The file and planning capabilities in this example require `minSdk` 26.
 
 ```kotlin title="build.gradle.kts"
 dependencies {
@@ -21,9 +18,7 @@ dependencies {
 }
 ```
 
-Use minSdk 26. This example uses a local Ollama endpoint on your computer with `qwen3:4b`
-already installed. Ensure that endpoint is reachable from the emulator; substitute your endpoint
-and model as appropriate. No hosted-model credential is needed for this local setup.
+Follow the [network manifest setup](pure-client.md#app-setup) for local HTTP testing. The emulator connects to `http://10.0.2.2:11434`. For a physical phone, use a model endpoint reachable from that phone. Put these imports at the top of your Kotlin file.
 
 ```kotlin
 import androidx.compose.runtime.Composable
@@ -44,10 +39,7 @@ import java.io.File
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal-in-app-agent"
 ```
 
-Call `AppAgentScreen()` inside your activity's `setContent`. Send a prompt asking it to make a
-plan or read a workspace file. The complete app is in `samples/in-app-agent`; its sources also
-compile in the isolated Maven consumer build. Add further capabilities using the
-[full harness example](../guides/harness.md).
+Call `AppAgentScreen()` from the activity's `setContent`. The capability factory runs on every turn. This minimal example creates a fresh `Planning()` each time. To keep a plan across turns, hold one `Planning` instance per conversation or supply your own `PlanStore`. See the [harness guide](../guides/harness.md).
 
 ## What the capabilities do
 
@@ -67,14 +59,11 @@ so an on-device agent and a server agent built with it render identically. See
 
 ## Safety defaults
 
-Tools that change data ask the user first: file writes, MCP tools that are not read-only, and the
-shell outside a sandbox. The approval appears in the conversation; see
-[Human in the loop](../guides/human-in-the-loop.md).
+File writes request approval. Pass the supplied approver through the backend factory so the response reaches the waiting tool. MCP approval follows the server configuration. Choose `McpApproval.ALWAYS` to require a decision even when the server marks a tool read-only. See [Human in the loop](../guides/human-in-the-loop.md).
 
 ## The Linux sandbox
 
-The sandbox executes PRoot from the native library directory, so the app must package native
-libraries extracted:
+Add `io.github.junelegency.harness:harness-sandbox-proot` for the optional Linux sandbox. It brings in `harness-shell`. PRoot runs from the native library directory, so configure extracted native libraries.
 
 ```kotlin title="build.gradle.kts"
 android { packaging { jniLibs.useLegacyPackaging = true } }
@@ -82,9 +71,6 @@ android { packaging { jniLibs.useLegacyPackaging = true } }
 
 The Alpine root filesystem (about 4 MB, pinned and checksum-verified) downloads on first use;
 `AlpineSandbox.state` reports progress.
-
-The `samples/in-app-agent` app in the repository is a complete, minimal app for this mode.
-
 
 ## Credentials and lifecycle
 

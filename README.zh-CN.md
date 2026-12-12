@@ -4,7 +4,7 @@
 
 # AI Elements for Kotlin
 
-**面向 AI 对话与 Agent 的原生 Compose 组件库。**
+**用 Jetpack Compose 构建 Android 聊天界面、应用内 Agent 和个人助理。**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -16,29 +16,54 @@
 
 [中文文档](https://junelegency.github.io/ai-elements-kotlin/zh/) ·
 [组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/) ·
-[快速开始](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/pure-client/) ·
+[快速开始](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/choose/) ·
 [API 参考](https://junelegency.github.io/ai-elements-kotlin/api/)
 
-<img src="docs/assets/screenshots/landing-light-zh-CN.webp" width="280" alt="中文浅色界面：消息、计划、代码与工具审批">
-<img src="docs/assets/screenshots/landing-dark-zh-CN.webp" width="280" alt="相同原生 Compose 示例的中文深色界面">
+<img src="docs/assets/screenshots/landing-light-zh-CN.webp" width="219" alt="聊天、计划、代码和工具审批">
+<img src="docs/assets/screenshots/tasks-dark-zh-CN.webp" width="340" alt="任务中心的提问、进行中的任务和未读结果">
 
 </div>
 
-可以从完整聊天界面开始，也可以只选择需要的组件。流式 Markdown、思考摘要、工具审批、子 Agent、计划、附件和生成式界面共用一套聊天模型。
-连接现有服务端，或在 App 内运行 Agent 循环，都能使用相同的 UI。
+从一个聊天界面开始，或者挑选单个组件接到现有后端。在本仓库中，UI 层只依赖 `ai-elements-chat`。模型客户端、工具和后台执行都可以按需添加。项目使用公开协议，是 [Vercel AI Elements](https://elements.ai-sdk.dev) 的 Compose 实现。
 
-截图由模拟器上的真实 Android 组件渲染，内容为专门准备的展示示例。
-[组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/)提供 **65 个带实图的场景**、可编译代码和 API 链接。
-项目是 [Vercel AI Elements](https://elements.ai-sdk.dev) 的 Compose 对应实现，使用公开协议。
+[组件图册](https://junelegency.github.io/ai-elements-kotlin/zh/components/)提供 **65 个带实图的场景**、可编译代码和 API 链接。上图由 Android 原生组件渲染，聊天界面来自模拟器，任务中心来自小米 17 Pro Max，均使用示例数据。
 
+## 选择接入方式
 
-## 完整交互流程
+| 应用需求 | 从哪些模块开始 | 指南 |
+|---|---|---|
+| 只展示界面或连接已有后端 | `ai-elements-ui`，按需添加协议适配器 | [聊天界面](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/pure-client/) |
+| 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
+| 把工作交给后台，主对话继续聊天 | 从源码构建 `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-输入 → 计划与推理 → 工具审批 → 设备端执行 → 流式回复。来自 Android 模拟器的真实录屏，使用确定性的离线演示 Agent；不需要模型密钥。
+**Maven Central 0.4.3** 支持聊天和传统 Agent。[演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) 对应该版本。新的任务界面、运行时和调度桥接模块需要使用同一份源码构建。
 
-<p align="center">
-<img src="docs/assets/workflows/agent-flow-zh-CN.gif" width="320" alt="完整交互流程">
-</p>
+## 离线体验个人助理
+
+连接一台 Android API 26 或更高版本的设备或模拟器，在仓库根目录运行以下命令。
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+打开[独立示例](samples/personal-agent)，点 **Save a note in the background**。回到主对话问 `What is 12 * 8?`，应收到 **96**。此时 **Inbox** 里的笔记写入仍在等待你确认。整个过程无需服务端或模型密钥。
+
+已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。独立 WorkManager 任务只需 `harness-scheduler`，希望定时任务和事件订阅进入同一任务中心时，再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
+
+## 安装
+
+```kotlin
+dependencies {
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
+    implementation("io.github.junelegency:ai-elements-ui")
+    implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
+}
+```
+
+只用界面时可以省去 `ai-elements-core`。依赖仓库中添加 `google()` 和 `mavenCentral()`。
+[安装指南](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/installation/)列出所有模块、minSdk、desugaring 和实际验证的工具链。
+界面使用 Compose 1.13.1 和 Material 3 1.5.0。可选的 Google A2UI 渲染器依赖 AndroidX A2UI 1.0.0-alpha03。
+从首个公开版本起保留稳定 public API，0.x 同样适用，详见[兼容性承诺](https://junelegency.github.io/ai-elements-kotlin/zh/develop/api-compatibility/)。
 
 ## 从一个界面开始
 
@@ -53,36 +78,13 @@ AiElementsTheme {
 [快速开始](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/pure-client/)包含 imports、Android 权限、可运行的参考服务和 ViewModel 接法。
 参考服务的脚本模型不需要 API key。
 
-## 选择 Agent 的运行位置
+## 完整交互流程
 
-| 方式 | App 引入 | 入门 |
-|---|---|---|
-| 服务端 Agent | UI + AI SDK、AG-UI、A2A 或 ACP 后端 | [纯客户端](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/pure-client/) |
-| 端侧 Agent | UI + 模型 API + 所需 harness 能力 | [端侧 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
-| 自己实现 | 单个组件，或自定义 ChatBackend | [自定义后端](https://junelegency.github.io/ai-elements-kotlin/zh/guides/custom-backend/) |
+输入 → 计划与推理 → 工具审批 → 设备端执行 → 流式回复。来自 Android 模拟器的真实录屏，使用确定性的离线演示 Agent；不需要模型密钥。
 
-UI 只依赖 ai-elements-chat，不依赖网络模块。主题、工具/数据 renderer 和附件加载都可替换，无需 fork 组件。
-
-## 个人助理（开发分支）
-
-用同一组 Compose 组件搭建传统对话和个人助理。发送一条聊天消息，也可以把长任务交给后台，切换对话后再回来审批、追加要求或查看结果。使用 A2A 时，另一台设备可核对任务与上下文编号，接续已有工作。[无需密钥的独立样例](samples/personal-agent)使用公开 API。[接入指南](docs/zh/guides/personal-agent.md)说明怎样选择模型、能力和存储。新模块随源码提供，发布状态见 CHANGELOG。
-
-只接任务卡片时，用 `ai-elements-ui` 展示自己的 `AgentTaskView`。需要独立任务时再接 `harness-runtime`。普通 WorkManager 定时任务仍可单独使用 `harness-scheduler`。要将定时与订阅接入同一个任务中心，请选 `harness-scheduler-runtime`。
-
-## 安装
-
-```kotlin
-dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
-    implementation("io.github.junelegency:ai-elements-ui")
-    implementation("io.github.junelegency:ai-elements-core")
-}
-```
-
-依赖仓库中添加 `google()` 和 `mavenCentral()`。
-[安装指南](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/installation/)列出所有模块、minSdk、desugaring 和实际验证的工具链。
-界面使用 Compose 1.13.1 和 Material 3 1.5.0。可选的 Google A2UI 渲染器依赖 AndroidX A2UI 1.0.0-alpha03。
-从首个公开版本起保留稳定 public API，0.x 同样适用，详见[兼容性承诺](https://junelegency.github.io/ai-elements-kotlin/zh/develop/api-compatibility/)。
+<p align="center">
+<img src="docs/assets/workflows/agent-flow-zh-CN.gif" width="320" alt="完整交互流程">
+</p>
 
 ## 组件效果
 
@@ -97,6 +99,8 @@ dependencies {
 支持 AI SDK、AG-UI、MCP/MCP Apps、A2A、ACP、A2UI 和 Agent Skills。
 可选端侧能力包括文件、计划、记忆、命令/沙箱、浏览器、设备、语音和后台计划任务。
 [比较接入方式](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/choose/)。
+
+在 Demo 的**组件**里打开**零钱管家**，可以切换区间、查看资产小计和模拟处理存单到期。**预约**演示了筛选、选时和确认。两者都使用 [A2UI 交互卡片](docs/zh/guides/generative-ui.md#从模型输出到可交互卡片)，还可以添加[原生轮播](docs/zh/guides/generative-ui.md#轮播-catalog)。
 
 ## 运行与验证
 
@@ -116,9 +120,3 @@ tools/build-docs.sh
 主库使用 Apache-2.0，见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。
 可选 harness-sandbox-proot 把 PRoot（GPL-2.0）作为独立可执行文件打包，附带[独立 NOTICE](harness/harness-sandbox-proot/NOTICE)。
 漏洞报告请遵循 [SECURITY.md](SECURITY.md)。
-
-Demo 的 **组件 → 零钱管家** 提供可切换区间的 A2UI 趋势图、分类资产小计和模拟存单到期处理表单。
-
-**组件 → 预约** 展示自适应 A2UI 列表详情、筛选、选时、核对和确认。
-
-可选的 A2UI 展示 Catalog 提供原生轮播。[Catalog 与接入指南](docs/zh/guides/generative-ui.md#轮播-catalog)

@@ -1,25 +1,33 @@
 # 选择接入方式
 
-先按 Agent 运行位置选择，再决定 UI 接入层次。所有方式使用同一组组件，之后更换 backend 不必修改 UI。
+先确定谁负责执行任务，再选择需要的界面。[安装说明](installation.md) 列出了 Maven 模块、最低 Android 版本和源码构建方式。
 
-## 1. Agent 在哪里运行？
+| 应用要做什么 | 最小组合 | 第一次验证 |
+|---|---|---|
+| 接入已有后端或只用 Compose 组件 | `ai-elements-ui`，按协议选适配器 | [纯客户端](pure-client.md)连上参考服务后发送 `plan`，查看计划卡片 |
+| 在应用里调用模型和工具 | `ai-elements-ui` + `harness-core`，按需添加能力 | [应用内 Agent](in-app-agent.md)在设备上执行规划或读取工作区文件 |
+| 把工作交给独立任务，主对话继续接收问题 | `ai-elements-ui` + `harness-runtime`（源码版） | [个人助理](../guides/personal-agent.md)离线发起保存笔记的任务，在等待审批时继续聊天 |
 
-| 场景 | 添加模块 | Backend | 起点 |
+如果你已有执行引擎，可以把它的任务映射为 `AgentTaskView`，用源码版 `ai-elements-ui` 渲染任务列表和收件箱。模型、工具、存储及运行策略继续由应用管理。
+
+## 1. 如何连接执行端？
+
+| 场景 | 添加模块 | 接入点 | 说明 |
 |---|---|---|---|
-| Vercel AI SDK 或 Pydantic AI `VercelAIAdapter` 后端 | `ai-elements-ui`、`ai-elements-core` | `UiMessageStreamBackend` | [AI SDK](../protocols/ai-sdk.md) |
-| AG-UI 服务（Pydantic AI、LangGraph、CrewAI、Mastra 等） | `ai-elements-ui`、`ai-elements-core` | `AgUiBackend` | [AG-UI](../protocols/ag-ui.md) |
-| 编码 Agent：Claude Code、Codex、Gemini CLI、Pydantic AI Harness | `ai-elements-ui`、`ai-elements-acp` | `AcpBackend` | [ACP](../protocols/acp.md) |
-| 发布 A2A Agent card 的远程 Agent | `ai-elements-ui`、`ai-elements-a2a` | `A2aBackend` | [A2A](../protocols/a2a.md) |
-| 手机通过 OpenAI、Anthropic、Gemini、Ollama API 运行 Agent | `ai-elements-ui`、`ai-elements-core`、`harness-*` | `AgentHarness` | [应用内 Agent](in-app-agent.md) |
-| 自己的协议 | `ai-elements-ui`、`ai-elements-chat` | 自定义 `ChatBackend` | [自定义 backend](../guides/custom-backend.md) |
+| 应用已有消息或工具状态 | `ai-elements-ui` | 单个组件或自定义 `ChatBackend` | [自定义后端](../guides/custom-backend.md) |
+| Vercel AI SDK 或 Pydantic AI 的 `VercelAIAdapter` | `ai-elements-ui`、`ai-elements-core` | `UiMessageStreamBackend` | [AI SDK](../protocols/ai-sdk.md) |
+| AG-UI 服务 | `ai-elements-ui`、`ai-elements-core` | `AgUiBackend` | [AG-UI](../protocols/ag-ui.md) |
+| 使用 ACP 的编码 Agent | `ai-elements-ui`、`ai-elements-acp` | `AcpBackend` | [ACP](../protocols/acp.md) |
+| 发布 Agent Card 的远程 Agent | `ai-elements-ui`、`ai-elements-a2a` | `A2aBackend`，源码版也提供 `A2aTaskBackend` | [A2A](../protocols/a2a.md) |
 
-所有方式均可使用 [MCP](../protocols/mcp.md) 服务器工具。
+设备端通过 `ai-elements-core` 接入 [MCP](../protocols/mcp.md) 工具。应用内 Harness 已传递引入该模块。服务端也可以自行连接 MCP。
 
 ## 2. 需要多少 UI？
 
 | 层次 | 使用 | 自己控制 |
 |---|---|---|
 | 完整聊天 | `Chat(controller)` | 主题 |
+| 个人助理入口（源码版） | `PersonalAgentChat` | 任务归属、派单、详情导航和已读状态 |
 | 自己的页面 | `Conversation` + `PromptInput`，需要 Agent 电脑时加 `AgentComputerScaffold` | 布局、app bar、输入和状态位置 |
 | 定制部分渲染 | `LocalAiElementsRenderers`，按工具或数据 part 名称选择 | 指定工具或数据 part 外观 |
 | 单个组件 | `ToolCall`、`Terminal`、`CodeBlock`、`Plan`、`AgentComputerPanel` 等 | 其余全部 |
@@ -48,7 +56,7 @@ Terminal 保留颜色、进度条和链接，支持 ECMA-48 / xterm 转义、`\r
 
 ### 通知
 
-长运行通过 Android 16 Live Update 在状态栏 chip 和锁屏显示进度，结束后通知回复就绪，见 [运行通知](../guides/notifications.md)。
+应用可选用 `ai-elements-notifications` 在聊天页外显示进度。宿主负责启动服务、请求权限和决定提醒时机。见[运行通知](../guides/notifications.md)。
 
 ## 4. 保存、压缩、回放和重连 { #4-storing-compacting-replaying-and-reconnecting }
 
@@ -60,7 +68,8 @@ Terminal 保留颜色、进度条和链接，支持 ECMA-48 / xterm 转义、`\r
 | 保存 AG-UI 运行 | AG-UI serialization，append-only event log | `AgUiEventLog`（`Files`、`InMemory` 或自定义）、`AgUiBackend(eventLog = …)`、`delete` | 日志位置与期限；Demo 删除会话时一并删除日志 |
 | 压缩日志 | AG-UI `compactEvents` | 从参考实现移植的 `AgUiEventLog.compact` | 何时压缩，例如归档时。压缩会将运行状态重排到末尾，仍需逐事件回放时不要压缩 |
 | 回放运行 | AG-UI event log；ACP `session/load` | `AgUiEventLog.replayOf`、`AcpBackend.replayOf`、`Chat(replay = …)` | 哪些回复提供回放 |
-| 断流重连 | AI SDK resumable streams；SSE `Last-Event-ID` | 尚未支持；需要保存流的服务（例如 `resumable-stream`），参考服务尚未提供 | 当前断流显示错误和 Retry，重试会重新请求。ACP 下一轮重连，通过 `session/load` 继续同一 session |
+| 取回保留的响应 | AI SDK 7 WebSocket | `UiMessageStreamBackend.resume(chatId)` | 服务端需保留响应。将回放内容写入新的助手消息。普通 HTTP 断流后点重试会重新请求。 |
+| 接续独立任务（源码版） | A2A | `A2aTaskBackend`、`TaskRuntime.reconnect` | 保留原端点、任务和上下文标识。接续前核对远端回执。 |
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:replay"

@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Documentation and handset acceptance · local verification
+
+Start with [three integration paths](../getting-started/choose.md). Chat and in-app agents are available in 0.4.3. The [offline personal agent](../guides/personal-agent.md) uses the source build. Both languages include the sample, API links and task screenshots. The site build checks the language menu, reciprocal sitemaps, search indexes, assets and deep links.
+
+On a Xiaomi 17 Pro Max (API 37), isolated test packages passed the standalone offline sample, 18 task and automation tests, two A2A tests using the reference server's scripted model, and the PDF viewer and retry tests. The A2A tests verified task context, consent, completion and duplicate import on one handset. They do not measure cross-phone roaming, battery use or long-term background survival. An API 35 stress run exposed a Compose test rule applying recomposition from a worker thread after PDF loading. The element tests now use the queued v2 test dispatcher. The PDF checks wait for both rendered images and retry a failed load with fresh bytes. See [test instructions](../develop/testing.md) and [CI and Pages runs](https://github.com/JuneLeGency/ai-elements-kotlin/actions/workflows/ci.yml) for deployment status.
+
 ## ✅ Independent adoption and device continuity · local verification
 
 Keep the three integration paths in [GOAL.md §0](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/GOAL.md) independently viable. Exit criteria for this pass are an offline consumer with targeted follow-ups and recovery, a visible handoff from one configured A2A endpoint to a second client, verified user decisions, and no duplicate submission across import, failure or restart. Check the real task UI, isolated Maven consumers, API compatibility and bilingual guides. Record the verification environment explicitly.

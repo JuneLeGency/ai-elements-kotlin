@@ -1,26 +1,33 @@
 # Choose your setup
 
-Pick the row that matches where your agent runs, then the level of UI you want. Every row renders
-with the same elements, so you can change the backend later without touching the UI.
+Start with who should execute the work. [Installation](installation.md) lists the Maven coordinates, Android requirements and source build options.
 
-## 1. Where does the agent run?
+| What your app needs | Smallest setup | First check |
+|---|---|---|
+| Compose elements or a client for an existing agent | `ai-elements-ui`, plus the adapter for your protocol | Send `plan` to the reference server in [the pure client](pure-client.md) and see a plan card. |
+| A model and tools running through the app's agent loop | `ai-elements-ui` + `harness-core`, plus selected capabilities | Ask the [in-app agent](in-app-agent.md) to make a plan or read a workspace file. |
+| Independent tasks while the chat stays responsive | `ai-elements-ui` + `harness-runtime` (source build) | Start a note in the [offline personal agent](../guides/personal-agent.md), then keep chatting while it waits for approval. |
 
-| Your situation | Add | Backend | Start here |
+If you already have a task engine, map its state to `AgentTaskView` and use the source build of `ai-elements-ui` for the task list and inbox. Your app keeps its model, tools, storage and execution policies.
+
+## 1. How do you connect to the agent?
+
+| Your situation | Add | Entry point | Guide |
 |---|---|---|---|
-| You have a web backend built with the Vercel AI SDK, or Pydantic AI's `VercelAIAdapter` | `ai-elements-ui`, `ai-elements-core` | `UiMessageStreamBackend` | [AI SDK](../protocols/ai-sdk.md) |
-| Your agent server speaks AG-UI (Pydantic AI, LangGraph, CrewAI, Mastra, …) | `ai-elements-ui`, `ai-elements-core` | `AgUiBackend` | [AG-UI](../protocols/ag-ui.md) |
-| You talk to a coding agent (Claude Code, Codex, Gemini CLI, a Pydantic AI Harness agent) | `ai-elements-ui`, `ai-elements-acp` | `AcpBackend` | [ACP](../protocols/acp.md) |
-| You call remote agents that publish an A2A agent card | `ai-elements-ui`, `ai-elements-a2a` | `A2aBackend` | [A2A](../protocols/a2a.md) |
-| The agent runs on the phone, over a model API (OpenAI, Anthropic, Gemini, Ollama) | `ai-elements-ui`, `ai-elements-core`, `harness-*` | `AgentHarness` | [In-app agent](in-app-agent.md) |
-| You have your own protocol | `ai-elements-ui`, `ai-elements-chat` | your `ChatBackend` | [Custom backend](../guides/custom-backend.md) |
+| Your app already supplies messages or tool state | `ai-elements-ui` | Individual components or your own `ChatBackend` | [Custom backend](../guides/custom-backend.md) |
+| Vercel AI SDK or Pydantic AI's `VercelAIAdapter` | `ai-elements-ui`, `ai-elements-core` | `UiMessageStreamBackend` | [AI SDK](../protocols/ai-sdk.md) |
+| AG-UI server | `ai-elements-ui`, `ai-elements-core` | `AgUiBackend` | [AG-UI](../protocols/ag-ui.md) |
+| Coding agent over ACP | `ai-elements-ui`, `ai-elements-acp` | `AcpBackend` | [ACP](../protocols/acp.md) |
+| Remote agent with an Agent Card | `ai-elements-ui`, `ai-elements-a2a` | `A2aBackend`, also `A2aTaskBackend` in source | [A2A](../protocols/a2a.md) |
 
-Tools from MCP servers work in every row ([MCP](../protocols/mcp.md)).
+For [MCP](../protocols/mcp.md) tools on the device, use `ai-elements-core`. The in-app harness brings it in transitively. A server agent can also connect to MCP itself.
 
 ## 2. How much UI do you want?
 
 | Level | Use | You keep control of |
 |---|---|---|
 | Everything | `Chat(controller)` | the theme |
+| Personal assistant (source build) | `PersonalAgentChat` | Task ownership, handoff, navigation and read receipts |
 | Your own screen | `Conversation` + `PromptInput` (+ `AgentComputerScaffold` for the agent's computer) | layout, app bars, input, where state lives |
 | Your own rendering of some parts | `LocalAiElementsRenderers` (tools by name, data parts by name) | how one tool or data part looks |
 | Single elements | `ToolCall`, `Terminal`, `CodeBlock`, `Plan`, `AgentComputerPanel`, … | everything else |
@@ -60,8 +67,7 @@ for a terminal: ECMA-48 / xterm escape codes, `\r` redraws and OSC 8 links.
 
 ### Notifications
 
-Long runs follow the user out of the app as an Android 16 Live Update (status bar chip, lock
-screen) and end with "reply ready"; see [Run notifications](../guides/notifications.md).
+Apps can add `ai-elements-notifications` to show progress outside the chat. The host starts the service, requests permission and chooses when to notify. See [Run notifications](../guides/notifications.md).
 
 ## 4. Storing, compacting, replaying and reconnecting
 
@@ -74,7 +80,8 @@ store, when to compact, what to keep). The demo app shows one policy.
 | Keep AG-UI runs | AG-UI serialization (append-only event log) | `AgUiEventLog` (`Files`, `InMemory`, or your own); `AgUiBackend(eventLog = …)`; `delete` | where logs live and for how long (the demo deletes a conversation's logs with it) |
 | Compact logs | AG-UI `compactEvents` | `AgUiEventLog.compact` (ported from the reference implementation) | when to compact, e.g. when archiving a thread. Compaction reorders a run's state to its end, so keep logs uncompacted while you still want event-level replay. |
 | Replay a run | AG-UI event log; ACP `session/load` | `AgUiEventLog.replayOf`, `AcpBackend.replayOf`; `Chat(replay = …)` | which replies offer it |
-| Reconnect a dropped stream | AI SDK resumable streams; SSE `Last-Event-ID` | not yet: it needs a server that keeps the stream (for example the `resumable-stream` package), and the reference server does not | For now, a dropped turn shows an error with **Retry**, which asks again. An ACP connection is reopened on the next turn and continues the same session (`session/load`). |
+| Replay a retained response | AI SDK 7 WebSocket | `UiMessageStreamBackend.resume(chatId)` | The server must retain the response. Replay into a fresh assistant message. Retry after an HTTP interruption sends another request. |
+| Reattach to an independent task (source build) | A2A | `A2aTaskBackend`, `TaskRuntime.reconnect` | Keep the endpoint, task and context IDs. Verify the remote receipt before attaching. |
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:replay"

@@ -1,29 +1,41 @@
 # Demo 应用
 
-`demo/` 是使用本库构建的完整助手应用。默认 scripted provider 可离线运行，也可连接 [参考服务](reference-server.md) 或真实 provider。
+Demo 把 Compose 组件、本地工具和离线脚本模型组合成完整的 Android 助手。连接一台设备或启动一个模拟器，在仓库根目录运行以下命令安装应用。
 
 ```bash
 ./gradlew :demo:installDebug
 ```
 
-## 展示内容
+## 在等待审批时继续聊天 { #try-a-task-while-chatting }
 
-- **Provider**：离线 Demo，AI SDK / AG-UI / A2A / ACP 参考服务，OpenAI、Anthropic、Gemini、OpenRouter、Ollama 和其他 OpenAI-compatible endpoint。支持时可 OAuth 登录，API key 加密保存。
-- **会话**：可搜索历史、分支、checkpoint、消息队列、附件、语音输入，平板以侧栏显示历史。
-- **Agent 能力**：带 OAuth / MCP Apps 的 MCP 服务器、来自仓库 `skills/` 或导入 `.zip` 的技能、子 Agent 和远程 A2A Agent、工作区、Linux 沙箱、记忆、计划、浏览器、设备工具、定时任务。
-- **组件**：十个分类的真实样例，支持分类筛选。同一批样例生成 [组件图册](../components/index.md)，通过 `ComponentCatalogScreenshots` 和 `tools/build-component-docs.py` 重新生成。
-- **离线流程**：建议包含 **Browse a web page** 的电脑操作和 **Generative UI (JSX form)** 的界面回复。
-- **设置**：两级分组首页，Agent 组包括 provider、MCP、技能、子 Agent、设备端 Agent；App 组包括外观、文字/语言、图表。每项显示当前状态，打开详情页；provider / MCP / 子 Agent 编辑为对话框。平板同时显示首页与详情。
+1. 保持选中离线演示模型。在顶栏打开**聊天模式与任务**，选择**个人助理**和**在对话中执行**。
+2. 输入 `复制到剪贴板`，点**交给后台**。剪贴板工具会请求审批，先让请求保持待处理状态。
+3. 在主输入框输入 `What is 12 * 8?`，正常发送。计算结果为 **96**，另一项任务仍在等待。
+4. 打开**任务中心**，选择剪贴板任务，核对参数并拒绝写入。重新打开任务查看**执行记录**。
 
-## 文件位置
+要体验自动委派，选择**由助理决定**。在离线模式下发送 `等待：写一份长报告`，再点**转到后台**或直接追问。详见[模式设置](../guides/harness.md#try-the-task-controls-in-the-demo)和[任务指令](../guides/personal-agent.md#control-a-task-from-the-demo)。
+
+## 其他体验入口 { #what-else-to-try }
+
+- 在**任务中心**打开**主动服务**，可以选择接收方式、设置免打扰时段、添加电源条件。若保存时条件已满足，任务可能立即运行。详见[条件触发](../guides/harness.md#react-to-a-change)。
+- 从**聊天模式与任务**选择**执行设备**，打开**任务执行端**。请先配置 A2A 端点。可以选择符合要求的智能体，或点**接续已有任务**，输入原任务 ID 和上下文 ID。详见 [A2A 接续](../protocols/a2a.md)。
+- **连接**可以通过 AI SDK、AG-UI、A2A 或 ACP 连接[参考服务](reference-server.md)，也可以配置 OpenAI、Anthropic、Gemini、OpenRouter、Ollama 等模型 API。选择模型 API 时，Agent 循环运行在应用内。
+- **设置**管理 MCP 服务与应用、技能、子 Agent、文件、Shell、记忆、计划、浏览器、语音和设备工具。部分工具需要系统授权或首次下载。Shell 使用可选的 Alpine 沙箱。
+- **会话**支持搜索、分支、检查点、消息排队、附件和语音输入。打开**组件**可按类别筛选[独立示例](../components/index.md)。
+
+## 文件位置 { #where-things-live }
+
+下表中的路径均相对于 [Demo Kotlin 源码目录](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/demo/src/main/kotlin/dev/ai/elements/demo)。
 
 | 文件 | 职责 |
-|---|---|
-| `AgentRuntime.kt` | 根据 provider 构建协议 backend 或带能力的 `AgentHarness` |
-| `ChatViewModel.kt` | `ChatController`、会话持久化、模型列表 |
-| `ui/ChatScreen.kt` | provider picker 顶栏、drawer、composer |
-| `ui/SettingsScreen.kt` | provider、登录、MCP、能力、外观 |
-| `ui/GalleryCatalog.kt` | 分类组件样例与图册说明 |
-| `samples/DocsSamples.kt` | 随 Demo 编译的网站代码 |
+| --- | --- |
+| `DemoApplication.kt` | 管理应用级协程作用域、任务存储、恢复和定时任务绑定。 |
+| `AgentRuntime.kt` / `TaskToolProfile.kt` | 确认模型和执行目标，选择能力，执行资源与预算策略。 |
+| `ChatViewModel.kt` / `TaskCommands.kt` | 驱动当前会话，解析用户指令，再次核对用户选中的运行。 |
+| `ui/ChatScreen.kt` / `ui/PersonalTasks.kt` | 接入输入框、模式切换、任务中心、审批和追加要求。 |
+| `PersonalAutomation.kt` / `PersonalTaskService.kt` | 监听电源变化、安排周期检查、核对后台交付。 |
+| `ui/TaskHistory.kt` | 展示历史尝试及原会话中的汇报。 |
+| `ui/SettingsScreen.kt` / `ui/GalleryCatalog.kt` | 配置应用，按类别浏览组件。 |
+| `samples/DocsSamples.kt` | 参与编译的文档示例代码。 |
 
-`samples/pure-client` 和 `samples/in-app-agent` 是两种模式的单页最小应用。
+想从更小的项目开始，可以在[三个单文件应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples)中选择。`pure-client` 连接 AG-UI 服务，`in-app-agent` 连接模型 API，`personal-agent` 使用本地笔记工具和收件箱，可离线运行。

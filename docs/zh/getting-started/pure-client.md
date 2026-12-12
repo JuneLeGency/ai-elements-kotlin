@@ -1,6 +1,8 @@
 # 快速开始：纯客户端
 
-Agent 在自己的服务端、远程 A2A Agent 或 ACP 编码 Agent 中运行，应用渲染会话。需要 `ai-elements-ui` 和对应 backend；AI SDK / AG-UI 使用 `ai-elements-core`。
+若应用已有消息和工具状态，按[安装说明](installation.md)引入 `ai-elements-ui` 即可使用[单个组件](../guides/elements.md)。以下示例由服务端执行 Agent，应用通过 AG-UI 接收事件和回复审批。在同一 `dependencies` 块中添加 `implementation("io.github.junelegency:ai-elements-core")`。
+
+第一次体验可以使用仓库里的 [pure-client 示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/pure-client)。启动[参考服务](#try-it-against-the-reference-server)后，在另一个终端从仓库根目录运行 `./gradlew :samples:pure-client:installDebug`。打开应用，发送 `plan` 查看计划，发送 `note` 体验审批。
 
 ## App 配置 { #app-setup }
 
@@ -22,7 +24,7 @@ Agent 在自己的服务端、远程 A2A Agent 或 ACP 编码 Agent 中运行，
 
 ## 一个 composable
 
-在 Compose activity 的 `setContent` 中使用这些 imports：
+在 Kotlin 文件顶部添加以下导入。
 
 ```kotlin
 import dev.ai.elements.ui.theme.AiElementsTheme
@@ -31,7 +33,7 @@ import dev.ai.elements.ui.chat.rememberChat
 import dev.ai.elements.core.protocol.agui.AgUiBackend
 ```
 
-`Chat` 将会话、工具、审批、子 Agent、计划和输入连接到 `ChatController`：
+把下一段放进 `setContent { … }`，并将示例地址换成自己的 AG-UI 端点。用模拟器连接参考服务时，填入 `http://10.0.2.2:8788/api/agui`。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal"
@@ -41,7 +43,28 @@ import dev.ai.elements.core.protocol.agui.AgUiBackend
 
 ## ViewModel { #in-a-viewmodel }
 
-正式应用在 `ViewModel` 中持有 controller，避免配置变化丢失会话。需要更多控制时自行组合组件：
+在 `ViewModel` 中持有控制器，配置变化时可保留会话。自定义布局时，把以下导入和声明放到 Kotlin 文件顶层，替换示例地址，再在 `setContent` 中调用 `ChatScreen(viewModel())`。
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.ai.elements.core.chat.ChatController
+import dev.ai.elements.core.protocol.agui.AgUiBackend
+import dev.ai.elements.ui.chat.Conversation
+import dev.ai.elements.ui.chat.PromptInput
+import dev.ai.elements.ui.theme.AiElementsTheme
+```
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:viewmodel"
@@ -51,7 +74,7 @@ import dev.ai.elements.core.protocol.agui.AgUiBackend
 
 ## 选择 backend
 
-所有 backend 都是 `ChatBackend`，按 Agent 协议选择：
+下面每一项都可以作为 `ChatController(backend = …)` 的工厂。只取所需的一项，去掉末尾的逗号，按[协议选择](choose.md)添加对应模块，并替换地址或凭证。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:backends"
@@ -59,18 +82,17 @@ import dev.ai.elements.core.protocol.agui.AgUiBackend
 
 [协议](../protocols/index.md) 对比各协议及服务端接入方式。
 
-## 连接参考服务
+## 连接参考服务 { #try-it-against-the-reference-server }
 
 仓库的 [参考服务](../develop/reference-server.md) 使用 Pydantic AI，通过全部协议提供服务，scripted model 不需要 API key：
 
 ```bash
-cd server && uv sync
+cd server
+uv sync
 uv run uvicorn main:app --host 0.0.0.0 --port 8788
 ```
 
 模拟器使用 `http://10.0.2.2:8788/api/agui`，真机使用电脑局域网地址。
-
-`samples/pure-client` 是此模式的完整最小应用。
 
 ## 生命周期与错误
 

@@ -91,7 +91,7 @@ need a pseudo-terminal and a terminal emulator, and are out of scope for command
 Mobile best practice for artifacts such as reports and slides:
 
 - **PDF** renders in the app with the platform `PdfRenderer`: the first page and page count in the
-  message, every page in `PdfViewerDialog`. For text selection and search, Jetpack's `androidx.pdf`
+  message, every page in `PdfViewerDialog`. The source build labels rendered pages for accessibility and offers **Retry** if the file or a page fails to load. For text selection and search, Jetpack's `androidx.pdf`
   viewer (Android 9+) is the upgrade path.
 - **Word, Excel, PowerPoint** have no platform renderer. They open in an app the user has (WPS,
   Microsoft Office, Google Docs, …) through `openExternally`, which shares the file with a

@@ -1,54 +1,84 @@
 # 架构
 
-## 模块依赖
+[三种接入方式](../getting-started/choose.md)共用消息模型。仅展示 UI 时，由应用提供数据。需要在设备上调用工具时，加入 Harness。需要跨页面跟进任务时，再由应用提供长期运行的宿主和存储。
+
+## 模块依赖 { #artifacts }
+
+箭头从使用方指向依赖。图中展示主要模块，任务运行时和调度桥接来自[源码版](../getting-started/installation.md#use-the-source-build)。
 
 ```mermaid
 flowchart BT
-    chat["ai-elements-chat<br/>model · ChatEvent · ChatBackend · ChatController"]
-    core["ai-elements-core<br/>protocols · model APIs · agent loop · MCP · skills · auth"] --> chat
-    ui["ai-elements-ui<br/>Compose elements"] --> chat
-    genui["ai-elements-genui<br/>A2UI · JSX"] --> ui
+    ui["ai-elements-ui"] --> chat["ai-elements-chat"]
+    core["ai-elements-core"] --> chat
+    adapters["ai-elements-a2a / acp / koog"] --> core
+    harness["harness-core"] --> core
+    runtime["harness-runtime"] --> harness
+    scheduler["harness-scheduler"] --> harness
+    bridge["harness-scheduler-runtime"] --> scheduler
+    bridge --> runtime
+    views["ai-elements-genui / notifications"] --> ui
     apps["ai-elements-mcp-apps"] --> ui
     apps --> core
-    a2a["ai-elements-a2a"] --> core
-    acp["ai-elements-acp"] --> core
-    koog["ai-elements-koog"] --> core
-    harness["harness-*"] --> core
 ```
 
-- **`ai-elements-chat`**：与协议无关的聊天模型（类似 AI SDK `UIMessage`）、`ChatEvent`、`ChatBackend`、`ChatController`（类似 `useChat`）；无网络、无 Compose。
-- **`ai-elements-core`**：协议客户端（AI SDK、AG-UI）、模型 API、Agent 循环、子 Agent、技能、MCP、OAuth；分别提供 `ChatBackend` 或能力。
-- **`ai-elements-ui`**：Compose 组件，只依赖 chat，因此可渲染任意 backend，包括自定义实现。
-- **可选模块**：提供更重的依赖或其他运行时，包括基于官方 Java SDK 的 A2A、官方 Kotlin SDK 的 ACP、Koog、应用内 harness 能力、生成式 UI、MCP Apps。
+- **展示层**。`ai-elements-ui` 依赖 `ai-elements-chat`。应用可以直接把自己的任务投影为 `AgentTaskView`，传给 `AgentTaskCard` 或 `AgentInbox`。
+- **传统 Agent**。`harness-core` 用 `AgentHarness` 组合模型及能力。`harness-scheduler` 可以独立运行 WorkManager 任务。
+- **个人助理**。`harness-runtime` 提供独立任务、路由、存储和交付。`harness-scheduler-runtime` 把定时任务和条件订阅接入同一个运行时。
 
-新增协议应在 core 或独立模块中实现 `ChatBackend`，无需修改 UI。
-
-## 数据流
+## 聊天轮次 { #chat-turns }
 
 ```mermaid
 sequenceDiagram
-    participant UI as Elements
+    participant UI as Compose
     participant C as ChatController
     participant B as ChatBackend
     participant A as Agent / model
-    UI->>C: send("…")
+    UI->>C: send(text)
     C->>B: stream(history)
-    B->>A: protocol request
-    A-->>B: protocol events
-    B-->>C: ChatEvent (TextDelta, ToolInputAvailable, …)
-    C-->>UI: ChatState (messages, parts)
-    B->>C: approver.decide(toolCallId)
-    C-->>UI: Confirmation
-    UI->>C: respondToApproval(…)
-    C-->>B: ToolDecision
+    B->>A: request
+    A-->>B: events
+    B-->>C: ChatEvent
+    C-->>UI: ChatState
+    opt Tool approval
+        B->>C: approver.decide(toolCallId)
+        C-->>UI: Confirmation
+        UI->>C: respondToApproval(toolCallId, decision)
+        C-->>B: ToolDecision
+    end
 ```
 
-`ChatController` 通过 `MessageReducer` 将事件归并为消息并发布 `ChatState`，排队处理运行中发送的消息，保存重新生成回复的分支及 checkpoint，同时实现 backend 所需的 `ToolApprover`。
+每个 `ChatController` 管理一条对话。它把后端事件归并成消息、发布 `ChatState`，并管理排队消息、回复版本和对话检查点。控制器遵循单线程约定，通常用 `viewModelScope`。常规 `SubAgents` 会等到被委托方给出最终回答。
+
+## 独立任务 { #independent-tasks }
+
+```mermaid
+sequenceDiagram
+    participant H as App
+    participant R as TaskRuntime
+    participant S as TaskStore
+    participant W as ChatBackend
+    H->>R: submit(conversationId, agent, goal)
+    R->>S: save queued task
+    par Admission receipt
+        R-->>H: taskId
+    and Execution when capacity is available
+        R->>S: save RUNNING checkpoint
+        R->>W: stream(task history)
+        W-->>R: events
+        R-->>H: tasks (StateFlow)
+        R->>S: save terminal state and unread flag
+    end
+    H->>R: markRead(taskId, runId)
+```
+
+`TaskRuntime` 在应用传入的作用域内执行。`conversationId` 确定来源，`taskId` 标识委托，每次重试或追加轮次都有新的 `runId`。展示时调用 `AgentTask.asView()`。审批还要核对请求 ID，避免旧卡片作用于新轮次。
+
+`TaskRouter` 可以结束主会话的等待，保留工作任务。父会话成功交付答案后，后台渠道据此跳过重复汇报。应用用 `TaskOutbox` 管理交付回执，并用 `LocalConversationReports` 把摘要插入聊天时间线。任务记录保存在宿主的 `TaskStore`，Android 运行时长和通知权限由应用管理。详见[个人助理指南](../guides/personal-agent.md)。
 
 ## UI 与协议无关 { #ui-elements-are-protocol-independent }
 
-组件只渲染进程内模型，不导入协议、provider、Agent 或 MCP 代码，也不解释工具名称和协议约定。Part 的含义由上游设置：设备端工具声明或 core 协议映射设置 `ToolPart.kind`（`Function`、`Delegation`、`Skill`）与 `ToolPart.source`；共享状态为 `DataPart.STATE`。`LayeringTest` 单元测试约束这一分层。
+UI 只读取进程内模型。工具类别和来源由上游声明或由协议适配器映射到 `ToolPart.kind`、`ToolPart.source` 等字段。共享状态使用 `DataPart.STATE`。自定义渲染可通过 `LocalAiElementsRenderers` 注册。新增协议时在 core 或独立模块实现 `ChatBackend`，并用现有组件展示其输出。
 
-## core 包结构
+## 包与模块 { #packages-and-artifacts }
 
-`chat`（controller、event、reducer）、`model`、`protocol.aisdk` / `protocol.agui`、`provider.*`（模型 API）、`http`（内部传输辅助）、`agent`（工具、能力、循环、子 Agent）、`mcp`、`skills`、`auth`、`config`。依赖向下：protocol 和 provider 使用 chat、agent、http、model，不允许反向依赖。
+`dev.ai.elements.core.chat` 和 `dev.ai.elements.core.model` 由 `ai-elements-chat` 提供。`ai-elements-core` 包含协议客户端、模型适配器、Agent 工具、MCP、技能和认证。`dev.ai.elements.harness.runtime` 由 `harness-runtime` 提供。依赖边界通过 `LayeringTest` 以及[独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)的 `checkLayers` 验证。

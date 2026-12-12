@@ -1,67 +1,84 @@
 # Architecture
 
+[Three integration paths](../getting-started/choose.md) share the message model. Your app can supply all data for the UI, add a harness to execute tools on-device, or host independent tasks that outlive a screen.
+
 ## Artifacts
+
+Arrows point from a consumer to its dependency. This diagram covers the main modules. Task runtime and scheduler bridge features use the [source build](../getting-started/installation.md#use-the-source-build).
 
 ```mermaid
 flowchart BT
-    chat["ai-elements-chat<br/>model · ChatEvent · ChatBackend · ChatController"]
-    core["ai-elements-core<br/>protocols · model APIs · agent loop · MCP · skills · auth"] --> chat
-    ui["ai-elements-ui<br/>Compose elements"] --> chat
-    genui["ai-elements-genui<br/>A2UI · JSX"] --> ui
+    ui["ai-elements-ui"] --> chat["ai-elements-chat"]
+    core["ai-elements-core"] --> chat
+    adapters["ai-elements-a2a / acp / koog"] --> core
+    harness["harness-core"] --> core
+    runtime["harness-runtime"] --> harness
+    scheduler["harness-scheduler"] --> harness
+    bridge["harness-scheduler-runtime"] --> scheduler
+    bridge --> runtime
+    views["ai-elements-genui / notifications"] --> ui
     apps["ai-elements-mcp-apps"] --> ui
     apps --> core
-    a2a["ai-elements-a2a"] --> core
-    acp["ai-elements-acp"] --> core
-    koog["ai-elements-koog"] --> core
-    harness["harness-*"] --> core
 ```
 
-- **`ai-elements-chat`** is the protocol-independent layer: the chat model (≈ AI SDK `UIMessage`),
-  `ChatEvent`, `ChatBackend` and `ChatController` (≈ `useChat`). No networking, no Compose.
-- **`ai-elements-core`** holds the protocol clients (AI SDK, AG-UI), model APIs, the agent loop,
-  sub-agents, skills, MCP and OAuth. Each is a `ChatBackend` or a capability.
-- **`ai-elements-ui`** holds the Compose elements. It depends on `ai-elements-chat` only, so it
-  renders any backend, including one you write.
-- **Optional artifacts** bring heavier dependencies or other runtimes: A2A (official Java SDK), ACP
-  (official Kotlin SDK), Koog, the in-app harness capabilities, generative UI and MCP Apps.
+- **Presentation.** `ai-elements-ui` depends on `ai-elements-chat`. An app can project tasks from its own engine into `AgentTaskView` for `AgentTaskCard` or `AgentInbox`.
+- **Classic agents.** `harness-core` composes a model and capabilities with `AgentHarness`. `harness-scheduler` supports standalone WorkManager jobs.
+- **Personal agents.** `harness-runtime` adds independent execution, routing, storage and delivery. `harness-scheduler-runtime` connects schedules and event watches to that same runtime.
 
-A new protocol is a `ChatBackend` in `core` or in its own artifact. It never needs a UI change.
-
-## Data flow
+## Chat turns
 
 ```mermaid
 sequenceDiagram
-    participant UI as Elements
+    participant UI as Compose
     participant C as ChatController
     participant B as ChatBackend
     participant A as Agent / model
-    UI->>C: send("…")
+    UI->>C: send(text)
     C->>B: stream(history)
-    B->>A: protocol request
-    A-->>B: protocol events
-    B-->>C: ChatEvent (TextDelta, ToolInputAvailable, …)
-    C-->>UI: ChatState (messages, parts)
-    B->>C: approver.decide(toolCallId)
-    C-->>UI: Confirmation
-    UI->>C: respondToApproval(…)
-    C-->>B: ToolDecision
+    B->>A: request
+    A-->>B: events
+    B-->>C: ChatEvent
+    C-->>UI: ChatState
+    opt Tool approval
+        B->>C: approver.decide(toolCallId)
+        C-->>UI: Confirmation
+        UI->>C: respondToApproval(toolCallId, decision)
+        C-->>B: ToolDecision
+    end
 ```
 
-`ChatController` folds the events into messages (`MessageReducer`), publishes `ChatState`, queues
-messages sent while a turn runs, keeps branches (regenerated answers) and checkpoints, and implements
-the `ToolApprover` the backend asks.
+A `ChatController` owns one conversation. It reduces backend events into messages, publishes `ChatState` and manages queued prompts, reply versions and conversation checkpoints. Call the controller on a single thread, typically in `viewModelScope`. Ordinary `SubAgents` waits for the delegate's final answer.
+
+## Independent tasks
+
+```mermaid
+sequenceDiagram
+    participant H as App
+    participant R as TaskRuntime
+    participant S as TaskStore
+    participant W as ChatBackend
+    H->>R: submit(conversationId, agent, goal)
+    R->>S: save queued task
+    par Admission receipt
+        R-->>H: taskId
+    and Execution when capacity is available
+        R->>S: save RUNNING checkpoint
+        R->>W: stream(task history)
+        W-->>R: events
+        R-->>H: tasks (StateFlow)
+        R->>S: save terminal state and unread flag
+    end
+    H->>R: markRead(taskId, runId)
+```
+
+`TaskRuntime` executes work in the scope your app supplies. The `conversationId` identifies the origin and the `taskId` identifies the assignment. Each retry or follow-up gets a new `runId`. Call `AgentTask.asView()` for display. Approval also checks the request ID so that a stale button cannot approve another turn.
+
+`TaskRouter` can release the parent conversation while the worker continues. When the parent successfully delivers an answer, the host can suppress the duplicate background report. Use `TaskOutbox` for delivery receipts and `LocalConversationReports` to insert summaries into the chat timeline. The host supplies the `TaskStore` and manages Android execution lifetime and notification permissions. See [Personal agents](../guides/personal-agent.md).
 
 ## UI elements are protocol-independent
 
-Elements render the in-process model only. They never import protocol, provider, agent or MCP code,
-and never interpret tool names or protocol conventions. What a part means is a model field set
-upstream: `ToolPart.kind` (`Function`, `Delegation`, `Skill`) and `ToolPart.source` are declared by
-on-device tools or mapped from a protocol in `core`; shared agent state is `DataPart.STATE`. A unit
-test (`LayeringTest`) enforces this.
+The UI reads in-process models. Tools or protocol adapters supply fields such as `ToolPart.kind` and `ToolPart.source`. Shared state uses `DataPart.STATE`. Register custom rendering with `LocalAiElementsRenderers`. An adapter for a new protocol implements `ChatBackend` in core or a dedicated module, and existing elements render its output.
 
-## Packages in ai-elements-core
+## Packages and artifacts
 
-`chat` (controller, events, reducer) · `model` · `protocol.aisdk` / `protocol.agui` · `provider.*`
-(model APIs) · `http` (internal transport helpers) · `agent` (tools, capabilities, loop,
-sub-agents) · `mcp` · `skills` · `auth` · `config`. Dependencies point downwards: `protocol` and
-`provider` use `chat`, `agent`, `http` and `model`, never the reverse.
+`ai-elements-chat` supplies `dev.ai.elements.core.chat` and `dev.ai.elements.core.model`. `ai-elements-core` holds protocol clients, model providers, agent tools, MCP, skills and auth. `harness-runtime` supplies `dev.ai.elements.harness.runtime`. `LayeringTest` and the [standalone consumer build](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)'s `checkLayers` verify dependency boundaries.

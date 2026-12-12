@@ -4,7 +4,7 @@
 
 # AI Elements for Kotlin
 
-**Native Compose components for AI conversations and agents.**
+**Compose UI, in-app agents and personal assistants for Android.**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -16,30 +16,55 @@
 
 [Documentation](https://junelegency.github.io/ai-elements-kotlin/) ·
 [Components](https://junelegency.github.io/ai-elements-kotlin/components/) ·
-[Quick start](https://junelegency.github.io/ai-elements-kotlin/getting-started/pure-client/) ·
+[Quick start](https://junelegency.github.io/ai-elements-kotlin/getting-started/choose/) ·
 [API reference](https://junelegency.github.io/ai-elements-kotlin/api/)
 
-<img src="docs/assets/screenshots/landing-light-en.webp" width="280" alt="Light theme: chat, a plan, code and tool approval">
-<img src="docs/assets/screenshots/landing-dark-en.webp" width="280" alt="The same native Compose example in the dark theme">
+<img src="docs/assets/screenshots/landing-light-en.webp" width="219" alt="Compose chat with a plan, code and tool approval">
+<img src="docs/assets/screenshots/tasks-dark-en.webp" width="340" alt="Task center with a question, an active task and an unread result">
 
 </div>
 
-Build a complete chat screen or use just the elements you need. Streaming Markdown, reasoning,
-tool approvals, sub-agents, plans, attachments and generated interfaces share one chat model.
-Connect your own backend, or run the agent loop inside the app.
+Build a complete chat screen or use individual elements with your existing backend. The Android UI depends only on `ai-elements-chat` within this library. Model clients, tools and background execution are optional. This is the Compose counterpart of [Vercel AI Elements](https://elements.ai-sdk.dev), built on open protocols.
 
-Screenshots are rendered from real Android components on an emulator with curated example data.
-The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) includes **65 illustrated scenarios**, compiled examples and API links.
-This is the Compose counterpart of [Vercel AI Elements](https://elements.ai-sdk.dev), on public protocols.
+The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) includes **65 illustrated scenarios**, compiled examples and API links. The screenshots above show native components with sample data, captured on an emulator and a Xiaomi 17 Pro Max.
 
+## Choose a starting point
 
-## Watch a complete run
+| Goal | Start with | Guide |
+|---|---|---|
+| Render a chat or use an existing backend | `ai-elements-ui` and your protocol adapter, if needed | [Chat UI](https://junelegency.github.io/ai-elements-kotlin/getting-started/pure-client/) |
+| Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
+| Delegate work and keep chatting | `harness-runtime` from the source build | [Personal agent](docs/guides/personal-agent.md) |
 
-Prompt → plan and reasoning → tool approval → on-device execution → streamed reply. Recorded from the real Android app with a deterministic offline demo agent; no model key is needed.
+**Maven Central 0.4.3** covers chat and classic agents. The [demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.4.3) matches that release. Build the new task UI, runtime and scheduler bridge from the same source checkout.
 
-<p align="center">
-<img src="docs/assets/workflows/agent-flow-en.gif" width="320" alt="Watch a complete run">
-</p>
+## Try a personal agent offline
+
+With one Android API 26+ device or emulator connected, run this from the repository root.
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+Open the [sample](samples/personal-agent) and tap **Save a note in the background**. Ask `What is 12 * 8?` in the main chat. You should get **96** while the write still awaits your decision in **Inbox**. No server or model key is needed.
+
+Already have a task engine? Map its state to `AgentTaskView` for the Compose task list. For standalone WorkManager jobs use `harness-scheduler`. Add `harness-scheduler-runtime` to route schedules and events through the same task center. See [module boundaries](docs/concepts/architecture.md).
+
+## Install
+
+```kotlin
+dependencies {
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
+    implementation("io.github.junelegency:ai-elements-ui")
+    implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
+}
+```
+
+For UI alone, omit `ai-elements-core`. Add `google()` and `mavenCentral()` to your dependency repositories.
+See [Installation](https://junelegency.github.io/ai-elements-kotlin/getting-started/installation/) for all artifacts, minSdk, desugaring and the
+exact tested toolchain. The UI uses Compose 1.13.1 and Material 3 1.5.0. The optional Google A2UI renderer depends on AndroidX A2UI 1.0.0-alpha03.
+Stable public APIs are preserved from the first public release, including 0.x; see the
+[compatibility policy](https://junelegency.github.io/ai-elements-kotlin/develop/api-compatibility/).
 
 ## Start with a screen
 
@@ -54,38 +79,13 @@ AiElementsTheme {
 Follow the [quick start](https://junelegency.github.io/ai-elements-kotlin/getting-started/pure-client/) for imports, Android permissions,
 a runnable reference server and ViewModel ownership. The reference server's scripted model needs no API key.
 
-## Choose where the agent runs
+## Watch a complete run
 
-| Mode | Your app adds | Start here |
-|---|---|---|
-| Server agent | UI + an AI SDK, AG-UI, A2A or ACP backend | [Pure client](https://junelegency.github.io/ai-elements-kotlin/getting-started/pure-client/) |
-| In-app agent | UI + a model API and optional harness capabilities | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
-| Your own implementation | Individual elements, or a custom ChatBackend | [Custom backend](https://junelegency.github.io/ai-elements-kotlin/guides/custom-backend/) |
+Prompt → plan and reasoning → tool approval → on-device execution → streamed reply. Recorded from the real Android app with a deterministic offline demo agent; no model key is needed.
 
-The UI depends only on `ai-elements-chat`, not the networking modules. Customize the theme, tool/data
-renderers and attachment loading without forking the components.
-
-## Personal agents on the development branch
-
-Use the same Compose elements for classic chat and a personal assistant. Hand off a job, keep talking and come back to review its result or answer a request. Another client can verify the task and context IDs on the same A2A endpoint and continue the work. The [offline sample](samples/personal-agent) uses public APIs only. See the [integration guide](docs/guides/personal-agent.md) for model, tool and storage choices. Build the new modules from source until they appear in a release.
-
-Use `ai-elements-ui` with your own `AgentTaskView` to render task cards. Add `harness-runtime` for independent tasks. Standalone WorkManager jobs use `harness-scheduler`. Choose `harness-scheduler-runtime` to connect schedules and event watches to the same task center.
-
-## Install
-
-```kotlin
-dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.4.3"))
-    implementation("io.github.junelegency:ai-elements-ui")
-    implementation("io.github.junelegency:ai-elements-core")
-}
-```
-
-Add `google()` and `mavenCentral()` to your dependency repositories.
-See [Installation](https://junelegency.github.io/ai-elements-kotlin/getting-started/installation/) for all artifacts, minSdk, desugaring and the
-exact tested toolchain. The UI uses Compose 1.13.1 and Material 3 1.5.0. The optional Google A2UI renderer depends on AndroidX A2UI 1.0.0-alpha03.
-Stable public APIs are preserved from the first public release, including 0.x; see the
-[compatibility policy](https://junelegency.github.io/ai-elements-kotlin/develop/api-compatibility/).
+<p align="center">
+<img src="docs/assets/workflows/agent-flow-en.gif" width="320" alt="Watch a complete run">
+</p>
 
 ## Explore the elements
 
@@ -100,6 +100,8 @@ Also included: [conversation controls](https://junelegency.github.io/ai-elements
 Protocols: AI SDK v5/v6 + v4 compatibility · AG-UI 1.x · MCP · MCP Apps · A2A · ACP · A2UI · Agent Skills.
 Optional capabilities include files, planning, memory, shell/sandbox, browser, device integration,
 speech and scheduled tasks. [Compare backends](https://junelegency.github.io/ai-elements-kotlin/getting-started/choose/).
+
+Open **Components → Finance demo** for selectable chart ranges, grouped subtotals and a simulated maturity form. Use **Booking** to filter and confirm a time slot. Both demonstrate [interactive A2UI cards](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card). The optional [presentation catalog](docs/guides/generative-ui.md#carousel-catalog) adds a native carousel.
 
 ## Run and verify
 
@@ -119,11 +121,3 @@ See [Testing](https://junelegency.github.io/ai-elements-kotlin/develop/testing/)
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). `harness-sandbox-proot` packages PRoot
 (GPL-2.0) as a separate executable with its own [NOTICE](harness/harness-sandbox-proot/NOTICE).
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
-
-For interactive cards, see the [A2UI tool-to-card and action round trip](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card).
-
-The Demo’s **Components → Finance demo** includes selectable A2UI trend ranges, grouped asset subtotals and a simulated deposit maturity form.
-
-**Components → Booking** demonstrates result filtering, choice review and confirmation in an adaptive A2UI layout.
-
-The optional A2UI presentation catalog adds a native carousel. [Catalog and integration guide](docs/guides/generative-ui.md#carousel-catalog)

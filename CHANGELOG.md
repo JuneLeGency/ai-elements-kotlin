@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Show loading and retry controls in the PDF viewer, with page labels for accessibility.
+- Add an offline personal agent walkthrough and task-center screenshots to the English and Chinese guides. Keep readers on the same page when switching languages.
+
 - Open an existing A2A task in another client by checking its task and context IDs. Reconcile stale answers and retain the original conversation across duplicate imports.
 - Extend the standalone personal agent sample with an inbox, targeted follow-ups, attempt review and recovery. Keep pending work and delivery receipts through cancellation and retry.
 

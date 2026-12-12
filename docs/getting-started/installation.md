@@ -1,19 +1,47 @@
 # Installation
 
-The libraries are Android libraries (AAR) for Jetpack Compose. Add the BOM so that every artifact
-resolves to the same version, then add the artifacts you use.
+[Choose a setup](choose.md) for your app. Maven Central **0.4.3** includes Compose elements, protocol clients and classic in-app agents. For independent tasks, task UI and the scheduler bridge, [use the source build](#use-the-source-build).
 
-Declare dependency repositories in your settings file:
+## Install from Maven Central
+
+Check that your project's `settings.gradle.kts` lists Google and Maven Central. If you already have a `dependencyResolutionManagement` block, add any missing repositories to it.
 
 ```kotlin title="settings.gradle.kts"
 --8<-- "tools/doc-snippets/installation-repositories.gradle.kts"
 ```
 
+Add the following dependencies in the app module's `build.gradle.kts`. The BOM aligns AI Elements versions. For UI alone, `ai-elements-ui` brings in the chat model transitively.
+
 ```kotlin title="build.gradle.kts"
 --8<-- "tools/doc-snippets/installation-dependencies.gradle.kts"
 ```
 
+Add the coordinates for your feature to the same app module.
+
+| Feature | Additional coordinate |
+| --- | --- |
+| AI SDK, AG-UI or a model API | `io.github.junelegency:ai-elements-core` |
+| In-app model and tools | `io.github.junelegency.harness:harness-core` |
+| A2A client | `io.github.junelegency:ai-elements-a2a`, plus desugaring below |
+| Standalone scheduled work | `io.github.junelegency.harness:harness-scheduler` |
+
+For example, add `implementation("io.github.junelegency:ai-elements-core")` inside the same `dependencies` block to connect to AG-UI. The [integration consumer](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/integrations/build.gradle.kts) shows optional dependencies and packaging settings together.
+
+## Use the source build
+
+From the checkout root, install the offline sample on an Android API 26+ device or emulator.
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+Open the app, tap **Save a note in the background**, then review the write request in **Inbox**. See [Personal agents](../guides/personal-agent.md) for the full flow.
+
+To use the development modules in another app, run the [verification script](#verify-the-packages) from the checkout root. It writes a BOM and AARs to `build/consumer-repository`. Add that directory to your consumer's repositories as in the [standalone consumer settings](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/settings.gradle.kts). Resolve the BOM, UI and `io.github.junelegency.harness:harness-runtime` from that same build. `AgentTaskView`, `PersonalAgentChat` and `harness-scheduler-runtime` also require the source version.
+
 ## Artifacts
+
+The following modules use group `io.github.junelegency`.
 
 | Artifact | What it is | minSdk |
 |---|---|---|
@@ -47,12 +75,7 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | `harness-scheduler` | `schedule_task`, `list_scheduled_tasks`, `cancel_scheduled_task`: background runs on WorkManager. | 26 |
 | `harness-scheduler-runtime` | Connect scheduled runs and event watches to the optional task runtime on the development branch. | 26 |
 
-### Choosing modules
-
-Start with `ai-elements-ui` for rendering, `harness-core` for a classic in-app agent, or `harness-scheduler` for standalone WorkManager jobs. Choose `harness-scheduler-runtime` to share the personal assistant's task queue and inbox. The bridge brings in both scheduler and runtime. Add `ai-elements-a2a` for remote execution. The BOM only aligns versions.
-
-
-R8 rules ship with the libraries.
+Add `harness-scheduler-runtime` to share the task center with WorkManager jobs and event watches. This bridge brings in both scheduling and the task runtime. The libraries ship R8 consumer rules.
 
 ## Requirements
 
@@ -63,7 +86,6 @@ R8 rules ship with the libraries.
   Compose 1.13.1.
 - `harness-sandbox-proot` runs PRoot from the native library directory, so package native libraries
   extracted: `android { packaging { jniLibs.useLegacyPackaging = true } }`.
-
 
 Compose UI 1.13.1 and Material 3 1.5.0 are stable. The optional Google renderer uses AndroidX A2UI 1.0.0-alpha03. The AI Elements BOM aligns the library modules. Your app manages its AndroidX versions. See [API stability](../develop/api-compatibility.md).
 
@@ -81,8 +103,12 @@ The ViewModel example also uses `androidx.lifecycle:lifecycle-viewmodel-compose:
 Keep the dependencies' license notices in your distribution when resolving duplicate metadata.
 See the repository NOTICE. These packaging exclusions alone do not replace license attribution.
 
-### Verify the packages
+### Verify the packages { #verify-the-packages }
 
-The [published consumer build](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)
-compiles UI-only, pure-client, in-app-agent and optional-integration apps from Maven coordinates,
-including release builds with R8. It is separate from the library build.
+Run the following from the repository root with a distinct local version.
+
+```bash
+tools/check-published-consumer.sh 0.5.0-local-check
+```
+
+The [standalone consumer build](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer) resolves six examples from the generated Maven repository, checks dependency boundaries and runs Debug, Release (with R8) and Lint. It covers UI alone, the pure client, the classic agent, the personal agent, standalone scheduling and optional integrations.

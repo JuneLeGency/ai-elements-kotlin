@@ -1,16 +1,43 @@
 # 安装与环境
 
-本库以 Android 库（AAR）形式发布，面向 Jetpack Compose。先用 BOM 统一所有模块版本，再引入需要的模块。
+选择与应用匹配的[接入方式](choose.md)。Maven Central 上的 **0.4.3** 支持 Compose 组件、协议客户端和传统应用内 Agent。独立任务、任务界面及调度桥接使用下方的[源码构建](#use-the-source-build)。
 
-在 settings 文件中声明依赖仓库：
+## 从 Maven Central 接入
+
+在项目的 `settings.gradle.kts` 中确认已声明 Google 和 Maven Central 仓库。已有 `dependencyResolutionManagement` 时，将缺少的仓库加到原有配置中。
 
 ```kotlin title="settings.gradle.kts"
 --8<-- "tools/doc-snippets/installation-repositories.gradle.kts"
 ```
 
+把下面的依赖加到应用模块的 `build.gradle.kts`。BOM 对齐 AI Elements 版本。只用 UI 时，`ai-elements-ui` 会传递引入聊天模型。
+
 ```kotlin title="build.gradle.kts"
 --8<-- "tools/doc-snippets/installation-dependencies.gradle.kts"
 ```
+
+再根据功能添加依赖，下面是常用的完整坐标。
+
+| 要接入的能力 | 在应用模块中添加 |
+| --- | --- |
+| AI SDK、AG-UI 或模型 API | `io.github.junelegency:ai-elements-core` |
+| 端侧模型与工具组合 | `io.github.junelegency.harness:harness-core` |
+| A2A 客户端 | `io.github.junelegency:ai-elements-a2a`，还要配置下方的 desugaring |
+| 独立定时任务 | `io.github.junelegency.harness:harness-scheduler` |
+
+例如，连接 AG-UI 时在同一个 `dependencies` 块里添加 `implementation("io.github.junelegency:ai-elements-core")`。可参考[完整集成工程](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/integrations/build.gradle.kts)的可选依赖和打包设置。
+
+## 使用源码构建 { #use-the-source-build }
+
+从当前源码根目录安装离线示例。设备或模拟器需支持 Android API 26 或更高版本。
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+打开应用后点 **Save a note in the background**，在 **Inbox** 审核写入请求。完整操作见[个人助理](../guides/personal-agent.md)。
+
+在其他项目中试用开发版时，先从源码根目录运行[验证脚本](#verify-the-packages)。它会把 BOM 和 AAR 写入 `build/consumer-repository`。将该目录加入消费项目的仓库列表，参照[独立消费工程的仓库配置](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/settings.gradle.kts)，统一使用同一次构建的 BOM、UI 和 `io.github.junelegency.harness:harness-runtime`。`AgentTaskView`、`PersonalAgentChat` 和 `harness-scheduler-runtime` 也来自该源码版本。
 
 ## 模块一览
 
@@ -48,12 +75,7 @@
 | `harness-scheduler` | `schedule_task`、`list_scheduled_tasks`、`cancel_scheduled_task`：使用 WorkManager 在后台运行。 | 26 |
 | `harness-scheduler-runtime` | 把定时任务和事件条件接入个人助理运行时（开发分支）。 | 26 |
 
-### 如何选择模块
-
-只需要界面时使用 `ai-elements-ui`。传统端侧 Agent 选择 `harness-core`。只需要 WorkManager 调度时使用 `harness-scheduler`。要让定时任务进入个人助理的队列和收件箱，引入 `harness-scheduler-runtime`，它会传递引入调度器与任务运行时。需要 A2A 时再引入 `ai-elements-a2a`。BOM 只负责对齐版本。
-
-
-库会附带 R8 consumer rules。
+按需添加 `harness-scheduler-runtime` 可把 WorkManager 任务和事件订阅接到同一任务中心，它会传递引入调度模块和运行时。库随附 R8 consumer rules。
 
 ## 环境要求
 
@@ -73,6 +95,12 @@ Compose UI 1.13.1 和 Material 3 1.5.0 均为稳定版。可选的 Google 渲染
 
 处理重复元数据时，仍需在分发包中保留依赖的许可证声明，详见仓库 NOTICE。仅添加这些 packaging exclusions 不能代替许可证署名。
 
-### 验证发布包
+### 验证发布包 { #verify-the-packages }
 
-[独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)通过 Maven 坐标编译 UI-only、pure-client、in-app-agent 和 optional-integration 四类应用，包含使用 R8 的 release 构建；它与库本身的构建相互独立。
+在仓库根目录运行以下命令，本地验证使用单独的版本号。
+
+```bash
+tools/check-published-consumer.sh 0.5.0-local-check
+```
+
+[独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)从生成的 Maven 仓库解析六个示例，检查依赖分层，并执行 Debug、Release（含 R8）和 Lint。仅使用 UI、纯客户端、传统 Agent、个人助理、独立调度以及完整集成各有一个消费模块。

@@ -1,74 +1,108 @@
 # Personal agents
 
-Try the [offline app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/personal-agent) with `./gradlew :samples:personal-agent:installDebug`. Enter “What is 12 * 8?” and choose the background action. Send a second question in chat, then open the task bar to inspect the calculation. The sample uses only public APIs and needs no account, model key or server. The development branch includes the new artifacts. Build them locally until a release includes them.
+Let a user hand off a task, keep chatting and come back to approve an action or read the result. The task has its own history and lifetime. An app can adopt the Compose controls, the execution runtime or both.
 
-Tap **Save a note in the background**. While approval is pending, use regular Send to calculate `12 * 8`. Open **Inbox**, queue `6 * 7` on the note and decline the write. Chat retains 96, the note stays untouched and the second attempt returns 42. This path uses the offline model and public components. See [A2A handoff](../protocols/a2a.md) to continue on another client.
+**Availability.** This guide uses the development branch. The published 0.4.3 BOM predates `harness-runtime` and `harness-scheduler-runtime`. Run the samples from this checkout, or build local Maven artifacts with `tools/check-published-consumer.sh 0.5.0-local-check`. The version in that command is a local test label.
+
+## Try the offline sample
+
+Connect one Android device or emulator. Install the sample from the repository root.
+
+```bash
+./gradlew :samples:personal-agent:installDebug
+```
+
+Open the installed app. The scripted model and the note tool work offline.
+
+1. Tap **Save a note in the background**. If the starter buttons are hidden, enter `save_note {"text":"Review the report"}` and choose **Run in background**.
+2. While the note awaits approval, type `What is 12 * 8?` in the main composer and use ordinary Send. The calculator returns **96**.
+3. Open **Inbox**, select the note, enter `What is 6 * 7?` in **Instructions for the next turn** and tap **Queue**. The original request still needs a decision.
+4. Inspect the proposed write and choose **Deny**. The note stays untouched. The task advances to **Attempt 2** and calculates **42**. Return to chat to see the original **96**.
+
+The [single-file sample](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent/src/main/kotlin/dev/ai/elements/samples/personalagent/MainActivity.kt) also shows how to handle cancellation and storage failures. To try proactive delivery and multiple chats, install the [full Demo](../develop/demo-app.md).
 
 ## Add independent work to a chat
 
-Combine `ai-elements-ui` with `io.github.junelegency.harness:harness-runtime`. Keep ordinary prompts on the existing `ChatController`. In the example, `start` calls `TaskRuntime.restore()` on host startup and `assign` calls `submit` from a user action. Use an application or service scope to outlive a screen. The small sample uses the ViewModel lifetime. The full Demo uses an application scope and a foreground service for active work. Android can still reclaim the process.
+| What you need | What to add |
+| --- | --- |
+| Task views for your own executor | `ai-elements-ui` and its transitive `ai-elements-chat` dependency. Construct `AgentTaskView` from your data. |
+| A task owner with no Compose dependency | `io.github.junelegency.harness:harness-runtime`. Supply a scope, a `TaskStore` and a factory for each run's `ChatBackend`. |
+| Both | Use `AgentTask.asView()` to project a runtime record into the UI. The [consumer build](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/build.gradle.kts) shows the complete dependencies. |
+
+Keep ordinary turns on `ChatController`. Create one `TaskRuntime` per account and store. Call `start()` when the host starts and `assign` on a user's explicit handoff. In this example one offline agent handles every assignment.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-runtime"
 ```
 
-Use `PersonalAgentChat` to combine normal send and explicit handoff. Pass only the current conversation's tasks. You can also embed `AgentTaskBar`, `AgentTaskCard`, `AgentTaskList`, `AgentTaskDetail`, `AgentAttentionCard`, `AgentReport` or `AgentInbox` individually. Reuse the task ID and the displayed run ID for every action, plus the exact request ID for approvals and answers. A false response indicates a stale action. Mark the specific result read after displaying it. Keep task actions available when the user changes presentation modes.
+Wire the screen in three steps.
 
-The UI needs only `AgentTaskView` from `ai-elements-chat`. Construct it from your own executor or call `AgentTask.asView()` with `harness-runtime`. Routing keys, attempts and recovery cursors stay in the host. Route both chat and task decisions through the host callbacks.
+1. Collect `tasks.tasks`, filter by the current `conversationId` and map each record with `asView()`. Give `PersonalAgentChat` the controller, the views and callbacks for submission, the task list and a selected task. Return `true` from `onDelegate` after the runtime accepts the prompt.
+2. For a custom layout, use `AgentTaskBar`, `AgentTaskCard`, `AgentTaskList`, `AgentTaskDetail`, `AgentAttentionCard`, `AgentReport` or `AgentInbox` independently. The [UI-only example](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/ui-only) uses its own task data.
+3. Capture `id` and `runId` from the displayed task. For `decide` and `answer`, also capture the request ID. If the operation returns `false`, refresh the view before trying again. Call `markRead` for the displayed run after showing its result.
 
-The projection belongs to `ai-elements-chat`. The optional `harness-runtime` owns `AgentTask`, `TaskAttempt` and `TaskDecisionRecord`. The [UI-only consumer](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/ui-only) builds a card from its own data. The Demo filters model context by originating conversation, provider binding and chat delivery policy. Switching providers does not automatically forward task context to the new provider.
+The sample uses `viewModelScope`. Rotation retains the ViewModel. Finishing the activity ends that scope. To outlive a screen, provide an application or service scope and manage the Android lifecycle in the host. The Demo uses an application scope and a foreground service during execution. Android may still reclaim the process.
+
+<figure>
+<img src="../assets/screenshots/tasks-light-en.webp" width="355" loading="lazy" alt="Task list with an unanswered question, work in progress and an unread result">
+<figcaption>AgentTaskList on a Xiaomi 17 Pro Max with example trip data.</figcaption>
+</figure>
 
 ## Control a task from the Demo
 
-Open **Chat mode and tasks** in the Demo's top bar and select **Personal assistant** or **Let the agent choose**. The first adds explicit handoff beside Send. The second lets an in-app agent delegate. The [mode guide](harness.md#try-the-task-controls-in-the-demo) covers chat history and execution preferences.
+Open **Chat mode and tasks** in the top bar. Choose **Personal assistant** to add a handoff button or **Let the agent choose** to enable automatic routing. See [mode settings](harness.md#try-the-task-controls-in-the-demo).
 
-Try these text-only commands in a chat where you have assigned a task named `Report`.
+Use a text-only message in the conversation that owns the task. These examples assume the original goal was exactly `Report` or `周报`.
 
 | Input | What happens |
 | --- | --- |
-| `/status Report` / `查看任务 周报` | Open the task, including progress, questions and approval details. |
-| `/follow Report: Add prices` / `补充任务 周报：加上价格` | Review the target and the exact instruction before queuing a new turn. |
-| `/stop Report` / `停止任务 周报` | Confirm which task to cancel. Other tasks keep running. |
-| `/status` | Choose a task from this chat. |
+| `/status Report` / `查看任务 周报` | Open the task to see progress and pending requests. |
+| `/follow Report: Add prices` / `补充任务 周报：加上价格` | Review the target and confirm the instruction for the next turn. |
+| `/stop Report` / `停止任务 周报` | Confirm which active task to stop. |
+| `/status` | Choose a task in this conversation. |
 
-Use the full goal or task ID. Duplicate names open a chooser. The Demo recognizes a few phrases such as “show my tasks” and “cancel that task”. Commands are parsed from the composer. Unrecognized messages follow the selected execution mode. A follow-up runs **after** a successful turn. Use the task's pending question or approval card to unblock the current turn.
-
-With the offline provider and **Let the agent choose**, send `wait: long report`. Tap **Continue in background** or type another question. The original task stays in **Task center**. To try a remote handoff, configure a remote agent and open **Execution device**. The skill filter uses the remote agent card. A choice applies to new assignments. Existing work stays bound to its original endpoint.
+The Demo accepts an exact ID or a full goal. Duplicate goals open a chooser. A follow-up runs after the current turn succeeds. Use the pending question or approval card to unblock the current turn.
 
 ## Route work
 
-The app supplies a stable agent key and a backend factory. Bind each key to the intended endpoint and model. A queued job must fail visibly if its provider disappears. Keep API keys in the application's credential store. `TaskRouter` can route existing `delegate_task` calls to independent workers through the front desk's capability. Ordinary `SubAgents` still waits for the final answer. The front desk can use a smaller model while the worker uses a specialist model.
+Bind each worker key to an approved endpoint, model and capability set. Resolve the key again when queued work starts. If the configuration has disappeared, surface the failure. Keep credentials in the host's credential store.
+
+Ordinary `SubAgents` waits for the delegated answer. For a responsive parent conversation, give its model the `TaskRouter` capability. It uses the existing `delegate_task` schema. The example gives the writer two seconds to answer. Configure the runtime's backend factory to handle the `writer` key.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-router"
 ```
 
-Retain the router to call `detach(conversationId)` on new input. A wait ends when the worker finishes, needs a user, reaches the waiting deadline or detaches. The worker keeps its original identity. Use `resolveTarget` inside the current conversation and ask the user to pick when multiple tasks share a name. A follow-up queues a new turn with its own run ID. Bind every user action to the card the user saw.
+Keep the router instance. Call `detach(conversationId)` when the user sends a new message. Waiting also ends on completion, a request for user input or timeout. The worker keeps its own task ID. A new turn receives a new run ID.
 
-Use `route` with a rule or a classifier. It proposes an action for the host to confirm and apply. If the result requires clarification, display only the candidate tasks from that chat. `withTaskContext` adds up to eight task statuses and the latest completed summary to a copy of the current user message. The stored transcript stays compact.
+`withTaskContext` wraps the entire parent turn. It adds up to eight task records and one recent result summary to a copy of the latest user message. In apps that switch providers, use the `include` predicate to filter by permitted provider and delivery policy before adding any context.
 
-For a command implementation, see the Demo's [parser](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt) and [host](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt). Return a `TaskIntent` from the classifier. For `CLARIFY`, present `choices`, then capture the selected task and run IDs. Recheck the originating conversation when the user confirms. Call `TaskRouter.followUp` or `cancel` with all three IDs. A stale target requires a fresh choice. Approvals and answers always use the request ID from the live task.
+To interpret commands, pass a classifier returning `TaskIntent` to `route`. The app decides whether to act. For `CLARIFY`, show `choices` from that chat. When the user confirms, recheck the parent chat and pass all three IDs to `TaskRouter.followUp` or `cancel`. The [command parser](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt) and [host](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt) show how to keep approvals in the human interaction path.
 
 ## Deliver one report per run
 
-With `TaskRouter.dispatch`, a positive `waitMillis` gives the parent a chance to use the answer directly. Defer terminal delivery while `inlinePending` is true. When `reportedInline` is true, the reply has already gone back to the parent. A zero wait returns a receipt and leaves the result for background delivery.
+A zero `waitMillis` returns an acceptance receipt. A positive wait lets the parent use a quick answer directly. Defer terminal delivery during `inlinePending` and suppress a duplicate when `reportedInline` is true. With `withTaskContext`, a failed, cancelled or empty parent response releases the result for background delivery.
 
-The Demo keeps a separate ledger of delivered chat summaries, keyed by run ID. When rendering `Conversation`, scope `LocalConversationReports` to the visible chat and supply a list of `ConversationReport(id, createdAt, content)`. Use a stable run ID, epoch milliseconds and a composable that opens the task. The timeline keeps the latest copy for a repeated ID. These entries stay out of the backend history and have no regenerate or rewind actions. Reading a result clears its inbox marker. Its chat summary remains available when the chat reopens. The [Demo integration](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ui/TaskHistory.kt) opens the matching trace for an earlier run.
+For a timeline, provide `LocalConversationReports` with `ConversationReport(id, createdAt, content)` entries scoped to the visible conversation. Use the run ID as the stable key, epoch milliseconds for time and a composable that opens the matching attempt. Repeated IDs keep the latest content. These reports stay outside model history. Reading a result clears the inbox marker while the report remains in chat. See the [Demo timeline](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ui/TaskHistory.kt).
 
 ## Isolate execution
 
-Use `TaskPolicy` for resource names, timeout, tool allow-list, tool count and reported token budgets. Only jobs holding disjoint resources can run together. For local enforcement, call `selectedCapabilities` inside the harness capability factory before invoking any tool. Data-changing tools still require approval. Usage reports may arrive after a model request, so the last request can exceed the budget. `RunMetrics` records timing and counts without prompts. Keep one runtime per store and account.
+Use `TaskPolicy.resources` for exclusive keys such as a workspace or browser session. Unrelated jobs can run concurrently. Call `selectedCapabilities` inside the capability factory so local tool filters and budgets apply before execution. Declare `requiresApproval` on tools that change user data and pass the runtime's approver to each backend.
 
-Use `Planning(TaskPlanStore(directory, taskId, runId))` to trace a step's last writer. `LayeredMemory.files` reads bounded user, project, conversation and task context. Its tools write to the narrowest supplied layer. Delete task files via the cleanup callback on `forgetConversation` after work stops. Store transcripts in app-private storage and choose a retention policy for attachments.
+`timeoutMillis`, `maxToolCalls` and `maxTokens` apply to one run. `maxTaskMillis`, `maxTaskToolCalls` and `maxTaskTokens` include previous attempts and follow-ups. Usage is provider-reported, so the last request can cross the token limit. `RunMetrics` gives durations, counts and failure categories without prompt text.
+
+Use `Planning(TaskPlanStore(directory, taskId, runId))` for a persistent plan. `LayeredMemory.files` provides bounded user, project, conversation and task context. Tools write to the most specific supplied layer. After all work stops, use the cleanup callback of `forgetConversation` to remove app-owned data. Make cleanup safe to repeat.
 
 ## Restore and deliver
 
-Call `restore()` before displaying recovered tasks. Queued work may run again. Local work that had started is marked interrupted after process loss. A live waiter can reattach to a new UI. A lost waiter cannot accept an old approval. A published result and its unread marker share one record. Check `storageError` and retry persistence after correcting the cause.
+Call `restore()` on startup. Observe `storageError` and retry `restore()` once storage is available. Inspect `AgentTask.attempts` in **Run history** for timings, usage and decision receipts. Receipts omit the content of human answers.
 
-Open **Run history** in a task to review `AgentTask.attempts`. Each attempt carries its run ID, timing, usage, failure category and decision receipts. Decision receipts omit the user's answers. The per-task budget fields `maxTaskMillis`, `maxTaskToolCalls` and `maxTaskTokens` include previous attempts and follow-ups.
+| Situation | Safe next action |
+| --- | --- |
+| The UI was recreated | Subscribe again. A live request retains its original run and request IDs. |
+| The process exited with work queued | `restore()` can admit work that had not started. |
+| A local run lost its process | Inspect the interrupted run and verify external effects. Old approvals are invalid. `resumeFollowUps` runs pending instructions without repeating the failed action. |
+| A local step is safe to retry | Enable `allowLocalRestart` only for guarded execution. List only deterministic reusable reads in `readOnlyTools`. `restart` creates a fresh run and requires a new decision when applicable. |
+| A remote task already exists | Verify the original endpoint, task ID and context ID. Use `reconnect` for a retained failed or interrupted run, or `attach` to open a verified receipt on another client. |
 
-After a failure or interruption, check any external effects first. **Run queued instructions** calls `resumeFollowUps` to start the remaining requests in fresh context. **Retry last instruction** calls `restart` for an eligible local run. Opt into `TaskPolicy.allowLocalRestart` only when all effects go through `selectedCapabilities`. List only deterministic, reusable reads in `readOnlyTools`. Starting any other tool closes that attempt's restart window. A new attempt gets a fresh ID and requests approval again when required.
-
-Use `TaskMonitor` for source events and [WorkManager](harness.md) for scheduled wake-ups. `TaskOutbox` stores per-channel receipts and individual attachment acknowledgements. An empty channel set is silent. Choose inbox, chat, notification or attention channels. Defer alerts with `quietUntilMs`, then call `flush` on startup, at the deadline and when connectivity returns. The host schedules these wake-ups. Before acting, verify the delivery still matches the current run. Use the stable delivery key at the destination because a process may die after sending and before saving its receipt.
-
-For [A2A](../protocols/a2a.md), bind the server task ID and context ID to the original provider. Opt into `canReconnect` only for a backend that can look up existing work. Pass the saved values as `resumeTaskId` and `resumeContextId` to `A2aTaskBackend`. The runtime supplies an empty history on reconnection. **Check remote task status** calls `reconnect` for a failed or interrupted remote task with a valid receipt. Authenticate at the remote service before retrying an authentication request. Wire `cancelRemote` to `A2aAgent.cancelAndConfirm` when stopping a remote run requires confirmation. Check the server's final state before repeating external actions.
+See [scheduled work and delivery](harness.md#scheduled-runs) for `TaskMonitor`, WorkManager and `TaskOutbox`. The [A2A guide](../protocols/a2a.md) covers `verifiedReceipt`, `canReconnect`, empty-history status lookup and cancellation confirmation.

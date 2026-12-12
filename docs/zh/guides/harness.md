@@ -1,10 +1,18 @@
 # 应用内 Agent
 
-`harness-core` 的 `AgentHarness` 在设备上运行 Agent：模型绑定与能力（说明和工具）组合为 `ChatBackend`。能力与 [Pydantic AI Harness](https://github.com/pydantic/pydantic-ai-harness) 的工具名、参数和行为一致，因此设备端和服务端呈现一致。
+`AgentHarness` 在 Android 应用里运行 Agent 循环。`ModelBinding` 连接模型，每个 `Capability` 提供工具、说明或上下文。组装得到的 `ChatBackend` 可以复用服务端聊天使用的 `ChatController` 和 Compose 组件。模型本身也可以运行在其他机器上。
+
+## 从一个会话开始 { #start-with-one-conversation }
+
+在仓库根目录执行 `./gradlew :samples:in-app-agent:installDebug` 安装[应用内示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent)。示例默认从模拟器访问开发机 11434 端口的 Ollama，需要先准备好 `qwen3:4b` 模型。使用真机时，请改成设备能访问的模型地址。如果希望直接离线运行，可以试试[个人助理示例](personal-agent.md#try-the-offline-sample)。
+
+按[安装指南](../getting-started/installation.md)引入 `ai-elements-ui`、`harness-core`、`harness-filesystem` 和 `harness-planning`。下例由 ViewModel 管理控制器。可以让模型先制定一个小改动的计划，在写入之前列出工作区文件。
 
 ```kotlin
---8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal-in-app-agent"
 ```
+
+只需要聊天时，上面的控制器就能工作。需要独立派单时，再加入[任务运行时](personal-agent.md)。
 
 ## 能力
 
@@ -22,14 +30,20 @@
 | `AskUser` | `ai-elements-core` | `ask_user_question` |
 | `McpToolset` | `ai-elements-core` | 用户 MCP 服务器的工具 |
 
-`Capability` 是说明与工具的组合。可实现此接口提供自己的能力，或直接传入 `AgentTool`。
+要增加一项业务操作，实现 `AgentTool`，再通过 `StaticCapability` 提供给模型。修改用户数据的操作应声明 `requiresApproval`。需要逐轮更新上下文时，可直接实现 `Capability`。内置工具沿用 [Pydantic AI Harness](https://github.com/pydantic/pydantic-ai-harness) 的约定。
+
+下面的完整示例还使用了可选的沙箱、Shell、记忆、技能和 MCP 集成。调用方提供 Android 上下文、模型密钥、`McpServerStore` 和 ViewModel。能力工厂会在每轮调用。若计划需要跨轮次保留，请为每个会话复用同一个 `Planning` 实例，或注入持久化的 `PlanStore`。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+```
 
 ## 子 Agent
 
 - `localSubAgents` 有独立说明，可选不同模型。模型使用 `delegate_task(agent_name, task)` 委派，名单作为静态 instruction。
 - `remoteSubAgents` 是现成的远程 Agent，例如 [A2A 子 Agent](../protocols/a2a.md#as-a-sub-agent)。
 
-委派显示为包含嵌套运行的 `Subagent` 卡片。
+普通委派会在 `Subagent` 卡片中流式展示子任务，结束后把最终答案交回父 Agent。要让主会话在执行期间继续聊天，请使用[任务路由](personal-agent.md#route-work)。
 
 ## 技能
 
@@ -47,28 +61,28 @@
 
 截图采用 CSS 像素，因此模型从图中读取的 `x,y` 对应 `click("x,y")`。步骤视图可在手机上全屏缩放截图。
 
-截图有两条路径：
+模型和用户可以收到不同用途的截图。
 
 - **模型**：`screenshot(full_page?)` 返回 viewport 或整页 PNG；`screenshotOnNavigate = true` 为每次 `navigate` 添加截图。遵循 Harness 契约：文本为 `Screenshot captured. URL: …`，图片通过 Pydantic AI `ToolReturn.content` 发送。设备端循环在工具结果后以用户消息发送图片，适用于各模型 API。超过 5 MB 的图片返回简短错误。
 - **用户**：默认 `screenshots = true`，每次改变页面的调用附带较小的 viewport JPEG，供 Agent 电脑视图显示，并勾勒操作元素；这些图片不发给模型。
 
 自定义工具通过 `ToolCallContext.current()?.content(mediaType, url)` 向模型返回图片。
 
-Demo 离线 Agent 提供 scripted browser-use：点击 **Browse a web page**，打开页面、`snapshot`、跟随链接并 `screenshot`，每步显示在 Agent 电脑视图。
+在 Demo 选择浏览网页的示例，即可依次查看打开页面、读取快照、跟随链接和截屏的过程。离线 Agent 用脚本演示这些步骤，加载外部网页仍需要网络。
 
 ## Linux 沙箱
 
 `AlpineSandbox` 用 PRoot 运行 Alpine Linux，工作区位于 `/workspace`，可用 `apk add` 安装包并运行代码。约 4 MB 的 root filesystem 固定版本、校验 checksum，首次使用时下载。应用需解压原生库（`jniLibs.useLegacyPackaging = true`）。
 
-## 定时运行
+## 定时运行 { #scheduled-runs }
 
 `harness-scheduler` 提供 WorkManager 调度和三个计划工具，Android 最低版本为 API 26。只接入定时能力的应用可在 `Application` 实现 `ScheduledAgentHost`，由 Worker 调用 `runHeadless` 并发送结果通知。这个模块只依赖核心 Harness 和 WorkManager。
 
-要让定时任务使用现有的任务中心，添加可选模块 `io.github.junelegency.harness:harness-scheduler-runtime`。它引入调度器和 `harness-runtime`，并提供 `ScheduledRoute` 和 `TaskMonitor`。在 `Application` 实现 `ScheduledTaskRuntimeHost`，用 `scheduledRoute(task)` 返回 `ScheduledRoute(runtime, conversationId, agent)`。自有执行器可直接实现基础模块的 `ScheduledAgentRoute`。没有固定路由的计划可返回 `null`，继续使用无界面执行。
+0.4.3 已提供独立调度器。在开发分支上，要让定时任务使用现有的任务中心，请添加可选模块 `io.github.junelegency.harness:harness-scheduler-runtime`。它引入调度器和 `harness-runtime`，并提供 `ScheduledRoute` 和 `TaskMonitor`。在 `Application` 实现 `ScheduledTaskRuntimeHost`，用 `scheduledRoute(task)` 返回 `ScheduledRoute(runtime, conversationId, agent)`。自有执行器可直接实现基础模块的 `ScheduledAgentRoute`。没有固定路由的计划可返回 `null`，继续使用无界面执行。
 
 向前台助理提供 `scheduler.forConversation(conversationId, agent)`，由宿主绑定原对话和执行目标。创建或取消计划时需要用户批准。此工具集只能列出和取消相同绑定的计划。执行时通过 `scheduler.destination(task.id)` 恢复绑定。绑定缺失或不匹配时，已绑定的计划会拒绝派发。无人值守的执行器应拒绝需要审批的工具，并移除创建新计划的能力。
 
-Worker 在派发前保存时间窗口。跨周期重试仍使用原触发 ID，请保留任务记录直到重试结束。宿主负责交付，Worker 记录计划的最近结果。取消计划会停止后续调度，并请求停止本次运行。
+重复计划的最短间隔为 15 分钟，WorkManager 可能延迟执行。接入 `ScheduledRoute` 后，即使用户已经追加要求，重试仍按原触发窗口读取首次运行的结果。请保留任务记录直到重试结束。宿主负责交付，Worker 把最近结果记入计划。取消计划会停止后续调度，并请求停止该次定时执行。
 
 ### 变化时触发任务 { #react-to-a-change }
 
@@ -86,7 +100,7 @@ Demo 的**本机智能体**设置和**任务中心**都提供**主动服务**入
 
 ## 在 Demo 中体验任务控制 { #try-the-task-controls-in-the-demo }
 
-打开顶栏的**聊天模式与任务**，三组设置可独立选择。
+安装 [Demo 应用](../develop/demo-app.md)后，从顶栏打开**聊天模式与任务**，三组设置可独立选择。
 
 - 默认**经典对话**。选择**个人助理**后可在输入框旁点**交给后台**。两种模式都能打开**任务中心**查看结果和待审批事项。
 - **单会话**会固定当前对话，重新打开应用时也沿用它。切回**多会话**可恢复访问历史记录。其他对话里的后台任务仍会继续执行。

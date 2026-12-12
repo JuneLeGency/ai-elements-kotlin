@@ -1,13 +1,18 @@
 # In-app agent
 
-`harness-core`'s `AgentHarness` runs an agent on the device: a model binding plus capabilities
-(instructions and tools) becomes a `ChatBackend`. Capabilities mirror
-[Pydantic AI Harness](https://github.com/pydantic/pydantic-ai-harness), with the same tool names,
-arguments and behaviour, so on-device and server agents render identically.
+`AgentHarness` runs the agent loop in your Android app. A `ModelBinding` connects it to a model, and each `Capability` contributes tools, guidance or context. The result is a `ChatBackend` that works with the same `ChatController` and Compose elements as a server-backed chat. The model can run on another machine.
+
+## Start with one conversation
+
+Install the [in-app sample](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent) with `./gradlew :samples:in-app-agent:installDebug`. Its emulator configuration expects Ollama on the development machine at port 11434 with `qwen3:4b` available. On a physical device, use a model endpoint reachable from that device. For a key-free, server-free exercise, try the [offline personal agent](personal-agent.md#try-the-offline-sample).
+
+For this example, add `ai-elements-ui`, `harness-core`, `harness-filesystem` and `harness-planning` using the [installation guide](../getting-started/installation.md). The ViewModel owns the controller. Try asking the model to plan a small change and list the workspace files before writing.
 
 ```kotlin
---8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:minimal-in-app-agent"
 ```
+
+For independent assignments, add [the task runtime](personal-agent.md). A chat-only app can start with the controller above.
 
 ## Capabilities
 
@@ -25,8 +30,13 @@ arguments and behaviour, so on-device and server agents render identically.
 | `AskUser` | `ai-elements-core` | `ask_user_question` |
 | `McpToolset` | `ai-elements-core` | the tools of the user's MCP servers |
 
-A `Capability` is instructions plus tools; write your own by implementing it, or pass plain
-`AgentTool`s.
+To add one business operation, implement `AgentTool` and expose it through `StaticCapability`. Set `requiresApproval` for operations that change user data. Implement `Capability` directly when the agent needs per-turn context. The built-in tools follow [Pydantic AI Harness](https://github.com/pydantic/pydantic-ai-harness) conventions.
+
+This larger example also uses the optional sandbox, shell, memory, skills and MCP integration. Supply the Android context, provider key, `McpServerStore` and ViewModel. For a plan that spans multiple turns, retain the same `Planning` instance per conversation or inject a persistent `PlanStore`. The capability factory is called for each turn.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+```
 
 ## Sub-agents
 
@@ -34,7 +44,7 @@ A `Capability` is instructions plus tools; write your own by implementing it, or
   delegates to with `delegate_task(agent_name, task)`. The roster is a static instruction.
 - `remoteSubAgents`: ready-made agents, for example [A2A agents](../protocols/a2a.md#as-a-sub-agent).
 
-Delegations render as `Subagent` cards with the nested run.
+Ordinary delegation streams the nested run into a `Subagent` card and returns its final answer to the parent. For a parent that can keep chatting during execution, use [task routing](personal-agent.md#route-work).
 
 ## Skills
 
@@ -64,7 +74,7 @@ the phone layout.
 Screenshots are taken at CSS-pixel resolution, so an `x,y` the model reads off an image is where
 `click("x,y")` lands. The step view opens a screenshot full screen to zoom on a phone.
 
-Screenshots go to two places:
+The model and the user can receive different screenshots.
 
 - **To the model.** `screenshot(full_page?)` returns the viewport, or the whole page, as a PNG for
   vision models, and `screenshotOnNavigate = true` adds one to every `navigate`. Both follow the
@@ -79,9 +89,7 @@ Screenshots go to two places:
 A tool of your own returns an image to the model the same way, with
 `ToolCallContext.current()?.content(mediaType, url)`.
 
-The demo's offline agent shows a scripted browser-use run without a model. Tap **Browse a web page**:
-it opens a page, reads it with `snapshot`, follows a link and takes a `screenshot`. Each step then
-appears on the agent's computer.
+Choose **Browse a web page** in the Demo to open a page, inspect a snapshot, follow a link and view the resulting screenshot. The offline agent scripts the steps. Loading an external site still needs a connection.
 
 ## The Linux sandbox
 
@@ -96,7 +104,7 @@ checksum-verified) downloads on first use. Package native libraries extracted
 later. For standalone schedules, implement `ScheduledAgentHost` on your `Application`. The worker
 calls `runHeadless` and posts the result. This artifact depends on the core harness and WorkManager.
 
-To share the task center, add the optional `io.github.junelegency.harness:harness-scheduler-runtime`
+The standalone scheduler is available in 0.4.3. To share the task center on the development branch, add the optional `io.github.junelegency.harness:harness-scheduler-runtime`
 artifact. It brings in the scheduler and `harness-runtime`, and provides `ScheduledRoute` and
 `TaskMonitor`. Implement `ScheduledTaskRuntimeHost` on your `Application` and return
 `ScheduledRoute(runtime, conversationId, agent)` from `scheduledRoute(task)`. Hosts with their own
@@ -109,10 +117,7 @@ list and cancel only schedules with that binding. Resolve it via `scheduler.dest
 at execution time. A bound schedule refuses dispatch if the host supplies a missing or mismatched
 route. Use an unattended worker that denies tool approvals and cannot schedule further work.
 
-The worker pins the schedule window before dispatch. A retry reuses its occurrence ID even across
-period boundaries. Keep the task history until retries end. The host owns delivery and the worker
-records the schedule’s latest result. Cancelling a schedule stops future launches and requests
-cancellation of its current run.
+Recurring schedules require at least 15 minutes between runs. WorkManager can delay execution. With `ScheduledRoute`, a retry uses the original window and the first run’s result, even if the user has since sent a follow-up. Keep task history until retries finish. The host owns delivery. The worker records the latest result on the schedule. Cancelling the schedule stops future launches and requests cancellation of the scheduled run.
 
 ### React to a change
 
@@ -152,7 +157,7 @@ at intervals of at least 15 minutes. It may miss brief transitions between sampl
 
 ## Try the task controls in the demo
 
-Open **Chat mode and tasks** in the top bar. Each choice is independent.
+Install the [Demo app](../develop/demo-app.md) and open **Chat mode and tasks** in the top bar. Each choice is independent.
 
 - **Classic chat** is the default. **Personal assistant** adds an explicit **Run as task** action
   next to the composer. Open **Task center** from either mode to review results and approvals.
