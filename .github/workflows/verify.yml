@@ -53,6 +53,10 @@ jobs:
   ui-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # This job runs on a different VM from the full Maven consumer build.
+      ORG_GRADLE_PROJECT_libraryVersion: ${{ inputs.version || '0.0.0-ui-check' }}
+      ORG_GRADLE_PROJECT_artifactRepository: ${{ github.workspace }}/build/consumer-repository
     steps:
       - uses: actions/checkout@v7
       # The emulator's userdata partition needs ~7 GB; the runner image leaves less. Drop toolchains
@@ -83,6 +87,11 @@ jobs:
       - name: Build the test APKs
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest
+          # background-work lives in a separate build. Resolve only this checkout's scheduler.
+          ./gradlew :ai-elements-scheduler:publishToMavenLocal :ai-elements-scheduler-bom:publishToMavenLocal \
+            "-PVERSION_NAME=$ORG_GRADLE_PROJECT_libraryVersion" "-Dmaven.repo.local=$ORG_GRADLE_PROJECT_artifactRepository"
+          ./gradlew -p samples/published-consumer :background-work:checkLayers \
+            :background-work:assembleDebug :background-work:assembleDebugAndroidTest
           # Free the compile daemons' memory for the emulator (the runner is killed when it runs out).
           ./gradlew --stop
           pkill -f KotlinCompileDaemon || true
@@ -107,6 +116,7 @@ jobs:
           # The check fails the job when a module's test process died before reporting (0 tests).
           script: |
             ./gradlew connectedDebugAndroidTest --max-workers=2
+            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest --max-workers=2
             python3 tools/check-android-test-results.py
       - uses: actions/upload-artifact@v7
         if: always()
