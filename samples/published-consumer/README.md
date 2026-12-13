@@ -10,8 +10,8 @@ From the repository root:
 ```bash
 tools/check-published-consumer.sh
 # Or validate a candidate version without publishing remotely:
-tools/check-published-consumer.sh 0.6.0-local-search
-# After publication, resolve that release directly from Maven Central:
+tools/check-published-consumer.sh 0.6.1-local-search
+# From the corresponding v0.6.0 tag, resolve the stable release from Maven Central:
 tools/check-published-consumer.sh 0.6.0 central
 ```
 
@@ -36,13 +36,15 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
+The development examples use 0.6.1-SNAPSHOT APIs. In `personal-agent`, `Grants.kt` pairs a discoverable tool list with task permissions. In `in-app-agent`, the backend limits repeated reads. Use the matching tag to verify a published release.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.
 
 ```bash
 ./gradlew -p samples/published-consumer :web-search:testDebugUnitTest \
-  -PlibraryVersion=0.6.0 -PartifactRepository="$PWD/build/consumer-repository"
+  -PlibraryVersion=0.6.1-local-search -PartifactRepository="$PWD/build/consumer-repository"
 ```
 
 The `background-work` instrumentation test uses WorkManager to check independent execution IDs, success, failure, retry and cancellation using only the scheduler BOM and standalone artifact.

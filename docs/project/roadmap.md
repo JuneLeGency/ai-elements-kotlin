@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · On-demand tool discovery
+
+The development branch supports [local tool discovery](../guides/harness.md#tool-search). The first request omits deferred schemas. The next request includes matches. A new turn starts with the original tool list. Local simulated endpoints exercised OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini and Ollama. Tests checked denied tools, approvals, task budgets and authorization revoked after discovery.
+
+356 JVM tests passed, with 55 environment-specific skips. API, lint and five API 36 device checks passed. The isolated `0.6.1-local-discovery` consumer build verified 27 libraries, both BOMs, 36 classpaths and ten apps. Context management is next.
+
 ## ✅ E2 · Repeated tool calls
 
 [Loop detection](../guides/harness.md#tool-loop-detection) is opt-in on the development branch. It counts actual local calls after approval, keeps the terminal tool event and records a stopped task as `TOOL_LIMIT`. In a local Ollama simulation the model made exactly three requests. The queue continued after the failed attempt.

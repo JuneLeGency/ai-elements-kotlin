@@ -1,5 +1,11 @@
 # 项目进度
 
+## ✅ E2 · 按需工具发现
+
+开发分支支持[本地工具发现](../guides/harness.md#tool-search)。首次请求省去延迟加载的工具定义，后续请求携带匹配项，新轮次恢复初始工具列表。本机模拟端点覆盖 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama。验证了不可见工具、审批、任务预算和发现后撤销授权。
+
+JVM 通过 356 项，55 项按环境跳过。API、lint 和 API 36 模拟器 5 项测试通过。隔离版本 `0.6.1-local-discovery` 验证了 27 个库、两个 BOM、36 组类路径及 10 个应用。下一项为上下文治理。
+
 ## ✅ E2 · 重复工具调用
 
 开发分支增加可选的[调用循环检测](../guides/harness.md#tool-loop-detection)。只统计通过审批并实际执行的本地工具，保留最后一次工具事件。命中时任务记为 `TOOL_LIMIT`。本机 Ollama 模拟服务实收三次请求，循环失败后队列中的下一条任务正常执行。

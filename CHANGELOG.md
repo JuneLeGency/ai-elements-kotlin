@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- Use `ToolSearch` to defer selected function definitions until the model requests them. The local catalog keeps the original authorized tools and resets each turn.
 - Opt into `ChatBackend.withToolLoopDetection` in `harness-core` to stop repeated local calls, repeated results or alternating pairs. The Demo applies the repeated-result check to selected reads and calculations in local tasks. Each collection starts fresh. The final result and task accounting survive a stop.
 - Trusted hosts can observe client tool completions with `ToolResultObserver` in `ai-elements-core`. Existing callers, approvals and remote protocols work unchanged.
 

@@ -58,6 +58,7 @@ import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.ToolSearch
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.memory.FileMemoryStore
@@ -1134,3 +1135,17 @@ fun guardedTurn(agent: AgentHarness, approver: ToolApprover): ChatBackend =
         alternatingCallsThreshold = null,
     )
 // --8<-- [end:tool-loop-detection]
+
+// --8<-- [start:discover-tools]
+fun discoverFileTools(
+    profile: dev.ai.elements.core.config.ProviderProfile,
+    workspace: java.io.File,
+    apiKey: String,
+): AgentHarness {
+    val catalog = ToolSearch(setOf("find_files", "file_info", "search_files"))
+    return AgentHarness(
+        model = catalog.model(profile, apiKey),
+        capabilities = { listOf(catalog, FileSystem(workspace)) },
+    )
+}
+// --8<-- [end:discover-tools]

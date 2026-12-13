@@ -49,6 +49,18 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## On-demand tool discovery { #tool-search }
+
+In 0.6.1-SNAPSHOT, use the same `ToolSearch` instance from `harness-core` as a capability and as the model factory. This opts into the [local search_tools approach](https://pydantic.dev/docs/ai/capabilities/tool-search/) for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini or Ollama. Other backends and Koog retain their existing registration.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:discover-tools"
+```
+
+The first request omits the selected schemas. `search_tools` accepts `queries`, an array of one to eight keywords or tool names of up to 128 characters each. It ranks exact names first, then whole-word matches in names and descriptions. Ties keep registration order. A miss is a normal result. Each search adds up to five matches by default. Subsequent requests include their definitions. Each new collection starts fresh.
+
+Discovery limits schema size. Capability factories, instructions and context still run. It grants no permissions. For personal agents, admit `ToolSearch.TOOL_NAME` and the target names explicitly and pass both groups through `selectedCapabilities`. Discovery consumes a tool call. The original approvals and authorization checks run when a discovered tool executes.
+
 ## Stop repeated tool calls { #tool-loop-detection }
 
 Available from source in 0.6.1-SNAPSHOT. Import `dev.ai.elements.harness.withToolLoopDetection` from `harness-core`. Use this backend for an ordinary chat turn or return it from a task backend factory. The example stops when a selected call produces the same outcome three times, allowing changing results.

@@ -49,6 +49,18 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## 按需工具发现 { #tool-search }
+
+源码开发版 0.6.1-SNAPSHOT 可用 `harness-core` 中同一个 `ToolSearch` 实例提供能力和模型绑定。参考 [Pydantic AI 的本地 search_tools](https://pydantic.dev/docs/ai/capabilities/tool-search/)，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama 的应用内循环。其他后端和 Koog 保留原接入方式。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:discover-tools"
+```
+
+首次请求不发送指定工具的定义。模型调用 `search_tools`，传入 `queries` 字符串数组，每次 1–8 个关键词或工具名，每项最多 128 个字符。优先匹配完整名称，再按名称和描述中的完整词命中数排序，同分按注册顺序。无匹配时正常返回。每次默认最多加入 5 个匹配工具，后续请求携带它们的原始定义。新一轮重新开始。
+
+只延迟工具定义的发送，能力工厂、指令和上下文仍照常处理。发现工具不会授予权限。个人助理应显式允许 `ToolSearch.TOOL_NAME` 和目标工具，并将两组能力都交给 `selectedCapabilities`。发现操作占用一次调用额度。执行命中工具时仍需通过原有审批与授权检查。
+
 ## 检测工具调用循环 { #tool-loop-detection }
 
 源码开发版 0.6.1-SNAPSHOT 支持此功能。从 `harness-core` 导入 `dev.ai.elements.harness.withToolLoopDetection`。普通会话可直接使用下列后端，个人助理也可从任务的后端工厂返回它。示例只在同一调用连续三次得到相同结果时停止，允许结果持续变化。
