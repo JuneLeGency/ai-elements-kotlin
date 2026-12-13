@@ -65,6 +65,14 @@ import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.withTextOutputLimit
 import dev.ai.elements.harness.search.responsesSearchModel
+import dev.ai.elements.harness.search.BochaSearchProvider
+import dev.ai.elements.harness.search.SearchError
+import dev.ai.elements.harness.search.SearchFailure
+import dev.ai.elements.harness.search.SearchItem
+import dev.ai.elements.harness.search.SearchObservation
+import dev.ai.elements.harness.search.SearchRequest
+import dev.ai.elements.harness.search.observed
+import dev.ai.elements.harness.search.restrictDomains
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.harness.sandbox.AlpineSandbox
 import dev.ai.elements.harness.shell.Shell
@@ -383,6 +391,9 @@ fun registerCheck(context: Context) = dev.ai.elements.scheduler.WorkScheduler(co
     interval = java.time.Duration.ofMinutes(15),
     initialDelay = java.time.Duration.ofMinutes(1),
 )
+
+suspend fun recentChecks(context: Context) =
+    dev.ai.elements.scheduler.WorkScheduler(context).receipts().filter { it.run.name == "check" }
 // --8<-- [end:plain-background-work]
 
 // Stand-ins for the app's own types in the samples above.
@@ -1019,6 +1030,28 @@ fun offlineSearch() = dev.ai.elements.harness.search.WebSearchProvider { request
     ))
 }
 // --8<-- [end:web-search]
+
+// --8<-- [start:search-provenance]
+suspend fun approvedLookup(
+    key: String,
+    query: String,
+    observe: (SearchObservation) -> Unit,
+    showFailure: (String) -> Unit,
+): List<SearchItem>? = try {
+    val provider = BochaSearchProvider(key)
+        .restrictDomains(include = setOf("example.org"))
+        .observed(observe)
+    provider.search(SearchRequest(query, maxResults = 3))
+} catch (e: SearchFailure) {
+    showFailure(when (e.kind) {
+        SearchError.AUTHENTICATION -> "Review the key"
+        SearchError.QUOTA_EXHAUSTED -> "Check the quota"
+        SearchError.RATE_LIMITED -> e.retryAfter?.let { "Wait $it" } ?: "Try later"
+        else -> "Search unavailable"
+    })
+    null
+}
+// --8<-- [end:search-provenance]
 
 // --8<-- [start:revocable-task-tools]
 fun taskAgent(

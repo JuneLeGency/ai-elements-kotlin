@@ -36,6 +36,17 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
+## Public search and scheduling APIs
+
+The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.
+
+```bash
+./gradlew -p samples/published-consumer :web-search:testDebugUnitTest \
+  -PlibraryVersion=0.6.0 -PartifactRepository="$PWD/build/consumer-repository"
+```
+
+The `background-work` instrumentation test uses WorkManager to check independent execution IDs, success, failure, retry and cancellation using only the scheduler BOM and standalone artifact.
+
 ## Cold start check
 
 Build the library and sample from the project root. Select one test emulator and install the sample and its instrumentation APK. The probe clears the sample's diagnostic history. The first invocation enqueues three independent requests with a minimum 30-second delay. Wait until the scheduler has recorded all three starts before running the second invocation. Keep the app closed between phases.

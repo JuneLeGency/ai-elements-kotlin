@@ -39,6 +39,8 @@
 
 **0.6.0** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
 
+[搜索时间与失败处理](docs/zh/guides/harness.md#search-provenance)涵盖博查、可选调用观察和域名限制。[独立调度](docs/zh/getting-started/installation.md#background-work)支持逐次执行回执。
+
 ## 离线体验个人助理
 
 连接一台 Android API 26 或更高版本的设备或模拟器，在仓库根目录运行以下命令。

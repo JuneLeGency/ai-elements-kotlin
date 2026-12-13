@@ -75,6 +75,21 @@ Tools request approval by default. Pass a real approver to the backend. Each col
 
 In the Demo open **Settings → In-app agent → Web search**, enable the offline example and send `web_search {"query":"Agent"}` to the offline model. Allow new tasks and delegate the same request. In automatic routing mode the main conversation dispatches work. Assistant and researcher tasks pin the current grant. Scheduled runs, watches and remote agents do not inherit it. Submit a new task after changing search settings. Searches may incur charges, so keep them out of replayable `readOnlyTools`.
 
+### Source dates and failures { #search-provenance }
+
+Import `dev.ai.elements.harness.search.*`. This direct call assumes the app has checked consent and the query. Replace the example domain with the host's list. An empty list means success without hits. This example returns null on failure and lets cancellation propagate.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-provenance"
+```
+
+- `SearchItem(title, url, snippet)` still works. Read `providerId`, `publishedAt`, `updatedAt` and `retrievedAt` separately. Custom adapters can call `withMetadata`. The built-in clients stamp retrieval once per response. A missing date stays null. A day or local time stays at its original precision. Neither an index date nor a crawl time establishes publication.
+- Exa, Keenable, SearXNG and [Bocha](https://docs.bocha.cn/api-reference/web-search) can supply publication dates. [Tavily](https://docs.tavily.com/documentation/api-reference/endpoint/search) and [Brave](https://api-dashboard.search.brave.com/documentation/services/llm-context) can report a mixed publication or modification estimate in `estimatedAt`. Treat snippets and all supplier dates as untrusted.
+- `Message.sourceDetails` and `AgentTask.reportSourceDetails()` preserve candidates alongside existing links. Import the former from `dev.ai.elements.core.model`, the latter from `dev.ai.elements.harness.runtime` only when using tasks. `cited` means a valid explicit citation annotation on the original answer. A plain answer without annotations may still use a source. Numeric markers alone are insufficient. The local metadata is excluded from AI SDK requests.
+- `provider.capabilities` describes key requirements, the library limit (10) and support for mandatory domain filtering. Bocha and Tavily accept one inclusion or exclusion list of 1–100 DNS names, including subdomains. The host sets this before constructing `WebSearch`. The adapter sends the restriction upstream and checks returned hosts. Unsupported filters fail before transmission. Language, region, time range, safe search and depth have no shared request option yet. Do not silently substitute a provider for a hard requirement.
+- Catch `SearchFailure` and branch on `kind`. `httpStatus` can be 200 for a business error. `retryAfter` is an optional [HTTP delay](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3). `retryable` is advisory and can be unknown. There is no automatic retry or fallback. `observed` reports an opaque ID, provider, elapsed milliseconds, count, outcome and error category per call. It omits the query, credentials, bodies and billing estimates.
+- In the Demo, choose **博查 · Bocha** and supply your own key. The [fixture](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/src/test/resources/bocha.json) is based on the documented response. A live test needs both `LIVE_WEB_SEARCH=1` and `BOCHA_API_KEY`. Run only the `SearchProvidersTest.liveBocha` test if you authorize that provider alone.
+
 ## Hosted search
 
 The Web search switch enables three routing options. Existing configurations retain their selected service. Firecrawl uses web search only. Public and keyed Keenable are separate choices.

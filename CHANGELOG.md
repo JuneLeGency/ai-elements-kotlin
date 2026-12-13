@@ -11,12 +11,15 @@ In the Demo, choose the offline agent. Open **Settings → In-app agent → Read
 ### Research capabilities
 
 - Install `harness-web-search`, `harness-web-fetch` and `harness-knowledge` individually using `io.github.junelegency:ai-elements-bom:0.6.0`. Existing UI-only, in-app, scheduling and personal-agent setups keep their dependency boundaries.
+- Search results retain provider identity and source dates through clipping and task reports. `Message.sourceDetails` and `AgentTask.reportSourceDetails()` distinguish candidates from explicitly cited links. Catch `SearchFailure` by category or use `observed` for query-free call diagnostics.
+- Choose Bocha Web Search with an app-supplied key. Bocha and Tavily support host-enforced domain restrictions. Bocha was checked against a sanitized example.
 - Select Brave, Tavily, Exa, You.com, Firecrawl, Keenable, SearchApi.io, SearXNG, Wikipedia or DuckDuckGo Instant Answers. Use your own credentials. Search starts disabled.
 - Read static pages on explicitly allowed HTTPS hosts. Search app-selected documents without a browser, network permission or vector store. Tools can publish sources through `ToolCallContext.source`.
 - Opt into OpenAI Responses hosted search with per-loop limits and domain filters. Automatic selection happens before dispatch. The provider decides individual queries, so retain external search if each query needs approval. The hosted path was verified with SDK recordings, not a live OpenAI account.
 
 ### Independent tasks
 
+- `WorkScheduler.receipts()` tracks distinct attempts, outcomes and elapsed time in the standalone scheduling library. Existing `history()` and old start records remain readable.
 - Recheck a task grant after approval waits and before tool execution. Scheduled jobs and remote agents do not inherit local research grants.
 - Reserve capacity before hosted tools run. Settle actual use on each complete response, keeping a conservative charge for uncertain outcomes. Use `AgentTask.reportSources()` to retrieve the original run’s links.
 - Limit final plain-text tool results with `Capability.withTextOutputLimit`. Approval, progress, attachments and source links keep their original behavior.

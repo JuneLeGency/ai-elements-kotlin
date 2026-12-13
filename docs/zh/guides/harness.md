@@ -75,6 +75,21 @@ SearchApi.io 支持 `duckduckgo`、`google`、`bing`、`baidu`、`sogou`、`yaho
 
 在 Demo 的「设置 → 本机智能体 → 联网搜索」选择离线示例并启用。在离线模型中输入 `web_search {"query":"Agent"}`。允许新任务使用后，可从个人助理委托相同请求。分派模式的主会话只负责路由。助手和研究员任务会绑定当前授权，定时、监听和远程任务不继承。修改搜索配置后需新建委托。搜索可能计费，不应加入可自动重放的 `readOnlyTools`。
 
+### 来源时间与失败处理 { #search-provenance }
+
+导入 `dev.ai.elements.harness.search.*`。示例假设应用已取得授权、确认可发送的关键词，并将示例域名换成宿主清单。成功但无结果时返回空列表，调用失败时返回 null，协程取消继续向上抛出。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-provenance"
+```
+
+- 保留 `SearchItem(title, url, snippet)`。分别读取 `providerId`、`publishedAt`、`updatedAt` 和 `retrievedAt`。自定义适配器可用 `withMetadata` 补充信息。内置客户端为同一响应记录一次检索时间。缺失值保留 null，只有日期或没有时区时保留原精度，索引和抓取时间不能用于判断发布时间。
+- Exa、Keenable、SearXNG 和[博查](https://docs.bocha.cn/api-reference/web-search)可提供发布日期。[Tavily](https://docs.tavily.com/documentation/api-reference/endpoint/search) 和 [Brave](https://api-dashboard.search.brave.com/documentation/services/llm-context) 的日期可能表示发布或修改，单独放在 `estimatedAt`。摘要和服务商日期都需要核实。
+- 在 `dev.ai.elements.core.model` 导入 `Message.sourceDetails`。使用任务模块时，可在 `dev.ai.elements.harness.runtime` 导入 `AgentTask.reportSourceDetails()`，顺序与原来的报告链接一致。只有原回答中存在有效的显式引用标注，才会标为 `cited`。纯文本回答缺少标注时无法断定是否使用过该来源。数字序号不足以确认引用。本地元数据不会随 AI SDK 请求发送。
+- `provider.capabilities` 给出密钥要求、库的结果上限（10 条）和强制域名过滤支持。博查与 Tavily 可选包含或排除一组域名，允许 1–100 个 DNS 名称，包含子域。宿主构造 `WebSearch` 前固定限制，适配器将条件发给上游并复查返回的域名。不支持的限制在发送前拒绝。语言、地区、时间范围、安全搜索和深度暂未统一，宿主有硬性要求时应拒绝不满足条件的来源。
+- 直接调用时捕获 `SearchFailure`，按 `kind` 分支。业务失败时 `httpStatus` 可能为 200。`retryAfter` 是可选的 [HTTP 等待时长](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)，`retryable` 是可能为空的建议。库不会自动重试或切换服务。`observed` 每次只回报请求标识、来源、耗时、结果数、状态和错误分类，省略查询正文、凭证、响应正文和费用估算。
+- Demo 可选择「博查 · Bocha」自行填入密钥。默认使用[脱敏样例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/src/test/resources/bocha.json)验证。真实测试要求同时设置 `LIVE_WEB_SEARCH=1` 和 `BOCHA_API_KEY`。如果只授权博查，单独运行 `SearchProvidersTest.liveBocha`。
+
 ## 模型原生搜索 { #hosted-search }
 
 0.6.0 在原有「联网搜索」开关下提供三种启用方式。旧配置保持指定服务。Firecrawl 使用网页搜索权限。Keenable 的公共和密钥模式是两个明确选项。

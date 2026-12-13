@@ -39,6 +39,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 
 **0.6.0** adds web search, approved page reads and local knowledge with sources in background reports. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
 
+[Search dates and failures](docs/guides/harness.md#search-provenance) cover Bocha, optional call observations and domain restrictions. [Standalone scheduling](docs/getting-started/installation.md#background-work) now exposes per-attempt receipts.
+
 ## Try a personal agent offline
 
 With one Android API 26+ device or emulator connected, run this from the repository root.

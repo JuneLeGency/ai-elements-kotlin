@@ -58,6 +58,7 @@ dependencies {
 
 - `periodic` 保留同名周期任务，改周期前先取消。`once` 与 `expedited` 会替换同名未完成的单次任务。`cancelAll()` 只影响本调度器。
 - 系统可能延迟执行，周期最短 15 分钟。API 26–30 或加急额度耗尽时按普通任务调度。用户强行停止后需重新打开应用。
+- 0.6.0 新增 `receipts()`，为每次调用记录执行 ID、结果、结束时间和单调时钟测得的耗时（毫秒）。用 `run.workId` 关联重试和周期执行。只有当前进程中还在执行的调用显示 `RUNNING`。旧启动记录没有执行 ID，重启后缺少结束证据的记录显示 `UNKNOWN`。重试会结束本次尝试，启动前取消没有回执。仅在任务已排队且平台给出估计时读取 WorkManager 的 `WorkInfo.nextScheduleTimeMillis`。
 - 用 `observe(name, recurring)` 观察 WorkInfo。默认进程中的 `history()` 记录最近 100 次 Worker 启动，包含任务名、请求 ID、请求模式、入队与执行时间、进程启动时间、PID 和尝试序号。业务是否完成、通知是否送达由宿主另行记录。`clearHistory()` 清除诊断历史。
 - 返回前台后重新读取 `BackgroundAccess.read(context)`。在用户点击时调用 `launchSettings(context, page)`，返回系统接受的目标页、回退页 `APP_DETAILS` 或没有入口时的 null。原有 `openSettings` 仍返回布尔值。用 `guidance(context)` 显示本机操作路径。打开页面后，自启动是否允许仍需手动核对。
 

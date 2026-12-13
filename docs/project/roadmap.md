@@ -8,7 +8,19 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
-## ✅ 0.6.0 local checks
+## ✅ 0.6.0 public search and scheduler additions
+
+The 0.5.0 public API already provides `SecretStore`, tool approval, coroutine cancellation and standalone worker start history. The first 0.6.0 candidate added external search, approval budgets, pre-dispatch AUTO routing and task source links. Settings screens, key selection and separate background grants remain app decisions illustrated by the Demo.
+
+This revision adds source dates, citation evidence, typed failures, optional call observations, host domain filters, a Bocha adapter and standalone worker receipts. Language, region, date windows, safe search and depth need provider-specific guarantees before a shared contract. Keep pricing, data freshness rules and trusted site lists in the application.
+
+Verification of this revision
+
+- API and lint passed. All 4,682 JVM declarations from the prior candidate were retained. A Java consumer compiled against that candidate ran unchanged on the new AARs. The offline run passed 342 tests, including all three UI layering checks, and skipped 55 environment-specific cases.
+- The live keyless Wikipedia and DuckDuckGo tests passed separately. Bocha and paid services used sanitized examples and simulated responses. A loopback server received a single request even on HTTP 503 with an immediate retry hint.
+- A read-only API 36 emulator passed ten Demo tests, six task UI tests, two history tests and four standalone WorkManager consumer tests. Maven checks covered 27 libraries, both BOMs, 36 dependency graphs and ten apps including the external search unit test. Publication still requires maintainer approval.
+
+## ✅ 0.6.0 local checks (`c3bdaf1`)
 
 Ship one traceable research workflow. Remove sample links from real retrieval results in the offline model and add optional tool text limits. Check offline access, source accuracy, upgrades, permission isolation, Android behavior, independent consumers, the APK and documentation. Prioritize loop detection, tool discovery and context management in E2. Keep F and D2 in scope. Defer more hosted search integrations. Responses remains optional, and publication does not depend on a live hosted search account.
 
