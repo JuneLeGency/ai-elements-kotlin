@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Repeated tool calls
+
+[Loop detection](../guides/harness.md#tool-loop-detection) is opt-in on the development branch. It counts actual local calls after approval, keeps the terminal tool event and records a stopped task as `TOOL_LIMIT`. In a local Ollama simulation the model made exactly three requests. The queue continued after the failed attempt.
+
+351 JVM tests passed, including eight loop tests and three UI layering checks. 55 environment-specific tests were skipped. API and lint passed. Four API 36 device tests covered persisted results, follow-ups and approval revocation. The isolated `0.6.1-local-loops` build verified 27 libraries, two BOMs, 36 classpaths and ten consumer builds.
+
 ## ✅ 0.6.0 public search and scheduler additions
 
 The 0.5.0 public API already provides `SecretStore`, tool approval, coroutine cancellation and standalone worker start history. The first 0.6.0 candidate added external search, approval budgets, pre-dispatch AUTO routing and task source links. Settings screens, key selection and separate background grants remain app decisions illustrated by the Demo.

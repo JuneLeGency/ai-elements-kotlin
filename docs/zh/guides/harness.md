@@ -49,6 +49,20 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## 检测工具调用循环 { #tool-loop-detection }
+
+源码开发版 0.6.1-SNAPSHOT 支持此功能。从 `harness-core` 导入 `dev.ai.elements.harness.withToolLoopDetection`。普通会话可直接使用下列后端，个人助理也可从任务的后端工厂返回它。示例只在同一调用连续三次得到相同结果时停止，允许结果持续变化。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:tool-loop-detection"
+```
+
+三种调用检查参考 [Pydantic AI Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/)。默认检查最近十次完成的本地调用，依次判断同一调用的最近三次结果相同、两种不同调用交替三组、同一调用累计五次。各阈值设为 `null` 可关闭该项。应排除有意轮询、结果相同但仍在推进的工具。
+
+每次收集都建立新窗口，仅保留摘要值。比较审批修改后的参数、模型可见的最终结果或错误，以及返回模型的附件。忽略 JSON 对象键顺序，保留数组顺序。临时进度、被拒绝的调用、服务商托管调用不计入。截断可能让不同结果看起来相同。触发停止的调用已经执行，仍需事前审批、预算和幂等控制。并行中已经发出的动作无法撤回。
+
+最后一次工具事件发出后抛出 `ToolLoopException`，可通过 `pattern` 查询类别，不含参数或结果原文。任务运行时记为 `TOOL_LIMIT` 并释放执行名额。追问和重启使用新窗口，任务累计预算继续生效。无需添加工具、协议事件或 UI 依赖。
+
 ## 联网搜索 { #web-search }
 
 0.6.0 起可用。API 26 以上的应用可单独引入 `io.github.junelegency.harness:harness-web-search`，联网时由应用声明 INTERNET 权限。使用支持工具调用的模型。将 `offlineSearch()`、`BraveSearchProvider(key)`（LLM Context 权限）或 `TavilySearchProvider(key)` 传给下面的函数。搜索密钥由宿主管理，与模型凭证分开。

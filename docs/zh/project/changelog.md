@@ -1,5 +1,10 @@
 # 更新记录
 
+## 开发中
+
+- `harness-core` 新增可选的 `ChatBackend.withToolLoopDetection`。可识别工具多次返回相同结果、反复调用和交替调用。Demo 为本机任务的部分读取和计算启用重复结果检测，保留最后一次结果和任务计数。
+- 可信宿主可用 `ai-elements-core` 中的 `ToolResultObserver` 观察本地工具完成情况。保留已有接入方式、审批及远程协议。
+
 ## 0.6.0
 
 - 新增可独立引入的联网搜索、网页阅读与本地知识检索模块。主 BOM 为 `io.github.junelegency:ai-elements-bom:0.6.0`，独立调度 BOM 同步更新。

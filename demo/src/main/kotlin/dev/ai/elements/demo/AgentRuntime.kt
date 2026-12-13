@@ -502,7 +502,7 @@ class AgentRuntime(
                 }
             })
             try {
-                emitAll(harness.backend(decisions).stream(history))
+                emitAll(harness.backend(decisions).withTaskLoopDetection().stream(history))
             } finally {
                 withContext(NonCancellable) { sessionBrowser?.close() }
             }

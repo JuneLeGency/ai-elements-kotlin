@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -74,7 +75,9 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
             location = parsed?.let { tool?.locationFor(it) },
         ),
     )
-    return try {
+    var executed: JsonObject? = null
+    var failed = false
+    val result = try {
         requireNotNull(tool) { "Unknown tool: $name" }
         var arguments = args.getOrElse { throw IllegalArgumentException("Invalid JSON arguments: ${it.message}") }
         if (tool.requiresApproval) {
@@ -90,14 +93,19 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
             }
             emit(ChatEvent.ToolApproved(id))
         }
+        executed = arguments
         executeReporting(tool, arguments, id, approver).also { emit(ChatEvent.ToolOutput(id, it.text)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        failed = true
         val message = e.message ?: e::class.simpleName.orEmpty()
         emit(ChatEvent.ToolError(id, message))
         ToolResult("Error: $message")
     }
+    // Do not turn a deliberate stop into a retryable tool error. Emit the terminal event first.
+    if (executed != null) currentCoroutineContext()[ToolResultObserver]?.onResult?.invoke(name, executed, result, failed)
+    return result
 }
 
 /**

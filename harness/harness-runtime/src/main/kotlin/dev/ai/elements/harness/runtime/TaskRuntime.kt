@@ -16,6 +16,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.harness.ToolLoopException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -666,6 +667,9 @@ class TaskRuntime(
                 } else null
             } catch (e: RunLimit) {
                 reason = e.reason
+                e.description()
+            } catch (e: ToolLoopException) {
+                reason = RunFailure.TOOL_LIMIT
                 e.description()
             } catch (_: TimeoutCancellationException) {
                 reason = RunFailure.TIMEOUT

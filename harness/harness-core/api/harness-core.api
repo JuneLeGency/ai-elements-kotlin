@@ -35,6 +35,24 @@ public abstract interface class dev/ai/elements/harness/ModelBinding {
 	public abstract fun backend (Ljava/util/List;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolApprover;)Ldev/ai/elements/core/chat/ChatBackend;
 }
 
+public final class dev/ai/elements/harness/ToolLoopDetectionKt {
+	public static final fun withToolLoopDetection (Ldev/ai/elements/core/chat/ChatBackend;ILjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/Set;)Ldev/ai/elements/core/chat/ChatBackend;
+	public static synthetic fun withToolLoopDetection$default (Ldev/ai/elements/core/chat/ChatBackend;ILjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/Set;ILjava/lang/Object;)Ldev/ai/elements/core/chat/ChatBackend;
+}
+
+public final class dev/ai/elements/harness/ToolLoopException : java/lang/IllegalStateException {
+	public final fun getPattern ()Ldev/ai/elements/harness/ToolLoopPattern;
+}
+
+public final class dev/ai/elements/harness/ToolLoopPattern : java/lang/Enum {
+	public static final field ALTERNATING_CALLS Ldev/ai/elements/harness/ToolLoopPattern;
+	public static final field REPEATED_CALL Ldev/ai/elements/harness/ToolLoopPattern;
+	public static final field REPEATED_RESULT Ldev/ai/elements/harness/ToolLoopPattern;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ToolLoopPattern;
+	public static fun values ()[Ldev/ai/elements/harness/ToolLoopPattern;
+}
+
 public final class dev/ai/elements/harness/ToolOutputLimitsKt {
 	public static final fun withTextOutputLimit (Ldev/ai/elements/core/agent/Capability;I)Ldev/ai/elements/core/agent/Capability;
 }

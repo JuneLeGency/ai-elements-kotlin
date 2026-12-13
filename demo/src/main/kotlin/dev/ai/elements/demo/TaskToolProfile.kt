@@ -1,7 +1,9 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.a2a.AgentTarget
+import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.demo.data.CapabilitySettings
+import dev.ai.elements.harness.withToolLoopDetection
 import dev.ai.elements.harness.runtime.TaskPolicy
 
 internal data class RemoteReference(val endpoint: String, val taskId: String, val contextId: String)
@@ -83,3 +85,10 @@ internal class TaskToolProfile private constructor(
         }
     }
 }
+
+// Polls, interactive tools and remote agents keep their own limits. Changing results signal progress.
+internal fun ChatBackend.withTaskLoopDetection() = withToolLoopDetection(
+    repeatedCallThreshold = null,
+    alternatingCallsThreshold = null,
+    tools = setOf("calculate", "read_file", "list_directory", "search_files", "find_files", "file_info", "search_knowledge"),
+)

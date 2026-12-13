@@ -64,6 +64,7 @@ import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.withTextOutputLimit
+import dev.ai.elements.harness.withToolLoopDetection
 import dev.ai.elements.harness.search.responsesSearchModel
 import dev.ai.elements.harness.search.BochaSearchProvider
 import dev.ai.elements.harness.search.SearchError
@@ -1122,3 +1123,14 @@ fun selectSearch(
 fun boundedSearch(provider: dev.ai.elements.harness.search.WebSearchProvider) =
     dev.ai.elements.harness.search.WebSearch(provider).withTextOutputLimit(12_000)
 // --8<-- [end:limit-tool-text]
+
+// --8<-- [start:tool-loop-detection]
+fun guardedTurn(agent: AgentHarness, approver: ToolApprover): ChatBackend =
+    agent.backend(approver).withToolLoopDetection(
+        tools = setOf("read_file", "search_knowledge"),
+        window = 10,
+        repeatedResultThreshold = 3,
+        repeatedCallThreshold = null,
+        alternatingCallsThreshold = null,
+    )
+// --8<-- [end:tool-loop-detection]

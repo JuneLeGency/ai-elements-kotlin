@@ -260,6 +260,14 @@ public final class dev/ai/elements/core/agent/ToolResult {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/core/agent/ToolResultObserver : kotlin/coroutines/AbstractCoroutineContextElement {
+	public static final field Key Ldev/ai/elements/core/agent/ToolResultObserver$Key;
+	public fun <init> (Lkotlin/jvm/functions/Function4;)V
+}
+
+public final class dev/ai/elements/core/agent/ToolResultObserver$Key : kotlin/coroutines/CoroutineContext$Key {
+}
+
 public final class dev/ai/elements/core/auth/AuthorizationCodeFlow : dev/ai/elements/core/auth/SignInFlow {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/auth/LoopbackRedirect;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;ZZLjava/lang/String;Z)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/auth/LoopbackRedirect;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;ZZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V

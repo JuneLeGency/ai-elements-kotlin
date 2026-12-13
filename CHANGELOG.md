@@ -1,5 +1,10 @@
 # Changelog
 
+## (unreleased)
+
+- Opt into `ChatBackend.withToolLoopDetection` in `harness-core` to stop repeated local calls, repeated results or alternating pairs. The Demo applies the repeated-result check to selected reads and calculations in local tasks. Each collection starts fresh. The final result and task accounting survive a stop.
+- Trusted hosts can observe client tool completions with `ToolResultObserver` in `ai-elements-core`. Existing callers, approvals and remote protocols work unchanged.
+
 ## 0.6.0
 
 Research a question in chat or delegate it to an independent task. Search the web, approve a page read and compare it with local guides. The report keeps links from the original run, even after a follow-up.

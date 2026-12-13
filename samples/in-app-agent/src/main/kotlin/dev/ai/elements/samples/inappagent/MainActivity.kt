@@ -16,6 +16,7 @@ import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.model
+import dev.ai.elements.harness.withToolLoopDetection
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.ui.chat.Chat
 import dev.ai.elements.ui.theme.AiElementsTheme
@@ -31,7 +32,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         model = ProviderProfile("ollama", "Ollama", ProviderKind.OLLAMA, "http://10.0.2.2:11434", "qwen3:4b").model(),
         capabilities = { listOf(FileSystem(File(app.filesDir, "workspace")), Planning()) },
     )
-    val chat = ChatController(backend = harness::backend, scope = viewModelScope)
+    val chat = ChatController(
+        backend = { approver ->
+            harness.backend(approver).withToolLoopDetection(
+                tools = setOf("read_file", "list_directory"),
+                repeatedCallThreshold = null,
+                alternatingCallsThreshold = null,
+            )
+        },
+        scope = viewModelScope,
+    )
 }
 
 class MainActivity : ComponentActivity() {

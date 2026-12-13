@@ -49,6 +49,20 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## Stop repeated tool calls { #tool-loop-detection }
+
+Available from source in 0.6.1-SNAPSHOT. Import `dev.ai.elements.harness.withToolLoopDetection` from `harness-core`. Use this backend for an ordinary chat turn or return it from a task backend factory. The example stops when a selected call produces the same outcome three times, allowing changing results.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:tool-loop-detection"
+```
+
+The three call checks follow [Pydantic AI Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/). Defaults examine the last ten completed local calls, stopping on three identical results for the same call, three alternating A-B pairs or five calls with the same arguments, in that order. Disable a check with `null`. Exclude deliberate polling and tools whose identical responses can still signal progress.
+
+Each collection keeps only digests, comparing JSON objects independently of key order and preserving array order. The check uses the approved arguments, final model-visible output or failure and model attachments. It ignores preliminary output, denials and provider-managed calls. Truncation can make distinct outputs look identical. The triggering call has already executed. Keep approval, pre-execution limits and idempotency checks. Calls already running in parallel cannot be recalled.
+
+A stop throws `ToolLoopException` with a payload-free `pattern` after the final tool event. The task runtime records `TOOL_LIMIT` and releases capacity. Follow-ups and restarts begin a new window. Task-wide limits still apply. No new tool, protocol event or UI dependency is introduced.
+
 ## Web search
 
 Available in 0.6.0. On API 26+ add `io.github.junelegency.harness:harness-web-search` and declare INTERNET for external calls. Choose a tool-capable model and pass `offlineSearch()`, `BraveSearchProvider(key)` (LLM Context access) or `TavilySearchProvider(key)` to the function below. The app manages search credentials separately from model credentials.

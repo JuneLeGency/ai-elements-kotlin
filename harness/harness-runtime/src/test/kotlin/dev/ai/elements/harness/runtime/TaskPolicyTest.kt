@@ -9,6 +9,8 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.harness.withToolLoopDetection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,41 @@ class TaskPolicyTest {
         private var saved: List<AgentTask> = emptyList()
         override suspend fun load() = saved
         override suspend fun save(tasks: List<AgentTask>) { saved = tasks }
+    }
+
+    @Test
+    fun loopStopsOneAttemptAndPersistsTheLastResultWithoutConsumingQueuedWork() = runTest {
+        val store = Store()
+        var executions = 0
+        val tool = object : AgentTool {
+            override val name = "read"
+            override val description = "Read"
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject): String {
+                executions++
+                return "same"
+            }
+        }
+        val runtime = TaskRuntime(this, store, maxConcurrent = 1) { task, approver ->
+            ChatBackend {
+                flow {
+                    val caps = selectedCapabilities(setOf("read"), mapOf("read" to { StaticCapability(tools = listOf(tool)) }))
+                    repeat(if (task.goal == "loop") 8 else 1) {
+                        runTool(collectTools(caps), approver, "id-$it", "read", "{}")
+                    }
+                }
+            }.withToolLoopDetection()
+        }
+        val first = runtime.submit("owner", "assistant", "loop")
+        val next = runtime.submit("owner", "assistant", "next")
+        runCurrent()
+        val task = store.load().single { it.id == first }
+        assertEquals(AgentTaskStatus.FAILED, task.status)
+        assertEquals("TOOL_LIMIT", task.attempts.single().failure)
+        assertEquals(3, task.attempts.single().toolCalls)
+        assertEquals("same", task.messages.last().parts.filterIsInstance<ToolPart>().last().output)
+        assertEquals(AgentTaskStatus.COMPLETED, store.load().single { it.id == next }.status)
+        assertEquals(4, executions)
     }
 
     @Test
