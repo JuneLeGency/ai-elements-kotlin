@@ -1,0 +1,117 @@
+# PLAN · 可组合能力与 Personal Agent
+
+基线为 v0.5.0，方向见 [GOAL](../GOAL.md) 和[架构决策](harness-architecture.md)。以用户能独立完成的流程划分里程碑。版本号、正式发布与真机长期保活各自验收。
+
+## 总范围与进度
+
+2026-12-13 优先级更新。模型内置搜索整体后移。保留默认关闭的 Responses 入口及离线回归。下一个工作项是 E2 的重复调用检测，随后推进按需工具发现和上下文治理。D2 和 F 都在范围内，原生服务凭证不阻塞阶段发布。
+
+第四轮 A–F 全部列入实施。C 已完成下述本地验证。D 的第一个落点是 Responses，E 从调用预留与不可重放入手。A、B 已有可运行实现，真实服务覆盖和设备长期验证仍在跟踪。D、E、F 继续保留，不能用已有模型接入、任务预算或系统 TTS 代替阶段验收。发布前按各阶段核对代码、消费者、测试、故障行为和限制。下方另列上一轮 Personal Agent A–F，字母相同但所指工作不同。
+
+| 顺序 | 交付及依赖 | 可验证的完成条件 |
+|---|---|---|
+| A · 外部搜索 | 独立 harness-web-search、托管、免密钥、自建和应用实现、通用来源输出 | Maven 消费者只引入搜索模块便能调用和组装 Agent。协议样例、取消、超时、来源、预算、脱敏及有密钥实测分别记录。 |
+| B · 授权与异步 | A 之后接入 Demo 设置、密钥、普通对话、独立任务及 researcher | 默认关闭。可保存、测试和切换厂商。独立授权后才可委托。撤销、切换、旧任务、人工审批、定时及远端路径有回归测试。 |
+| C · 研究流程 | A、B 后增加独立 WebFetch、KnowledgeSearch | 先搜索、后读原文、用知识库交叉核实。限制正文大小与访问范围，保留真实出处。只接入检索不引入浏览器或向量库。 |
+| D · 模型协商 | A 之后按关闭、指定外部、仅原生、自动四种模式先做 Responses，再逐个接 Gemini、Anthropic | 通过协议夹具和实测验证原生事件、来源位置、使用量及未支持的约束。单次只注册一种实现。兼容旧 ModelBinding。原生工具和模型回退需遵守宿主授权、查询目的地和域名约束。 |
+| E · 长任务 | 在 B 的同一任务生命周期迭代 | 覆盖工具输出限额、工具搜索与动态能力、上下文压缩、会话检索、循环检测、模型路由与回退、后台工具、累计花费和可见失败。中断后保留未执行指令与审批归属。 |
+| F · 其他提供商 | 复核 C、D 的重复设计后再提取公共配置 | 依次验证图片生成、语音识别与合成、OCR、文档解析以及按需引入的 embedding/rerank、向量存储和生成物存储。厂商业务系统优先走 MCP。 |
+
+## A、B 验收脚本
+
+1. 在无密钥环境通过假实现从 AgentHarness 运行到 SourcePart，另用真实 TaskRuntime 提交、离开对话、等待、跟进。核实任务消息和工具预算。使用者无需注册工作调度。
+2. 配置服务并测试连接。设置页提示固定测试词和可能费用。模型只能提供搜索词。候选结果去重、限制长度并过滤无效链接。错误和日志不能带密钥、响应正文或鉴权头。
+3. 关闭、切换、删除或改密钥后重放原目标。核查未授权请求为零。已有任务不能因新设置获得更多权限。模拟审批等待、取消、断网和进程重启，分别检查请求次数与不可自动重试的副作用。
+4. 多端检查沿用上一轮的 A2A 验收。服务端能力、普通本地会话、委托、定时和监听分别核对。真实厂商、真实模型和多设备验证单列，不用模拟结果替代。
+5. 更新双语指南、可编译示例、README、CHANGELOG、API 基线、BOM 和发布消费工程。运行 apiCheck、单测、LayeringTest、lint、独立发布解析、文档与模拟器验证。把通过、未运行和阻塞项写回[路线图](../docs/project/roadmap.md)。
+
+后续产品细化包括同厂商多套配置、会话级覆盖、分角色授权和任务级费用统计。真实需求出现后才增加新的持久化字段，每次提供旧记录兼容测试。
+
+## 阶段 C 验收
+
+1. 分别以独立 Maven 工程调用原文阅读和知识检索。仅本地检索无需网络权限、网页解析器、向量库、Compose 或任务调度。搜索、阅读、检索可独立启用。
+2. 单次研究使用已有的 `web_search`、`web_fetch` 和 `search_knowledge`。由应用批准目标、设置正文上限、选择资料范围和执行角色，模型不可扩展授权。
+3. 普通会话、个人助理、无人值守任务与远程代理分别核验。报告只采用当前运行的来源，任务追加、重建和审批过期不能混用旧数据。核验无授权、撤销、超时和失败时的网络调用数。
+4. 前端继续接受不同后端的中立消息。复测 AI SDK、AG-UI、模型直连、A2A、ACP 和 Koog 现有入口。不得在 UI 层按工具名判断，也不得把归属与恢复策略塞进消息。
+
+## Personal Agent 是并行主线
+
+沿用[前三轮 A–F 与 0.5–0.9 验收记录](personal-agent-plan.md)，以下约束适用于每个新增能力。既有双端测试是历史基线，新版本需独立记录。本表字母对应上一轮工作流，本轮先覆盖授权与恢复，调度、投递和跨端继续使用现有模块。
+
+| 既有工作流 | 新能力必须守住的条件 | 首个回归入口 |
+|---|---|---|
+| A 任务内核、B 交互 | 主会话 A 可在任务等待时继续聊天。切到 B 不能回答 A 的审批。后续指令关联 taskId 和 runId。 | PersonalTasksTest、TaskCommandTest |
+| C 第三方接入与能力隔离 | 普通会话、个人助理前台、独立 worker 分别组装工具。排队时冻结目标与资格，运行前取交集。重试和跟进不重置任务累计预算。 | TaskPolicyTest、TaskRecoveryTest、WebSearchFlowTest、独立 Maven 消费测试 |
+| D 等待、分派与控制 | 只把等待转入后台。重名先选择，取消等待不取消任务，重复操作不能重复派单。 | TaskRouterTest、PersonalTasksTest |
+| E 持续服务与交付 | 定时、订阅、手动任务分别授权。收件箱、会话与系统通知共享任务事实。投递失败只重试未完成的渠道。 | TaskDeliveryTest、PersonalAutomationTest |
+| F 远端执行 | 连接端、taskId、contextId 共同确定归属。断线只查询原回执。拒绝跨会话接管、静默重发和手机凭证外传。 | TaskDeviceTest、LiveA2aTest、check-a2a-handoff.py |
+
+### 运行时验收次序
+
+- **提交前**。检查原会话、用户选择的执行端、角色与能力授权。记录不含密钥的版本。无旧授权的历史任务保持无权。
+- **已排队或等待审批**。撤销后，即使旧按钮得到批准，也不能触发工具。已有请求可能已计费，不能认定取消等于撤回。
+- **执行与跟进**。同时核查每次收集工具的局部限额和跨尝试的任务总预算。累计工具次数不能等价为某家服务的账单。精确的按厂商费用预算属于 E。
+- **应用进程丢失**。未开始的工作重新校验，等待者失效。无法解析原策略时拒绝重启并保留尚未执行的指令。已越过外部副作用检查点的工作禁止自动重试。
+- **交付后**。查看原任务证据、来源和尝试历史。汇报去重不得触发新一次工具调用。对远程任务和跨设备交接另做断网与重连验证。
+
+## 首次落地与复测
+
+开发候选版本只用于隔离仓库。Gradle 工程的已发布版本号保持原值。使用 JDK 21 并设置 ANDROID_HOME 后，可在项目根目录运行以下检查。
+
+```sh
+./gradlew :demo:assembleDebug :demo:assembleDebugAndroidTest apiCheck testDebugUnitTest lintDebug
+tools/check-published-consumer.sh 0.6.0-local-search
+tools/build-docs.sh
+```
+
+模拟器验收使用独立的只读会话。安装本次构建的两个 Debug APK。参考服务使用 server 目录的离线模型和官方 A2A SDK。下面的回归会重置测试应用中的会话和设置，只适用于专用测试模拟器。跨进程恢复用例需在同一模拟器连续执行两个阶段。
+
+```sh
+# 在 server 目录的独立终端运行
+AGENT_MODEL=demo PORT=28788 uv run uvicorn main:app --host 127.0.0.1 --port 28788
+```
+
+```sh
+: "${EMULATOR:?Set the dedicated test emulator serial}"
+pkg=dev.ai.elements.demo
+runner=$pkg.test/androidx.test.runner.AndroidJUnitRunner
+adb -s "$EMULATOR" reverse tcp:18788 tcp:28788
+adb -s "$EMULATOR" shell am instrument -w -e localA2a true -e class "$pkg.WebSearchFlowTest,$pkg.TaskDeviceTest,$pkg.PersonalTasksTest,$pkg.TaskCommandTest,$pkg.PersonalAutomationTest" "$runner"
+adb -s "$EMULATOR" shell am instrument -w -e processPhase prepare -e class "$pkg.TaskProcessTest" "$runner"
+adb -s "$EMULATOR" shell am force-stop "$pkg"
+adb -s "$EMULATOR" shell am instrument -w -e processPhase recover -e class "$pkg.TaskProcessTest" "$runner"
+adb -s "$EMULATOR" reverse --remove tcp:18788
+```
+
+检查 instrumentation 输出的用例数和失败数。商业服务的联调另见[搜索模块说明](../harness/harness-web-search/README.md)。缺少服务密钥时只运行本地响应夹具、取消测试和离线索引流程。
+
+
+## C 本地验收记录 · 2026-12-13
+
+| 关注点 | 结果 | 验证入口 |
+|---|---|---|
+| 模块独立 | 27 库、2 BOM、9 组最小工程共 36 条类路径，另有全量集成工程，均通过 | `ANDROID_HOME=… tools/check-published-consumer.sh 0.6.0-local-research` |
+| 检索与阅读 | 真实网页、静态 HTML、本地中英检索、取消、超时、受限目标、二进制与过大响应均覆盖 | `WebFetchTest`、`KnowledgeSearchTest` |
+| 研究任务 | 一轮搜索、审批、真实读取与本地交叉核实。随后预算阻止重复调用且已交付来源不串轮次 | `LIVE_WEB_FETCH=1 ./gradlew :demo:testDebugUnitTest --tests '*ResearchPipelineTest' --rerun --no-build-cache` |
+| 两组连接 | 现有连接列表、选择和四种远程协议通过模拟器。独立 UI 未新增协议依赖，原有渲染方式保留 | `SettingsTest`、`ResearchFlowTest`、`AgentTasksTest`、`LayeringTest` |
+| 可用性 | 设置并发覆盖、取消授权、旧任务追授、进程重建、过期审批、未执行追问回归通过 | `ResearchFlowTest`、`TaskProcessTest`、`TaskRecoveryTest`、`TaskRouterTest` |
+
+完整范围及未测环境见[路线图](../docs/zh/project/roadmap.md)。没有改变已发布版本，没有自动开启新能力。新增密钥、真实双机漫游、厂商后台策略和 D–F 的工作各自保留。
+
+## D、E 第一批验收
+
+- D1 先核对 Responses 官方录制的内置工具与 URL 引用事件。逐次审批只允许本地工具，原生专用模式在不兼容时停止。续跑不重复注册，测试重复事件、超限、截断、503 和拒绝转发。
+- E1 在真实 TaskRuntime 中验证额度不足、失效策略、进程中断后保守记账、成功结算及追问前扣减。设置修改需要版本一致，旧编辑器保存不得覆盖更新的授权。
+- D2 逐个核对 Gemini、Anthropic 的参数和同轮客户端工具兼容性。原生接口需要用户可用的模型凭证单独实测。E2 继续按需工具、上下文、循环与费用治理，F 保留。
+
+### D1、E1 验收边界
+
+- `ResponsesSearchTest` 使用 SDK 录制事件及本地 HTTP 参考响应。托管搜索的线上模型测试仍需 `OPENAI_API_KEY` 并主动设置 `LIVE_RESPONSES_SEARCH=1`。不把回放当作已运行的 OpenAI 账单请求。
+- `HostedTaskBudgetTest` 在两次总额度下核对服务端收到的上限、第二步搜索移除、落盘预留与实际计数。`TaskPolicyTest` 覆盖拒绝、失败与返还余额，`HostedSearchTest` 验证切换模型、运行时和兼容网关时的选择。旧配置默认使用指定服务，保留原连接。
+- `0.6.0-local-settlement` 只用于本地发布验收。外部服务、模拟器、公开 API、依赖和剩余工作见[路线图](../docs/zh/project/roadmap.md)。下一批优先继续 E2，保留 D2 和 F。
+
+## 0.6.0 阶段发布范围
+
+验收核心为一次可复核的研究任务。A、B、C、D1、E1 以及 E2 的纯文本输出限额均在本次范围内。遵循 [Pydantic AI Harness 的工具输出控制](https://pydantic.dev/docs/ai/harness/tool-output-limits/)，先支持显式选用的无存储截断。保留两端、标注省略，UI 与模型收到相同的最终工具文本，审批、附件与来源独立传递。暂不对要求完整结构的 JSON 工具套用截断。
+
+本次不宣称已经完成 D2 的 Gemini 和 Anthropic 原生搜索、E2 的通用工具发现与上下文治理、F 的媒体能力、跨设备长期漫游或正式 OpenAI 托管调用验收。这些项目保留在总目标。对外发布以签名、CI 与 Maven Central 实际结果为准。

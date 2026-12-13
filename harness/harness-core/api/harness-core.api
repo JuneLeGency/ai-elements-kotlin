@@ -35,3 +35,7 @@ public abstract interface class dev/ai/elements/harness/ModelBinding {
 	public abstract fun backend (Ljava/util/List;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolApprover;)Ldev/ai/elements/core/chat/ChatBackend;
 }
 
+public final class dev/ai/elements/harness/ToolOutputLimitsKt {
+	public static final fun withTextOutputLimit (Ldev/ai/elements/core/agent/Capability;I)Ldev/ai/elements/core/agent/Capability;
+}
+

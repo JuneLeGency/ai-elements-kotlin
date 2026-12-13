@@ -1,0 +1,10 @@
+{
+  "grounding": {
+    "generic": [{
+      "url": "https://example.com/page",
+      "title": "Page Title",
+      "snippets": ["Relevant text chunk extracted from the page...", "Another relevant passage from the same page..."]
+    }],
+    "map": []
+  }
+}

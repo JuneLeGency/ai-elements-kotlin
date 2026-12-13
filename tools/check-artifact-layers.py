@@ -22,7 +22,7 @@ EDGES = {
     **{f"ai-elements-{name}": {"ai-elements-core"} for name in ("a2a", "acp", "koog")},
     "harness-core": {"ai-elements-core"},
     **{f"harness-{name}": {"harness-core"} for name in (
-        "runtime", "browser", "device", "filesystem", "memory", "planning", "scheduler", "shell", "speech"
+        "web-fetch", "knowledge", "web-search", "runtime", "browser", "device", "filesystem", "memory", "planning", "scheduler", "shell", "speech"
     )},
     "harness-sandbox-proot": {"harness-shell"},
     "harness-scheduler-runtime": {"harness-runtime", "harness-scheduler"},
@@ -52,7 +52,20 @@ def check(repository, version):
 
         if identity(pom) != coordinate(name, version):
             raise ValueError(f"Wrong coordinates for {name}: {identity(pom)}")
-        direct = {identity(dep) for dep in pom.findall("./{*}dependencies/{*}dependency")}
+        entries = pom.findall("./{*}dependencies/{*}dependency")
+        direct = {identity(dep) for dep in entries}
+        for dep in entries:
+            target, artifact, _ = identity(dep)
+            scope = dep.findtext("{*}scope", "compile")
+            if target in {GROUP, HARNESS} and (scope != "compile" or dep.findtext("{*}optional") == "true"):
+                raise ValueError(f"{name} must expose {artifact} on the compile classpath")
+        if pom.find("./{*}parent") is not None:
+            raise ValueError(f"{name} must be consumable without inheriting a project parent POM")
+        if name in {"harness-web-fetch", "harness-knowledge", "harness-web-search"}:
+            parser = [dep.findtext("{*}scope", "compile") for dep in entries
+                      if identity(dep)[:2] == ("org.jsoup", "jsoup")]
+            if parser != (["runtime"] if name == "harness-web-fetch" else []):
+                raise ValueError(f"{name}: unexpected jsoup dependency or scope: {parser}")
         internal = {d for d in direct if d[0] in {GROUP, HARNESS} or d[1] in EDGES}
         if internal != {coordinate(dep, version) for dep in expected}:
             raise ValueError(f"{name}: expected edges {expected}, found {internal}")

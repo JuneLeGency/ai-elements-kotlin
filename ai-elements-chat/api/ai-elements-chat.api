@@ -554,6 +554,36 @@ public final class dev/ai/elements/core/model/ChatStatus : java/lang/Enum {
 	public static fun values ()[Ldev/ai/elements/core/model/ChatStatus;
 }
 
+public final class dev/ai/elements/core/model/CitationSpan {
+	public static final field Companion Ldev/ai/elements/core/model/CitationSpan$Companion;
+	public static final field METADATA_KEY Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;IILjava/lang/String;)V
+	public final fun getEndExclusive ()I
+	public final fun getStart ()I
+	public final fun getTextId ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/core/model/CitationSpan$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/core/model/CitationSpan$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/core/model/CitationSpan;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/core/model/CitationSpan;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/core/model/CitationSpan$Companion {
+	public final fun metadata (Ljava/util/List;)Lkotlinx/serialization/json/JsonObject;
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/core/model/CitationSpanKt {
+	public static final fun getCitationSpans (Ldev/ai/elements/core/model/Message;)Ljava/util/List;
+}
+
 public final class dev/ai/elements/core/model/DataPart : dev/ai/elements/core/model/Part {
 	public static final field A2UI Ljava/lang/String;
 	public static final field A2UI_DATA_MODEL Ljava/lang/String;

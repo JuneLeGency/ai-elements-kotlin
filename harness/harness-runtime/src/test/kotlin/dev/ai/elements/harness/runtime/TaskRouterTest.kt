@@ -1,6 +1,9 @@
 package dev.ai.elements.harness.runtime
 
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.model.DataPart
@@ -299,5 +302,33 @@ class TaskRouterTest {
         }
         router.withTaskContext("parent", filtered) { it.agent == "other-provider" }.stream(listOf(prompt)).toList()
         assertEquals(1, prompt.parts.size)
+    }
+
+    @Test fun evidenceIsBoundToOneCompletedAttemptAndSurvivesFollowUp() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { history -> flow {
+                val term = history.last().text
+                emit(ChatEvent.SourceUrl("x", "https://example.org/$term", term))
+                emit(ChatEvent.SourceUrl("y", "https://user:pass@example.org/", "omit"))
+                emit(ChatEvent.TextDelta("t", term))
+                emit(ChatEvent.Finish)
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val tools = router.capability("chat", listOf(TaskAgent("researcher", "Look up docs")), 5000).tools()
+        val events = flow<ChatEvent> {
+            runTool(tools, ToolApprover.AlwaysApprove, "call", "delegate_task",
+                """{"agent_name":"researcher","task":"first"}""")
+        }.toList()
+        val receipt = events.filterIsInstance<ChatEvent.SubagentUpdate>().last().message
+        assertEquals("first", receipt.parts.filterIsInstance<SourcePart>().single().title)
+        val first = runtime.tasks.value.single()
+        assertTrue(runtime.followUp(first.id, first.runId, "second"))
+        testScheduler.advanceUntilIdle()
+        val next = runtime.tasks.value.single()
+        assertEquals("second", next.reportSources().single().title)
+        assertEquals("first", next.copy(runId = first.runId).reportSources().single().title)
+        assertTrue(next.copy(runId = "stale").reportSources().isEmpty())
+        assertTrue(next.copy(status = AgentTaskStatus.FAILED).reportSources().isEmpty())
     }
 }

@@ -214,18 +214,18 @@ private fun NestedRun(run: Message, onToolApproval: ((String, Boolean) -> Unit)?
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
             val sources = run.parts.filterIsInstance<SourcePart>()
-            run.parts.forEach { part -> NestedPart(part, sources, onToolApproval) }
+            run.parts.forEach { part -> NestedPart(run, part, sources, onToolApproval) }
             if (sources.isNotEmpty()) Sources(sources)
         }
     }
 }
 
 @Composable
-private fun NestedPart(part: Part, sources: List<SourcePart>, onToolApproval: ((String, Boolean) -> Unit)?) {
+private fun NestedPart(run: Message, part: Part, sources: List<SourcePart>, onToolApproval: ((String, Boolean) -> Unit)?) {
     when (part) {
         is ReasoningPart -> Reasoning(part)
         is ToolPart -> ToolPartView(part, onToolApproval = onToolApproval)
-        is TextPart -> if (part.text.isNotBlank()) MarkdownContent(part.text, citations = sources, streaming = part.isStreaming)
+        is TextPart -> if (part.text.isNotBlank()) MarkdownContent(run.citedText(part, sources), citations = sources, streaming = part.isStreaming)
         is DataPart -> DataPartView(part)
         is FilePart -> FileAttachment(part)
         is SourcePart -> Unit

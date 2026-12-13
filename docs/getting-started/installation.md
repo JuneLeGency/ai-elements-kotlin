@@ -1,6 +1,6 @@
 # Installation
 
-[Choose a setup](choose.md). The **0.5.0** BOM aligns the UI, protocol clients, in-app agents, task runtime and scheduling modules. Add only the libraries you need.
+[Choose a setup](choose.md). The **0.6.0** BOM aligns the UI, protocol clients, in-app agents, task runtime and scheduling modules. Add only the libraries you need.
 
 ## Install from Maven Central
 
@@ -37,7 +37,7 @@ From the checkout root, install the offline sample on an Android API 26+ device 
 
 Open the app, tap **Save a note in the background**, then review the write request in **Inbox**. See [Personal agents](../guides/personal-agent.md) for the full flow.
 
-For a local build, use the [verification script](#verify-the-packages) and resolve all artifacts from `build/consumer-repository`. For Maven Central use the 0.5.0 BOM above.
+For a local build, use the [verification script](#verify-the-packages) and resolve all artifacts from `build/consumer-repository`. For Maven Central use the 0.6.0 BOM above.
 
 ## Background work { #background-work }
 
@@ -45,7 +45,7 @@ Use the scheduler BOM for a standalone Android app. It aligns the plain AAR, `ha
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.5.0"))
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.6.0"))
     implementation("io.github.junelegency:ai-elements-scheduler")
 }
 ```
@@ -103,6 +103,9 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 | Artifact | Tools | minSdk |
 |---|---|---|
 | `harness-core` | `AgentHarness`: a model plus capabilities make a `ChatBackend`; local and remote sub-agents. | 24 |
+| `harness-web-search` | External search providers and opt-in hosted search selection. | 26 |
+| `harness-web-fetch` | Read approved HTTPS pages. Adds jsoup at runtime. | 26 |
+| `harness-knowledge` | Local passages or an app-supplied knowledge provider. | 26 |
 | `harness-runtime` | Task dispatch, routing, storage and delivery. | 24 |
 | `harness-filesystem` | `read_file`, `write_file`, `edit_file`, `list_directory`, `search_files`, `find_files`, `create_directory`, `file_info`, in the workspace and in folders the user shares. | 26 |
 | `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory`; `MEMORY.md` injected each turn. | 26 |
@@ -148,7 +151,7 @@ See the repository NOTICE. These packaging exclusions alone do not replace licen
 Run the following from the repository root with a distinct local version.
 
 ```bash
-tools/check-published-consumer.sh 0.5.0-local-check
+tools/check-published-consumer.sh 0.6.0-local-check
 ```
 
 The [standalone consumer build](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer) resolves six examples from the generated Maven repository, checks dependency boundaries and runs Debug, Release (with R8) and Lint. It covers UI alone, the pure client, the classic agent, the personal agent, standalone scheduling and optional integrations.

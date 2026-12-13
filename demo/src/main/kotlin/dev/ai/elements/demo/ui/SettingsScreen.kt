@@ -167,7 +167,7 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
     val servers by viewModel.mcpServers.servers.collectAsStateWithLifecycle()
     val skills by viewModel.skills.skills.collectAsStateWithLifecycle()
     val active = profiles.firstOrNull { it.id == selectedId }
-    val onDevice = listOf(settings.builtinTools, settings.workspaceFiles, settings.sandboxShell, settings.memory, settings.planning, settings.webBrowser, settings.deviceTools, settings.speech, settings.scheduledTasks).count { it }
+    val onDevice = listOf(settings.builtinTools, settings.workspaceFiles, settings.sandboxShell, settings.memory, settings.planning, settings.webBrowser, settings.search.enabled, settings.research.active, settings.deviceTools, settings.speech, settings.scheduledTasks).count { it }
     val off = stringResource(R.string.off)
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(

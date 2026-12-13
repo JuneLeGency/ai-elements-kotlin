@@ -8,6 +8,49 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ 0.6.0 local checks
+
+Ship one traceable research workflow. Remove sample links from real retrieval results in the offline model and add optional tool text limits. Check offline access, source accuracy, upgrades, permission isolation, Android behavior, independent consumers, the APK and documentation. Prioritize loop detection, tool discovery and context management in E2. Keep F and D2 in scope. Defer more hosted search integrations. Responses remains optional, and publication does not depend on a live hosted search account.
+
+Local build `0.6.0` passed the checks below. Check [GitHub Releases](https://github.com/JuneLeGency/ai-elements-kotlin/releases) and [Maven Central](https://central.sonatype.com/artifact/io.github.junelegency/ai-elements-bom) for distribution status.
+
+- API, lint, R8 and version checks passed. The JVM run passed 334 cases and skipped 54 environment-specific tests. All JVM signatures in the 24 version 0.5.0 API baselines were retained.
+- A read-only API 36 emulator upgraded from 0.5.0 to 0.6.0 with the same local signature. Version code changed from 8 to 9, the first installation time stayed unchanged and the app cold-started. CI signatures may differ. The test builds passed 15 Demo tests, six UI tests and both process recovery phases. Settings connected to the local scripted server over AI SDK, AG-UI, A2A and ACP.
+- Local Maven verification covered 27 libraries, two BOMs, 36 classpaths, nine minimal consumers and one combined app. Debug, Release and lint passed. Exact matching found none of seven local test keys in the sources, candidate APK or 139 Maven files.
+
+## 🟡 Configurable capabilities and asynchronous agents
+
+[Architecture](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/harness-architecture.md) · [Implementation plan](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/harness-plan.md). The first milestone pairs an optional search library with independently authorized task execution. Web fetch, knowledge retrieval, native provider tools and long-running agent controls follow separately. The research modules target 0.6.0.
+
+**The complete A–F scope remains active.** A (search) and B (revocable task grants) are implemented. C ([page reading and local knowledge](../guides/harness.md#research-tools)) passed local verification. D (native capability selection) and E (long-running work) have a first implementation. F (media and retrieval providers) remains in scope. The six prior Personal Agent workstreams apply across all milestones.
+
+- The isolated `0.6.0-local-research` publication checked direct edges and scopes for 27 libraries in two groups and both BOMs. Nine minimal consumers passed 36 checks across Debug and Release compile and runtime classpaths. Only the web-fetch consumer loaded jsoup at runtime.
+- Both new capabilities start disabled. Reading permission changes require a new grant for independent work. Existing model profiles, subscriptions and stored reports remain readable. New reports keep sources attached to their original run.
+
+- API checks and lint passed. The main JVM run had 333 passes, 30 environment skips and no failures. A scripted model searched, waited for approval, read the published guide and checked local passages. The test verified persisted links and a cumulative budget. Gemini used its official endpoint. Separate checks against local Qwen3 4B covered Ollama and the OpenAI Chat, Responses and Anthropic Messages compatibility endpoints. Chat timed out during a concurrent build and passed alone with unchanged assertions and timeout.
+- A read-only API 36 emulator passed 14 Demo and six UI cases. Settings connected to the local Pydantic AI scripted server over AI SDK, AG-UI, A2A and ACP. Checks covered unchanged profiles and selection, conflicting edits, revocation, source ownership and report interaction. The process-loss setup initially hit a startup ANR. Separate prepare and recover runs both passed. This does not verify a specific CLIProxyAPI deployment or the OpenAI and Anthropic cloud endpoints.
+
+**D and E · first hosted adapter, 2026-12-13.** [Responses hosted search](../guides/harness.md#hosted-search) preserves the existing external default. Automatic selection runs before dispatch. The task runtime checkpoints a conservative reservation before sending, then settles against reported calls on clean completion. Successful search receipts and URL annotations use the same timeline and source model as local tools.
+
+- Recorded Pydantic AI and Vercel SDK events passed, including URL position and continuation tests. Additional tests cover one-shot requests, HTTP 503, an interrupted stream, revoked permission and a mixed local/hosted budget. No direct OpenAI hosted search was run. Gemini and Anthropic native search, context management and spend tracking remain open.
+- Separate live Kotlin lookups passed for Exa, You.com, SearchApi.io with DuckDuckGo, Firecrawl v2 and Keenable v1. Keenable public access initially rejected the missing application title, then passed with the documented identifier. No credentials are embedded in the app.
+
+- Final JVM checks passed 331 cases with 54 environment skips and no failures. The live searches above ran separately. API and lint checks, 27 POMs, both BOMs and 36 consumer classpaths passed. A two-slot task completed one hosted search and one local calculation. The last response offered no further search tool. Completed responses release unused slots immediately.
+- The initial API 36 emulator startup timed out during a concurrent build. After fixing lifecycle collection in settings, 15 Demo cases and six UI cases passed. The settings flow connected to a local Pydantic AI server over AI SDK, AG-UI, A2A and ACP. Both phases of process recovery passed.
+
+**Search expansion · 2026-12-13.** Added DuckDuckGo Instant Answers, Wikipedia, Exa, You.com, SearchApi.io and self-hosted SearXNG. The Demo supports per-run and per-query limits. Eight web engines share one SearchApi.io credential. The first emulator launch timed out during the build. All five settings and authorization cases passed on retry.
+
+- Live Kotlin tests passed against DuckDuckGo Instant Answers and Wikipedia. Instant answers cover topics and definitions only.
+- A temporary official SearXNG container returned 30 GitHub results. A separate DuckDuckGo web query was denied upstream. Both returned HTTP 200. Client fixtures distinguish engine errors from empty results. No persistent deployment or user-hosted HTTPS connection was tested.
+- Exa, You.com and SearchApi.io started with offline mapping tests and later passed the live checks above. Independent Maven consumers compiled the public interfaces. See the [module guide](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/README.md).
+
+**Initial verification · 2026-12-13.** The [web search module](../guides/harness.md#web-search) supports an app implementation, Brave LLM Context and Tavily. The Demo offers an offline index and a stored key per service. Search is off by default. Independent assistant and researcher tasks require an additional grant. The new [runtime check](../guides/personal-agent.md) can stop an already approved tool if its capability was revoked.
+
+- API checks, lint and 299 JVM cases passed, including 64 runtime and three UI layering checks. 42 environment-dependent cases were skipped. Subsequent live checks of Brave LLM Context and Tavily Search both passed. Each Kotlin query returned one or two results, including a nonempty title and snippet.
+- Isolated candidate `0.6.0-local-search` passed POM and BOM checks for 25 libraries. Seven minimal runtime classpaths and the combined integration build passed. The search consumer resolved only chat, core, harness-core and harness-web-search. Both languages and 25 API modules built locally.
+
+A dedicated read-only API 36 emulator passed all 23 Demo cases on the final build, plus both phases of the process-loss test. These covered key storage, provider changes, pending approvals, task routing, delivery and A2A with the offline Pydantic AI reference service. A settings publication race found in the initial run was fixed before repeating the suite. Two physical phones and extended vendor background execution remain separate checks.
+
 ## 0.5.0 release
 
 [Demo background checks](../develop/demo-app.md#try-background-work) cover scheduling, cancellation and delivery diagnostics. The release workflow verifies the independent background-work consumer before publishing.

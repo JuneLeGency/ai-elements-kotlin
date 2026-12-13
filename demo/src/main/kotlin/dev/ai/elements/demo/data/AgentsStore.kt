@@ -1,6 +1,8 @@
 package dev.ai.elements.demo.data
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +46,8 @@ data class CapabilitySettings(
     val memory: Boolean = true,
     val planning: Boolean = true,
     val webBrowser: Boolean = true,
+    val search: SearchSettings = SearchSettings(),
+    val research: ResearchSettings = ResearchSettings(),
     val deviceTools: Boolean = true,
     val speech: Boolean = true,
     val scheduledTasks: Boolean = true,
@@ -82,10 +86,46 @@ class AgentsStore(context: Context) {
     )
     val settings: StateFlow<CapabilitySettings> = _settings.asStateFlow()
 
+    private fun versioned(previous: CapabilitySettings, proposed: CapabilitySettings) =
+        proposed.copy(
+            search = if (proposed.search == previous.search) previous.search else
+                proposed.search.copy(revision = java.util.UUID.randomUUID().toString()),
+            research = if (proposed.research == previous.research) previous.research else
+                proposed.research.copy(revision = java.util.UUID.randomUUID().toString()),
+        )
+
+    @Synchronized
     fun update(transform: (CapabilitySettings) -> CapabilitySettings) {
-        val next = transform(_settings.value)
-        _settings.value = next
+        val previous = _settings.value
+        val next = versioned(previous, transform(previous))
+        // A collector can immediately open another store (e.g. for a background run).
+        // SharedPreferences.apply updates its in-process snapshot before returning.
         prefs.edit().putString(KEY, json.encodeToString(CapabilitySettings.serializer(), next)).apply()
+        _settings.value = next
+    }
+
+    /** Publish a complete policy only after the durable write. A stale editor cannot restore revoked access. */
+    suspend fun saveResearch(expected: ResearchSettings, next: ResearchSettings): Boolean =
+        savePolicy { if (it.research == expected) it.copy(research = next) else null }
+
+    suspend fun saveSearch(expected: SearchSettings, next: SearchSettings): Boolean =
+        savePolicy { if (it.search == expected) it.copy(search = next) else null }
+
+    private suspend fun savePolicy(change: (CapabilitySettings) -> CapabilitySettings?): Boolean = withContext(Dispatchers.IO) {
+        synchronized(this@AgentsStore) {
+            val current = _settings.value
+            val proposed = change(current) ?: return@synchronized false
+            if (proposed == current) return@synchronized true
+            val updated = versioned(current, proposed)
+            val saved = prefs.edit().putString(KEY, json.encodeToString(CapabilitySettings.serializer(), updated)).commit()
+            if (saved) {
+                _settings.value = updated
+            } else {
+                // commit() updates the process-local preferences even if the disk write fails.
+                prefs.edit().putString(KEY, json.encodeToString(CapabilitySettings.serializer(), current)).apply()
+            }
+            saved
+        }
     }
 
     private companion object {

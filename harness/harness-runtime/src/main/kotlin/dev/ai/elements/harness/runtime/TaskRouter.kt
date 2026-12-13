@@ -283,6 +283,9 @@ class TaskRouter(private val runtime: TaskRuntime) {
                         val task = dispatch(conversationId, agent.key, history.last { it.role == Role.USER }.text, waitMillis)
                         emit(ChatEvent.TextDelta(task.id, receipt(task)))
                         emit(ChatEvent.TextEnd(task.id))
+                        for (source in task.reportSources()) {
+                            emit(ChatEvent.SourceUrl(source.id, source.url, source.title))
+                        }
                         emit(ChatEvent.Finish)
                     }
                 }

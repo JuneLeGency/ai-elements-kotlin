@@ -32,6 +32,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.core.model.SourcePart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.citationSpans
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.theme.AiSize
 import java.net.URI
@@ -150,4 +153,24 @@ internal object CitationPreprocessor {
     /** Sources referenced by an `aicite:` URI. */
     fun resolve(uri: String, sources: List<SourcePart>): List<SourcePart> =
         uri.removePrefix(SCHEME).split(',').mapNotNull { it.trim().toIntOrNull()?.let { n -> sources.getOrNull(n - 1) } }
+}
+
+/** Keep existing Markdown links. Add a clickable source number for annotated plain text. */
+internal fun Message.citedText(part: TextPart, sources: List<SourcePart>): String {
+    val text = part.text
+    if (sources.isEmpty()) return text
+    val markers = citationSpans.asSequence().filter { it.textId == part.id }.mapNotNull { span ->
+        val end = span.endExclusive
+        if (span.start < 0 || end <= span.start || end > text.length ||
+            text[span.start].isLowSurrogate() || text[end - 1].isHighSurrogate()) return@mapNotNull null
+        val number = sources.indexOfFirst { it.url == span.url } + 1
+        if (number !in 1..99) return@mapNotNull null
+        val fragment = text.substring(span.start, end)
+        if (fragment.contains("](${span.url})") || fragment.trim() == "[$number]") return@mapNotNull null
+        end to number
+    }.distinct().sortedByDescending { it.first }.toList()
+    if (markers.isEmpty()) return text
+    val result = StringBuilder(text)
+    for ((end, number) in markers) result.insert(end, " [$number]")
+    return result.toString()
 }

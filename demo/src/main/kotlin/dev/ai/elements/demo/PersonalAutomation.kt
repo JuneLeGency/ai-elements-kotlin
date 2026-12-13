@@ -15,8 +15,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.reportSources
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.harness.scheduler.TaskMonitor
 import dev.ai.elements.harness.scheduler.TaskWatch
@@ -80,6 +82,7 @@ internal data class TaskReport(
     val goal: String,
     val summary: String,
     val finishedAt: Long,
+    val sources: List<SourcePart> = emptyList(),
 )
 
 internal enum class PowerCondition {
@@ -192,11 +195,14 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     suspend fun report(task: AgentTask) = reportGate.withLock {
         loadHistory()
         if (history.value.any { it.runId == task.runId }) return@withLock
-        val summary = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.text.orEmpty()
-            .take(600).dropLastWhile { it.isHighSurrogate() }
+        val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+        val summary = reply?.text.orEmpty().take(600).dropLastWhile { it.isHighSurrogate() }
+        // Persist the delivered turn's evidence in the same record as its summary. A later
+        // follow-up may replace the active turn before this report is opened again.
+        val sources = task.reportSources()
         val record = TaskReport(
             task.id, task.runId, task.conversationId, task.status, task.goal, summary,
-            task.finishedAt ?: System.currentTimeMillis(),
+            task.finishedAt ?: System.currentTimeMillis(), sources,
         )
         saveHistory(history.value + record)
     }

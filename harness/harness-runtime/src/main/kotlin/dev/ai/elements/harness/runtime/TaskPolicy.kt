@@ -73,26 +73,89 @@ enum class RunFailure { TIMEOUT, TOOL_LIMIT, TOKEN_LIMIT, TOOL_NOT_ALLOWED, EMPT
 suspend fun selectedCapabilities(
     enabled: Set<String>,
     factories: Map<String, suspend () -> Capability>,
+): List<Capability> = selectGroups(enabled, factories, null)
+
+/**
+ * Also verify a revocable host grant against the original assignment. [stillAuthorized] must be
+ * quick, thread-safe and free of side effects. It can remove access but never add a group or tool.
+ * A revoked group stops the attempt with [RunFailure.TOOL_NOT_ALLOWED], including after approval
+ * waits and before cached reads. Already dispatched work cannot be recalled by this check.
+ */
+suspend fun selectedCapabilities(
+    enabled: Set<String>,
+    factories: Map<String, suspend () -> Capability>,
+    stillAuthorized: (group: String) -> Boolean,
+): List<Capability> = selectGroups(enabled, factories, stillAuthorized)
+
+private suspend fun selectGroups(
+    enabled: Set<String>,
+    factories: Map<String, suspend () -> Capability>,
+    stillAuthorized: ((String) -> Boolean)?,
 ): List<Capability> = enabled.map { key ->
+    fun authorize() {
+        if (stillAuthorized?.invoke(key) == false) {
+            throw RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task capability authorization changed")
+        }
+    }
+    authorize()
     val capability = requireNotNull(factories[key]) { "Unknown capability group: $key" }.invoke()
-    val budget = currentCoroutineContext()[RunBudget] ?: return@map capability
+    val budget = currentCoroutineContext()[RunBudget]
+    if (budget == null && stillAuthorized == null) return@map capability
     object : Capability by capability {
-        override suspend fun tools(): List<AgentTool> = capability.tools()
-            .filter { budget.allows(it.name) }
-            .map { tool ->
+        override suspend fun context(): String? {
+            authorize()
+            return capability.context()
+        }
+
+        override suspend fun tools(): List<AgentTool> {
+            authorize()
+            return capability.tools().filter { budget?.allows(it.name) != false }.map { tool ->
                 object : AgentTool by tool {
                     override suspend fun execute(arguments: JsonObject): String {
                         currentCoroutineContext().ensureActive()
                         check(currentCoroutineContext()[RunBudget] === budget) { "Tool belongs to a different run" }
-                        budget.enter(tool.name)
-                        budget.cachedRead(tool, arguments)?.let { return it }
-                        budget.beforeExecution(tool.name)
-                        currentCoroutineContext().ensureActive()
+                        authorize()
+                        if (budget != null) {
+                            budget.enter(tool.name)
+                            budget.cachedRead(tool, arguments)?.let { return it }
+                            budget.beforeExecution(tool.name)
+                            currentCoroutineContext().ensureActive()
+                            authorize()
+                        }
                         return tool.execute(arguments)
                     }
                 }
             }
+        }
     }
+}
+
+/**
+ * Reserve capacity immediately before a model request offering a provider-executed tool.
+ * Never offer more than the returned allowance. After a settled request, zero means the
+ * provider may continue without the hosted tool.
+ * The runtime persists the reservation and closes the local restart window before returning.
+ * Call [settleProviderToolCalls] on confirmed completion before running local tools.
+ * Interrupted requests keep their conservative charge because the provider may have run them.
+ */
+suspend fun reserveProviderToolCalls(name: String, requested: Int): Int {
+    require(name.isNotBlank() && requested > 0)
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    val budget = checkNotNull(context[RunBudget]) { "Provider tool reservation requires a task run." }
+    val granted = budget.reserve(name, requested)
+    if (granted > 0) budget.beforeExecution(name)
+    context.ensureActive()
+    return granted
+}
+
+/** Confirm the actual number of provider calls in the completed response and release unused slots. */
+suspend fun settleProviderToolCalls(name: String, used: Int) {
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    val budget = checkNotNull(context[RunBudget]) { "Provider tool settlement requires a task run." }
+    budget.settle(name, used)
+    budget.beforeExecution(name)
 }
 
 internal class RunLimit(val reason: RunFailure, message: String) : CancellationException(message)
@@ -107,7 +170,34 @@ internal class RunBudget(
 
     private val reported = mutableSetOf<String>()
     private var localCalls = 0
-    @get:Synchronized val toolCalls: Int get() = maxOf(localCalls, reported.size)
+    private var reserved = 0
+    private var providerName: String? = null
+    private var confirmed = 0
+    @get:Synchronized val toolCalls: Int get() = maxOf(localCalls + confirmed + reserved, reported.size)
+
+    @Synchronized
+    fun reserve(name: String, requested: Int): Int {
+        check(reserved == 0 && (providerName == null || providerName == name)) {
+            "Finish the previous provider reservation before reserving again"
+        }
+        if (name in policy.readOnlyTools || !allows(name)) {
+            throw RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Provider tool must be authorized and non-replayable")
+        }
+        val remaining = (policy.maxToolCalls ?: Int.MAX_VALUE) - toolCalls
+        if (remaining <= 0 && providerName != null) return 0
+        if (remaining <= 0) throw RunLimit(RunFailure.TOOL_LIMIT, "No remaining tool budget")
+        val granted = minOf(requested, remaining)
+        providerName = name
+        reserved = granted
+        return granted
+    }
+
+    @Synchronized
+    fun settle(name: String, used: Int) {
+        check(providerName == name && reserved > 0 && used in 0..reserved) { "Invalid provider settlement" }
+        confirmed += used
+        reserved = 0
+    }
     @Volatile var tokens = 0L
         private set
 
@@ -123,7 +213,8 @@ internal class RunBudget(
 
     @Synchronized
     fun enter(name: String) {
-        checkTool(name, localCalls + 1)
+        if (localCalls + confirmed + reserved == Int.MAX_VALUE) throw RunLimit(RunFailure.TOOL_LIMIT, "Run tool-call budget exceeded")
+        checkTool(name, localCalls + confirmed + reserved + 1)
         localCalls++
     }
 

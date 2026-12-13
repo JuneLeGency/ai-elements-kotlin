@@ -21,6 +21,8 @@ import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
@@ -36,6 +38,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okio.BufferedSink
 
 /**
  * The **OpenAI Responses API** (`POST /responses`, streaming) — OpenAI's
@@ -65,19 +69,35 @@ class OpenAiResponsesBackend(
         return ChatBackend { history -> stream(history, effort) }
     }
 
+    /**
+     * Opt in on a verified Responses endpoint. Only one search implementation can be active.
+     * [Web search](https://developers.openai.com/api/docs/guides/tools-web-search) runs server-side.
+     * [max_tool_calls](https://developers.openai.com/api/reference/resources/responses/methods/create)
+     * is a per-response cap. An interrupted native stream must not trigger a local retry.
+     */
+    fun withWebSearch(search: ResponsesWebSearch, reasoningEffort: String? = null): ChatBackend {
+        require(reasoningEffort == null || reasoningEffort.isNotBlank())
+        require(tools.none { it.name == "web_search" }) { "Choose native or external search, never both." }
+        return ChatBackend { history -> stream(history, reasoningEffort, search) }
+    }
+
     override fun stream(history: List<Message>): Flow<ChatEvent> = stream(history, null)
 
-    private fun stream(history: List<Message>, effort: String?): Flow<ChatEvent> = flow {
+    private fun stream(history: List<Message>, effort: String?, policy: ResponsesWebSearch? = null): Flow<ChatEvent> = flow {
+        val search = policy?.start()
         val input = history.inlineModelContext().filter { it.hasContent }.map { it.toInputItem() }.toMutableList()
         repeat(maxSteps) {
-            val output = streamStep(JsonArray(input), effort)
+            val output = streamStep(JsonArray(input), effort, search)
             val calls = output.filter { it.str("type") == "function_call" }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)
                 return@flow
             }
             // Echo reasoning + function_call items back, then the tool outputs.
-            input += output.filter { it.str("type") in setOf("reasoning", "function_call") }
+            input += output.filter {
+                it.str("type") in setOf("reasoning", "function_call") ||
+                    (search != null && it.str("type") == "web_search_call")
+            }
             val content = calls.flatMap { call ->
                 val callId = call.str("call_id").orEmpty()
                 val result = runToolWithContent(tools, approver, callId, call.str("name").orEmpty(), call.str("arguments").orEmpty())
@@ -95,7 +115,11 @@ class OpenAiResponsesBackend(
     }.flowOn(Dispatchers.IO)
 
     /** One model call; returns the completed output items. */
-    private suspend fun FlowCollector<ChatEvent>.streamStep(input: JsonArray, effort: String?): List<JsonObject> {
+    private suspend fun FlowCollector<ChatEvent>.streamStep(
+        input: JsonArray, effort: String?, search: ResponsesSearchRun?,
+    ): List<JsonObject> {
+        val native = search?.let { NativeStep(it, this) }
+        val remaining = search?.requestLimit() ?: 0
         val body = buildJsonObject {
             put("model", model)
             if (effort != null) put("reasoning", buildJsonObject { put("effort", effort) })
@@ -104,7 +128,9 @@ class OpenAiResponsesBackend(
             putJsonArray("include") { add(JsonPrimitive("reasoning.encrypted_content")) }
             if (instructions.isNotBlank()) put("instructions", instructions)
             put("input", input)
-            if (tools.isNotEmpty()) put("tools", buildJsonArray {
+            if (remaining > 0) put("max_tool_calls", remaining)
+            if (tools.isNotEmpty() || remaining > 0) put("tools", buildJsonArray {
+                if (remaining > 0) add(requireNotNull(search).policy.tool)
                 tools.forEach { tool ->
                     addJsonObject {
                         put("type", "function")
@@ -122,21 +148,49 @@ class OpenAiResponsesBackend(
         val openText = mutableSetOf<String>()
         val openReasoning = mutableSetOf<String>()
 
-        client.sse(jsonPost(baseUrl.trimEnd('/') + "/responses", body, headers)).collect { sse ->
-            if (sse.data == "[DONE]") return@collect
-            val event = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
+        var complete = false
+        val transport = if (native == null) client else client.newBuilder()
+            .retryOnConnectionFailure(false).followRedirects(false)
+            .apply { if (client.callTimeoutMillis == 0) callTimeout(120, java.util.concurrent.TimeUnit.SECONDS) }
+            .build()
+        val request = jsonPost(baseUrl.trimEnd('/') + "/responses", body, headers)
+        // OkHttp can follow a 503 Retry-After: 0 even with connection recovery disabled.
+        // A hosted search might already have run, so the body must also be one-shot.
+        val outbound = if (native == null) request else {
+            val payload = requireNotNull(request.body)
+            request.newBuilder().post(object : RequestBody() {
+                override fun isOneShot() = true
+                override fun contentType() = payload.contentType()
+                override fun contentLength() = payload.contentLength()
+                override fun writeTo(sink: BufferedSink) = payload.writeTo(sink)
+            }).build()
+        }
+        currentCoroutineContext().ensureActive()
+        transport.sse(outbound).collect { sse ->
+            if (sse.data == "[DONE]" || (native != null && complete)) return@collect
+            val event = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull()
+            if (event == null) {
+                if (native != null) throw ChatBackendException("Malformed native response event.")
+                return@collect
+            }
             val itemId = event.str("item_id").orEmpty()
+            val textId = native?.textId(itemId, event.int("content_index")) ?: itemId
             when (event.str("type") ?: sse.event) {
                 "response.output_text.delta" -> {
-                    openText += itemId
-                    emit(ChatEvent.TextDelta(itemId, event.str("delta").orEmpty()))
+                    openText += textId
+                    val delta = event.str("delta").orEmpty()
+                    native?.delta(textId, delta)
+                    emit(ChatEvent.TextDelta(textId, delta))
                 }
-                "response.output_text.done" -> if (openText.remove(itemId)) emit(ChatEvent.TextEnd(itemId))
+                "response.output_text.done" -> if (openText.remove(textId)) emit(ChatEvent.TextEnd(textId))
+                "response.output_text.annotation.added" -> event.obj("annotation")?.let { native?.citation(textId, it) }
+                "response.web_search_call.in_progress", "response.web_search_call.searching" -> native?.started(itemId)
                 "response.reasoning_summary_text.delta", "response.reasoning_text.delta" -> {
                     openReasoning += itemId
                     emit(ChatEvent.ReasoningDelta(itemId, event.str("delta").orEmpty()))
                 }
                 "response.output_item.added" -> event.obj("item")?.let { item ->
+                    if (item.str("type") == "web_search_call") native?.started(item.str("id").orEmpty())
                     if (item.str("type") == "function_call") {
                         val callId = item.str("call_id").orEmpty()
                         callIds[item.str("id").orEmpty()] = callId
@@ -147,19 +201,37 @@ class OpenAiResponsesBackend(
                     emit(ChatEvent.ToolInputDelta(it, event.str("delta").orEmpty()))
                 }
                 "response.output_item.done" -> event.obj("item")?.let { item ->
-                    output += item
                     val id = item.str("id").orEmpty()
+                    if (native == null || output.none { it.str("id") == id }) {
+                        output += item
+                        native?.done(item)
+                    }
                     if (item.str("type") == "reasoning" && openReasoning.remove(id)) emit(ChatEvent.ReasoningEnd(id))
                 }
-                "response.completed" -> event.obj("response")?.obj("usage")?.let { usage ->
-                    emit(ChatEvent.Usage(usage.int("input_tokens") ?: 0, usage.int("output_tokens") ?: 0))
+                "response.completed" -> if (!complete) {
+                    val response = event.obj("response") ?: if (native != null) {
+                        throw ChatBackendException("Missing completed response.")
+                    } else return@collect
+                    if (native != null) {
+                        (response["output"] as? JsonArray)?.filterIsInstance<JsonObject>()?.forEach { item ->
+                            if (output.none { it.str("id") == item.str("id") }) output += item
+                            native.done(item)
+                        }
+                        native.complete()
+                    }
+                    complete = true
+                    response.obj("usage")?.let { usage ->
+                        emit(ChatEvent.Usage(usage.int("input_tokens") ?: 0, usage.int("output_tokens") ?: 0))
+                    }
                 }
+                "response.incomplete" -> if (native != null) throw ChatBackendException("Incomplete native response.")
                 "response.failed" -> throw ChatBackendException(
                     event.obj("response")?.obj("error")?.errorMessage() ?: "Response failed",
                 )
                 "error" -> throw ChatBackendException(event.str("message") ?: event.obj("error")?.errorMessage() ?: "Stream error")
             }
         }
+        if (native != null && !complete) throw ChatBackendException("Native response ended without completion.")
         openReasoning.forEach { emit(ChatEvent.ReasoningEnd(it)) }
         openText.forEach { emit(ChatEvent.TextEnd(it)) }
         return output

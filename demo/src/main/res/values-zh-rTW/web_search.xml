@@ -1,0 +1,31 @@
+<resources>
+    <string name="web_search">網路搜尋</string>
+    <string name="search_enable">啟用搜尋</string>
+    <string name="search_replace">已儲存金鑰，輸入新值即可替換</string>
+    <string name="search_remove">刪除此金鑰並關閉搜尋</string>
+    <string name="search_sample">僅搜尋兩篇離線指南。試試 “Agent”。查詢不會傳送給搜尋服務。</string>
+    <string name="search_notice">查詢詞會傳送給所選服務，結果會傳送給模型。測試會傳送 “Agent”，可能產生費用。</string>
+    <string name="search_confirm">搜尋前請求核准</string>
+    <string name="search_tasks">允許新建的助理和研究員任務使用（不含排程任務）</string>
+    <string name="search_connected">連線成功</string>
+    <string name="search_failed">無法使用此設定，請檢查金鑰和網路。</string>
+    <string name="search_instance">執行個體根網址（HTTPS）</string>
+    <string name="search_engines">搜尋引擎（選填，以半形逗號分隔）</string>
+    <string name="search_duck">免金鑰。DuckDuckGo 僅提供即時解答與相關主題。搜尋網頁請選 SearchApi.io 或 SearXNG。測試會傳送 “Agent”。</string>
+    <string name="search_wiki">免金鑰，搜尋所選語言的維基百科。測試會傳送 “Agent”。</string>
+    <string name="search_searx">請使用已啟用 JSON 的可信執行個體，網址不含憑證或查詢參數。查詢詞可能轉送至各搜尋引擎。測試會傳送 “Agent”。</string>
+    <string name="search_gateway">SearchApi.io 接收查詢詞並使用所選引擎。所有引擎共用一份 SearchApi.io 金鑰。測試會傳送 “Agent”，可能消耗額度。</string>
+    <string name="search_uses">每輪最多搜尋 %1$d 次</string>
+    <string name="search_results">每次最多傳回 %1$d 筆</string>
+    <string name="search_empty">已連線，測試查詢沒有相符結果。</string>
+    <string name="search_instance_failed">SearXNG 或其上游引擎無法使用，請檢查網址、JSON 支援與引擎名稱。</string>
+    <string name="search_external">指定搜尋服務</string>
+    <string name="search_native">僅模型原生 · OpenAI</string>
+    <string name="search_auto">自動選擇</string>
+    <string name="search_unsupported">目前連線不支援原生搜尋。請使用官方 API Key、啟用工具的 Responses 連線及 GPT-5.2 或 GPT-5.4。</string>
+    <string name="search_needs_consent">原生搜尋無法逐次核准。僅在同意模型自行搜尋時關閉下方核准。</string>
+    <string name="search_native_info">OpenAI 自行決定查詢詞，可能產生模型帳戶費用。原生模式只限制呼叫次數。</string>
+    <string name="search_auto_native">目前模型使用 OpenAI 原生搜尋。其他模型可能將查詢傳送給下方服務。測試連線僅檢查下方服務。</string>
+    <string name="search_auto_external">目前模型或逐次核准要求使用下方服務。支援原生搜尋的 OpenAI 模型在關閉核准時可自行搜尋。</string>
+    <string name="search_public">使用 Keenable 免金鑰公開介面。測試會傳送 “Agent”。</string>
+</resources>

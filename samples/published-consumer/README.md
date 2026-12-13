@@ -10,9 +10,9 @@ From the repository root:
 ```bash
 tools/check-published-consumer.sh
 # Or validate a candidate version without publishing remotely:
-tools/check-published-consumer.sh 0.4.0
+tools/check-published-consumer.sh 0.6.0-local-search
 # After publication, resolve that release directly from Maven Central:
-tools/check-published-consumer.sh 0.4.0 central
+tools/check-published-consumer.sh 0.6.0 central
 ```
 
 Local mode publishes to `build/consumer-repository`. Central mode reads the specified release from Maven Central. Both modes compile and shrink the consumer apps.
@@ -22,6 +22,9 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `ui-only` | Only UI + transitive chat, offline backend, minSdk 24 |
 | `pure-client` | Minimal AG-UI app, minSdk 24 |
 | `in-app-agent` | Minimal harness with filesystem and planning, minSdk 26 |
+| `web-fetch` | HTTPS reading with jsoup. No UI, scheduler or task runtime. |
+| `knowledge` | App-selected documents without jsoup, network permissions, UI or task runtime. |
+| `web-search` | Search with an app model or direct provider, no Compose, runtime or scheduler, minSdk 26 |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |
 | `background-work` | Plain WorkManager app using only the scheduler BOM and standalone AAR, minSdk 26 |
 | `scheduler-only` | Scheduled agent via the scheduler BOM without Compose or runtime, minSdk 26 |

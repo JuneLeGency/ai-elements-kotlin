@@ -69,7 +69,11 @@ class SettingsTest {
         val server = InstrumentationRegistry.getArguments().getString("connectionTestServer")
         assumeTrue("Pass connectionTestServer to exercise the settings connection flow", !server.isNullOrBlank())
         val endpoint = requireNotNull(server)
-        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        app.agents.update { it.copy(
+            search = it.search.copy(enabled = true, tasks = true),
+            research = it.research.copy(web = true, guides = true, tasks = true),
+        ) }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.connectRemoteAgent(requireNotNull(scenario), kind, endpoint)
         compose.onNodeWithTag("prompt-input").performTextReplacement(if (kind == ProviderKind.ACP) "please plan" else "What is AG-UI?")

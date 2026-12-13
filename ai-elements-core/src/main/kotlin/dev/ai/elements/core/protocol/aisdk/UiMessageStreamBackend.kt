@@ -12,6 +12,7 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Part
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.CitationSpan
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
@@ -166,7 +167,10 @@ class UiMessageStreamBackend(
                 addJsonObject {
                     put("id", message.id)
                     put("role", if (message.role == Role.USER) "user" else "assistant")
-                    message.metadata?.let { put("metadata", it) }
+                    message.metadata?.let { metadata ->
+                        val forwarded = metadata - CitationSpan.METADATA_KEY
+                        if (forwarded.isNotEmpty() || metadata.isEmpty()) put("metadata", JsonObject(forwarded))
+                    }
                     put("parts", JsonArray(parts))
                 }
             }

@@ -22,13 +22,13 @@ from pydantic_ai_harness.experimental import HarnessExperimentalWarning
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", HarnessExperimentalWarning)
-    from pydantic_ai_harness.experimental.acp import AcpSession, AcpSessionConfig, InMemorySessionStore, PydanticAIACPAgent, run_acp_stdio
+    from pydantic_ai_harness.experimental.acp import ACPSession, ACPSessionConfig, InMemorySessionStore, PydanticAIACPAgent, run_acp_stdio
 
 import main
 
 
-def session_config(session: AcpSession) -> AcpSessionConfig[main.RunState]:
-    return AcpSessionConfig(deps=main.RunState(protocol="acp", acp=(session.client, session.session_id)))
+def session_config(session: ACPSession) -> ACPSessionConfig[main.RunState]:
+    return ACPSessionConfig(deps=main.RunState(protocol="acp", acp=(session.client, session.session_id)))
 
 
 # Sessions outlive their connection, so a client can reopen one with `session/load`: the adapter

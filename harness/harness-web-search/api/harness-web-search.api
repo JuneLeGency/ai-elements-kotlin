@@ -1,0 +1,97 @@
+public final class dev/ai/elements/harness/search/BraveSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/DuckDuckGoInstantAnswerProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> ()V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/ExaSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/FirecrawlSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/KeenableSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/SearXNGSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/SearchApiProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/SearchItem {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getSnippet ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/search/SearchMode : java/lang/Enum {
+	public static final field AUTO Ldev/ai/elements/harness/search/SearchMode;
+	public static final field DISABLED Ldev/ai/elements/harness/search/SearchMode;
+	public static final field EXTERNAL Ldev/ai/elements/harness/search/SearchMode;
+	public static final field NATIVE Ldev/ai/elements/harness/search/SearchMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun resolve (ZZZ)Ldev/ai/elements/harness/search/SearchMode;
+	public static synthetic fun resolve$default (Ldev/ai/elements/harness/search/SearchMode;ZZZILjava/lang/Object;)Ldev/ai/elements/harness/search/SearchMode;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/search/SearchMode;
+	public static fun values ()[Ldev/ai/elements/harness/search/SearchMode;
+}
+
+public final class dev/ai/elements/harness/search/SearchModeKt {
+	public static final fun responsesSearchModel (Ldev/ai/elements/core/config/ProviderProfile;Ljava/lang/String;Ldev/ai/elements/core/provider/openai/ResponsesWebSearch;Ljava/lang/String;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun responsesSearchModel$default (Ldev/ai/elements/core/config/ProviderProfile;Ljava/lang/String;Ldev/ai/elements/core/provider/openai/ResponsesWebSearch;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public final class dev/ai/elements/harness/search/SearchRequest {
+	public fun <init> (Ljava/lang/String;I)V
+	public synthetic fun <init> (Ljava/lang/String;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMaxResults ()I
+	public final fun getQuery ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/search/TavilySearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/WebSearch : dev/ai/elements/core/agent/Capability {
+	public fun <init> (Ldev/ai/elements/harness/search/WebSearchProvider;IIZLjava/lang/String;)V
+	public synthetic fun <init> (Ldev/ai/elements/harness/search/WebSearchProvider;IIZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun context (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getInstructions ()Ljava/lang/String;
+	public fun tools (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/ai/elements/harness/search/WebSearchProvider {
+	public abstract fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/WikipediaSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/search/YouSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

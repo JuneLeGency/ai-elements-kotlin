@@ -29,4 +29,4 @@ git push origin main vX.Y.Z
 
 打 tag 前运行 `tools/check-published-consumer.sh`、`tools/build-docs.sh`、`./gradlew apiCheck` 及受影响的设备/live test。同步更新安装页 BOM 版本和 snapshot 提示、README、CHANGELOG、roadmap。确认已部署网站及 API symbol 页面可访问。Central namespace 验证、签名凭证、Pages 配置是维护者先决条件，发布到本地不能验证这些配置。
 
-所有必需 job 成功前不进行远程发布。Demo APK 在 Central 发布之前构建，避免打包失败留下半完成的 release。Release 附件 APK 使用 CI debug key 签名，安装前需卸载之前的版本。
+所有必需 job 成功前不进行远程发布。Demo APK 在 Central 发布之前构建，避免打包失败留下半完成的 release。Release 附件 APK 使用 CI 调试密钥签名。若出现签名冲突，请先备份应用数据。需要保留本地安装时，可用原签名密钥构建对应标签并覆盖升级。

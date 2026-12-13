@@ -4,7 +4,7 @@
 
 ## 模块依赖 { #artifacts }
 
-箭头从使用方指向依赖。图中展示主要模块，任务运行时和调度桥接来自[0.5.0 BOM](../getting-started/installation.md)。
+箭头从使用方指向依赖。图中展示主要模块，任务运行时和调度桥接来自[0.6.0 BOM](../getting-started/installation.md)。
 
 ```mermaid
 flowchart BT
@@ -12,6 +12,10 @@ flowchart BT
     core["ai-elements-core"] --> chat
     adapters["ai-elements-a2a / acp / koog"] --> core
     harness["harness-core"] --> core
+    search["harness-web-search"] --> harness
+    reading["harness-web-fetch"] --> harness
+    reading --> parser["jsoup"]
+    knowledge["harness-knowledge"] --> harness
     runtime["harness-runtime"] --> harness
     plain["ai-elements-scheduler"] --> wm["AndroidX WorkManager"]
     scheduler["harness-scheduler"] --> harness
@@ -23,9 +27,25 @@ flowchart BT
     apps --> core
 ```
 
+[联网搜索](../guides/harness.md#web-search)独立于 UI 和任务运行时。由应用在派单时绑定允许使用的配置，在工具执行前[复核授权](../guides/personal-agent.md)。
+
 - **展示层**。`ai-elements-ui` 依赖 `ai-elements-chat`。应用可以直接把自己的任务投影为 `AgentTaskView`，传给 `AgentTaskCard` 或 `AgentInbox`。
 - **传统 Agent**。`harness-core` 用 `AgentHarness` 组合模型及能力。`harness-scheduler` 调度 Agent 提示词。普通后台检查可以单独使用 `ai-elements-scheduler`。
 - **个人助理**。`harness-runtime` 提供独立任务、路由、存储和交付。`harness-scheduler-runtime` 把定时任务和条件订阅接入同一个运行时。
+
+### Maven 分层与发布校验 { #maven-layers }
+
+Gradle 的 `:harness:*` 是工程路径。发布后使用两个 Maven 组，应用无需继承本仓库的父 POM。主 BOM 只约束版本，导入它不会安装所有库。独立调度 BOM 只约束普通调度、Agent 调度和运行时桥接三个模块。
+
+| 发布模块 | 直接依赖的本项目模块 | 说明 |
+|---|---|---|
+| `ai-elements-chat` | 无 | 中立消息、控制器、事件 |
+| `ai-elements-ui`、`ai-elements-core` | 分别依赖 `ai-elements-chat` | UI 只渲染中立模型，core 提供传输和模型客户端 |
+| `harness-core` | `ai-elements-core` | 普通 Agent 的组装入口 |
+| `harness-web-search`、`harness-web-fetch`、`harness-knowledge`、`harness-runtime` | 分别依赖 `harness-core` | 四个同级可选模块。jsoup 只在网页读取的运行类路径中出现 |
+| `harness-scheduler-runtime` | `harness-scheduler` 和 `harness-runtime` | 只有需要把定时任务接入个人助理时才选这个桥 |
+
+[依赖检查](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-artifact-layers.py)核对两个组的坐标、直接依赖、作用域与 BOM。[独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)同时比较 Debug 和 Release 的编译、运行类路径。
 
 ## 聊天轮次 { #chat-turns }
 

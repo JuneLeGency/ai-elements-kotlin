@@ -4,6 +4,8 @@ import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.Capability
 import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.core.agent.collectTools
+import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -223,5 +225,132 @@ class TaskPolicyTest {
         assertEquals(1, created)
         assertEquals(1, effects)
         assertEquals(RunFailure.TOOL_LIMIT, metrics.single().failure)
+    }
+
+    @Test
+    fun revokingAGroupWhileWaitingStopsApprovedCallsBeforeEffects() = runTest {
+        var grant = true
+        var effects = 0
+        var created = 0
+        val tool = object : AgentTool {
+            override val name = "lookup"
+            override val description = "Look up a record"
+            override val parameters = JsonObject(emptyMap())
+            override val requiresApproval = true
+            override suspend fun execute(arguments: JsonObject): String {
+                effects++
+                return "sent"
+            }
+        }
+        val runtime = TaskRuntime(this, Store(), maxConcurrent = 1) { _, approver ->
+            ChatBackend {
+                flow {
+                    val groups = selectedCapabilities(setOf("records"), mapOf("records" to {
+                        created++
+                        StaticCapability(tools = listOf(tool))
+                    })) { it == "records" && grant }
+                    runTool(collectTools(groups), approver, "request", "lookup", "{}")
+                    emit(ChatEvent.TextDelta("t", "done"))
+                }
+            }
+        }
+        val id = runtime.submit("owner", "assistant", "first")
+        runtime.submit("owner", "assistant", "queued")
+        runCurrent()
+        val first = runtime.tasks.value.first { it.id == id }
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, first.status)
+        grant = false
+        assertTrue(runtime.decide(id, first.runId, requireNotNull(first.approvalId), ToolDecision(true)))
+        runCurrent()
+        assertEquals(1, created)
+        assertEquals(0, effects)
+        for (task in runtime.tasks.value) {
+            assertEquals(AgentTaskStatus.FAILED, task.status)
+            assertEquals("TOOL_NOT_ALLOWED", task.attempts.single().failure)
+        }
+    }
+
+    @Test fun reserveBeforeDispatchSettleActualCallsAndKeepUncertainCosts() = runTest {
+        val storage = Store()
+        val grants = mutableListOf<Int>()
+        val runtime = TaskRuntime(this, storage, policy = {
+            TaskPolicy(allowedTools = setOf("provider_lookup"), maxTaskToolCalls = 3, allowLocalRestart = true)
+        }) { _, _ ->
+            ChatBackend {
+                flow {
+                    val allowed = reserveProviderToolCalls("provider_lookup", 5)
+                    grants += allowed
+                    val saved = storage.load().single()
+                    assertFalse(saved.restartable)
+                    assertEquals(allowed, saved.attempts.last().toolCalls)
+                    if (grants.size == 2) error("uncertain provider outcome")
+                    emit(ChatEvent.ToolInputAvailable("s", "provider_lookup", "{}"))
+                    emit(ChatEvent.ToolOutput("s", "complete"))
+                    settleProviderToolCalls("provider_lookup", 1)
+                    emit(ChatEvent.TextDelta("answer", "done"))
+                    emit(ChatEvent.Finish)
+                }
+            }
+        }
+        val id = runtime.submit("chat", "worker", "first")
+        runCurrent()
+        val first = runtime.tasks.value.single()
+        assertEquals(AgentTaskStatus.COMPLETED, first.status)
+        assertEquals(1, first.attempts.single().toolCalls)
+        assertTrue(runtime.followUp(id, first.runId, "next"))
+        runCurrent()
+        val last = runtime.tasks.value.single()
+        assertEquals(listOf(3, 2), grants)
+        assertEquals(2, last.attempts.last().toolCalls)
+        assertEquals(AgentTaskStatus.FAILED, last.status)
+        assertFalse(runtime.restart(id, last.runId))
+    }
+
+    @Test fun isolatedOrForbiddenReservationCannotReachTheProvider() = runTest {
+        assertTrue(runCatching { reserveProviderToolCalls("lookup", 1) }.isFailure)
+        var effects = 0
+        val runtime = TaskRuntime(this, Store(), policy = {
+            when (it.agent) {
+                "empty" -> TaskPolicy(maxToolCalls = 0)
+                "replay" -> TaskPolicy(readOnlyTools = setOf("lookup"))
+                else -> TaskPolicy(allowedTools = emptySet())
+            }
+        }) { _, _ -> ChatBackend { flow {
+            reserveProviderToolCalls("lookup", 1)
+            effects++
+            emit(ChatEvent.TextDelta("a", "unexpected"))
+        } } }
+        for (agent in listOf("empty", "replay", "denied")) runtime.submit("chat", agent, "test")
+        testScheduler.advanceUntilIdle()
+        assertEquals(0, effects)
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.FAILED })
+    }
+
+    @Test fun settledSlotsCanBeUsedByLocalToolsBeforeTheNextModelStep() = runTest {
+        var localCalls = 0
+        val tool = object : AgentTool {
+            override val name = "calculate"
+            override val description = "local"
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject) = (++localCalls).toString()
+        }
+        val runtime = TaskRuntime(this, Store(), policy = { TaskPolicy(maxToolCalls = 2) }) { _, _ ->
+            ChatBackend { flow {
+                assertEquals(2, reserveProviderToolCalls("hosted", 3))
+                assertTrue(runCatching { settleProviderToolCalls("other", 0) }.isFailure)
+                assertTrue(runCatching { settleProviderToolCalls("hosted", 3) }.isFailure)
+                settleProviderToolCalls("hosted", 1)
+                emit(ChatEvent.ToolInputAvailable("n", "hosted", "{}"))
+                val groups = selectedCapabilities(setOf("local"), mapOf("local" to { StaticCapability(tools = listOf(tool)) }))
+                collectTools(groups).single().execute(JsonObject(emptyMap()))
+                assertEquals(0, reserveProviderToolCalls("hosted", 1))
+                emit(ChatEvent.TextDelta("text", "done"))
+            } }
+        }
+        runtime.submit("chat", "assistant", "mixed")
+        runCurrent()
+        assertEquals(1, localCalls)
+        assertEquals(2, runtime.tasks.value.single().attempts.single().toolCalls)
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.tasks.value.single().status)
     }
 }

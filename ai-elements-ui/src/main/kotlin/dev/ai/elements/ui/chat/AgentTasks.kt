@@ -50,6 +50,7 @@ import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role as MessageRole
+import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R
@@ -154,8 +155,9 @@ private fun TaskSummary(task: AgentTaskView, onOpen: () -> Unit, modifier: Modif
                 style = if (decorated) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            val reply = task.messages.lastOrNull { it.role == MessageRole.ASSISTANT }
             val preview = when (task.status) {
-                AgentTaskStatus.COMPLETED -> task.messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.text
+                AgentTaskStatus.COMPLETED -> reply?.text
                 AgentTaskStatus.WAITING_INPUT -> task.input?.message
                 else -> task.error
             }
@@ -167,6 +169,9 @@ private fun TaskSummary(task: AgentTaskView, onOpen: () -> Unit, modifier: Modif
                 )
             }
             if (report) {
+                if (task.status == AgentTaskStatus.COMPLETED) {
+                    InlineCitation(reply?.parts.orEmpty().filterIsInstance<SourcePart>().distinctBy { it.url }.take(6))
+                }
                 Text(
                     stringResource(R.string.ai_task_details),
                     style = MaterialTheme.typography.labelLarge, color = style?.accentColor ?: colors.primary,

@@ -22,6 +22,9 @@
 | `Shell` + `AlpineSandbox` | `harness-shell`、`harness-sandbox-proot` | `run_command`、`start_command`、`check_command`、`stop_command` |
 | `Memory` | `harness-memory` | `write_memory`、`read_memory`、`delete_memory`、`search_memory` |
 | `Planning` | `harness-planning` | `write_plan`、`read_plan`、`add_task`、`update_task_status(es)`、`remove_task` |
+| `WebFetch` | `harness-web-fetch` | `web_fetch` |
+| `KnowledgeSearch` | `harness-knowledge` | `search_knowledge` |
+| `WebSearch` | `harness-web-search` | `web_search` |
 | `WebBrowser` | `harness-browser` | `navigate`、`snapshot`、`click`、`type_text`、`get_text`、`screenshot` 等 |
 | `DeviceTools` | `harness-device` | 设备信息、剪贴板、日历、联系人、定位、闹钟、通知 |
 | `Speech` | `harness-speech` | `speak`、`stop_speaking` |
@@ -36,6 +39,71 @@
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+```
+
+## 限制文本结果 { #text-output-limits }
+
+在 `harness-core` 中可为纯文本能力调用 `withTextOutputLimit(maxChars)`。它保留结果的开头和结尾，标明省略内容，按 UTF-16 代码单元计数且不截断代理对。审批、进度、附件和来源保持原样。要求完整 JSON 或可执行内容的工具请避免使用。Demo 的外部搜索采用 12,000 个字符上限。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
+```
+
+## 联网搜索 { #web-search }
+
+0.6.0 起可用。API 26 以上的应用可单独引入 `io.github.junelegency.harness:harness-web-search`，联网时由应用声明 INTERNET 权限。使用支持工具调用的模型。将 `offlineSearch()`、`BraveSearchProvider(key)`（LLM Context 权限）或 `TavilySearchProvider(key)` 传给下面的函数。搜索密钥由宿主管理，与模型凭证分开。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:web-search"
+```
+
+| 使用场景 | Kotlin 提供商 | 配置 |
+|---|---|---|
+| 主题和定义 | `DuckDuckGoInstantAnswerProvider()` | 无需密钥。即时答案可能为空，不包含完整网页排名。 |
+| 百科 | `WikipediaSearchProvider("zh")` | 无需密钥，Demo 可选 7 个语言站点。 |
+| 指定网页引擎 | `SearchApiProvider(key, "duckduckgo")` | SearchApi.io 接收查询并使用所选引擎。8 个引擎共用同一份 SearchApi.io 密钥和额度。 |
+| 自建元搜索 | `SearXNGSearchProvider(url, listOf("duckduckgo"))` | 填 HTTPS 实例根地址并启用 JSON。可指定英文逗号分隔的引擎名称，留空采用实例默认值。 |
+| 网页与摘要 | `BraveSearchProvider`、`TavilySearchProvider`、`ExaSearchProvider`、`YouSearchProvider`、`FirecrawlSearchProvider`、`KeenableSearchProvider` | 分别使用自己的 API Key。 |
+
+SearchApi.io 支持 `duckduckgo`、`google`、`bing`、`baidu`、`sogou`、`yahoo`、`yandex` 和 `naver`。密钥由应用提供，模型不能改选引擎。需要节约额度时，可把每轮搜索上限设为 1。每次“测试连接”也会发送一次查询。每次结果数限制返回给模型的条目数，计费规则由提供商决定。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-engines"
+```
+
+工具默认请求审批，调用方需要传入实际的审批处理器。每次收集工具最多调用三次，每次最多返回五条。模型只提供查询词，搜索服务收到查询词，模型看到摘要与链接。来源列表记录候选结果。直接使用 `provider.search(SearchRequest(query))` 时，审批和预算由调用方负责。
+
+在 Demo 的「设置 → 本机智能体 → 联网搜索」选择离线示例并启用。在离线模型中输入 `web_search {"query":"Agent"}`。允许新任务使用后，可从个人助理委托相同请求。分派模式的主会话只负责路由。助手和研究员任务会绑定当前授权，定时、监听和远程任务不继承。修改搜索配置后需新建委托。搜索可能计费，不应加入可自动重放的 `readOnlyTools`。
+
+## 模型原生搜索 { #hosted-search }
+
+0.6.0 在原有「联网搜索」开关下提供三种启用方式。旧配置保持指定服务。Firecrawl 使用网页搜索权限。Keenable 的公共和密钥模式是两个明确选项。
+
+| 选择 | 实际行为 |
+|---|---|
+| 关闭 | 不提供搜索工具。 |
+| 指定搜索服务 | 只使用选择的提供商，支持逐次审批和限制结果数量。 |
+| 仅模型原生 | 模型自行决定查询。需要关闭逐次审批。连接不支持时给出错误。 |
+| 自动选择 | 仅在模型支持且允许免逐次审批时选择原生路径。其余情况在发出请求前选择已配置的外部服务。 |
+
+Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GPT-5.2 和 GPT-5.4 Responses 配置及其指定快照。登录订阅、普通兼容代理和 Koog 不自动启用。远端智能体仍由服务端决定工具。外部提供商的测试连接只测试该提供商。模型账户与外部服务可能独立计费。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:hosted-search"
+```
+
+调用方要验证模型支持和权限。如果设置域名过滤或 `externalWebAccess = false`，只允许能执行相同限制的实现。原生搜索不接受外部工具的结果条数设置。单轮调用上限跨本地工具续跑共享。网络失败、拒绝或流中断均不改投另一服务。独立任务在 `ResponsesWebSearch` 的 `reserve` 中调用 `reserveProviderToolCalls("web_search", it)`，在 `settle` 中调用 `settleProviderToolCalls("web_search", it)`，在 `stillAuthorized` 中对照派单时版本。每次发出请求前写入检查点，收到完整响应后归还未使用的额度。响应不确定时保留预留额度。通过 `Message.citationSpans` 可读取原始文本的 UTF-16 引用位置。
+
+## 研究工具 { #research-tools }
+
+0.6.0 起可单独引入 `harness-web-fetch` 或 `harness-knowledge`，两者均属于 `io.github.junelegency.harness`，要求 API 26。下面的组合示例另用 `harness-web-search`。传入当前用户有权访问的资料，并把应用的审批处理器传给后端。
+
+- `WebFetch` 只读明确授权的 HTTPS 主机。默认不执行脚本、不使用浏览器 Cookie、不跟随重定向，每个目标都需审批。应用需声明 INTERNET。正文有 1 MiB 下载上限，默认最多返回 6000 个字符。授权主机涵盖其全部路径与查询参数，不能从模型输出自动扩充名单。
+- `LocalKnowledge` 按关键词和完整短语对段落排序。每份文档返回一个匹配段落。应用也可以注入独立的 `KnowledgeProvider`。本地检索无需联网，但匹配内容会发送给当前模型。没有公开链接的文档不产生来源链接。
+- Demo 在「设置 → 本机智能体 → 网页阅读与知识库」分别启用。试用离线模型时发送 `search_knowledge {"query":"TaskRuntime"}`，或者用 `web_fetch {"url":"https://junelegency.github.io/ai-elements-kotlin/guides/personal-agent/"}` 申请读取原文。后台使用需另行打开。修改设置后，原有委托不能继承新增权限。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:research-tools"
 ```
 
 ## 子 Agent

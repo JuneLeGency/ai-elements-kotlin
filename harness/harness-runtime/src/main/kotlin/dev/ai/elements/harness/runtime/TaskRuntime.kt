@@ -248,7 +248,16 @@ class TaskRuntime(
      */
     suspend fun restart(taskId: String, runId: String): Boolean = command {
         val task = find(taskId, runId) ?: return@command false
-        if (!task.canResume || !task.restartable || !policy(task).allowLocalRestart || mayReconnect(task)) return@command false
+        if (!task.canResume || !task.restartable) return@command false
+        // The assigned account or grant may have been removed while the process was gone.
+        val restartAllowed = try {
+            policy(task).allowLocalRestart
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        if (!restartAllowed || mayReconnect(task)) return@command false
         val prompt = task.messages.lastOrNull { it.role == Role.USER } ?: return@command false
         val queued = task.nextAttempt(restartedFrom = runId).copy(
             historyStart = task.messages.size,

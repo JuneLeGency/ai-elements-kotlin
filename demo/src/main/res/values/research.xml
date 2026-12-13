@@ -1,0 +1,11 @@
+<resources>
+    <string name="research_title">Reading and knowledge</string>
+    <string name="research_both">Web pages and local guides</string>
+    <string name="research_guides">Search bundled guides</string>
+    <string name="research_guides_hint">Search the English and Chinese AI Elements guides on this device. Matching excerpts go to the model.</string>
+    <string name="research_web">Read web pages</string>
+    <string name="research_web_hint">Request approval for each HTTPS read. Only the listed hosts are allowed. No redirects or browser cookies. Page text goes to the model.</string>
+    <string name="research_hosts">Trusted hosts, separated by commas</string>
+    <string name="research_invalid">Enter 1–16 exact host names, such as kotlinlang.org.</string>
+    <string name="research_save_failed">Could not save this policy. Reopen the settings and try again.</string>
+</resources>

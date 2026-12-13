@@ -111,27 +111,28 @@ private suspend fun FlowCollector<ChatEvent>.executeReporting(
     id: String,
     approver: ToolApprover,
 ): ToolResult = coroutineScope {
-    val updates = Channel<ToolCallContext.Update>(Channel.BUFFERED)
-    val content = mutableListOf<FilePart>()
-    val context = ToolCallContext(id, approver) { updates.send(it) }
+    // Keep one ordered event stream without adding cases to the public sealed Update type.
+    val events = Channel<ChatEvent>(Channel.BUFFERED)
+    val content = java.util.Collections.synchronizedList(mutableListOf<FilePart>())
+    val context = ToolCallContext(id, approver, sourceSink = { events.send(it) }) { update ->
+        val event = when (update) {
+            is ToolCallContext.Update.Preliminary -> ChatEvent.ToolOutput(id, update.output, preliminary = true)
+            is ToolCallContext.Update.Subagent -> ChatEvent.SubagentUpdate(id, update.message)
+            is ToolCallContext.Update.Data -> ChatEvent.Data(update.id, update.name, update.data)
+            is ToolCallContext.Update.File -> {
+                if (update.forModel) content += FilePart(update.id, update.mediaType, update.url)
+                ChatEvent.File(update.id, update.mediaType, update.url)
+            }
+        }
+        events.send(event)
+    }
     val result = async(context) {
         try {
             tool.execute(arguments)
         } finally {
-            updates.close()
+            events.close()
         }
     }
-    for (update in updates) {
-        when (update) {
-            is ToolCallContext.Update.Preliminary -> emit(ChatEvent.ToolOutput(id, update.output, preliminary = true))
-            is ToolCallContext.Update.Subagent -> emit(ChatEvent.SubagentUpdate(id, update.message))
-            is ToolCallContext.Update.Data -> emit(ChatEvent.Data(update.id, update.name, update.data))
-            is ToolCallContext.Update.File -> {
-                emit(ChatEvent.File(update.id, update.mediaType, update.url))
-                if (update.forModel) content += FilePart(update.id, update.mediaType, update.url)
-            }
-        }
-    }
+    for (event in events) emit(event)
     ToolResult(result.await(), content)
 }
-

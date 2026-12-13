@@ -1,0 +1,31 @@
+<resources>
+    <string name="web_search">Web search</string>
+    <string name="search_enable">Enable search</string>
+    <string name="search_replace">Saved key · type to replace</string>
+    <string name="search_remove">Delete this key and disable search</string>
+    <string name="search_sample">Search two offline guides. Try “Agent”. No query goes to a search service.</string>
+    <string name="search_notice">This service receives the query. Results go to the model. Testing sends “Agent” and may incur a charge.</string>
+    <string name="search_confirm">Request approval before searching</string>
+    <string name="search_tasks">Allow new assistant and researcher tasks (excludes schedules)</string>
+    <string name="search_connected">Connection successful</string>
+    <string name="search_failed">Could not use this configuration. Check your key and connection.</string>
+    <string name="search_instance">Instance root (HTTPS)</string>
+    <string name="search_engines">Engines (optional, comma-separated)</string>
+    <string name="search_duck">No key required. DuckDuckGo returns instant answers and related topics. For web links choose SearchApi.io or SearXNG. Testing sends “Agent”.</string>
+    <string name="search_wiki">No key required. Searches the selected Wikipedia edition. Testing sends “Agent”.</string>
+    <string name="search_searx">Use a trusted instance with JSON enabled. Omit credentials and query parameters. The instance may forward your query to its engines. Testing sends “Agent”.</string>
+    <string name="search_gateway">SearchApi.io receives the query and uses the selected engine. All engines share one SearchApi.io key. Testing sends “Agent” and may consume a credit.</string>
+    <string name="search_uses">Searches per run · %1$d</string>
+    <string name="search_results">Results per search · %1$d</string>
+    <string name="search_empty">Connected, no matches for the test query.</string>
+    <string name="search_instance_failed">SearXNG or its engines are unavailable. Check the instance URL, JSON support and engine names.</string>
+    <string name="search_external">Selected service</string>
+    <string name="search_native">Model only · OpenAI</string>
+    <string name="search_auto">Automatic</string>
+    <string name="search_unsupported">Choose an official API-key Responses connection with tools enabled and GPT-5.2 or GPT-5.4. Hosted search is unavailable on this connection.</string>
+    <string name="search_needs_consent">Hosted search cannot ask before individual queries. Turn off approval only if you consent to provider-managed searches.</string>
+    <string name="search_native_info">OpenAI decides what to search. Requests can incur charges and use the model account. Only the call limit applies.</string>
+    <string name="search_auto_native">Uses OpenAI on this model. Other models can send queries to the service below. Testing checks only that service.</string>
+    <string name="search_auto_external">Uses the service below on this model or when approval is required. Eligible OpenAI models can search directly without approval.</string>
+    <string name="search_public">Uses the Keenable public endpoint without a key. Testing sends “Agent”.</string>
+</resources>

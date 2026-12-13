@@ -22,6 +22,9 @@ For independent assignments, add [the task runtime](personal-agent.md). A chat-o
 | `Shell` + `AlpineSandbox` | `harness-shell`, `harness-sandbox-proot` | `run_command`, `start_command`, `check_command`, `stop_command` |
 | `Memory` | `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory` |
 | `Planning` | `harness-planning` | `write_plan`, `read_plan`, `add_task`, `update_task_status(es)`, `remove_task` |
+| `WebFetch` | `harness-web-fetch` | `web_fetch` |
+| `KnowledgeSearch` | `harness-knowledge` | `search_knowledge` |
+| `WebSearch` | `harness-web-search` | `web_search` |
 | `WebBrowser` | `harness-browser` | `navigate`, `snapshot`, `click`, `type_text`, `get_text`, `screenshot`, … |
 | `DeviceTools` | `harness-device` | device info, clipboard, calendar, contacts, location, alarms, notifications |
 | `Speech` | `harness-speech` | `speak`, `stop_speaking` |
@@ -36,6 +39,71 @@ This larger example also uses the optional sandbox, shell, memory, skills and MC
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:in-app-agent"
+```
+
+## Text output limits
+
+Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilities. It keeps the beginning and end, marks omissions and counts UTF-16 units without splitting surrogate pairs. Approvals, progress, attachments and sources pass through. Avoid this wrapper for lossless JSON or executable content. The Demo caps external search output at 12,000 units.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
+```
+
+## Web search
+
+Available in 0.6.0. On API 26+ add `io.github.junelegency.harness:harness-web-search` and declare INTERNET for external calls. Choose a tool-capable model and pass `offlineSearch()`, `BraveSearchProvider(key)` (LLM Context access) or `TavilySearchProvider(key)` to the function below. The app manages search credentials separately from model credentials.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:web-search"
+```
+
+| Use case | Kotlin provider | Configuration |
+|---|---|---|
+| Topics and definitions | `DuckDuckGoInstantAnswerProvider()` | No key. Instant answers can be empty and do not provide full web rankings. |
+| Encyclopedia | `WikipediaSearchProvider("zh")` | No key. Choose one of seven editions in the Demo. |
+| Specific web engine | `SearchApiProvider(key, "duckduckgo")` | SearchApi.io receives the query. All eight engines share the SearchApi.io credential and quota. |
+| Self-hosted metasearch | `SearXNGSearchProvider(url, listOf("duckduckgo"))` | Use an HTTPS instance root with JSON enabled. Supply comma-separated engine names or leave blank for instance defaults. |
+| Web and snippets | `BraveSearchProvider`, `TavilySearchProvider`, `ExaSearchProvider`, `YouSearchProvider`, `FirecrawlSearchProvider`, `KeenableSearchProvider` | Each service needs its own key. |
+
+SearchApi.io supports `duckduckgo`, `google`, `bing`, `baidu`, `sogou`, `yahoo`, `yandex` and `naver`. The application chooses the engine. Set the per-run limit to 1 to conserve quota. Each connection test sends its own query. The result limit caps the items returned to the model. Billing depends on the provider.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-engines"
+```
+
+Tools request approval by default. Pass a real approver to the backend. Each collection allows three attempts by default with up to five results per call. The service sees the query and the model receives snippets and links. Sources list retrieved candidates. Direct calls to `provider.search(SearchRequest(query))` leave approval and budgets to the caller.
+
+In the Demo open **Settings → In-app agent → Web search**, enable the offline example and send `web_search {"query":"Agent"}` to the offline model. Allow new tasks and delegate the same request. In automatic routing mode the main conversation dispatches work. Assistant and researcher tasks pin the current grant. Scheduled runs, watches and remote agents do not inherit it. Submit a new task after changing search settings. Searches may incur charges, so keep them out of replayable `readOnlyTools`.
+
+## Hosted search
+
+The Web search switch enables three routing options. Existing configurations retain their selected service. Firecrawl uses web search only. Public and keyed Keenable are separate choices.
+
+| Choice | Behavior |
+|---|---|
+| Off | Offers no search tool. |
+| Selected service | Uses only the selected provider. Supports approval and a result limit. |
+| Model only | The model chooses the query. Disable per-query approval explicitly. Unsupported configurations fail before dispatch. |
+| Automatic | Chooses native search only on supported models without individual approval. Otherwise selects the configured external service before dispatch. |
+
+The Demo enables hosted search only for tool-enabled GPT-5.2 and GPT-5.4 Responses profiles and selected snapshots on the official OpenAI API-key endpoint. Subscriptions, compatible gateways and Koog do not implicitly opt in. Remote agents own their tools. The connection test checks only the external provider. Model and search accounts may incur separate charges.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:hosted-search"
+```
+
+Verify model support and consent in the host. With domain restrictions or `externalWebAccess = false`, allow only implementations that enforce the same restrictions. The external result limit does not apply to hosted search. The call cap spans local-tool continuations. Network failure, rejection or truncation never triggers a switch. For independent tasks call `reserveProviderToolCalls("web_search", it)` in the `reserve` callback of `ResponsesWebSearch`. Call `settleProviderToolCalls("web_search", it)` in `settle`. Recheck the original grant in `stillAuthorized`. Checkpoint each request before dispatch and return unused capacity on confirmed completion. An uncertain response retains the reservation. Read UTF-16 citation offsets from `Message.citationSpans`.
+
+## Research tools
+
+Starting in 0.6.0, use `harness-web-fetch` or `harness-knowledge` independently. Both are published under `io.github.junelegency.harness` for API 26+. This combined example also uses `harness-web-search`. Supply only documents the current user can access and pass a real approver to the backend.
+
+- `WebFetch` reads explicit HTTPS hosts. Its default reader runs no scripts, sends no browser cookies and follows no redirects. Approval is requested for each read. Declare INTERNET. Downloads are limited to 1 MiB and the default excerpt to 6000 characters. A trusted host covers all its paths and query parameters. Do not populate the list from model output.
+- `LocalKnowledge` ranks paragraphs by terms and full phrase, returning one passage per matching document. Apps can inject their own `KnowledgeProvider`. Local lookup needs no network. The model receives matched excerpts. Documents without public URLs contribute no link.
+- In the Demo use **Settings → In-app agent → Reading and knowledge**. With the offline model try `search_knowledge {"query":"TaskRuntime"}` or approve `web_fetch {"url":"https://junelegency.github.io/ai-elements-kotlin/guides/personal-agent/"}`. Background use needs a separate grant. Changing settings cannot give an existing assignment more access.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:research-tools"
 ```
 
 ## Sub-agents

@@ -18,3 +18,6 @@ GOAL.local.md
 
 # Local documentation/release validation bytecode
 tools/__pycache__/
+
+# Local chat attachments, including private device screenshots
+.codex-attachments/

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0
+
+Research a question in chat or delegate it to an independent task. Search the web, approve a page read and compare it with local guides. The report keeps links from the original run, even after a follow-up.
+
+### Try it without an API key
+
+In the Demo, choose the offline agent. Open **Settings → In-app agent → Reading and knowledge** and enable **Search bundled guides**. Send `search_knowledge {"query":"TaskRuntime"}`. To delegate the same request, grant new tasks access first.
+
+### Research capabilities
+
+- Install `harness-web-search`, `harness-web-fetch` and `harness-knowledge` individually using `io.github.junelegency:ai-elements-bom:0.6.0`. Existing UI-only, in-app, scheduling and personal-agent setups keep their dependency boundaries.
+- Select Brave, Tavily, Exa, You.com, Firecrawl, Keenable, SearchApi.io, SearXNG, Wikipedia or DuckDuckGo Instant Answers. Use your own credentials. Search starts disabled.
+- Read static pages on explicitly allowed HTTPS hosts. Search app-selected documents without a browser, network permission or vector store. Tools can publish sources through `ToolCallContext.source`.
+- Opt into OpenAI Responses hosted search with per-loop limits and domain filters. Automatic selection happens before dispatch. The provider decides individual queries, so retain external search if each query needs approval. The hosted path was verified with SDK recordings, not a live OpenAI account.
+
+### Independent tasks
+
+- Recheck a task grant after approval waits and before tool execution. Scheduled jobs and remote agents do not inherit local research grants.
+- Reserve capacity before hosted tools run. Settle actual use on each complete response, keeping a conservative charge for uncertain outcomes. Use `AgentTask.reportSources()` to retrieve the original run’s links.
+- Limit final plain-text tool results with `Capability.withTextOutputLimit`. Approval, progress, attachments and source links keep their original behavior.
+
+### Upgrading
+
+Keep existing model profiles and connections. The Demo APK uses the CI runner’s debug signing key. If Android reports a signature mismatch, back up your app data before considering a reinstall. A same-key local build can upgrade an earlier same-key installation.
+
 ## 0.5.0
 
 This release brings independent background tasks to Android, four switchable Material 3 styles and a standalone WorkManager scheduler. Try **Settings → Background checks** in the Demo. The local probe needs no model or API key.

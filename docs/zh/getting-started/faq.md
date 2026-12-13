@@ -6,7 +6,7 @@
 
 ## 为什么 Gradle 找不到任务运行时？
 
-请使用 Maven Central 和 [0.5.0 BOM](installation.md)。任务运行时坐标是 `io.github.junelegency.harness:harness-runtime`。需要接入定时任务时再引入 `io.github.junelegency.harness:harness-scheduler-runtime`。
+请使用 Maven Central 和 [0.6.0 BOM](installation.md)。任务运行时坐标是 `io.github.junelegency.harness:harness-runtime`。需要接入定时任务时再引入 `io.github.junelegency.harness:harness-scheduler-runtime`。
 
 ## 必须部署参考服务或使用 Pydantic AI 吗？
 

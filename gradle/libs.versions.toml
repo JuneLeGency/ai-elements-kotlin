@@ -17,6 +17,7 @@ benchmark = "1.5.0"
 coroutines = "1.11.0"
 kotlinxSerialization = "1.11.0"
 okhttp = "5.5.1"
+jsoup = "1.24.1"
 kotlinJsonPatch = "1.0.0"
 binaryCompatibilityValidator = "0.18.2"
 # Runtime used by official BCV JVM tasks (the libraries target Java 17).
@@ -42,6 +43,7 @@ uiautomator = "2.4.0"
 snakeyaml = "2.7"
 
 [libraries]
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
 bcv-asm = { group = "org.ow2.asm", name = "asm", version.ref = "bcvAsm" }
 bcv-asm-tree = { group = "org.ow2.asm", name = "asm-tree", version.ref = "bcvAsm" }

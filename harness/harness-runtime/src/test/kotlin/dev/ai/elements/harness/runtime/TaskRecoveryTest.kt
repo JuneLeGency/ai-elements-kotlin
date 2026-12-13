@@ -213,6 +213,13 @@ class TaskRecoveryTest {
         restarted.restore()
         assertEquals(AgentTaskStatus.INTERRUPTED, restarted.only().status)
         assertEquals(listOf("preserve me"), restarted.only().followUps)
+        val revoked = TaskRuntime(this, Store(snapshot.saved), policy = { error("grant removed") }) { _, _ ->
+            error("an obsolete assignment must never be restarted")
+        }
+        revoked.restore()
+        assertFalse(revoked.restart(id, runId))
+        assertEquals(listOf("preserve me"), revoked.only().followUps)
+        assertEquals(runId, revoked.only().runId)
         assertTrue(restarted.restart(id, runId))
         runCurrent()
         val current = restarted.only()

@@ -150,7 +150,7 @@ fun AssistantMessage(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
             message.parts.forEach { part ->
                 when (part) {
-                    is TextPart -> if (part.text.isNotBlank()) MarkdownContent(part.text, citations = sources, streaming = part.isStreaming)
+                    is TextPart -> if (part.text.isNotBlank()) MarkdownContent(message.citedText(part, sources), citations = sources, streaming = part.isStreaming)
                     is ReasoningPart -> Reasoning(part)
                     is ToolPart -> ToolPartView(part, onToolApproval = onToolApproval, onToolDecision = onToolDecision)
                     is FilePart -> FileAttachment(part)

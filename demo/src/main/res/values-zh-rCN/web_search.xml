@@ -1,0 +1,31 @@
+<resources>
+    <string name="web_search">联网搜索</string>
+    <string name="search_enable">启用搜索</string>
+    <string name="search_replace">已保存密钥，输入新值可替换</string>
+    <string name="search_remove">删除此密钥并关闭搜索</string>
+    <string name="search_sample">仅检索两篇离线指南。试试 “Agent”。查询不会发给搜索服务。</string>
+    <string name="search_notice">查询词会发给所选服务，结果会发给模型。测试会发送 “Agent”，可能产生费用。</string>
+    <string name="search_confirm">搜索前请求批准</string>
+    <string name="search_tasks">允许新建的助手和研究员任务使用（不含定时任务）</string>
+    <string name="search_connected">连接成功</string>
+    <string name="search_failed">无法使用此配置，请检查密钥和网络。</string>
+    <string name="search_instance">实例根地址（HTTPS）</string>
+    <string name="search_engines">引擎名称（可选，英文逗号分隔）</string>
+    <string name="search_duck">免密钥。DuckDuckGo 只提供即时答案和相关主题。要搜索网页，请选择 SearchApi.io 或 SearXNG。测试会发送 “Agent”。</string>
+    <string name="search_wiki">免密钥，在所选语言的维基百科中检索。测试会发送 “Agent”。</string>
+    <string name="search_searx">请使用已启用 JSON 的可信实例，地址中不要填写凭证或查询参数。实例可能向其搜索引擎转发查询词。测试会发送 “Agent”。</string>
+    <string name="search_gateway">查询词会发给 SearchApi.io，由它调用所选引擎。所有引擎共用一份 SearchApi.io 密钥。测试会发送 “Agent”，可能消耗额度。</string>
+    <string name="search_uses">每轮最多搜索 %1$d 次</string>
+    <string name="search_results">每次最多返回 %1$d 条</string>
+    <string name="search_empty">已连接，测试查询没有匹配结果。</string>
+    <string name="search_instance_failed">SearXNG 实例或其上游引擎不可用，请检查实例地址、JSON 支持与引擎名称。</string>
+    <string name="search_external">指定搜索服务</string>
+    <string name="search_native">仅模型原生 · OpenAI</string>
+    <string name="search_auto">自动选择</string>
+    <string name="search_unsupported">当前连接不支持原生搜索。请使用官方 API Key、开启工具的 Responses 连接及 GPT-5.2 或 GPT-5.4。</string>
+    <string name="search_needs_consent">原生搜索无法逐次审批。仅在同意模型自行搜索时关闭下方审批。</string>
+    <string name="search_native_info">OpenAI 自行决定查询词，可能产生模型账户费用。原生路径只限制调用次数。</string>
+    <string name="search_auto_native">当前模型使用 OpenAI 原生搜索。其他模型可能将查询发给下方服务。测试连接仅检查下方服务。</string>
+    <string name="search_auto_external">当前模型或逐次审批要求使用下方服务。支持原生搜索的 OpenAI 模型在关闭审批时可自行搜索。</string>
+    <string name="search_public">使用 Keenable 免密钥公共接口。测试会发送 “Agent”。</string>
+</resources>

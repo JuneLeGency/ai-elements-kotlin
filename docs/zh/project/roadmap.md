@@ -1,5 +1,50 @@
 # 项目进度
 
+## ✅ 0.6.0 本地验收
+
+以一次可复核的研究任务为交付范围。修复离线模型给实际检索结果添加示例链接的问题，提供可选工具文本限额。验收要求包括无密钥入口、来源准确性、升级与授权隔离、实机或模拟器回归、Maven 消费、APK 与文档校验。下一阶段优先 E2 循环检测、工具发现和上下文治理。D2 与 F 保留。模型内置搜索暂缓，已有 Responses 适配保持可选，托管服务线上实测不作为本次发布的前置条件。
+
+本地版本 `0.6.0` 已验证，发布状态以 [GitHub Releases](https://github.com/JuneLeGency/ai-elements-kotlin/releases) 和 [Maven Central](https://central.sonatype.com/artifact/io.github.junelegency/ai-elements-bom) 为准。
+
+- API、lint、R8 及版本检查通过。334 项 JVM 测试通过，54 项按环境跳过。对照 0.5.0 的 24 份 API 基线，未发现已移除的 JVM 签名。
+- 只读 API 36 模拟器从同签名的 0.5.0 覆盖升级到 0.6.0，版本码 8 → 9，首次安装时间一致，冷启动成功。CI 的签名可能不同。另用测试包通过 15 项 Demo 与 6 项 UI 测试以及进程恢复两阶段。AI SDK、AG-UI、A2A、ACP 均通过设置页连接本机脚本服务。
+- 隔离 Maven 仓库包含 27 个库、两个 BOM。九个最小消费工程和一个组合工程通过 Debug、Release 和 lint，36 组类路径验证通过。对比本地七个测试密钥原值，源码、候选 APK 和 139 个 Maven 文件均无匹配。
+
+## 开发中 · 可配置能力与异步执行
+
+[第四轮设计](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/harness-architecture.md)与[实施计划](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/harness-plan.md)延续 Personal Agent 的审批、恢复和交付。先用[联网搜索](../guides/harness.md#web-search)验证独立接入和可撤销的任务授权，网页读取、知识检索、模型原生工具和长期任务治理分阶段推进。研究模块按 0.6.0 验收。
+
+**第四轮 A–F 总范围持续有效。** A 外部搜索、B 授权与异步已落地。C [网页原文与本地知识](../guides/harness.md#research-tools)已完成本轮本地验收。D 模型原生协商和 E 长任务治理已开始首批实施，F 多媒体与检索提供商仍在总范围内。前三轮 Personal Agent 的六条工作流作为跨阶段回归要求保留。阶段验收不代表完成总目标。
+
+- 新增两个独立 AAR。隔离版本 `0.6.0-local-research` 核对 27 个库、两个组、两个 BOM 的直接依赖及作用域。9 个最小消费工程的 Debug、Release 各自检查编译和运行依赖，共 36 组。jsoup 只出现在网页读取工程的运行依赖中。
+- 新能力默认关闭。修改阅读权限要重新授权独立任务。已保存的连接、模型配置和原有订阅不迁移。旧报告仍可读取，新的报告按运行编号保留来源。
+
+- 本轮 API、lint 和 JVM 回归共 333 项通过、30 项环境跳过、0 失败。脚本模型的独立任务经审批读取已发布的指南，检索本地资料，重读落盘来源并验证跨轮总预算。Gemini 通过官方接口实测。另行用本地 Qwen3 4B 通过 Ollama 原生、OpenAI Chat 和 Responses 兼容接口、Anthropic Messages 兼容接口。Chat 首次与构建并行时超时，保持原有断言和时间限制，单独重跑通过。
+- 只读 API 36 模拟器上，14 项 Demo 和 6 项 UI 测试通过。AI SDK、AG-UI、A2A、ACP 均从设置页连接本机 Pydantic AI 离线参考服务。验证连接预设和已选模型保持不变、设置冲突、撤销授权、来源归属与报告入口。进程恢复第一次准备阶段发生启动 ANR，独立复测准备、恢复两步均通过。未据此推断特定 CLIProxyAPI 部署、OpenAI 或 Anthropic 云端可用性。
+
+**2026-12-13 D、E 首批实现**。[Responses 原生搜索](../guides/harness.md#hosted-search)保留原有外部搜索默认值，自动选择只发生在请求前。任务运行时先落盘预留额度，成功后按实际回执结算。内置工具回执和 URL 引用沿用中立工具及来源展示。
+
+- Pydantic AI 和 Vercel SDK 录制事件通过回放。另测引用位置、503、断流、撤销、一次性请求和混合工具续跑预算。暂未直接调用 OpenAI 托管搜索。Gemini、Anthropic 原生搜索、上下文管理和费用跟踪仍在后续计划。
+- 独立实测 Exa、You.com、SearchApi.io 的 DuckDuckGo 网页搜索、Firecrawl v2 和 Keenable v1，均通过。Keenable 公共接口首次提示缺少应用名称，补上官方规定的标识后也通过了。测试密钥不打包进应用。
+
+- 最终全仓 JVM 回归 331 项通过、54 项按环境跳过、0 失败，另行运行上面的真实搜索。API、lint、27 个库与两个 BOM 的发布描述、36 组消费类路径通过。混合预算测试在两次总额度中先消耗一次原生搜索，再执行本地计算，最后的请求不再提供搜索。完整回执即时释放未使用的预留。
+- API 36 只读模拟器首次并行构建时启动超时。修复配置页生命周期订阅后重新运行，15 项 Demo 和 6 项独立 UI 测试通过。AI SDK、AG-UI、A2A、ACP 均从设置页连通本机 Pydantic AI 参考服务。进程恢复准备与核对两步通过。
+
+**2026-12-13 搜索扩展**。新增 DuckDuckGo 即时答案、维基百科、Exa、You.com、SearchApi.io 和自建 SearXNG。Demo 支持每轮次数和单次结果上限。SearchApi.io 的八个网页引擎共用一份密钥。首次模拟器在构建期间启动超时，重新启动测试后五项配置及授权流程通过。
+
+- 直接访问 DuckDuckGo 即时答案和维基百科时，Kotlin 客户端的两项实测通过。即时答案仅提供主题和定义。
+- 临时 SearXNG 官方容器的 GitHub 引擎返回 30 条网页结果。独立的 DuckDuckGo 网页请求被上游拒绝。两次响应均为 HTTP 200，客户端用录制样本区分上游错误和空结果。未部署长期实例，也未连接用户的 HTTPS 实例。
+- 首轮 Exa、You.com 和 SearchApi.io 使用离线映射，后续已单独实测，见上文。独立 Maven 消费工程通过公开接口编译。详见[模块说明](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/README.md)。
+
+**2026-12-13 首轮验证**。Demo 支持离线索引、Brave LLM Context 和 Tavily，每家服务可保存一份密钥。搜索默认关闭，助手与研究员的独立任务需另行授权。运行时可在审批返回后阻止已撤销的工具调用。
+
+- API、lint 和 299 项 JVM 测试通过，含 64 项运行时、3 项 UI 分层检查。全仓运行时有 42 项按环境跳过。随后分别实测 Brave LLM Context 和 Tavily Search，两项均通过。使用 “Kotlin” 查询时，两家服务均返回 1 至 2 条结果，且至少一条包含非空标题和摘要。
+- 隔离候选版本 `0.6.0-local-search` 的 25 个库和两个 BOM 通过发布描述检查。7 组最小消费依赖图与组合工程通过，搜索只引入 chat、core、harness-core 和 harness-web-search。双语站点和 25 个 API 模块已在本地构建。
+
+在专用 API 36 只读模拟器复测 23 项 Demo 用例和跨进程恢复的准备、核对两阶段，全部通过。覆盖密钥管理、服务切换、审批撤销、任务路由、交付和本地 Pydantic AI 离线参考服务的 A2A 接续。首轮发现设置更新先于存储可见的问题，修复后重新执行整组。双实体设备与厂商长期保活仍待单独验证。
+
+## 已发布与历史验证
+
 0.5.0 包含[后台自测和定时任务引导](../develop/demo-app.md#try-background-work)。发布流程将独立调度消费工程纳入设备测试。
 
 [后台运行检查](../getting-started/installation.md#background-guide)支持按机型引导、从设置返回刷新和本机自测。小米 17 Pro Max（HyperOS 4）、小米 12 Pro、平板 6S Pro（HyperOS 3）已核对自启动、应用用电及系统设置入口的解析结果。不同厂商的实际通知和进程恢复仍需逐机验证。

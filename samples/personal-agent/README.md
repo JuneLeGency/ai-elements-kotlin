@@ -14,7 +14,7 @@ On a short screen the starter buttons may be hidden. The same `save_note` prompt
 
 ## Copy it into an app
 
-[MainActivity.kt](src/main/kotlin/dev/ai/elements/samples/personalagent/MainActivity.kt) contains the entire example. The [standalone consumer](../published-consumer/personal-agent/build.gradle.kts) compiles this file against the BOM, `ai-elements-ui` and `harness-runtime`, alongside AndroidX Activity Compose and Lifecycle ViewModel Compose. The runtime is available from this development branch. To build the local Maven artifacts and verify external consumption, run `tools/check-published-consumer.sh 0.5.0-local-check`.
+[MainActivity.kt](src/main/kotlin/dev/ai/elements/samples/personalagent/MainActivity.kt) contains the entire example. The [standalone consumer](../published-consumer/personal-agent/build.gradle.kts) compiles this file against the BOM, `ai-elements-ui` and `harness-runtime`, alongside AndroidX Activity Compose and Lifecycle ViewModel Compose. The runtime is available on Maven Central. To build the local Maven artifacts and verify external consumption, run `tools/check-published-consumer.sh 0.6.0-local-check`.
 
 - In `Assistant`, replace the mock `ModelBinding` with a [configured model](../../docs/guides/harness.md#model-bindings). Add your own capability factories in `groups`. Keep the supplied approver on both execution paths.
 - `ChatController` drives normal chat. `TaskRuntime` owns each assignment, approval and follow-up. Pass `task.asView()` to the UI, and use the original task ID, run ID and current request ID for actions.

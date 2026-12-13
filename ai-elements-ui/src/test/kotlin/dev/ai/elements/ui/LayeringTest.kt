@@ -35,7 +35,7 @@ class LayeringTest {
     @Test
     fun uiDoesNotInterpretProtocolOrConventionNames() {
         // Parsing a label back apart (e.g. "Title · server") is a private encoding too; joining for display is fine.
-        val names = listOf("\"delegate_task\"", "\"load_capability\"", "AgUi", "UiMessageStream", "substringBefore(\" · \")", "substringAfter(\" · \")", "split(\" · \")")
+        val names = listOf("\"web_search\"", "\"web_fetch\"", "\"search_knowledge\"", "\"delegate_task\"", "\"load_capability\"", "AgUi", "UiMessageStream", "substringBefore(\" · \")", "substringAfter(\" · \")", "split(\" · \")")
         val offending = sources.flatMap { file ->
             file.readLines().filterNot { it.trimStart().startsWith("*") || it.trimStart().startsWith("//") }
                 .filter { line -> names.any { it in line } }.map { "${file.name}: ${it.trim()}" }

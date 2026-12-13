@@ -91,6 +91,8 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 viewModel.agents.update { it.copy(builtinTools = on) }
             }
         }
+        item { SearchSettingsRow(viewModel, settings.search) }
+        item { ResearchRow(viewModel, settings.research) }
         item { InAppAgentItems(viewModel, settings) }
         item { AutomationSettingsButton(viewModel) }
     }

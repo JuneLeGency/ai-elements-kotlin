@@ -2,7 +2,9 @@
 
 用户把一件事交给后台后，可以继续聊天，等到需要审批或查看结果时再回到任务。每个任务都有自己的历史和生命周期。应用可以单独接入 Compose 组件或任务运行时，也可以同时使用两者。
 
-**版本说明**　使用 [0.5.0 BOM](../getting-started/installation.md) 和 `harness-runtime`。定时任务与条件订阅另加 `harness-scheduler-runtime`。
+**版本说明**　使用 [0.6.0 BOM](../getting-started/installation.md) 和 `harness-runtime`。定时任务与条件订阅另加 `harness-scheduler-runtime`。
+
+0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
 ## 运行离线示例 { #try-the-offline-sample }
 
@@ -88,6 +90,12 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 ## 隔离执行 { #isolate-execution }
 
 用 `TaskPolicy.resources` 声明工作区、浏览器会话等独占资源。无资源冲突的任务可并发执行。在能力工厂中调用 `selectedCapabilities`，让本地工具执行前先检查权限和预算。修改用户数据的工具应声明 `requiresApproval`，每个后端都要接入运行时提供的审批器。
+
+0.6.0 新增可撤销的授权检查。提交时保存不含密钥的配置版本 `assigned`，只给已获授权的任务组装下例。将 `currentGrant` 绑定到线程安全的最新授权，撤销时返回 null。运行时在创建能力、审批后调用、读取缓存前和执行检查点后复核。已发出的请求无法收回。原策略无法恢复时，`restart` 返回 false，保留未办指令。参见[联网搜索](harness.md#web-search)。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:revocable-task-tools"
+```
 
 `timeoutMillis`、`maxToolCalls` 和 `maxTokens` 限制单次运行。`maxTaskMillis`、`maxTaskToolCalls` 和 `maxTaskTokens` 累计此前尝试和追加轮次的消耗。用量来自模型服务商的回报，最后一次请求可能超过阈值。`RunMetrics` 提供耗时、用量和失败类型，省略提示词正文。
 

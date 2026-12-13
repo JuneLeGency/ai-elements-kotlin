@@ -8,6 +8,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ToolCategory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -97,15 +98,31 @@ class MockAgentBackend(
         plan(1)
         emit(ChatEvent.ToolInputStart(callId, toolName))
         pause(10)
-        val result = runTool(tools, approver, callId, toolName, args)
+        // Report real retrieval output without adding the showcase's unrelated source links.
+        var references = false
+        val relay = FlowCollector<ChatEvent> { event ->
+            if (event is ChatEvent.SourceUrl || (event is ChatEvent.ToolInputAvailable &&
+                    (event.category == ToolCategory.SEARCH || event.category == ToolCategory.FETCH))) {
+                references = true
+            }
+            emit(event)
+        }
+        val result = relay.runTool(tools, approver, callId, toolName, args)
 
-        emit(ChatEvent.SourceUrl("s1", "https://elements.ai-sdk.dev", "AI Elements"))
-        emit(ChatEvent.SourceUrl("s2", "https://m3.material.io/blog/building-with-m3-expressive", "M3 Expressive"))
-        emit(ChatEvent.SourceUrl("s3", "https://mermaid.js.org/intro/", "Mermaid"))
+        if (!references) {
+            emit(ChatEvent.SourceUrl("s1", "https://elements.ai-sdk.dev", "AI Elements"))
+            emit(ChatEvent.SourceUrl("s2", "https://m3.material.io/blog/building-with-m3-expressive", "M3 Expressive"))
+            emit(ChatEvent.SourceUrl("s3", "https://mermaid.js.org/intro/", "Mermaid"))
+        }
 
         plan(2)
         val textId = "text-${UUID.randomUUID()}"
-        val body = copy.answer(toolName, result) +
+        val body = if (references) {
+            val excerpt = result.take(900).dropLastWhile { it.isHighSurrogate() }
+            val suffix = if (excerpt.length < result.length) "…" else ""
+            // Keep untrusted page contents literal in the scripted answer.
+            "```text\n${excerpt.replace("```", "` ` `")}$suffix\n```"
+        } else copy.answer(toolName, result) +
             if (listOf("long", "长", "長").any { prompt.contains(it, ignoreCase = true) }) (1..24).joinToString("", transform = copy::longSection) else ""
         streamText(body) { emit(ChatEvent.TextDelta(textId, it)) }
         emit(ChatEvent.TextEnd(textId))

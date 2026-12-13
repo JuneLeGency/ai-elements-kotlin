@@ -2,7 +2,9 @@
 
 Let a user hand off a task, keep chatting and come back to approve an action or read the result. The task has its own history and lifetime. An app can adopt the Compose controls, the execution runtime or both.
 
-**Availability.** Use the [0.5.0 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
+**Availability.** Use the [0.6.0 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
+
+Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
 ## Try the offline sample
 
@@ -88,6 +90,12 @@ For a timeline, provide `LocalConversationReports` with `ConversationReport(id, 
 ## Isolate execution
 
 Use `TaskPolicy.resources` for exclusive keys such as a workspace or browser session. Unrelated jobs can run concurrently. Call `selectedCapabilities` inside the capability factory so local tool filters and budgets apply before execution. Declare `requiresApproval` on tools that change user data and pass the runtime's approver to each backend.
+
+Version 0.6.0 supports revocation. Pin an opaque grant version at assignment and use this example only for an authorized task. Read the current grant from a thread-safe store, returning null on revocation. Checks run before creating the capability, on invocation after approval, before cached reads and after the execution checkpoint. They cannot recall requests already sent. When the original policy is unavailable, `restart` returns false and pending instructions are retained. See [web search](harness.md#web-search).
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:revocable-task-tools"
+```
 
 `timeoutMillis`, `maxToolCalls` and `maxTokens` apply to one run. `maxTaskMillis`, `maxTaskToolCalls` and `maxTaskTokens` include previous attempts and follow-ups. Usage is provider-reported, so the last request can cross the token limit. `RunMetrics` gives durations, counts and failure categories without prompt text.
 

@@ -4,7 +4,7 @@
 
 ## Artifacts
 
-Arrows point from a consumer to its dependency. This diagram covers the main modules. Task runtime and scheduler bridge features use the [0.5.0 BOM](../getting-started/installation.md).
+Arrows point from a consumer to its dependency. This diagram covers the main modules. Task runtime and scheduler bridge features use the [0.6.0 BOM](../getting-started/installation.md).
 
 ```mermaid
 flowchart BT
@@ -12,6 +12,10 @@ flowchart BT
     core["ai-elements-core"] --> chat
     adapters["ai-elements-a2a / acp / koog"] --> core
     harness["harness-core"] --> core
+    search["harness-web-search"] --> harness
+    reading["harness-web-fetch"] --> harness
+    reading --> parser["jsoup"]
+    knowledge["harness-knowledge"] --> harness
     runtime["harness-runtime"] --> harness
     plain["ai-elements-scheduler"] --> wm["AndroidX WorkManager"]
     scheduler["harness-scheduler"] --> harness
@@ -23,9 +27,25 @@ flowchart BT
     apps --> core
 ```
 
+[Web search](../guides/harness.md#web-search) is independent of the UI and task runtime. The app binds the authorized configuration at dispatch and [rechecks the grant](../guides/personal-agent.md) before execution.
+
 - **Presentation.** `ai-elements-ui` depends on `ai-elements-chat`. An app can project tasks from its own engine into `AgentTaskView` for `AgentTaskCard` or `AgentInbox`.
 - **Classic agents.** `harness-core` composes a model and capabilities with `AgentHarness`. `harness-scheduler` runs agent prompts. Plain host jobs can use `ai-elements-scheduler` independently.
 - **Personal agents.** `harness-runtime` adds independent execution, routing, storage and delivery. `harness-scheduler-runtime` connects schedules and event watches to that same runtime.
+
+### Maven layers
+
+Gradle paths such as `:harness:*` group projects in the build. Published artifacts use two Maven groups. Consumers need no parent POM from the project. Importing the main BOM aligns versions without installing libraries. The scheduler BOM constrains only the standalone scheduler, agent scheduler and runtime bridge.
+
+| Artifact | Direct project dependencies | Purpose |
+|---|---|---|
+| `ai-elements-chat` | None | Neutral events, messages and controller |
+| `ai-elements-ui`, `ai-elements-core` | Each depends on `ai-elements-chat` | The UI renders neutral messages. Core supplies protocols and model clients. |
+| `harness-core` | `ai-elements-core` | In-app agent composition |
+| `harness-web-search`, `harness-web-fetch`, `harness-knowledge`, `harness-runtime` | Each depends on `harness-core` | Independent, optional siblings. Only web fetch adds jsoup at runtime. |
+| `harness-scheduler-runtime` | `harness-scheduler` and `harness-runtime` | Optional bridge from scheduled jobs to independent tasks |
+
+The [POM check](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/tools/check-artifact-layers.py) verifies coordinates, scopes, direct project edges and both BOMs. [Independent consumers](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer) check compile and runtime classpaths in Debug and Release.
 
 ## Chat turns
 

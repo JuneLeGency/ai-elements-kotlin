@@ -1,5 +1,6 @@
 package dev.ai.elements.core.agent
 
+import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.model.Message
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,6 +25,7 @@ class ToolCallContext internal constructor(
     val toolCallId: String,
     /** The approver of the enclosing chat; nested agents reuse it so their tools ask the same user. */
     val approver: ToolApprover,
+    private val sourceSink: suspend (ChatEvent.SourceUrl) -> Unit = {},
     private val sink: suspend (Update) -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
 
@@ -57,6 +59,16 @@ class ToolCallContext internal constructor(
      */
     suspend fun data(id: String, name: String, data: JsonElement) = sink(Update.Data(id, name, data))
 
+    /** Publish a web source alongside the tool. The message reducer deduplicates by URL.
+     * Include relevant text and links separately in the model's tool result.
+     */
+    suspend fun source(url: String, title: String = url) {
+        val uri = java.net.URI(url)
+        require(uri.scheme?.lowercase() in setOf("https", "http") && uri.host != null && uri.userInfo == null)
+        sourceSink(ChatEvent.SourceUrl("$toolCallId-source-${sources.getAndIncrement()}", url, title))
+    }
+
+    private val sources = java.util.concurrent.atomic.AtomicInteger()
     private var files = 0
 
     /**

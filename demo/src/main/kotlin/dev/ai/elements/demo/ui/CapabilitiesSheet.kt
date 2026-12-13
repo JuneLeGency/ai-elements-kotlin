@@ -47,7 +47,8 @@ internal fun CapabilitiesButton(viewModel: ChatViewModel, provider: ProviderProf
     val skills by viewModel.skills.skills.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
     val inApp = !provider.kind.serverSideAgent
-    val active = (if (settings.mcpEnabled) servers.count { it.enabled } else 0) +
+    val active = (if (inApp && settings.search.enabled) 1 else 0) +
+        (if (settings.mcpEnabled) servers.count { it.enabled } else 0) +
         (if (inApp && settings.skillsEnabled) skills.count { it.skill.name !in settings.disabledSkills } else 0) +
         (if (inApp) settings.subAgents.count { it.enabled } + settings.remoteAgents.count { it.enabled } else 0)
 
@@ -78,6 +79,13 @@ private fun CapabilitiesSheet(viewModel: ChatViewModel, inApp: Boolean, onManage
                 }
             }
             if (inApp) {
+                val search = settings.search
+                if (search.revision.isNotEmpty() && search.configured) {
+                    Toggle(DemoIcons.Language, stringResource(R.string.web_search), search.label,
+                        search.enabled, "sheet-search") { on ->
+                        viewModel.agents.update { it.copy(search = it.search.copy(enabled = on, tasks = false)) }
+                    }
+                }
                 SheetHeader(stringResource(R.string.cap_skills))
                 skills.forEach { entry ->
                     val name = entry.skill.name

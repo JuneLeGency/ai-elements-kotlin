@@ -1,0 +1,11 @@
+<resources>
+    <string name="research_title">網頁閱讀與知識庫</string>
+    <string name="research_both">網頁與本機指南</string>
+    <string name="research_guides">搜尋內建指南</string>
+    <string name="research_guides_hint">在本機搜尋 AI Elements 中英文指南，符合的段落會傳送給模型。</string>
+    <string name="research_web">讀取網頁內容</string>
+    <string name="research_web_hint">每次讀取均請求核准。僅允許以下 HTTPS 網站，不跟隨重新導向，也不使用瀏覽器 Cookie。內容會傳送給模型。</string>
+    <string name="research_hosts">信任的主機名稱，以逗號分隔</string>
+    <string name="research_invalid">請輸入 1 至 16 個完整主機名稱，例如 kotlinlang.org。</string>
+    <string name="research_save_failed">儲存失敗，請重新開啟設定再試一次。</string>
+</resources>

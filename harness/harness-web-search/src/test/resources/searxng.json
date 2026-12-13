@@ -1,0 +1,44 @@
+{
+  "query": "Kotlin",
+  "results": [
+    {
+      "template": "default.html",
+      "title": "Kotlin Docs",
+      "content": "Kotlin documentation",
+      "img_src": "",
+      "iframe_src": "",
+      "audio_src": "",
+      "thumbnail": "",
+      "publishedDate": null,
+      "pubdate": "",
+      "length": null,
+      "views": "",
+      "author": "",
+      "metadata": "",
+      "priority": "",
+      "engines": [
+        "duckduckgo"
+      ],
+      "open_group": false,
+      "close_group": false,
+      "positions": [],
+      "score": 0,
+      "category": "",
+      "url": "https://kotlinlang.org/docs/home.html",
+      "engine": "duckduckgo",
+      "parsed_url": [
+        "https",
+        "kotlinlang.org",
+        "/docs/home.html",
+        "",
+        "",
+        ""
+      ]
+    }
+  ],
+  "answers": [],
+  "corrections": [],
+  "infoboxes": [],
+  "suggestions": [],
+  "unresponsive_engines": []
+}

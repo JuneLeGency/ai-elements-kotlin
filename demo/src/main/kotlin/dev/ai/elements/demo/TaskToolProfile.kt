@@ -30,7 +30,10 @@ internal class TaskToolProfile private constructor(
     )
 
     companion object {
-        fun forWorker(role: String, settings: CapabilitySettings, scheduled: Boolean): TaskToolProfile {
+        fun forWorker(
+            role: String, settings: CapabilitySettings, scheduled: Boolean,
+            searchGrant: String? = null, readingGrant: String? = null,
+        ): TaskToolProfile {
             val groups = mutableSetOf("role")
             val tools = mutableSetOf<String>()
             val resources = mutableSetOf<String>()
@@ -44,6 +47,19 @@ internal class TaskToolProfile private constructor(
                 if (role == "assistant") tools.add("copy_to_clipboard")
             }
             if (!scheduled) include("questions", "ask_user_question")
+            if (!scheduled && searchGrant != null) {
+                require(searchGrant == settings.search.taskGrant && role in setOf("assistant", "researcher")) {
+                    "Search authorization changed. Submit a new task to use current settings."
+                }
+                include("search", "web_search")
+            }
+            if (!scheduled && readingGrant != null) {
+                require(readingGrant == settings.research.taskGrant && role in setOf("assistant", "researcher")) {
+                    "Reading authorization changed. Submit a new task to use current settings."
+                }
+                if (settings.research.web) include("reading", "web_fetch")
+                if (settings.research.guides) include("reading", "search_knowledge")
+            }
             if (settings.planning) {
                 include("planning", "write_plan", "read_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")
             }

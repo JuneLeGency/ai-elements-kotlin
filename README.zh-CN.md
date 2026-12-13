@@ -37,7 +37,7 @@
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
 | 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-**0.5.0** 包含独立任务、定时调度和四种组件风格。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0)，打开**设置 → 后台运行检查**即可在本地自测。
+**0.6.0** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
 
 ## 离线体验个人助理
 
@@ -49,13 +49,17 @@
 
 打开[独立示例](samples/personal-agent)，点 **Save a note in the background**。回到主对话问 `What is 12 * 8?`，应收到 **96**。此时 **Inbox** 里的笔记写入仍在等待你确认。整个过程无需服务端或模型密钥。
 
+## 选择研究能力
+
+按需安装[联网搜索](docs/zh/guides/harness.md#web-search)、[网页阅读与知识检索](docs/zh/guides/harness.md#research-tools)，也可选择 [Responses 原生搜索](docs/zh/guides/harness.md#hosted-search)。用户自行配置密钥，后台使用单独授权。现有远程和应用内连接无需迁移。
+
 已有任务引擎时，把状态映射为 `AgentTaskView` 即可展示任务列表。在 Demo 的「设置 → 后台运行检查」查看本机引导并执行离线自测。普通 Android 后台检查可以直接引入 [`ai-elements-scheduler-bom` 和 `ai-elements-scheduler`](docs/zh/getting-started/installation.md#background-work)。定时运行 Agent 使用 `harness-scheduler`，需要任务中心时再添加 `harness-scheduler-runtime`。详见[模块分层](docs/zh/concepts/architecture.md)。
 
 ## 安装
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.5.0"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }

@@ -1,0 +1,31 @@
+<resources>
+    <string name="web_search">ウェブ検索</string>
+    <string name="search_enable">検索を有効にする</string>
+    <string name="search_replace">保存済みのキーを入力で置き換える</string>
+    <string name="search_remove">このキーを削除して検索を無効にする</string>
+    <string name="search_sample">オフラインのガイド 2 件を検索します。「Agent」をお試しください。検索サービスには送信しません。</string>
+    <string name="search_notice">選択したサービスに検索語を、モデルに結果を送信します。テストでは「Agent」を送信し、料金が発生する場合があります。</string>
+    <string name="search_confirm">検索前に承認を求める</string>
+    <string name="search_tasks">新規のアシスタントと調査員のタスクに許可（定期実行を除く）</string>
+    <string name="search_connected">接続に成功しました</string>
+    <string name="search_failed">設定を使用できません。キーと接続を確認してください。</string>
+    <string name="search_instance">インスタンスのルート URL（HTTPS）</string>
+    <string name="search_engines">エンジン（任意、カンマ区切り）</string>
+    <string name="search_duck">キー不要。DuckDuckGo の即時回答と関連トピックのみ取得します。ウェブ検索には SearchApi.io または SearXNG を選択してください。テストでは「Agent」を送信します。</string>
+    <string name="search_wiki">キー不要。選択した言語の Wikipedia を検索します。テストでは「Agent」を送信します。</string>
+    <string name="search_searx">JSON が有効な信頼できるサーバーを指定してください。認証情報やクエリは URL に含めないでください。検索語は各エンジンに転送される場合があります。テストでは「Agent」を送信します。</string>
+    <string name="search_gateway">SearchApi.io に検索語を送信します。すべてのエンジンで同じ SearchApi.io キーを使います。テストでは「Agent」を送信し、クレジットを消費する場合があります。</string>
+    <string name="search_uses">1 回の実行で最大 %1$d 回検索</string>
+    <string name="search_results">1 回の検索で最大 %1$d 件</string>
+    <string name="search_empty">接続済み。テストの検索結果はありません。</string>
+    <string name="search_instance_failed">SearXNG または検索エンジンが利用できません。URL、JSON 対応とエンジン名を確認してください。</string>
+    <string name="search_external">指定した検索サービス</string>
+    <string name="search_native">モデルのみ · OpenAI</string>
+    <string name="search_auto">自動選択</string>
+    <string name="search_unsupported">この接続は非対応です。公式 API キーでツールを有効にした Responses 接続と GPT-5.2 または GPT-5.4 を使用してください。</string>
+    <string name="search_needs_consent">モデル側の検索は個別の承認に対応しません。自動検索に同意する場合だけ承認をオフにしてください。</string>
+    <string name="search_native_info">OpenAI が検索語を決定し、モデルのアカウントに課金される場合があります。呼び出し回数だけを制限します。</string>
+    <string name="search_auto_native">現在は OpenAI が直接検索します。ほかのモデルは下のサービスを使えます。接続テストは下のサービスのみが対象です。</string>
+    <string name="search_auto_external">現在のモデルまたは承認の設定により下のサービスを使用します。承認が無効なら対応する OpenAI モデルが直接検索します。</string>
+    <string name="search_public">Keenable の公開 API はキー不要です。テストでは「Agent」を送信します。</string>
+</resources>

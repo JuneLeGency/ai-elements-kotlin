@@ -63,6 +63,8 @@ import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.model
+import dev.ai.elements.harness.withTextOutputLimit
+import dev.ai.elements.harness.search.responsesSearchModel
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.harness.sandbox.AlpineSandbox
 import dev.ai.elements.harness.shell.Shell
@@ -1002,3 +1004,88 @@ suspend fun attachExistingTask(
     return tasks.attach(conversationId, endpointKey, agent.card().name(), receipt)
 }
 // --8<-- [end:attach-existing-task]
+
+// --8<-- [start:web-search]
+fun researchAgent(
+    model: dev.ai.elements.harness.ModelBinding,
+    search: dev.ai.elements.harness.search.WebSearchProvider,
+) = AgentHarness(model, capabilities = {
+    listOf(dev.ai.elements.harness.search.WebSearch(search, maxResults = 5, maxUses = 3))
+})
+
+fun offlineSearch() = dev.ai.elements.harness.search.WebSearchProvider { request ->
+    listOf(dev.ai.elements.harness.search.SearchItem(
+        "Kotlin", "https://kotlinlang.org/", "Offline example for ${request.query}",
+    ))
+}
+// --8<-- [end:web-search]
+
+// --8<-- [start:revocable-task-tools]
+fun taskAgent(
+    model: dev.ai.elements.harness.ModelBinding,
+    assigned: String,
+    currentGrant: () -> String?,
+    lookup: suspend () -> dev.ai.elements.core.agent.Capability,
+) = AgentHarness(model, capabilities = {
+    dev.ai.elements.harness.runtime.selectedCapabilities(
+        setOf("lookup"), mapOf("lookup" to lookup),
+    ) { currentGrant() == assigned }
+})
+// --8<-- [end:revocable-task-tools]
+
+// --8<-- [start:search-engines]
+fun duckDuckGoWeb(model: dev.ai.elements.harness.ModelBinding, searchApiKey: String) =
+    AgentHarness(model, capabilities = {
+        val provider = dev.ai.elements.harness.search.SearchApiProvider(searchApiKey, "duckduckgo")
+        listOf(dev.ai.elements.harness.search.WebSearch(
+            provider, maxResults = 3, maxUses = 1, source = "DuckDuckGo · SearchApi.io",
+        ))
+    })
+
+suspend fun instantAnswer(query: String) =
+    dev.ai.elements.harness.search.DuckDuckGoInstantAnswerProvider()
+        .search(dev.ai.elements.harness.search.SearchRequest(query))
+// --8<-- [end:search-engines]
+
+// --8<-- [start:research-tools]
+fun researchTools(
+    model: dev.ai.elements.harness.ModelBinding,
+    search: dev.ai.elements.harness.search.WebSearchProvider,
+    documents: List<dev.ai.elements.harness.knowledge.KnowledgeDocument>,
+): AgentHarness {
+    val guides = dev.ai.elements.harness.knowledge.LocalKnowledge(documents)
+    return AgentHarness(model, capabilities = {
+        listOf(
+            dev.ai.elements.harness.search.WebSearch(search),
+            dev.ai.elements.harness.fetch.WebFetch(setOf("junelegency.github.io")),
+            dev.ai.elements.harness.knowledge.KnowledgeSearch(guides),
+        )
+    })
+}
+// --8<-- [end:research-tools]
+
+// --8<-- [start:hosted-search]
+fun selectSearch(
+    profile: ProviderProfile,
+    modelKey: String,
+    nativeVerified: Boolean,
+    approveQueries: Boolean,
+    external: dev.ai.elements.harness.search.WebSearchProvider?,
+): AgentHarness {
+    val mode = dev.ai.elements.harness.search.SearchMode.AUTO.resolve(
+        nativeSupported = nativeVerified, externalConfigured = external != null, requiresApproval = approveQueries,
+    )
+    if (mode == dev.ai.elements.harness.search.SearchMode.NATIVE) {
+        val options = dev.ai.elements.core.provider.openai.ResponsesWebSearch(maxUses = 2)
+        return AgentHarness(profile.responsesSearchModel(modelKey, options))
+    }
+    return AgentHarness(profile.model(modelKey), capabilities = {
+        listOf(dev.ai.elements.harness.search.WebSearch(requireNotNull(external), maxUses = 2, requiresApproval = approveQueries))
+    })
+}
+// --8<-- [end:hosted-search]
+
+// --8<-- [start:limit-tool-text]
+fun boundedSearch(provider: dev.ai.elements.harness.search.WebSearchProvider) =
+    dev.ai.elements.harness.search.WebSearch(provider).withTextOutputLimit(12_000)
+// --8<-- [end:limit-tool-text]

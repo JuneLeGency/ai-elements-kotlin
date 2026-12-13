@@ -335,7 +335,10 @@ public final class dev/ai/elements/harness/runtime/TaskPolicy {
 }
 
 public final class dev/ai/elements/harness/runtime/TaskPolicyKt {
+	public static final fun reserveProviderToolCalls (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun selectedCapabilities (Ljava/util/Set;Ljava/util/Map;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun selectedCapabilities (Ljava/util/Set;Ljava/util/Map;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun settleProviderToolCalls (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskRoute {
@@ -382,6 +385,10 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun resumeFollowUps (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submit (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submitOnce (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskSourcesKt {
+	public static final fun reportSources (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
 }
 
 public abstract interface class dev/ai/elements/harness/runtime/TaskStore {

@@ -33,6 +33,9 @@ import dev.ai.elements.core.chat.InputRequest
 import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.SourcePart
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.ui.chat.AgentReport
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
@@ -56,6 +59,23 @@ class AgentTasksTest {
     @get:Rule val compose = createComposeRule()
 
     private val task = AgentTaskView("first", "chat", "run", "Prepare notes", 1)
+
+    @Test fun completedReportUsesNeutralSourcePartsAndKeepsItsOwnAction() {
+        var opened = 0
+        val answer = Message("r", Role.ASSISTANT, listOf(
+            TextPart("t", "Findings"),
+            SourcePart("one", "https://example.org/guide", "Guide"),
+            SourcePart("two", "https://example.org/guide", "Repeated source"),
+        ))
+        val result = task.copy(status = AgentTaskStatus.COMPLETED, messages = listOf(answer))
+        compose.setContent {
+            AiElementsTheme { AgentReport(result, onOpen = { opened++ }) }
+        }
+        compose.onNodeWithTag("agent-task-first").assertHasClickAction()
+        compose.onNodeWithTag("inline-citation").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("citation-source").assertIsDisplayed()
+        assertEquals(0, opened)
+    }
 
     @Test fun taskTargetsRemainLabelledButtonsWithEnlargedTextInANarrowPane() {
         val waiting = task.copy(status = AgentTaskStatus.WAITING_INPUT, input = InputRequest("q", "Which date?"))

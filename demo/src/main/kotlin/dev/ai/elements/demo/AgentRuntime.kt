@@ -3,6 +3,12 @@ package dev.ai.elements.demo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import dev.ai.elements.core.provider.openai.OpenAiResponsesBackend
+import dev.ai.elements.core.provider.openai.ResponsesWebSearch
+import dev.ai.elements.core.chat.deferredBackend
+import dev.ai.elements.harness.search.SearchMode
+import dev.ai.elements.harness.search.responsesSearchModel
+import dev.ai.elements.harness.runtime.reserveProviderToolCalls
+import dev.ai.elements.harness.runtime.settleProviderToolCalls
 import dev.ai.elements.a2a.A2aAgent
 import dev.ai.elements.a2a.A2aTaskBackend
 import dev.ai.elements.harness.runtime.selectedCapabilities
@@ -49,6 +55,7 @@ import dev.ai.elements.core.config.ProviderStore
 import dev.ai.elements.core.protocol.agui.AgUiEventLog
 import dev.ai.elements.core.skills.Skills
 import dev.ai.elements.demo.data.AgentsStore
+import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.LocalSubAgent
@@ -128,6 +135,7 @@ class AgentRuntime(
     val sharedFolders = SharedFolders(context)
     private val fileSystem = FileSystem(workspace, mounts = { sharedFolders.mounts() })
     private val browser = WebBrowser(context)
+    private val research = ResearchTools(context.applicationContext.assets, agents)
     private val device = DeviceTools(context, PermissionBroker)
     private val speech = Speech(context)
     val scheduler = Scheduler(context)
@@ -149,18 +157,62 @@ class AgentRuntime(
      * frontend tools. The server's own harness brings its sub-agents and skills; sending ours
      * too would duplicate them (and collide on `delegate_task` / `load_capability`).
      */
-    private val deviceToolsOnly = AgentHarness(
-        model = { tools, instructions, approver -> modelOf(providers.selected).backend(tools, instructions, approver) },
+    private fun deviceToolsOnly(profile: ProviderProfile) = AgentHarness(
+        model = modelOf(profile),
         capabilities = { capabilities(serverSide = true) },
     )
 
-    private val harness = AgentHarness(
-        model = { tools, instructions, approver -> modelOf(providers.selected).backend(tools, instructions, approver) },
-        capabilities = { capabilities(serverSide = false) },
+    private fun nativeSearchModel(profile: ProviderProfile, snapshot: CapabilitySettings, task: Boolean): ModelBinding {
+        val settings = snapshot.search
+        return profile.responsesSearchModel(
+            providers.apiKey(profile.id),
+            ResponsesWebSearch(
+                maxUses = settings.maxUses,
+                reserve = { if (task) reserveProviderToolCalls("web_search", it) else it },
+                settle = { if (task) settleProviderToolCalls("web_search", it) },
+                stillAuthorized = {
+                    val current = agents.settings.value
+                    current.search == settings && current.koogRuntime == snapshot.koogRuntime
+                },
+            ),
+            selectedEffort(profile),
+        )
+    }
+
+    /** Resolve per model, including a local child using a different provider. Never retry via another route. */
+    private fun classicModel(profile: ProviderProfile, allowSearch: Boolean) = ModelBinding { tools, prompt, approver ->
+        deferredBackend {
+            val snapshot = agents.settings.value
+            val path = if (allowSearch) snapshot.search.route(profile, snapshot.koogRuntime) else SearchMode.DISABLED
+            val model = if (path == SearchMode.NATIVE) nativeSearchModel(profile, snapshot, task = false) else modelOf(profile)
+            val selected = when {
+                profile.kind.serverSideAgent -> tools.filterNot { it.name in setOf("web_search", "web_fetch", "search_knowledge") }
+                path == SearchMode.EXTERNAL -> {
+                    check(tools.none { it.name == "web_search" }) { "Duplicate search tool" }
+                    tools + snapshot.search.capability(providers.secrets) { agents.settings.value.search }.tools()
+                }
+                else -> tools
+            }
+            model.backend(selected, prompt, approver)
+        }
+    }
+
+    private fun classicHarness(profile: ProviderProfile, allowSearch: Boolean) = AgentHarness(
+        model = classicModel(profile, allowSearch),
+        capabilities = {
+            val snapshot = agents.settings.value
+            buildList {
+                addAll(capabilities(serverSide = false, settings = snapshot))
+                if (allowSearch && profile.useTools) {
+                    addAll(research.capabilities(snapshot.research))
+                }
+            }
+        },
         localSubAgents = {
             agents.settings.value.subAgents.filter { it.enabled }.map { def ->
                 val profile = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
-                LocalSubAgent(def.name, def.description, def.instructions, profile?.let(::modelOf))
+                val scoped = profile?.let { classicModel(it, allowSearch) }
+                LocalSubAgent(def.name, def.description, def.instructions, scoped)
             }
         },
         remoteSubAgents = ::remoteAgents,
@@ -168,9 +220,16 @@ class AgentRuntime(
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */
     val localTaskAgent: String get() = providers.selected.taskKey()
+    private fun String.withResearchGrants(role: String, profile: ProviderProfile): String {
+        if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this
+        val snapshot = agents.settings.value
+        val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
+        val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
+        return this + search + reading
+    }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
-    val taskAgent: String get() = chosenDevice.value ?: localTaskAgent
+    val taskAgent: String get() = chosenDevice.value ?: providers.selected.let { it.taskKey().withResearchGrants("assistant", it) }
 
     /** Target changes affect future assignments. A missing pinned device must fail visibly. */
     internal fun selectDevice(key: String?): Boolean {
@@ -345,7 +404,7 @@ class AgentRuntime(
         val pinned = chosenDevice.value
         val desk = AgentHarness(modelOf(profile), capabilities = {
             val routes = if (pinned == null) {
-                workers(profile).map { it.route } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
+                workers(profile).map { it.route.copy(key = it.route.key.withResearchGrants(it.route.name, it.profile)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
             } else {
                 listOf(requireNotNull(agents.settings.value.remoteAgents.find { it.enabled && it.route().key == pinned }) {
                     "The selected task endpoint is unavailable."
@@ -372,12 +431,33 @@ class AgentRuntime(
         }
     }
 
+    private class Assignment(val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings)
+
+    /** Unversioned targets keep their original, empty research grants. */
+    private fun localAssignment(task: AgentTask): Assignment {
+        val key = task.agent.removePrefix("scheduled:")
+        val base = key.substringBefore("/reading:")
+        val worker = workerFor(base.substringBefore("/search:"))
+        val snapshot = agents.settings.value
+        val grant = base.substringAfter("/search:", "").ifEmpty { null }
+        if (grant != null && !task.agent.startsWith("scheduled:")) {
+            require(grant == snapshot.search.assignedGrant(worker.profile, snapshot.koogRuntime)) {
+                "The original search route is unavailable."
+            }
+        }
+        val tools = TaskToolProfile.forWorker(
+            worker.route.name, snapshot, task.agent.startsWith("scheduled:"),
+            searchGrant = grant?.substringBefore(':'),
+            readingGrant = key.substringAfter("/reading:", "").ifEmpty { null },
+        )
+        return Assignment(worker, tools, snapshot)
+    }
+
     internal fun taskPolicy(task: AgentTask): TaskPolicy {
         if (remoteEndpoint(task.agent) != null) return TaskPolicy(
             timeoutMillis = 30 * 60_000L, maxTaskMillis = 90 * 60_000L, confirmRemoteCancel = true,
         )
-        val local = workerFor(task.agent.removePrefix("scheduled:"))
-        return TaskToolProfile.forWorker(local.route.name, agents.settings.value, task.agent.startsWith("scheduled:")).policy()
+        return localAssignment(task).tools.policy()
     }
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
@@ -385,14 +465,23 @@ class AgentRuntime(
         val scheduled = task.agent.startsWith("scheduled:")
         val key = task.agent.removePrefix("scheduled:")
         if (!scheduled) remoteEndpoint(key)?.let { return remoteTask(task, it, approver) }
-        val worker = workerFor(key)
-        val profile = TaskToolProfile.forWorker(worker.route.name, agents.settings.value, scheduled)
+        val assignment = localAssignment(task)
+        val snapshot = assignment.snapshot
+        val worker = assignment.worker
+        val native = "search" in assignment.tools.groups &&
+            snapshot.search.route(worker.profile, snapshot.koogRuntime) == SearchMode.NATIVE
         val decisions = if (scheduled) ToolApprover { false } else approver
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
             val groups = mapOf<String, suspend () -> Capability>(
                 "builtin" to { StaticCapability(tools = BuiltinTools + appTools) },
                 "questions" to { AskUser() },
+                "search" to {
+                    snapshot.search.capability(providers.secrets) { agents.settings.value.search }
+                },
+                "reading" to {
+                    StaticCapability(tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research)))
+                },
                 "planning" to { Planning(taskPlan(task)) },
                 "memory" to { taskMemory(task) },
                 "role" to { StaticCapability(instructions = worker.instructions) },
@@ -400,8 +489,17 @@ class AgentRuntime(
                 "device" to { DeviceTools(appContext, PermissionBroker, features = setOf(DeviceFeature.INFO)) },
                 "browser" to { WebBrowser(appContext).also { sessionBrowser = it } },
             )
-            val harness = AgentHarness(modelOf(worker.profile), capabilities = {
-                selectedCapabilities(profile.groups, groups)
+            val model = if (native) nativeSearchModel(worker.profile, snapshot, task = true) else modelOf(worker.profile)
+            val enabled = if (native) assignment.tools.groups - "search" else assignment.tools.groups
+            val harness = AgentHarness(model, capabilities = {
+                selectedCapabilities(enabled, groups) { group ->
+                    val current = agents.settings.value
+                    when (group) {
+                        "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime
+                        "reading" -> current.research == snapshot.research
+                        else -> true
+                    }
+                }
             })
             try {
                 emitAll(harness.backend(decisions).stream(history))
@@ -412,14 +510,14 @@ class AgentRuntime(
     }
 
     /** The backend of the chat's next turn. */
-    fun backend(approver: ToolApprover): ChatBackend {
+    fun backend(approver: ToolApprover, allowSearch: Boolean = true): ChatBackend {
         val profile = providers.selected
         return when {
             profile.kind == ProviderKind.A2A -> A2aBackend(a2aAgent(profile.baseUrl))
             // The ACP agent brings its own tools; the app answers its permission requests.
             profile.kind == ProviderKind.ACP -> AcpBackend(acpAgent(profile.baseUrl), approver)
-            profile.kind.serverSideAgent -> deviceToolsOnly.backend(approver)
-            else -> harness.backend(approver)
+            profile.kind.serverSideAgent -> deviceToolsOnly(profile).backend(approver)
+            else -> classicHarness(profile, allowSearch).backend(approver)
         }
     }
 
@@ -439,8 +537,7 @@ class AgentRuntime(
     }
 
     /** [serverSide]: only what the device alone can do (app tools, MCP); servers have their own clock, calculator and skills. */
-    private fun capabilities(serverSide: Boolean): List<Capability> {
-        val settings = agents.settings.value
+    private fun capabilities(serverSide: Boolean, settings: CapabilitySettings = agents.settings.value): List<Capability> {
         return buildList {
             if (settings.builtinTools) add(StaticCapability(tools = if (serverSide) appTools else BuiltinTools + appTools))
             if (!serverSide && settings.skillsEnabled) {

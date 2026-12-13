@@ -44,5 +44,4 @@ prerequisites; local publication does not verify them.
 
 No remote publication takes place until all required jobs succeed. The demo APK is built before
 publishing to Central, so a packaging failure cannot leave a half-finished release.
-The demo APK on the release is signed with the CI's debug key: uninstall an earlier one before
-installing it.
+CI signs the Demo with its debug key. If signatures differ, back up app data before considering a reinstall. To upgrade an existing local installation in place, build the release tag with its original signing key.

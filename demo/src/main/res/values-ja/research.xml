@@ -1,0 +1,11 @@
+<resources>
+    <string name="research_title">ウェブ閲覧とナレッジ</string>
+    <string name="research_both">ウェブとローカルガイド</string>
+    <string name="research_guides">内蔵ガイドを検索</string>
+    <string name="research_guides_hint">AI Elements の英語と中国語のガイドを端末内で検索し、該当箇所をモデルに送信します。</string>
+    <string name="research_web">ウェブページを読む</string>
+    <string name="research_web_hint">毎回承認を求めます。指定した HTTPS ホストのみ許可し、リダイレクトとブラウザ Cookie は使用しません。本文をモデルに送信します。</string>
+    <string name="research_hosts">信頼するホスト名（カンマ区切り）</string>
+    <string name="research_invalid">kotlinlang.org のような完全なホスト名を 1～16 個指定してください。</string>
+    <string name="research_save_failed">保存できませんでした。設定を開き直してお試しください。</string>
+</resources>

@@ -27,6 +27,24 @@
 
 第二轮已通过本地构建、分层检查、模拟器测试和模拟器与平板的双端验证。双实体设备漫游、厂商长期保活及正式发布独立跟踪。详见[验证记录](design/personal-agent-plan.md)。
 
+### 第四轮 · 可替换的能力与可恢复的异步执行
+
+**总目标包含第四轮提案 A–F 的全部六个阶段**。A 外部搜索，B 授权与异步，C 研究流程，D 模型协商，E 长任务治理，F 其他提供商。阶段划分只决定交付顺序。单个执行 Goal 或里程碑验收完成不关闭总目标。旧版 Personal Agent A–F 作为贯穿每个阶段的工作流与回归要求继续保留。两组范围及各自退出条件见[第四轮 PLAN](design/harness-plan.md)与[个人助理验收表](design/personal-agent-plan.md)。
+
+从 0.5.0 演进。应用独立选择模型和能力提供商，同一份能力可以直接调用、挂到传统 Agent 或在授权后交给 Personal Agent。首个验收场景是用户自配联网搜索。普通聊天可看到来源，委托后可离开会话并跟进，换提供商、撤销授权或中断均不得导致静默转发或自动重复计费。UI、普通 Agent、后台调度的既有接入保持独立。
+
+Personal Agent 是本轮独立主线。沿用前三轮 A–F 的派单、等待转后台、任务中心、追加与撤销、审批恢复、定时订阅、回执投递及跨端接续。每个能力都要验证角色隔离、累计预算和进程重建，不能靠在 Demo 增加开关完成验收。
+
+按[架构决策](design/harness-architecture.md)和[第四轮 PLAN](design/harness-plan.md)执行。优先验证外部搜索、异步授权、网页读取和知识检索，下一阶段先做长任务治理。模型内置搜索后移。发布版本由发布流程单独确定。执行证据见[路线图](docs/project/roadmap.md)。
+
+#### 阶段 D、E · 首个原生适配与执行预算
+
+沿用 [Pydantic AI 的原生与本地工具选择](https://pydantic.dev/docs/ai/capabilities/web-search/)。先验证 OpenAI Responses。一次模型循环只允许一个搜索执行方。旧配置保持外部搜索，关闭或切换服务不得隐式授权新的执行方。独立任务在外发前落盘预算和不可重放边界，收据保留真实来源与位置。保留 Gemini、Anthropic 原生适配和阶段 E、F 的其他工作。
+
+#### 阶段 C · 有来源的研究和多后端兼容
+
+让用户在普通会话或个人助理中独立开启搜索、原文阅读与本地资料检索。独立任务的每轮报告要保留该轮来源，换会话、追问或进程重建后仍可核对。前端只依赖中立模型，验证本地工具、AI SDK、AG-UI 与远程后端保留原有交互。新密钥接入单独验证，不影响无需密钥的工作流。
+
 ### 第三轮 · 从独立应用完成任务接续
 
 开发者应能从最小示例学会委托、跟进、审批和中断恢复。用户可在另一台客户端选择已配置的 A2A 执行端，按原任务与上下文接续，查验身份后再回答或撤销。重试导入、进程重启和网络中断都须保持归属并避免重新派单。以真实应用入口、独立消费者和故障测试共同验证。
@@ -103,6 +121,9 @@
 | | `harness-sandbox-proot` | Alpine Linux：上游 proot 以独立进程运行，rootfs 首次使用时下载；GPL-2 二进制单独成包 | harness-shell |
 | | `harness-memory` | `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
 | | `harness-planning` | `write_plan` `read_plan` `add_task` `update_task_status(es)` `remove_task` | harness-core |
+| | `harness-web-fetch` | HTTPS 白名单网页读取、正文限额与来源 | harness-core、jsoup |
+| | `harness-knowledge` | 本地文档检索、应用知识源与摘要 | harness-core |
+| | `harness-web-search` | 托管、免密钥和自建搜索提供商、`web_search` 和来源输出 | harness-core |
 | | `harness-browser` | WebView 浏览、页面读取和操作 | harness-core |
 | | `harness-device` | 剪贴板、日历、联系人、通知、定位、闹钟（运行时权限） | harness-core |
 | | `harness-speech` | 朗读（TextToSpeech）；语音输入由 UI 的 `SpeechInput` 负责 | harness-core |
@@ -195,14 +216,13 @@ dev.ai.elements.core
 
 ## 5. 执行顺序（一次只推进一个工作项，完成后再开下一个）
 
-1. W1 收尾：AI SDK 和 AG-UI 的 fixture 测试，MCP 测试（fixture 加 live）。
-2. W4 的 `Subagent` 组件，以及 `ToolCall` 的 title 和进度显示。
-3. W5 第一阶段：后端选择加 MCP、Skills、Agents 设置页，内置技能；模拟器 E2E。
-4. W6 包分层重排（在功能稳定后、Harness 组开工之前完成，避免二次迁移）。
-5. W2b Harness 组：filesystem → memory → planning → shell → sandbox-proot → browser → device → speech → scheduler。
-6. `ai-elements-koog` 适配。
-7. W5 第二阶段：内置 Harness 模式全能力 E2E；真机（手机和平板）验证。
-8. W6 发布质量收尾。
+以[第四轮 PLAN](design/harness-plan.md)的阶段与[路线图](docs/project/roadmap.md)的验收证据定位当前工作。第 4 节 W1–W6 是持续有效的质量要求。阶段发布与总目标完成分开判断。
+
+1. 0.6.0 阶段交付覆盖 A 外部搜索、B 异步授权、C 研究流程、D1 Responses、E1 预算与 E2 首项文本限额。以用户配置服务、检索、批准阅读、核对本地资料、后台回报和追问为验收路径。无凭证的云端联调与真实设备覆盖单列。
+2. 下一阶段优先 E2。先做重复调用检测、按需工具发现和上下文压缩，再推进历史检索、模型路由、受控回退、费用、后台工具与检查点。按 [Personal Agent 验收表](design/personal-agent-plan.md)回归异步任务及恢复，补充双实体设备和厂商保活覆盖。
+3. F 按实际场景逐个引入图像、语音、文档和检索基础设施，优先利用现有协议。每个可选模块都必须单独集成和验证。
+4. 模型原生搜索整体后移。保留 D1 已有的可选适配。暂缓 OpenAI 托管实测及 D2 的 Gemini、Anthropic 内置搜索扩展，不作为 0.6.0 或 E2 的发布前置条件。恢复时继续遵守多后端兼容、显式审批、目的地约束与调用预算。
+5. 每个里程碑都要复查第 0 节独立接入、公开 API、Maven 依赖、协议、故障路径、示例和文档。发布流程见[发布指南](docs/develop/releasing.md)。发版前核对版本、标签、发布记录与凭证边界。
 
 ---
 
@@ -241,9 +261,4 @@ dev.ai.elements.core
 
 ## 9. 可直接用于 `/goal` 的摘要
 
-> 以本文件第 0 节为首要产品定义。纯 UI、传统 Agent 和个人助理都能独立接入，按需组合并用真实 Maven 消费工程验收。只用公开协议
-> （AI SDK 6 / AG-UI 1.0 / MCP 2026-07-28 / A2A 1.0 / Agent Skills），先查生态、用官方 SDK、不造轮子；
-> 服务端基于 Pydantic AI + Harness 最新版，端侧能力与 Harness 同构；支持「纯前端」（类 Codex/Claude App）和
-> 「内置 Kotlin Harness」（独立 group，多个 artifact，覆盖 OpenMinis 能力，重新实现）两种形态；
-> 合理的模块和包分层；Subagent 等组件补齐，UI 精致；每项都要在模拟器和平板上用真实链路验证，
-> 并在 docs/project/roadmap.md 记录进度与决策。
+> 按 GOAL.md 第 0、5 节、design/harness-plan.md 和 docs/project/roadmap.md 推进全部 A–F，先核对上次验收证据与未解决事项。保留 design/personal-agent-plan.md 的六条工作流。前端兼容多后端，用户可独立使用 UI、传统 Agent 或 Personal Agent。坚持公开协议与官方 SDK，对照 Pydantic AI + Harness 架构。坚持按需依赖、可撤销授权、应用持有凭证、原子持久化和安全恢复。用真实 Maven 消费、协议夹具、可用的服务端、模拟器及真机验证。明确区分本地验收、线上实测、阶段发布与总目标完成。

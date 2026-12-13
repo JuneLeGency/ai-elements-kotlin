@@ -14,7 +14,7 @@ android {
         // 26: the optional A2A module (official A2A Java SDK) needs it.
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = providers.gradleProperty("VERSION_NAME").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,8 +70,33 @@ val bundleSkills = tasks.register<BundleSkills>("bundleSkills") {
     output.set(layout.buildDirectory.dir("generated/skillAssets"))
 }
 
+/** Only these published pages are visible to the optional local knowledge tool. */
+abstract class BundleGuides : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val guides: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        for (guide in guides) {
+            val locale = if (guide.parentFile.parentFile.name == "zh") "zh/" else ""
+            guide.copyTo(output.get().file("reference/${locale}guides/${guide.name}").asFile, overwrite = true)
+        }
+    }
+}
+
+val bundleGuides = tasks.register<BundleGuides>("bundleGuides") {
+    for (locale in listOf("", "zh/")) for (page in listOf("harness", "personal-agent")) {
+        guides.from(rootProject.layout.projectDirectory.file("docs/${locale}guides/$page.md"))
+    }
+    output.set(layout.buildDirectory.dir("generated/referenceAssets"))
+}
+
 androidComponents {
-    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleSkills, BundleSkills::output) }
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleSkills, BundleSkills::output)
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleGuides, BundleGuides::output)
+    }
 }
 
 dependencies {
@@ -89,6 +114,9 @@ dependencies {
     implementation(project(":harness:harness-memory"))
     implementation(project(":harness:harness-planning"))
     implementation(project(":harness:harness-sandbox-proot"))
+    implementation(project(":harness:harness-web-fetch"))
+    implementation(project(":harness:harness-knowledge"))
+    implementation(project(":harness:harness-web-search"))
     implementation(project(":harness:harness-browser"))
     implementation(project(":harness:harness-device"))
     implementation(project(":harness:harness-speech"))
@@ -118,6 +146,7 @@ dependencies {
 
     debugImplementation(libs.compose.ui.tooling)
 
+    testImplementation(libs.junit)
     androidTestImplementation(libs.junit.ext)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)

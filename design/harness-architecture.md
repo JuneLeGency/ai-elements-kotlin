@@ -1,0 +1,88 @@
+# Agent Harness 与 Personal Agent 架构
+
+适用于 [GOAL 第四轮](../GOAL.md)。基线为 0.5.0。下文是目标设计，各阶段落地范围和验证记录分别见 [PLAN](harness-plan.md) 和[路线图](../docs/project/roadmap.md)。延续[既有任务模型](personal-agent-plan.md)。
+
+## 一个能力，三种使用方式
+
+业务代码能直接查资料，传统 Agent 能回答带来源的问题，Personal Agent 能把同一工作交给独立任务。模型、查询服务和执行宿主由应用分别选择。更换搜索厂商只影响搜索实现与应用配置。取消、审批和恢复由运行该次操作的宿主负责。
+
+```mermaid
+flowchart TD
+    Host[应用配置与授权] --> Classic[普通对话]
+    Host --> Desk[个人助理与任务分派]
+    Desk --> Run[TaskRuntime 与 TaskStore]
+    Run --> Filter[TaskPolicy 与 selectedCapabilities]
+    Classic --> Harness[AgentHarness]
+    Filter --> Harness
+    Harness --> Model[ModelBinding]
+    Harness --> Ability[WebSearch 等 Capability]
+    Ability --> Search[WebSearchProvider]
+    Host -->|直接调用| Search
+    Search --> Remote[外部公开 API 或应用实现]
+    Harness --> Events[ChatEvent 与 Message]
+    Events --> Views[Compose 与任务视图]
+```
+
+| 职责 | 归属 | 约束 |
+|---|---|---|
+| 任务与消息展示 | chat、ui | 只读模型字段。来源沿用 SourceUrl、SourcePart，工具标为 SEARCH。无执行策略、密钥或厂商名判断。 |
+| 调用和输出 | core | AgentTool、ToolCallContext 和协议映射。公开 sealed 类型保持穷尽匹配兼容。 |
+| 普通 Agent | harness-core | 每次运行组装模型、工具和指令。无需数据库或 WorkManager。 |
+| 功能 | 独立 harness-* | 按功能定义最小接口。供应商请求、响应和错误映射留在具体实现。 |
+| 独立任务 | harness-runtime | 任务身份、尝试、资格、预算、审批、检查点和交付。使用现有 TaskRuntime。 |
+| 定时和事件 | scheduler 及可选桥 | 宿主选择目标和无人值守策略。普通调度独立可用。 |
+| 授权 | 宿主应用 | 分离模型与能力配置。密钥存在 SecretStore 或应用密钥系统，仅在调用时读取。 |
+
+## 首个决策：联网搜索
+
+- 直接接入用 WebSearchProvider。接入模型用 WebSearch，模型只指定 query。每次组装工具限定次数和结果数，摘要有上限。把结果当作外部资料，不能从内容中提升工具权限。来源列表表示检索结果，精确到句子的引用需要可核实的文本位置。
+- 使用 [Brave LLM Context v1](https://api-dashboard.search.brave.com/documentation/services/llm-context) 和 [Tavily Search OpenAPI 1.0.0](https://docs.tavily.com/documentation/api-reference/endpoint/search)。[Firecrawl v2](https://docs.firecrawl.dev/api-reference/endpoint/search) 仅使用网页搜索。[Keenable v1](https://docs.keenable.ai/api-reference/search) 的有密钥与公共地址分开选，鉴权失败不切换地址。带密钥的实现固定 HTTPS 端点，密钥放在各自规定的请求头。超时、限流或失败时禁止切换厂商。自定义搜索由 Kotlin 接口注入，通用远程插件继续走 MCP。
+- DuckDuckGo 即时答案只查询主题、定义与相关项。完整网页结果由 SearchApi.io v1（八种引擎共用一份凭证）或用户指定的 SearXNG 实例提供。维基百科按语言站点检索。Exa 和 You.com 独立保存各自密钥。自建实例只接受无凭证和查询参数的 HTTPS 根地址，且从不复用其他提供商密钥。引擎、语言、实例地址与限额均纳入配置版本，变更后重新派单。每轮次数限制不等于全账户月额度。
+- 参考 [Pydantic AI WebSearch](https://pydantic.dev/docs/ai/capabilities/web-search/) 的能力与实现分离。第一阶段只支持显式选择的外部实现。模型原生工具需要独立的请求、事件、引用和计费处理。未来 AUTO 只能在用户许可且满足全部限制的实现中择一。每次调用前确定执行方。
+- 服务端 Agent 由服务端自行组装能力。手机不向其发布本地搜索工具。工具结果会随对话发给当前模型。模型和查询服务可能属于两家公司，设置页须说明数据流向。关闭搜索只控制此能力，MCP、浏览器等入口独立授权。
+
+## 异步执行与撤销
+
+1. 用户发起委托，保留会话和任务归属。个人助理的分派模型只负责路由。普通任务和 researcher 可按宿主设置获得联网资格，writer、定时任务和事件监听默认无资格。
+2. 创建时把允许使用的非敏感配置版本绑定到本地任务目标。旧任务无绑定则始终无搜索权限。新开关不能追授。按实际配置与授权重新构造工厂，缺失、撤销或替换时禁止向新目的地发送旧请求。
+3. TaskPolicy 的允许列表与当前工厂交集决定可用工具。调用前再次核验配置版本，特别是等待审批期间发生设置变更的情况。审批先于外发。撤销只能阻止后续外发，不能收回已送达的查询。
+4. 调用先经过运行时预算和副作用检查点。网络搜索可能收费且结果随时变化，禁止进入 readOnlyTools 自动复用或中断后自动重放。取消传播至网络调用。人工重试可能再次收费。任务累计预算继续跨尝试生效。
+5. 来源、工具和回复随任务消息保存。按原有交付策略向所属会话报告。进程重建从持久化任务恢复，保留原执行端，不能只凭当前选中的模型重新派发。
+
+## 未来扩展的判断标准
+
+网页正文读取与操作 WebView 分开。知识库先定义检索结果，再按需引入向量化和排序。附件、语音或图片由各自提供商处理。先通过两种实际实现验证共性，再决定哪些配置或生命周期可以共享。模型原生能力采用兼容的可选扩展，现有 ModelBinding 调用保持有效。跨模块策略放入宿主或独立桥接。禁止自定义网络封装和动态加载不受信任的代码。
+
+## Pydantic AI 与 Harness 对照
+
+[上游能力目录](https://pydantic.dev/docs/ai/capabilities/overview/)是 A–F 共同的架构参考。服务端优先用官方包，Android 侧对应行为和工具语义。表中的未来工作只在经过独立验收后标为已支持。两端传输仍遵守各自公开协议。
+
+| 阶段 | 参考设计 | Kotlin 落点与验收 |
+|---|---|---|
+| A | [WebSearch](https://pydantic.dev/docs/ai/capabilities/web-search/) 与可组合能力 | 已有 Capability、WebSearch 和可替换提供商。同一模型只绑定用户所选的一条搜索路径，错误不换服务。 |
+| B | [Subagents](https://pydantic.dev/docs/ai/harness/subagents/)、[Permissions](https://pydantic.dev/docs/ai/harness/permissions/) | 已有 delegate_task、任务策略与审批。普通委托持续返回子任务结果，独立委托按 taskId 和 runId 接续。撤销期间不能继续执行。 |
+| C | [WebFetch](https://pydantic.dev/docs/ai/capabilities/web-fetch/)、[Citations](https://pydantic.dev/docs/ai/core-concepts/citations/) | 分开完成资料定位、原文阅读和本地证据检索。工具只接收查询词或 URL。中立来源可用于任何后端，不能把候选来源声称为已定位的句子引用。 |
+| D | [原生能力协商](https://pydantic.dev/docs/ai/capabilities/overview/#provider-adaptive-tools)、[Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/) | 首版为 OpenAI Responses。模型绑定保持兼容，协商按实际模型与限制执行。禁止丢弃域名约束、重复计费或将敏感内容自动送至新端点。 |
+| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。后续按需加载、模型上下文压缩、循环检测、后台工具回传和分账户费用跟踪单独验收。 |
+| F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 待完成。可选图像、文档与语音模块独立注册，复用 FilePart，宿主控制文件访问、费用与保留期限。 |
+
+### 连接页兼容约束
+
+保留「连接已有智能体」和「在应用内运行智能体」。前者的 AI SDK、AG-UI、A2A、ACP 继续走既有后端。AI SDK 和 AG-UI 仍可调用原有的客户端工具。新增本机阅读、资料检索和搜索不会自动注册到服务端。后者使用现有 ModelBinding 组合 Ollama、OpenAI 兼容代理、Responses、Anthropic、Gemini 等。应用管理授权，不更改 ProviderProfile、预设 ID、密钥存储键或连接页面导航。远端后端保留自己的工具及能力协商。
+
+仅用 UI 的消费者从中立消息展示来源。独立知识模块不引入网页读取、浏览器、WorkManager 或向量数据库。网页模块通过独立依赖引入 jsoup。主会话报告限于已交付的本轮来源，不能从较新的追问拼接旧报告，也不把来源或报告自动追加进模型历史。
+
+### 可用性与原子性
+
+- 一次保存包含阅读开关、知识范围、授权主机、后台许可和新版本。按旧版本比较后提交，过时编辑器不得覆盖后续撤销。创建任务时捕获两组授权，调度、角色筛选、审批返回、缓存与执行前复核同一轮的资格。
+- 任务就绪、执行、等待、终态沿用 TaskRuntime 的持久化边界。HTTP 和文件存储无法组成跨系统原子事务。每次外发前先记录副作用边界，失去进程后禁止重放不确定工作。临时服务不可用时只报告当前工具失败，其他能力和已配置连接保留。
+- 报告按 runId 和 reportMessageId 定位原回答，同一次存储写入摘要与来源。旧记录没有来源仍可读取。每轮最多保留六个网页入口，其他内容留在原任务详情。独立报告不会变成主会话的用户或助手消息。
+- Maven 验收核对直接边、作用域、两个 BOM 和所有独立消费者的 Debug/Release 编译与运行类路径。宿主依赖可选桥，基础模块不能通过反向依赖绑定到某个 App。
+
+## D、E 首版 · 每次执行只选择一个搜索方
+
+1. `harness-web-search` 的 `SearchMode.resolve` 只接收宿主确认的能力和许可。关闭、指定外部、仅原生和自动四种策略在发出请求前得出唯一结果。限制必须由所选提供商真正执行。外部工具不能满足域名或只读索引约束时，不得将它标为可用。开启逐次审批排除原生搜索。
+2. Demo 默认仍用指定的外部服务。应用内主模型和子模型分别选择。只对已列入名单的官方 API Key Responses 配置开放原生路径。兼容网关、登录订阅、Koog 与远程智能体均不从模型名推断原生能力。新的自动模式任务保存配置版本和实际路径。后台审批、恢复及工具续跑期间不重新选择另一个服务。
+3. [Responses API](https://developers.openai.com/api/docs/guides/tools-web-search) 的内置调用由提供商执行。只把 `web_search_call` 作为回执映射到现有工具事件。继续对话时回传原输出项，只有 `function_call` 运行本机工具。[max_tool_calls](https://developers.openai.com/api/reference/resources/responses/methods/create) 的作用域是一次响应。跨步骤扣减本轮余额，耗尽后移除内置工具。HTTP 请求体只允许一次发送，关闭重定向和连接重试。流不完整时禁止自动续跑。
+4. `harness-runtime` 负责可选的 `reserveProviderToolCalls`。每次允许原生工具的请求前收紧到任务余额，先写不可重放检查点和预留数。预留与本机工具共同占用本轮额度。收到完整响应后用 `settleProviderToolCalls` 按去重回执结算，剩余名额可立即用于本地工具。没有确认结果的失败或中断保守保留。调用数和提供商账单是两个不同指标。
+5. [流式引用](https://developers.openai.com/api/reference/resources/responses/streaming-events) 转为中立 SourcePart 与本地 CitationSpan，按文本片段保存 UTF-16 位置。渲染时保留已有 Markdown 链接，仅为纯文本补充引用。原文不改写。本地跨度不作为 AI SDK 消息元数据发送给其他后端。

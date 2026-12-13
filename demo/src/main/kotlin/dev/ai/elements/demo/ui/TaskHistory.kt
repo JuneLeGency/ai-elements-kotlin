@@ -58,7 +58,7 @@ internal fun reportsFor(
             status = report.status,
             finishedAt = report.finishedAt,
             unread = current && task.unread,
-            messages = listOf(Message(report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)))),
+            messages = listOf(Message(report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)) + report.sources)),
             error = task.error.takeIf { current },
         )
         ConversationReport(report.runId, report.finishedAt) {

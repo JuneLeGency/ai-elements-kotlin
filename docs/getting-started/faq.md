@@ -6,7 +6,7 @@ Yes. [Install](installation.md) `ai-elements-ui` to get the chat models it rende
 
 ## Why can't Gradle find the task runtime?
 
-Use the [0.5.0 BOM](installation.md) with Maven Central. The runtime is `io.github.junelegency.harness:harness-runtime`. Add `io.github.junelegency.harness:harness-scheduler-runtime` to connect scheduled work to it.
+Use the [0.6.0 BOM](installation.md) with Maven Central. The runtime is `io.github.junelegency.harness:harness-runtime`. Add `io.github.junelegency.harness:harness-scheduler-runtime` to connect scheduled work to it.
 
 ## Do I need the reference server or Pydantic AI?
 
