@@ -766,6 +766,40 @@ public final class dev/ai/elements/core/model/Role$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/core/model/SourceDetails {
+	public static final field Companion Ldev/ai/elements/core/model/SourceDetails$Companion;
+	public static final field METADATA_KEY Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCited ()Z
+	public final fun getEstimatedAt ()Ljava/lang/String;
+	public final fun getProviderId ()Ljava/lang/String;
+	public final fun getPublishedAt ()Ljava/lang/String;
+	public final fun getRetrievedAt ()Ljava/lang/String;
+	public final fun getUpdatedAt ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/core/model/SourceDetails$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/core/model/SourceDetails$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/core/model/SourceDetails;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/core/model/SourceDetails;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/core/model/SourceDetails$Companion {
+	public final fun metadata (Ljava/util/List;)Lkotlinx/serialization/json/JsonObject;
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/core/model/SourceDetailsKt {
+	public static final fun getSourceDetails (Ldev/ai/elements/core/model/Message;)Ljava/util/List;
+}
+
 public final class dev/ai/elements/core/model/SourcePart : dev/ai/elements/core/model/Part {
 	public static final field Companion Ldev/ai/elements/core/model/SourcePart$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.ChatViewModel
@@ -58,7 +59,10 @@ internal fun reportsFor(
             status = report.status,
             finishedAt = report.finishedAt,
             unread = current && task.unread,
-            messages = listOf(Message(report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)) + report.sources)),
+            messages = listOf(Message(
+                report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)) + report.sources,
+                metadata = SourceDetails.metadata(report.sourceDetails),
+            )),
             error = task.error.takeIf { current },
         )
         ConversationReport(report.runId, report.finishedAt) {

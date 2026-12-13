@@ -179,6 +179,8 @@ public final class dev/ai/elements/core/agent/ToolCallContext : kotlin/coroutine
 	public final fun progress (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun source (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun source$default (Ldev/ai/elements/core/agent/ToolCallContext;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun sourceWithDetails (Ldev/ai/elements/core/model/SourceDetails;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun sourceWithDetails$default (Ldev/ai/elements/core/agent/ToolCallContext;Ldev/ai/elements/core/model/SourceDetails;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun subagent (Ldev/ai/elements/core/model/Message;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

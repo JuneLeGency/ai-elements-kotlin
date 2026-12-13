@@ -1,3 +1,8 @@
+public final class dev/ai/elements/harness/search/BochaSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
+	public fun <init> (Ljava/lang/String;)V
+	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/search/BraveSearchProvider : dev/ai/elements/harness/search/WebSearchProvider {
 	public fun <init> (Ljava/lang/String;)V
 	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -36,11 +41,58 @@ public final class dev/ai/elements/harness/search/SearchApiProvider : dev/ai/ele
 	public fun search (Ldev/ai/elements/harness/search/SearchRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/search/SearchCapabilities {
+	public final fun getMaxResults ()I
+	public final fun getProviderId ()Ljava/lang/String;
+	public final fun getRequiresKey ()Ljava/lang/Boolean;
+	public final fun getSupportsDomainFilter ()Z
+}
+
+public final class dev/ai/elements/harness/search/SearchCapabilitiesKt {
+	public static final fun getCapabilities (Ldev/ai/elements/harness/search/WebSearchProvider;)Ldev/ai/elements/harness/search/SearchCapabilities;
+	public static final fun observed (Ldev/ai/elements/harness/search/WebSearchProvider;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/search/WebSearchProvider;
+	public static final fun restrictDomains (Ldev/ai/elements/harness/search/WebSearchProvider;Ljava/util/Set;Ljava/util/Set;)Ldev/ai/elements/harness/search/WebSearchProvider;
+	public static synthetic fun restrictDomains$default (Ldev/ai/elements/harness/search/WebSearchProvider;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ldev/ai/elements/harness/search/WebSearchProvider;
+}
+
+public final class dev/ai/elements/harness/search/SearchError : java/lang/Enum {
+	public static final field AUTHENTICATION Ldev/ai/elements/harness/search/SearchError;
+	public static final field INVALID_REQUEST Ldev/ai/elements/harness/search/SearchError;
+	public static final field INVALID_RESPONSE Ldev/ai/elements/harness/search/SearchError;
+	public static final field NETWORK Ldev/ai/elements/harness/search/SearchError;
+	public static final field PERMISSION_DENIED Ldev/ai/elements/harness/search/SearchError;
+	public static final field QUOTA_EXHAUSTED Ldev/ai/elements/harness/search/SearchError;
+	public static final field RATE_LIMITED Ldev/ai/elements/harness/search/SearchError;
+	public static final field RESPONSE_TOO_LARGE Ldev/ai/elements/harness/search/SearchError;
+	public static final field TIMEOUT Ldev/ai/elements/harness/search/SearchError;
+	public static final field UNKNOWN Ldev/ai/elements/harness/search/SearchError;
+	public static final field UNSUPPORTED Ldev/ai/elements/harness/search/SearchError;
+	public static final field UPSTREAM Ldev/ai/elements/harness/search/SearchError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/search/SearchError;
+	public static fun values ()[Ldev/ai/elements/harness/search/SearchError;
+}
+
+public final class dev/ai/elements/harness/search/SearchFailure : java/io/IOException {
+	public final fun getHttpStatus ()Ljava/lang/Integer;
+	public final fun getKind ()Ldev/ai/elements/harness/search/SearchError;
+	public final fun getProviderId ()Ljava/lang/String;
+	public final fun getRetryAfter ()Ljava/time/Duration;
+	public final fun getRetryable ()Ljava/lang/Boolean;
+}
+
 public final class dev/ai/elements/harness/search/SearchItem {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getEstimatedAt ()Ljava/lang/String;
+	public final fun getProviderId ()Ljava/lang/String;
+	public final fun getPublishedAt ()Ljava/lang/String;
+	public final fun getRetrievedAt ()Ljava/lang/String;
 	public final fun getSnippet ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUpdatedAt ()Ljava/lang/String;
 	public final fun getUrl ()Ljava/lang/String;
+	public final fun withMetadata (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ldev/ai/elements/harness/search/SearchItem;
+	public static synthetic fun withMetadata$default (Ldev/ai/elements/harness/search/SearchItem;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/search/SearchItem;
 }
 
 public final class dev/ai/elements/harness/search/SearchMode : java/lang/Enum {
@@ -58,6 +110,25 @@ public final class dev/ai/elements/harness/search/SearchMode : java/lang/Enum {
 public final class dev/ai/elements/harness/search/SearchModeKt {
 	public static final fun responsesSearchModel (Ldev/ai/elements/core/config/ProviderProfile;Ljava/lang/String;Ldev/ai/elements/core/provider/openai/ResponsesWebSearch;Ljava/lang/String;)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun responsesSearchModel$default (Ldev/ai/elements/core/config/ProviderProfile;Ljava/lang/String;Ldev/ai/elements/core/provider/openai/ResponsesWebSearch;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public final class dev/ai/elements/harness/search/SearchObservation {
+	public final fun getElapsedMillis ()J
+	public final fun getError ()Ldev/ai/elements/harness/search/SearchError;
+	public final fun getOutcome ()Ldev/ai/elements/harness/search/SearchOutcome;
+	public final fun getProviderId ()Ljava/lang/String;
+	public final fun getRequestId ()Ljava/lang/String;
+	public final fun getResultCount ()Ljava/lang/Integer;
+}
+
+public final class dev/ai/elements/harness/search/SearchOutcome : java/lang/Enum {
+	public static final field CANCELLED Ldev/ai/elements/harness/search/SearchOutcome;
+	public static final field EMPTY Ldev/ai/elements/harness/search/SearchOutcome;
+	public static final field FAILED Ldev/ai/elements/harness/search/SearchOutcome;
+	public static final field SUCCESS Ldev/ai/elements/harness/search/SearchOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/search/SearchOutcome;
+	public static fun values ()[Ldev/ai/elements/harness/search/SearchOutcome;
 }
 
 public final class dev/ai/elements/harness/search/SearchRequest {

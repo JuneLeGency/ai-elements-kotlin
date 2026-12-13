@@ -3,6 +3,7 @@ package dev.ai.elements.core.agent
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.SourceDetails
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.JsonElement
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -25,7 +26,7 @@ class ToolCallContext internal constructor(
     val toolCallId: String,
     /** The approver of the enclosing chat; nested agents reuse it so their tools ask the same user. */
     val approver: ToolApprover,
-    private val sourceSink: suspend (ChatEvent.SourceUrl) -> Unit = {},
+    private val sourceSink: suspend (ChatEvent) -> Unit = {},
     private val sink: suspend (Update) -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
 
@@ -66,6 +67,12 @@ class ToolCallContext internal constructor(
         val uri = java.net.URI(url)
         require(uri.scheme?.lowercase() in setOf("https", "http") && uri.host != null && uri.userInfo == null)
         sourceSink(ChatEvent.SourceUrl("$toolCallId-source-${sources.getAndIncrement()}", url, title))
+    }
+
+    /** Publish a candidate and its local provenance together, without changing the source wire format. */
+    suspend fun sourceWithDetails(details: SourceDetails, title: String = details.url) {
+        source(details.url, title)
+        sourceSink(ChatEvent.Metadata(SourceDetails.metadata(listOf(details))))
     }
 
     private val sources = java.util.concurrent.atomic.AtomicInteger()

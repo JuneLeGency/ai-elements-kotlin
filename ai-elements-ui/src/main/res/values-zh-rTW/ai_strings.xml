@@ -83,7 +83,7 @@
     <string name="ai_image">圖片</string>
     <string name="ai_remove_attachment">移除附件</string>
     <plurals name="ai_used_sources">
-        <item quantity="other">引用了 %d 個來源</item>
+        <item quantity="other">%d 個參考來源</item>
     </plurals>
     <plurals name="ai_graph_sources">
         <item quantity="other">%d 個來源</item>

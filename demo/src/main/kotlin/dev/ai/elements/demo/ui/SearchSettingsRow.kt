@@ -40,6 +40,8 @@ import dev.ai.elements.demo.data.supportsNativeSearch
 import dev.ai.elements.harness.search.SearchMode
 import dev.ai.elements.demo.data.SearchSettings
 import dev.ai.elements.demo.data.searchEngines
+import dev.ai.elements.harness.search.SearchError
+import dev.ai.elements.harness.search.SearchFailure
 import dev.ai.elements.harness.search.SearchRequest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -124,6 +126,14 @@ private fun SearchDialog(viewModel: ChatViewModel, settings: SearchSettings, clo
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SearchFailure) {
+                status = when (e.kind) {
+                    SearchError.AUTHENTICATION, SearchError.PERMISSION_DENIED -> R.string.search_denied
+                    SearchError.QUOTA_EXHAUSTED -> R.string.search_quota
+                    SearchError.RATE_LIMITED -> R.string.search_limited
+                    SearchError.NETWORK, SearchError.TIMEOUT, SearchError.UPSTREAM -> R.string.search_unavailable
+                    else -> R.string.search_failed
+                }
             } catch (_: Exception) {
                 status = if (service == SearchService.SEARXNG) R.string.search_instance_failed else R.string.search_failed
             } finally {

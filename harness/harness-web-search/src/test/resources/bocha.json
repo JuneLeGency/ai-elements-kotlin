@@ -1,0 +1,14 @@
+{
+  "code": 200,
+  "msg": null,
+  "data": {
+    "webPages": {
+      "value": [{
+        "name": "Example report",
+        "url": "https://reports.example.org/report",
+        "snippet": "Public report",
+        "datePublished": "2024-07-22T00:00:00+08:00"
+      }]
+    }
+  }
+}

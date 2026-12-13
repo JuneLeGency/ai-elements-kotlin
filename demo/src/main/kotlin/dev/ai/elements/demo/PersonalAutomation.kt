@@ -16,6 +16,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.reportSources
+import dev.ai.elements.harness.runtime.reportSourceDetails
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourcePart
@@ -83,6 +85,7 @@ internal data class TaskReport(
     val summary: String,
     val finishedAt: Long,
     val sources: List<SourcePart> = emptyList(),
+    val sourceDetails: List<SourceDetails> = emptyList(),
 )
 
 internal enum class PowerCondition {
@@ -202,7 +205,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         val sources = task.reportSources()
         val record = TaskReport(
             task.id, task.runId, task.conversationId, task.status, task.goal, summary,
-            task.finishedAt ?: System.currentTimeMillis(), sources,
+            task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(),
         )
         saveHistory(history.value + record)
     }

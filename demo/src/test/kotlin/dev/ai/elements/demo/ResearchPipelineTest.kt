@@ -16,6 +16,8 @@ import dev.ai.elements.harness.knowledge.LocalKnowledge
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.core.model.CitationSpan
+import dev.ai.elements.harness.runtime.reportSourceDetails
 import dev.ai.elements.harness.runtime.reportSources
 import dev.ai.elements.harness.runtime.selectedCapabilities
 import dev.ai.elements.harness.search.SearchItem
@@ -39,7 +41,7 @@ class ResearchPipelineTest {
         val guide = "https://junelegency.github.io/ai-elements-kotlin/guides/personal-agent/"
         val local = "https://junelegency.github.io/ai-elements-kotlin/guides/harness/"
         var reads = 0
-        val search = WebSearchProvider { listOf(SearchItem("Personal agent", guide, "Read the guide")) }
+        val search = WebSearchProvider { listOf(SearchItem("Personal agent", guide, "Read the guide").withMetadata("test", "2026-01-02")) }
         val index = LocalKnowledge(listOf(KnowledgeDocument("Local copy", "TaskRuntime owns the queue.", local)))
         val sites = setOf("junelegency.github.io")
         val factories = mapOf<String, suspend () -> Capability>(
@@ -59,6 +61,10 @@ class ResearchPipelineTest {
                 val evidence = runTool(tools, approver, "k", "search_knowledge", """{"query":"TaskRuntime"}""")
                 check("owns the queue" in evidence)
                 emit(ChatEvent.TextDelta("answer", "TaskRuntime owns the queue."))
+                emit(ChatEvent.Metadata(CitationSpan.metadata(listOf(
+                    CitationSpan("answer", 0, 11, guide),
+                    CitationSpan("answer", 1, 999, local),
+                ))))
                 emit(ChatEvent.Finish)
             }
         } }
@@ -76,10 +82,15 @@ class ResearchPipelineTest {
         assertEquals(AgentTaskStatus.COMPLETED, first.status)
         assertEquals(3, first.attempts.single().toolCalls)
         assertEquals(listOf(guide, local), store.load().single().reportSources().map { it.url })
+        val details = store.load().single().reportSourceDetails()
+        assertEquals("2026-01-02", details.first().publishedAt)
+        assertEquals(listOf(true, false), details.map { it.cited })
         assertTrue(runtime.followUp(id, first.runId, "Repeat everything"))
         val second = withTimeout(10_000) { runtime.tasks.first { !it.single().isActive }.single() }
         assertEquals("TOOL_LIMIT", second.attempts.last().failure)
         assertEquals(first.reportSources(), second.copy(runId = first.runId, status = first.status).reportSources())
         assertTrue(second.reportSources().isEmpty())
+        assertTrue(second.reportSourceDetails().isEmpty())
+        assertEquals("test", second.copy(runId = first.runId, status = first.status).reportSourceDetails().first().providerId)
     }
 }

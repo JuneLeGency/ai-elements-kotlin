@@ -2,6 +2,7 @@ package dev.ai.elements.harness.search
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,8 +22,8 @@ class DuckDuckGoInstantAnswerProvider internal constructor(private val client: O
             .addQueryParameter("no_html", "1")
             .addQueryParameter("no_redirect", "1")
             .build()
-        val answer = client.fetch(Request.Builder().url(url).build())
-        if ("AbstractText" !in answer && "RelatedTopics" !in answer) throw SearchFailure("Unexpected answer response.")
+        val answer = client.fetch(providerId, Request.Builder().url(url).build())
+        if (answer["AbstractText"] !is JsonPrimitive && answer["RelatedTopics"] !is JsonArray) answer.fail()
         val heading = answer.text("Heading").ifBlank { request.query }
         val hits = mutableListOf<SearchItem>()
         fun add(title: String, link: String, text: String) {
@@ -41,7 +42,7 @@ class DuckDuckGoInstantAnswerProvider internal constructor(private val client: O
                 (entry["Topics"] as? JsonArray)?.filterIsInstance<JsonObject>()?.forEach(::topic)
             }
         }
-        return hits.bounded(request.maxResults)
+        return answer.references(hits, request.maxResults)
     }
 }
 
@@ -60,16 +61,18 @@ class WikipediaSearchProvider internal constructor(language: String, private val
         val url = site.newBuilder().addPathSegments("w/rest.php/v1/search/page")
             .addQueryParameter("q", request.query)
             .addQueryParameter("limit", request.maxResults.toString()).build()
-        val response = client.fetch(Request.Builder().url(url)
+        val response = client.fetch(providerId, Request.Builder().url(url)
             .header("User-Agent", "AI-Elements-Kotlin/0.6 (+https://github.com/JuneLeGency/ai-elements-kotlin)").build())
-        val pages = response["pages"] as? JsonArray ?: throw SearchFailure("Unexpected Wikipedia response.")
-        return pages.filterIsInstance<JsonObject>().mapNotNull {
+        val pages = response["pages"] as? JsonArray ?: response.fail()
+        val hits = pages.filterIsInstance<JsonObject>().mapNotNull {
             val key = it.text("key")
             if (key.isBlank() || key == "." || key == "..") return@mapNotNull null
             val link = site.newBuilder().addPathSegment("wiki").addPathSegment(key).build()
             val text = it.text("excerpt").replace("<span class=\"searchmatch\">", "").replace("</span>", "")
                 .replace("&quot;", "\"").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
             SearchItem(it.text("title"), link.toString(), text.ifBlank { it.text("description") })
-        }.bounded(request.maxResults)
+        }
+        if (pages.isNotEmpty() && hits.isEmpty()) response.fail()
+        return response.references(hits, request.maxResults)
     }
 }

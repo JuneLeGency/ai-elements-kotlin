@@ -28,4 +28,8 @@
     <string name="search_auto_native">現在は OpenAI が直接検索します。ほかのモデルは下のサービスを使えます。接続テストは下のサービスのみが対象です。</string>
     <string name="search_auto_external">現在のモデルまたは承認の設定により下のサービスを使用します。承認が無効なら対応する OpenAI モデルが直接検索します。</string>
     <string name="search_public">Keenable の公開 API はキー不要です。テストでは「Agent」を送信します。</string>
+    <string name="search_denied">API キーとアクセス権限を確認してください。</string>
+    <string name="search_quota">検索の利用枠を使い切りました。プランを確認してください。</string>
+    <string name="search_limited">検索回数の上限に達しました。しばらくしてから再試行してください。</string>
+    <string name="search_unavailable">検索できません。接続を確認し、あとで再試行してください。</string>
 </resources>

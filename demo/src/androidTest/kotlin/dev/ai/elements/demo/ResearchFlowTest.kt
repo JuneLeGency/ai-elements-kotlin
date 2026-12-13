@@ -119,6 +119,8 @@ class ResearchFlowTest {
                 app.personalAutomation.reports.first { all -> all.any { it.runId == run } }.single { it.runId == run }
             }
             assertEquals(completed.reportSources(), report.sources)
+            assertEquals(report.sources.map { it.url }, report.sourceDetails.map { it.url })
+            assertTrue(report.sourceDetails.none { it.cited })
             assertTrue(app.tasks.followUp(id, run, "What is 4 + 4?"))
             val second = app.tasks.tasks.value.single { it.id == id }.runId
             val later = withTimeout(40_000) { requireNotNull(app.tasks.await(id, second)) }

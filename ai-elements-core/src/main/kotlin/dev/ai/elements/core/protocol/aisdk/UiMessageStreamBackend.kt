@@ -13,6 +13,7 @@ import dev.ai.elements.core.model.Part
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.CitationSpan
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
@@ -168,7 +169,7 @@ class UiMessageStreamBackend(
                     put("id", message.id)
                     put("role", if (message.role == Role.USER) "user" else "assistant")
                     message.metadata?.let { metadata ->
-                        val forwarded = metadata - CitationSpan.METADATA_KEY
+                        val forwarded = metadata - CitationSpan.METADATA_KEY - SourceDetails.METADATA_KEY
                         if (forwarded.isNotEmpty() || metadata.isEmpty()) put("metadata", JsonObject(forwarded))
                     }
                     put("parts", JsonArray(parts))
@@ -248,7 +249,7 @@ class UiMessageStreamBackend(
         private fun metadataEvents(metadata: JsonObject?): List<ChatEvent> {
             if (metadata == null) return emptyList()
             val usage = metadata.obj("usage")?.let { ChatEvent.Usage(it.int("inputTokens") ?: 0, it.int("outputTokens") ?: 0) }
-            val rest = JsonObject(metadata - "usage")
+            val rest = JsonObject(metadata - "usage" - SourceDetails.METADATA_KEY - CitationSpan.METADATA_KEY)
             return listOfNotNull(usage, rest.takeIf { it.isNotEmpty() }?.let { ChatEvent.Metadata(it) })
         }
 

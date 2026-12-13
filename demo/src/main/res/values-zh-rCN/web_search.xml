@@ -28,4 +28,8 @@
     <string name="search_auto_native">当前模型使用 OpenAI 原生搜索。其他模型可能将查询发给下方服务。测试连接仅检查下方服务。</string>
     <string name="search_auto_external">当前模型或逐次审批要求使用下方服务。支持原生搜索的 OpenAI 模型在关闭审批时可自行搜索。</string>
     <string name="search_public">使用 Keenable 免密钥公共接口。测试会发送 “Agent”。</string>
+    <string name="search_denied">请检查 API 密钥和访问权限。</string>
+    <string name="search_quota">搜索额度已用尽，请检查套餐。</string>
+    <string name="search_limited">搜索请求过于频繁，请稍后重试。</string>
+    <string name="search_unavailable">搜索暂时不可用，请检查网络后再试。</string>
 </resources>

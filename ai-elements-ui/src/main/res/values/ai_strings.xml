@@ -83,8 +83,8 @@
     <string name="ai_image">Image</string>
     <string name="ai_remove_attachment">Remove attachment</string>
     <plurals name="ai_used_sources">
-        <item quantity="one">Used %d source</item>
-        <item quantity="other">Used %d sources</item>
+        <item quantity="one">%d source</item>
+        <item quantity="other">%d sources</item>
     </plurals>
     <plurals name="ai_graph_sources">
         <item quantity="one">%d source</item>

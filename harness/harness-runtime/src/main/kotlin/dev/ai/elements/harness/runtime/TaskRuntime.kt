@@ -9,9 +9,11 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.finishStreaming
 import dev.ai.elements.core.chat.reduce
+import dev.ai.elements.core.model.CitationSpan
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import java.util.UUID
@@ -104,7 +106,7 @@ class TaskRuntime(
      */
     suspend fun attach(conversationId: String, agent: String, label: String, receipt: Message): String = command {
         require(conversationId.isNotBlank() && agent.isNotBlank() && label.isNotBlank())
-        require(receipt.role == Role.ASSISTANT && receipt.id.isNotBlank() && !receipt.metadata.isNullOrEmpty() &&
+        require(receipt.role == Role.ASSISTANT && receipt.id.isNotBlank() && receipt.hasReceiptMetadata() &&
             receipt.parts.isEmpty() && receipt.usage == null && receipt.alternatives.isEmpty()
         ) { "Expected a metadata-only assistant receipt" }
         val key = "attach:${agent.length}:$agent${receipt.id}"
@@ -300,7 +302,7 @@ class TaskRuntime(
             // Removing a configured endpoint must not turn an issued handoff into a local stop.
             val managed = active[task.id]?.limits?.confirmRemoteCancel == true
             val accepted = task.currentAttempt().decisions.any { it.outcome == "INPUT_ACCEPTED" || it.outcome == "APPROVED" }
-            val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && !it.metadata.isNullOrEmpty() } == true
+            val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.hasReceiptMetadata() } == true
             val attached = task.messages.firstOrNull()?.role == Role.ASSISTANT
             if ((managed && (accepted || receipt)) || (attached && receipt) ||
                 (hook != null && receipt && task.status == AgentTaskStatus.QUEUED)
@@ -447,9 +449,14 @@ class TaskRuntime(
         return task.ended(AgentTaskStatus.INTERRUPTED)
     }
 
+    // Local source annotations alone cannot authorize a remote status poll or prevent a local stop.
+    private fun Message.hasReceiptMetadata() = metadata?.keys?.any {
+        it != SourceDetails.METADATA_KEY && it != CitationSpan.METADATA_KEY
+    } == true
+
     private fun mayReconnect(task: AgentTask): Boolean {
         val last = task.messages.lastOrNull() ?: return false
-        return last.role == Role.ASSISTANT && !last.metadata.isNullOrEmpty() &&
+        return last.role == Role.ASSISTANT && last.hasReceiptMetadata() &&
             runCatching { canReconnect(task) }.getOrDefault(false)
     }
 

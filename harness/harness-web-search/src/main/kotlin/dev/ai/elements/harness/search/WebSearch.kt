@@ -18,14 +18,18 @@ import kotlinx.serialization.json.putJsonObject
 
 /** An in-process query. The model supplies only [query], the host sets [maxResults]. */
 class SearchRequest(val query: String, val maxResults: Int = 5) {
+    internal var domains: DomainRestriction? = null
+        private set
+
+    internal fun restrictedTo(policy: DomainRestriction) = SearchRequest(query, maxResults).also {
+        it.domains = policy
+    }
+
     init {
         require(query.isNotBlank() && query.length <= 400) { "Search needs a query of 1–400 characters." }
         require(maxResults in 1..10)
     }
 }
-
-/** A candidate source, without any claim that the final answer cited it. */
-class SearchItem(val title: String, val url: String, val snippet: String)
 
 /** Implementations return ranked web results and must cooperate with coroutine cancellation. */
 fun interface WebSearchProvider {
@@ -84,26 +88,43 @@ class WebSearch(
                 throw e
             } catch (_: Exception) {
                 // Agent loops forward exception messages to the model.
-                throw SearchFailure("Search failed. Check provider settings.")
-            } ?: throw SearchFailure("Search timed out.")
+                throw SearchFailure(SearchError.UNKNOWN, provider.capabilities.providerId)
+            } ?: throw SearchFailure(SearchError.TIMEOUT, provider.capabilities.providerId)
             if (results.isEmpty()) return "No web results found."
             return results.mapIndexed { index, item ->
-                context?.source(item.url, item.title)
-                "[${index + 1}] ${item.title}\n${item.url}\n${item.snippet}"
+                context?.sourceWithDetails(item.details, item.title)
+                val info = item.describe().let { if (it.isEmpty()) "" else "$it\n" }
+                "[${index + 1}] ${item.title}\n${item.url}\n$info${item.snippet}"
             }.joinToString("\n\n")
         }
     }
 }
 
 /** Apply the same output limits to custom providers and the built-in HTTP implementations. */
-internal fun List<SearchItem>.bounded(limit: Int): List<SearchItem> = asSequence()
-    .filter { item ->
-        item.url.length <= 2048 && runCatching {
-            val uri = URI(item.url)
-            uri.scheme?.lowercase() in setOf("http", "https") && uri.host != null && uri.userInfo == null
-        }.getOrDefault(false)
+internal fun List<SearchItem>.bounded(limit: Int): List<SearchItem> {
+    val hits = linkedMapOf<String, SearchItem>()
+    for (item in this) {
+        val first = hits[item.url]
+        if (first != null) {
+            // Never mix timestamps from different providers or different retrievals.
+            if (first.providerId == item.providerId && first.retrievedAt == item.retrievedAt &&
+                (first.publishedAt == null && item.publishedAt != null ||
+                    first.updatedAt == null && item.updatedAt != null ||
+                    first.estimatedAt == null && item.estimatedAt != null)
+            ) {
+                hits[item.url] = first.withMetadata(
+                    publishedAt = first.publishedAt ?: item.publishedAt,
+                    updatedAt = first.updatedAt ?: item.updatedAt,
+                    estimatedAt = first.estimatedAt ?: item.estimatedAt,
+                )
+            }
+        } else if (hits.size < limit && item.url.length <= 2048 && runCatching {
+                val uri = URI(item.url)
+                uri.scheme?.lowercase() in setOf("http", "https") && uri.host != null && uri.userInfo == null
+            }.getOrDefault(false)
+        ) {
+            hits[item.url] = item.trimmed()
+        }
     }
-    .distinctBy { it.url }
-    .take(limit)
-    .map { SearchItem(it.title.ifBlank { it.url }.take(180), it.url, it.snippet.take(800)) }
-    .toList()
+    return hits.values.toList()
+}

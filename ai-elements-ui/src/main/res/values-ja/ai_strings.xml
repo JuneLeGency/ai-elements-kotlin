@@ -83,7 +83,7 @@
     <string name="ai_image">画像</string>
     <string name="ai_remove_attachment">添付ファイルを削除</string>
     <plurals name="ai_used_sources">
-        <item quantity="other">%d 件のソースを使用</item>
+        <item quantity="other">%d 件のソース</item>
     </plurals>
     <plurals name="ai_graph_sources">
         <item quantity="other">%d 件のソース</item>

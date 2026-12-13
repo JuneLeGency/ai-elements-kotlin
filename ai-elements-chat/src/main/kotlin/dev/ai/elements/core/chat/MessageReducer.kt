@@ -5,6 +5,7 @@ import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Part
 import dev.ai.elements.core.model.ReasoningPart
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolKind
@@ -57,7 +58,16 @@ fun Message.reduce(event: ChatEvent, now: Long): Message = when (event) {
 
     is ChatEvent.SubagentUpdate -> updateExisting<ToolPart>(event.id) { it.copy(subagent = event.message) }
 
-    is ChatEvent.Metadata -> copy(metadata = JsonObject((metadata ?: JsonObject(emptyMap())) + event.metadata))
+    is ChatEvent.Metadata -> {
+        val key = SourceDetails.METADATA_KEY
+        val previous = metadata?.get(key) as? JsonObject
+        val incoming = event.metadata[key] as? JsonObject
+        val merged = metadata.orEmpty() + event.metadata
+        // Keep the first record for a URL, just as SourceUrl keeps the first title.
+        copy(metadata = JsonObject(if (previous != null && incoming != null) {
+            merged + (key to JsonObject(incoming + previous))
+        } else merged))
+    }
 
     is ChatEvent.ToolError -> updateExisting<ToolPart>(event.id) {
         it.copy(state = ToolState.OUTPUT_ERROR, errorText = event.error)

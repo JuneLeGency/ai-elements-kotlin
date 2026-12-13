@@ -9,6 +9,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.SourceDetails
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -286,6 +287,8 @@ class TaskRouter(private val runtime: TaskRuntime) {
                         for (source in task.reportSources()) {
                             emit(ChatEvent.SourceUrl(source.id, source.url, source.title))
                         }
+                        val details = task.reportSourceDetails()
+                        if (details.isNotEmpty()) emit(ChatEvent.Metadata(SourceDetails.metadata(details)))
                         emit(ChatEvent.Finish)
                     }
                 }

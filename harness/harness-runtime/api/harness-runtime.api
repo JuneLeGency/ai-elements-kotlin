@@ -388,6 +388,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 }
 
 public final class dev/ai/elements/harness/runtime/TaskSourcesKt {
+	public static final fun reportSourceDetails (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
 	public static final fun reportSources (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
 }
 

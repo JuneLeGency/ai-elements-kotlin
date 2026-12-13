@@ -28,7 +28,7 @@ import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.ui.R
 import dev.ai.elements.ui.theme.horizontalFadingEdges
 
-/** "Used N sources" with a row of link chips (AI Elements `<Sources>`). */
+/** "N sources" with a row of link chips (AI Elements `<Sources>`). */
 @Composable
 fun Sources(sources: List<SourcePart>, modifier: Modifier = Modifier) {
     if (sources.isEmpty()) return

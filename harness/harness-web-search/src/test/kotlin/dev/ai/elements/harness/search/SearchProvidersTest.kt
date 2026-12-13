@@ -197,6 +197,7 @@ class SearchProvidersTest {
     @Test fun liveSearchApi() = live({ SearchApiProvider(it) }, "SEARCHAPI_API_KEY", "SEARCHAPI_KEY")
     @Test fun liveSearXNG() = live({ SearXNGSearchProvider(it) }, "SEARXNG_URL")
 
+    @Test fun liveBocha() = live(::BochaSearchProvider, "BOCHA_API_KEY")
     @Test fun liveBrave() = live(::BraveSearchProvider, "BRAVE_SEARCH_API_KEY", "BRAVE_API_KEY")
     @Test fun liveTavily() = live(::TavilySearchProvider, "TAVILY_API_KEY")
 

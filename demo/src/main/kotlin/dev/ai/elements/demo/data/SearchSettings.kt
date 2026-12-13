@@ -6,6 +6,7 @@ import dev.ai.elements.core.config.SecretStore
 import dev.ai.elements.harness.search.FirecrawlSearchProvider
 import dev.ai.elements.harness.search.KeenableSearchProvider
 import dev.ai.elements.harness.search.SearchMode
+import dev.ai.elements.harness.search.BochaSearchProvider
 import dev.ai.elements.harness.search.BraveSearchProvider
 import dev.ai.elements.harness.search.DuckDuckGoInstantAnswerProvider
 import dev.ai.elements.harness.search.ExaSearchProvider
@@ -36,6 +37,7 @@ enum class SearchService(val label: String, val needsKey: Boolean = true) {
     KEENABLE("Keenable"),
     KEENABLE_PUBLIC("Keenable · Public", false),
     SEARXNG("SearXNG", false),
+    BOCHA("博查 · Bocha"),
 }
 
 internal val searchEngines = mapOf(
@@ -98,6 +100,7 @@ data class SearchSettings(
     )
 
     fun provider(key: String): WebSearchProvider = when (service) {
+        SearchService.BOCHA -> BochaSearchProvider(key)
         SearchService.BRAVE -> BraveSearchProvider(key)
         SearchService.TAVILY -> TavilySearchProvider(key)
         SearchService.DUCKDUCKGO -> DuckDuckGoInstantAnswerProvider()
@@ -114,7 +117,7 @@ data class SearchSettings(
             listOf(
                 SearchItem("Agent Harness", "$docs/harness/", "Combine a model and capabilities in an Android app. 应用内智能体。"),
                 SearchItem("Personal Agent", "$docs/personal-agent/", "Delegate background tasks and follow up. 后台任务与个人助理。"),
-            ).filter { "${it.title} ${it.snippet}".contains(request.query, ignoreCase = true) }.take(request.maxResults)
+            ).map { it.withMetadata(providerId = "offline") }.filter { "${it.title} ${it.snippet}".contains(request.query, ignoreCase = true) }.take(request.maxResults)
         }
     }
 

@@ -6,6 +6,8 @@ import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.reduce
+import dev.ai.elements.core.model.SourceDetails
+import dev.ai.elements.core.model.sourceDetails
 import dev.ai.elements.core.model.CitationSpan
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -86,8 +88,14 @@ class ResponsesSearchTest {
         assertEquals(source.url, span.url)
         assertTrue(restored.text.substring(span.start, span.endExclusive).contains(source.url))
         assertEquals(events.filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta }, restored.text)
+        val enriched = restored.reduce(ChatEvent.Metadata(SourceDetails.metadata(listOf(
+            SourceDetails(source.url, "local-provider", publishedAt = "2026-01-01"),
+        ))), 0)
+        assertTrue(enriched.sourceDetails.single().cited)
         step("data: [DONE]")
-        runBlocking { UiMessageStreamBackend("$base/api/chat").stream(history + restored + history).toList() }
+        runBlocking { UiMessageStreamBackend("$base/api/chat").stream(history + enriched + history).toList() }
+        assertFalse(requests.last().toString().contains(SourceDetails.METADATA_KEY))
+        assertFalse(requests.last().toString().contains("local-provider"))
         assertFalse(requests.last().toString().contains(CitationSpan.METADATA_KEY))
     }
 

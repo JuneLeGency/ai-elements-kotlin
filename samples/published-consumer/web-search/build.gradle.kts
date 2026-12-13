@@ -11,6 +11,7 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
     implementation(platform("io.github.junelegency:ai-elements-bom:${providers.gradleProperty("libraryVersion").get()}"))
     implementation("io.github.junelegency.harness:harness-web-search")
 }

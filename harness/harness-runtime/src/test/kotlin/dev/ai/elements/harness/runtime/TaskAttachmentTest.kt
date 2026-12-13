@@ -3,6 +3,8 @@ package dev.ai.elements.harness.runtime
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.CitationSpan
+import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
@@ -64,6 +66,8 @@ class TaskAttachmentTest {
         val invalid = listOf(
             receipt.copy(id = " "),
             receipt.copy(metadata = null),
+            receipt.copy(metadata = SourceDetails.metadata(listOf(SourceDetails("https://example.org")))),
+            receipt.copy(metadata = CitationSpan.metadata(emptyList())),
             receipt.copy(metadata = buildJsonObject {}),
             receipt.copy(role = Role.USER),
             receipt.copy(parts = listOf(TextPart("t", "send"))),

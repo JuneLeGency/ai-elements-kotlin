@@ -4,6 +4,7 @@ import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.model.sourceDetails
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.harness.AgentHarness
@@ -30,7 +31,9 @@ class WebSearchTest {
             listOf(
                 SearchItem("unsafe", "javascript:alert(1)", ""),
                 SearchItem("userinfo", "https://user:secret@example.org", ""),
-                hit, hit, SearchItem("One", "https://example.org/", ""), SearchItem("Two", "https://example.net/", ""),
+                hit.withMetadata("custom", "2026-01-02", retrievedAt = "2026-05-10T12:30:00Z"),
+                hit.withMetadata("custom", updatedAt = "2026-02-02T13:00", retrievedAt = "2026-05-10T12:30:00Z"),
+                SearchItem("One", "https://example.org/", ""), SearchItem("Two", "https://example.net/", ""),
             )
         }, maxResults = 2, source = "Example")
         val model = ModelBinding { tools, _, approver ->
@@ -45,7 +48,15 @@ class WebSearchTest {
         val agent = AgentHarness(model, capabilities = { listOf(search) })
         val reply = agent.runHeadless("research", ToolApprover.AlwaysApprove)
         assertEquals(listOf(hit.url, "https://example.org/"), reply.parts.filterIsInstance<SourcePart>().map { it.url })
+        assertEquals("custom", reply.sourceDetails.first().providerId)
+        assertEquals("2026-02-02T13:00", reply.sourceDetails.first().updatedAt)
+        assertEquals("2026-01-02", reply.sourceDetails.first().publishedAt)
+        assertNull(reply.sourceDetails.last().retrievedAt)
+        assertTrue(reply.sourceDetails.none { it.cited })
         assertTrue(reply.text.contains("[1] Kotlin"))
+        assertTrue(reply.text.contains("published=2026-01-02"))
+        assertTrue(reply.text.contains("updated=2026-02-02T13:00"))
+        assertTrue(reply.text.contains("retrieved=2026-05-10T12:30:00Z"))
         assertFalse(reply.text.contains("x".repeat(801)))
         assertFalse(reply.text.contains("secret"))
     }

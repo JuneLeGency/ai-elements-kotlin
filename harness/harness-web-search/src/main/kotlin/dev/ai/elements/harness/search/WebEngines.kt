@@ -19,13 +19,13 @@ class ExaSearchProvider internal constructor(private val key: String, private va
     constructor(apiKey: String) : this(apiKey, searchClient)
 
     override suspend fun search(request: SearchRequest): List<SearchItem> {
-        val response = client.post("https://api.exa.ai/search", "x-api-key", key, buildJsonObject {
+        val response = client.post(providerId, "https://api.exa.ai/search", "x-api-key", key, buildJsonObject {
             put("query", request.query)
             put("numResults", request.maxResults)
             put("type", "auto")
             put("contents", buildJsonObject { put("highlights", true) })
         })
-        return response["results"].results(request.maxResults) { it.passages("highlights").ifBlank { it.text("text") } }
+        return response.results(response["results"], request, published = { it.text("publishedDate") }) { it.passages("highlights").ifBlank { it.text("text") } }
     }
 }
 
@@ -35,11 +35,11 @@ class YouSearchProvider internal constructor(private val key: String, private va
     constructor(apiKey: String) : this(apiKey, searchClient)
 
     override suspend fun search(request: SearchRequest): List<SearchItem> {
-        val response = client.post("https://ydc-index.io/v1/search", "X-API-Key", key, buildJsonObject {
+        val response = client.post(providerId, "https://ydc-index.io/v1/search", "X-API-Key", key, buildJsonObject {
             put("query", request.query)
             put("count", request.maxResults)
         })
-        return (response["results"] as? JsonObject)?.get("web").results(request.maxResults) { result ->
+        return response.results((response["results"] as? JsonObject)?.get("web"), request) { result ->
             result.passages("snippets").ifBlank { result.text("description") }
                 .ifBlank { (result["contents"] as? JsonObject)?.passages("highlights").orEmpty() }
         }
@@ -53,7 +53,7 @@ class YouSearchProvider internal constructor(private val key: String, private va
  */
 class SearchApiProvider internal constructor(
     private val key: String,
-    private val engine: String,
+    internal val engine: String,
     private val client: OkHttpClient,
 ) : WebSearchProvider {
     constructor(apiKey: String, engine: String = "duckduckgo") : this(apiKey, engine, searchClient)
@@ -69,11 +69,12 @@ class SearchApiProvider internal constructor(
             .addQueryParameter("engine", engine)
             .addQueryParameter("q", request.query)
             .build()
-        val response = client.fetch(Request.Builder().url(url).credential("Authorization", key).build())
-        if ("error" in response) throw SearchFailure("SearchApi.io rejected the search.")
+        val response = client.fetch(providerId, Request.Builder().url(url).credential(providerId, "Authorization", key).build())
+        val status = (response["search_metadata"] as? JsonObject)?.text("status")
+        if (status == "Error") response.fail(SearchError.UNKNOWN)
         val organic = response["organic_results"]
-        if (organic == null && (response["search_metadata"] as? JsonObject)?.text("status") == "Success") return emptyList()
-        return organic.results(request.maxResults, link = "link") { it.text("snippet") }
+        if (organic == null && status == "Success") return emptyList()
+        return response.results(organic, request, link = "link") { it.text("snippet") }
     }
 }
 
@@ -104,11 +105,13 @@ class SearXNGSearchProvider internal constructor(
         val body = FormBody.Builder().add("q", request.query).add("format", "json")
             .apply { if (selection.isNotEmpty()) add("engines", selection) }
             .build()
-        val response = client.fetch(Request.Builder().url(endpoint).post(body).build())
+        val response = client.fetch(providerId, Request.Builder().url(endpoint).post(body).build())
         // SearXNG can return HTTP 200 with no hits because an upstream refused the query.
-        val results = response["results"].results(request.maxResults) { it.text("content") }
+        val results = response.results(response["results"], request, published = {
+            it.text("publishedDate").validDate() ?: it.text("pubdate")
+        }) { it.text("content") }
         if (results.isEmpty() && !(response["unresponsive_engines"] as? JsonArray).isNullOrEmpty()) {
-            throw SearchFailure("SearXNG returned no results and reported an unavailable upstream engine.")
+            response.fail(SearchError.UPSTREAM)
         }
         return results
     }

@@ -27,6 +27,7 @@ import dev.ai.elements.harness.search.SearchMode
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.reportSourceDetails
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -61,8 +62,7 @@ class WebSearchFlowTest {
             compose.onNodeWithTag("search-status").assertExists()
             toggle("search-confirm")
             toggle("search-tasks")
-            compose.onNodeWithTag("search-save").performClick()
-            compose.waitForIdle()
+            saveSearch()
             assertNotNull(AgentsStore(app).settings.value.search.taskGrant)
         }
 
@@ -87,6 +87,7 @@ class WebSearchFlowTest {
             val task = withTimeout(30_000) { requireNotNull(tasks.await(id, run)) }
             assertEquals(AgentTaskStatus.COMPLETED, task.status)
             assertEquals(1, task.attempts.single().toolCalls)
+            assertTrue(store.load().single().reportSourceDetails().any { it.providerId == "offline" && !it.cited })
             assertTrue(store.load().single().messages.flatMap { it.parts }.filterIsInstance<SourcePart>().any { it.url == sampleUrl })
             app.agents.update { it.copy(search = it.search.copy(service = SearchService.TAVILY)) }
             assertTrue(tasks.followUp(id, run, query))
@@ -133,6 +134,14 @@ class WebSearchFlowTest {
         assertFalse(answer.parts.filterIsInstance<SourcePart>().any { it.url == sampleUrl })
     }
 
+    private fun saveSearch() {
+        compose.onNodeWithTag("search-save").performClick()
+        // Saving runs on Dispatchers.IO. Compose can be idle before the dialog actually closes.
+        compose.waitUntil(15_000) {
+            compose.onAllNodes(hasTestTag("search-save")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
     private fun choose(service: String) {
         compose.onNodeWithTag("search-service").performScrollTo().performClick()
         compose.onNodeWithTag("search-service-$service").performScrollTo().performClick()
@@ -159,7 +168,7 @@ class WebSearchFlowTest {
             compose.onNodeWithTag("search-test").assertDoesNotExist()
             click("search-confirm")
             click("search-tasks")
-            compose.onNodeWithTag("search-save").performClick()
+            saveSearch()
             compose.waitUntil(10_000) { app.agents.settings.value.search.mode == SearchMode.NATIVE }
         }
         val saved = AgentsStore(app).settings.value.search
@@ -199,8 +208,7 @@ class WebSearchFlowTest {
             click("search-results")
             click("search-results-3")
             click("search-tasks")
-            compose.onNodeWithTag("search-save").performClick()
-            compose.waitForIdle()
+            saveSearch()
             val wiki = AgentsStore(app).settings.value.search
             assertEquals("zh", wiki.wikiLanguage)
             assertEquals(1, wiki.maxUses)
@@ -213,8 +221,7 @@ class WebSearchFlowTest {
             compose.onNodeWithTag("search-instance").performTextReplacement("https://example.org/meta")
             compose.onNodeWithTag("search-engines").performTextReplacement("duckduckgo,bing")
             scenario.hideKeyboard()
-            compose.onNodeWithTag("search-save").performClick()
-            compose.waitForIdle()
+            saveSearch()
             val meta = AgentsStore(app).settings.value.search
             assertEquals("https://example.org/meta", meta.searxUrl)
             assertEquals("duckduckgo,bing", meta.searxEngines)
@@ -223,8 +230,7 @@ class WebSearchFlowTest {
             compose.onNodeWithTag("cap-search").performClick()
             choose("DUCKDUCKGO")
             compose.onNodeWithTag("search-key").assertDoesNotExist()
-            compose.onNodeWithTag("search-save").performClick()
-            compose.waitForIdle()
+            saveSearch()
             assertEquals(SearchService.DUCKDUCKGO, AgentsStore(app).settings.value.search.service)
         }
     }
@@ -242,20 +248,22 @@ class WebSearchFlowTest {
             choose("TAVILY")
             compose.onNodeWithTag("search-key").performTextReplacement("test-fixture-key")
             scenario.hideKeyboard()
-            compose.onNodeWithTag("search-save").performClick()
+            saveSearch()
             compose.waitUntil(10_000) { app.agents.settings.value.search.keyIds.isNotEmpty() }
             val settings = AgentsStore(app).settings.value.search
             val id = settings.keyIds.getValue("TAVILY")
             assertEquals("test-fixture-key", app.providers.secrets.get("search:$id"))
             assertFalse(settings.toString().contains("test-fixture-key"))
             compose.onNodeWithTag("cap-search").performClick()
+            choose("BOCHA")
+            compose.onNodeWithTag("search-key").assertExists()
+            compose.onNodeWithTag("search-remove").assertDoesNotExist()
             choose("BRAVE")
             compose.onNodeWithTag("search-remove").assertDoesNotExist()
             choose("TAVILY")
             compose.onNodeWithTag("search-remove").performScrollTo().performClick()
-            compose.onNodeWithTag("search-save").performClick()
+            saveSearch()
             compose.waitUntil(10_000) { app.agents.settings.value.search.keyIds.isEmpty() }
-            compose.waitForIdle()
             assertEquals("", app.providers.secrets.get("search:$id"))
         }
     }

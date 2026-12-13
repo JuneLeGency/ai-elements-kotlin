@@ -28,4 +28,8 @@
     <string name="search_auto_native">Uses OpenAI on this model. Other models can send queries to the service below. Testing checks only that service.</string>
     <string name="search_auto_external">Uses the service below on this model or when approval is required. Eligible OpenAI models can search directly without approval.</string>
     <string name="search_public">Uses the Keenable public endpoint without a key. Testing sends “Agent”.</string>
+    <string name="search_denied">Check your API key and permissions.</string>
+    <string name="search_quota">Search quota exhausted. Check your plan.</string>
+    <string name="search_limited">Rate limit reached. Try again later.</string>
+    <string name="search_unavailable">Search unavailable. Check the connection and try later.</string>
 </resources>
