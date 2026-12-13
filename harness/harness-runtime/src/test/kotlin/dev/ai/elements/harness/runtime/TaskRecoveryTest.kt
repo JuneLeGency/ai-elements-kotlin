@@ -13,6 +13,10 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.HistoryWindow
+import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.withHistoryWindow
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -131,6 +135,41 @@ class TaskRecoveryTest {
         val tokens = runCatching { TaskPolicy(maxTaskTokens = 1000).remaining(queued) }.exceptionOrNull()
         assertEquals(RunFailure.TIMEOUT, (time as RunLimit).reason)
         assertEquals(RunFailure.TOKEN_LIMIT, (tokens as RunLimit).reason)
+    }
+
+    @Test
+    fun historyWindowStartsAfterIsolationAndDoesNotResetTaskUsage() = runTest {
+        val store = Store()
+        val first = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flowOf(ChatEvent.TextDelta("partial", "unverified"), ChatEvent.Error("failed")) }
+        }
+        val id = first.submit("owner", "agent", "do not repeat")
+        val original = first.only().runId
+        for (prompt in listOf("verify", "next", "final")) assertTrue(first.followUp(id, original, prompt))
+        runCurrent()
+        val received = mutableListOf<List<String>>()
+        val model = ModelBinding { _, _, _ -> ChatBackend { messages ->
+            received += messages.map { it.text }
+            flowOf(ChatEvent.Usage(1, 1), ChatEvent.TextDelta("t", "answer"))
+        } }
+        val harness = AgentHarness(model.withHistoryWindow(HistoryWindow(3)))
+        val restored = TaskRuntime(this, store, policy = { TaskPolicy(maxTaskTokens = 6) }) { _, approver ->
+            harness.backend(approver)
+        }
+        restored.restore()
+        assertTrue(restored.resumeFollowUps(id, original))
+        runCurrent()
+        assertEquals(listOf(
+            listOf("verify"), listOf("verify", "answer", "next"), listOf("verify", "answer", "final"),
+        ), received)
+        val task = restored.only()
+        assertEquals(AgentTaskStatus.COMPLETED, task.status)
+        assertEquals(listOf("do not repeat", "unverified", "verify", "answer", "next", "answer", "final", "answer"),
+            store.saved.single().messages.map { it.text })
+        assertTrue(restored.followUp(id, task.runId, "out of budget"))
+        runCurrent()
+        assertEquals("TOKEN_LIMIT", restored.only().attempts.last().failure)
+        assertEquals(3, received.size)
     }
 
     @Test

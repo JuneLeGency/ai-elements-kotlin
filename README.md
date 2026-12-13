@@ -37,9 +37,7 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
-[On-demand tool discovery](docs/guides/harness.md#tool-search) in the source build can reduce the initial tool list on five in-app model APIs.
-
-**From source (0.6.1-SNAPSHOT)** · [Stop repeated tool calls](docs/guides/harness.md#tool-loop-detection) in a local agent or personal task. The stable BOM below stays at 0.6.0.
+**From source (0.6.1-SNAPSHOT)** · The in-app harness can [limit model history](docs/guides/harness.md#history-window), [discover tools on demand](docs/guides/harness.md#tool-search) and [stop repeated calls](docs/guides/harness.md#tool-loop-detection). The stable BOM below stays at 0.6.0.
 
 **0.6.0** adds web search, approved page reads and local knowledge with sources in background reports. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
 

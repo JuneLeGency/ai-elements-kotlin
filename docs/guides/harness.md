@@ -49,6 +49,20 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## Limit model history { #history-window }
+
+In the 0.6.1-SNAPSHOT source build, use `HistoryWindow` and `withHistoryWindow` from `dev.ai.elements.harness` in `harness-core`. In the Demo, **Settings → In-app agent → Limit history sent to the model** is off by default. When enabled, local conversations and personal tasks aim for 25 messages and pin every turn containing a tool. Remote agent connections keep their original history.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:history-window"
+```
+
+A turn groups consecutive user messages with all their replies. Reserve the first turn, current request, pending work and application pins, then fit the newest complete turns into the remaining space. With a five-message limit, three completed question-answer pairs and a new question, the model receives the first pair, the third pair and the new question. Only a shortened request gets an omission count in its instructions.
+
+- `window.select(history)` previews the messages, `omittedMessages` and `exceedsLimit`. Set `preserveFirstTurn = false` to let an older initial turn expire. Protected turns may exceed the target. Set `failOnOverflow = true` to stop before the model request in that case.
+- `HistoryWindow.tokens` uses a non-negative estimate supplied by the host for each message. Reserve space separately for instructions, tools, media overhead and the response. No additional model calls are made.
+- Apply the window only to an in-app binding, after filtering the history for the current account and task. The full transcript, original sources and cumulative task budgets stay intact. Continuation receipts and empty histories pass through. A long single turn still needs tool output limits or other controls.
+
 ## On-demand tool discovery { #tool-search }
 
 In 0.6.1-SNAPSHOT, use the same `ToolSearch` instance from `harness-core` as a capability and as the model factory. This opts into the [local search_tools approach](https://pydantic.dev/docs/ai/capabilities/tool-search/) for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini or Ollama. Other backends and Koog retain their existing registration.

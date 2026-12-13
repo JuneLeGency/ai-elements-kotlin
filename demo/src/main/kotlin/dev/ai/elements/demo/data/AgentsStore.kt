@@ -56,6 +56,7 @@ data class CapabilitySettings(
     val mcpEnabled: Boolean = true,
     val subAgents: List<SubAgentDef> = DefaultSubAgents,
     val remoteAgents: List<RemoteAgentDef> = DefaultRemoteAgents,
+    val limitHistory: Boolean = false,
 )
 
 val DefaultSubAgents = listOf(

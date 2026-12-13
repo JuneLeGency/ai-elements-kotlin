@@ -28,6 +28,7 @@ import org.junit.Test
 class ToolSearchTest {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val replies = ConcurrentLinkedQueue<String>()
+    private val requests = CopyOnWriteArrayList<JsonObject>()
     private val schemas = CopyOnWriteArrayList<String>()
     private val history = listOf(Message("u", Role.USER, listOf(TextPart("t", "Look up details"))))
     private var invocations = 0
@@ -35,6 +36,7 @@ class ToolSearchTest {
     @Before fun start() {
         server.createContext("/") { exchange ->
             val request = Json.parseToJsonElement(exchange.requestBody.bufferedReader().use { it.readText() }).jsonObject
+            requests += request
             schemas += request["tools"].toString()
             val body = replies.poll().orEmpty().encodeToByteArray()
             val type = if (exchange.requestURI.path == "/api/chat") "application/x-ndjson" else "text/event-stream"
@@ -79,6 +81,33 @@ class ToolSearchTest {
     private fun call(name: String, args: String) =
         """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"$name","arguments":$args}}]},"done":true}""" + "\n"
     private val finish = """{"message":{"role":"assistant","content":"ok"},"done":true}""" + "\n"
+
+    @Test fun historyWindowAndDiscoveryComposeOnAllClientFormats() = runBlocking<Unit> {
+        val messages = listOf("original-goal", "first-answer", "omit-question", "omit-answer", "current-question")
+            .mapIndexed { i, text ->
+                Message("m$i", if (i % 2 == 0) Role.USER else Role.ASSISTANT, listOf(TextPart("text", text)))
+            }
+        val catalog = ToolSearch(setOf("lookup_report"))
+        for (kind in listOf(ProviderKind.OLLAMA, ProviderKind.OPENAI, ProviderKind.OPENAI_RESPONSES, ProviderKind.ANTHROPIC, ProviderKind.GEMINI)) {
+            replies += when (kind) {
+                ProviderKind.OLLAMA -> finish
+                ProviderKind.OPENAI_RESPONSES -> sse("""{"type":"response.completed","response":{}}""")
+                else -> sse("[DONE]")
+            }
+            val model = catalog.model(profile(kind)).withHistoryWindow(HistoryWindow(3))
+            val agent = AgentHarness(model, capabilities = {
+                listOf(catalog, StaticCapability(tools = listOf(tool("lookup_report", "Read a report"))))
+            })
+            val events = agent.backend(ToolApprover.AlwaysApprove).withToolLoopDetection().stream(messages).toList()
+            assertEquals(kind.name, ChatEvent.Finish, events.last())
+            val body = requests.last().toString()
+            for (value in listOf("original-goal", "first-answer", "current-question", "search_tools", "2 earlier messages")) {
+                assertTrue("$kind missing $value", value in body)
+            }
+            assertFalse(kind.name, "omit-" in body || "lookup_report" in body)
+        }
+        assertEquals(5, requests.size)
+    }
 
     @Test fun discoversOnlyTheMatchedToolAcrossFiveClientFormats() = runBlocking<Unit> {
         val args = """{"queries":["LOOKUP_REPORT"]}"""

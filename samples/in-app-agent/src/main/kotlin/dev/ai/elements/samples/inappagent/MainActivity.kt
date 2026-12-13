@@ -13,7 +13,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.ai.elements.core.chat.ChatController
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.HistoryWindow
+import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.withToolLoopDetection
@@ -29,7 +32,10 @@ import java.io.File
  */
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val harness = AgentHarness(
-        model = ProviderProfile("ollama", "Ollama", ProviderKind.OLLAMA, "http://10.0.2.2:11434", "qwen3:4b").model(),
+        model = ProviderProfile("ollama", "Ollama", ProviderKind.OLLAMA, "http://10.0.2.2:11434", "qwen3:4b")
+            .model().withHistoryWindow(HistoryWindow(maxMessages = 25) { message ->
+                message.parts.any { it is ToolPart }
+            }),
         capabilities = { listOf(FileSystem(File(app.filesDir, "workspace")), Planning()) },
     )
     val chat = ChatController(

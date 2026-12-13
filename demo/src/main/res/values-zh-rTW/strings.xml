@@ -208,6 +208,8 @@
     <string name="schedule_every">每 %1$d 分鐘</string>
     <string name="schedule_cancel">取消</string>
     <string name="folders_add">新增資料夾</string>
+    <string name="cap_history_window">精簡傳送給模型的歷史</string>
+    <string name="cap_history_window_desc">盡量控制在 %1$d 則訊息內，始終保留首輪對話和工具操作。完整記錄仍保存在本機。</string>
     <string name="cap_koog">使用 JetBrains Koog 執行</string>
     <string name="cap_koog_desc">由 Koog 驅動代理循環（OpenAI、Anthropic、Ollama 提供者）；關閉則使用內建循環</string>
     <string name="settings_agent">代理</string>

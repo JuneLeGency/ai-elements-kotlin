@@ -61,6 +61,7 @@ import dev.ai.elements.core.mcp.McpApproval
 import dev.ai.elements.core.mcp.McpServerConfig
 import dev.ai.elements.core.mcp.McpServerStatus
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.HISTORY_MESSAGE_LIMIT
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.RemoteAgentDef
 import dev.ai.elements.demo.data.SubAgentDef
@@ -85,6 +86,13 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
     PaneScaffold(stringResource(R.string.cap_in_app), showBack, onClose, modifier) {
         item { SectionHeader(stringResource(R.string.cap_runtime)) }
         item { CapabilitySwitch(DemoIcons.Hub, R.string.cap_koog, stringResource(R.string.cap_koog_desc), settings.koogRuntime, "cap-koog") { on -> viewModel.agents.update { it.copy(koogRuntime = on) } } }
+        item {
+            CapabilitySwitch(
+                DemoIcons.Tune, R.string.cap_history_window,
+                stringResource(R.string.cap_history_window_desc, HISTORY_MESSAGE_LIMIT),
+                settings.limitHistory, "cap-history-window",
+            ) { on -> viewModel.agents.update { it.copy(limitHistory = on) } }
+        }
         item { SectionHeader(stringResource(R.string.cap_harness)) }
         item {
             CapabilitySwitch(DemoIcons.Extension, R.string.cap_builtin_tools, stringResource(R.string.cap_builtin_tools_desc), settings.builtinTools, "cap-builtin") { on ->

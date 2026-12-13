@@ -15,6 +15,7 @@ import dev.ai.elements.harness.runtime.selectedCapabilities
 import dev.ai.elements.harness.memory.LayeredMemory
 import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ToolPart
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import dev.ai.elements.a2a.A2aBackend
@@ -60,6 +61,8 @@ import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.HistoryWindow
+import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.browser.WebBrowser
 import dev.ai.elements.harness.device.DeviceTools
 import dev.ai.elements.harness.filesystem.FileSystem
@@ -193,7 +196,7 @@ class AgentRuntime(
                 }
                 else -> tools
             }
-            model.backend(selected, prompt, approver)
+            model.withConfiguredHistory(profile, snapshot).backend(selected, prompt, approver)
         }
     }
 
@@ -402,7 +405,7 @@ class AgentRuntime(
             }, ::sameProvider)
         }
         val pinned = chosenDevice.value
-        val desk = AgentHarness(modelOf(profile), capabilities = {
+        val desk = AgentHarness(modelOf(profile).withConfiguredHistory(profile, agents.settings.value), capabilities = {
             val routes = if (pinned == null) {
                 workers(profile).map { it.route.copy(key = it.route.key.withResearchGrants(it.route.name, it.profile)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
             } else {
@@ -491,7 +494,7 @@ class AgentRuntime(
             )
             val model = if (native) nativeSearchModel(worker.profile, snapshot, task = true) else modelOf(worker.profile)
             val enabled = if (native) assignment.tools.groups - "search" else assignment.tools.groups
-            val harness = AgentHarness(model, capabilities = {
+            val harness = AgentHarness(model.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
                     val current = agents.settings.value
                     when (group) {
@@ -568,4 +571,12 @@ class AgentRuntime(
             async { a2aAgent(def.url).let { agent -> agent.cardOrNull(timeoutMs = 5_000)?.let { agent.asSubAgent(it) } } }
         }.awaitAll().filterNotNull()
     }
+}
+
+internal const val HISTORY_MESSAGE_LIMIT = 25
+
+/** Never trim remote resumption history. Keep local tool turns, including completed actions. */
+internal fun ModelBinding.withConfiguredHistory(profile: ProviderProfile, settings: CapabilitySettings): ModelBinding {
+    if (!settings.limitHistory || profile.kind.serverSideAgent) return this
+    return withHistoryWindow(HistoryWindow(HISTORY_MESSAGE_LIMIT) { message -> message.parts.any { it is ToolPart } })
 }

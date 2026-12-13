@@ -8,11 +8,20 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Model history window
+
+The [model history window](../guides/harness.md#history-window) selects whole turns for in-app models by message count or a host-supplied token estimate. The Demo keeps the setting off by default. The first turn, current input, pending approvals and pinned turns remain intact. Resuming follow-ups cannot restore earlier failed prompts or reset task usage.
+
+- 369 JVM tests passed, including three UI layering checks. 55 environment-specific tests were skipped. Five in-app model formats used local simulated endpoints. API and lint checks passed. All 4,785 JVM declarations from 0.6.0 remain available.
+- A read-only API 36 emulator passed 13 tests including setting persistence, tool discovery, loop detection and task authorization. The `0.6.1-local-history` build verified 27 libraries, two BOMs, 36 classpaths and ten consumer apps. A separate client using the packaged AARs selected 25 of 20,001 messages and left the original transcript intact.
+
+Next, scope history retrieval by account and task. Single-turn compression and generated summaries remain separate work.
+
 ## ✅ E2 · On-demand tool discovery
 
 The development branch supports [local tool discovery](../guides/harness.md#tool-search). The first request omits deferred schemas. The next request includes matches. A new turn starts with the original tool list. Local simulated endpoints exercised OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini and Ollama. Tests checked denied tools, approvals, task budgets and authorization revoked after discovery.
 
-356 JVM tests passed, with 55 environment-specific skips. API, lint and five API 36 device checks passed. The isolated `0.6.1-local-discovery` consumer build verified 27 libraries, both BOMs, 36 classpaths and ten apps. Context management is next.
+356 JVM tests passed, with 55 environment-specific skips. API, lint and five API 36 device checks passed. The isolated `0.6.1-local-discovery` consumer build verified 27 libraries, both BOMs, 36 classpaths and ten apps.
 
 ## ✅ E2 · Repeated tool calls
 

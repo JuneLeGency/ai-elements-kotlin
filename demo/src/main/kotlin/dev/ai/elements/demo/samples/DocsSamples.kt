@@ -58,6 +58,8 @@ import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.HistoryWindow
+import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.ToolSearch
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.filesystem.FileSystem
@@ -1149,3 +1151,20 @@ fun discoverFileTools(
     )
 }
 // --8<-- [end:discover-tools]
+
+// --8<-- [start:history-window]
+fun limitedHistory(model: dev.ai.elements.harness.ModelBinding): AgentHarness {
+    val window = HistoryWindow(maxMessages = 25) { message ->
+        message.parts.any { it is ToolPart }
+    }
+    return AgentHarness(model.withHistoryWindow(window))
+}
+
+fun estimatedHistory(
+    model: dev.ai.elements.harness.ModelBinding,
+    estimate: (dev.ai.elements.core.model.Message) -> Int,
+) = model.withHistoryWindow(
+    HistoryWindow.tokens(maxTokens = 8_000, estimate = estimate),
+    failOnOverflow = true,
+)
+// --8<-- [end:history-window]

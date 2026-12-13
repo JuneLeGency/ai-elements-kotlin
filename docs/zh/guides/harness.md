@@ -49,6 +49,20 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## 精简模型历史 { #history-window }
+
+源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 提供 `dev.ai.elements.harness.HistoryWindow` 和 `withHistoryWindow`。Demo 在「设置 → 本机智能体 → 精简发送给模型的历史」提供开关，默认关闭。开启后，本机对话和个人助理任务以 25 条消息为目标，固定所有包含工具操作的轮次。远程智能体的历史保持原样。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:history-window"
+```
+
+连续用户消息及其全部回复构成一轮。先保留首轮、当前请求、待处理操作与应用指定的轮次，再用剩余空间容纳最近的完整轮次。例如，已经完成三轮一问一答，再发一个问题，窗口设为 5 条时，模型会看到第一轮、第三轮和新问题。只有发生省略时才在模型指令中提示省略的消息数。
+
+- 用 `window.select(history)` 预览所选消息、`omittedMessages` 和 `exceedsLimit`。设置 `preserveFirstTurn = false` 可让早期首轮移出窗口。受保护内容允许超出目标。若设置 `failOnOverflow = true`，超限时会在发出模型请求前停止。
+- `HistoryWindow.tokens` 使用宿主对每条消息的非负估算值。需为指令、工具定义、多媒体开销和模型回答另留空间。裁剪本身不产生额外模型调用。
+- 只用于应用内模型绑定。先按当前账号和任务隔离历史，再应用窗口。完整记录、原始来源和任务累计预算保持不变。续接回执和空历史原样传递。单轮内容过长仍需配合工具输出限制等措施。
+
 ## 按需工具发现 { #tool-search }
 
 源码开发版 0.6.1-SNAPSHOT 可用 `harness-core` 中同一个 `ToolSearch` 实例提供能力和模型绑定。参考 [Pydantic AI 的本地 search_tools](https://pydantic.dev/docs/ai/capabilities/tool-search/)，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama 的应用内循环。其他后端和 Koog 保留原接入方式。

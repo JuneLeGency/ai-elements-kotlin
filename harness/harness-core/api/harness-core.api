@@ -13,6 +13,30 @@ public final class dev/ai/elements/harness/AgentHarnessKt {
 	public static synthetic fun runHeadless$default (Ldev/ai/elements/harness/AgentHarness;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolApprover;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/HistorySelection {
+	public final fun getExceedsLimit ()Z
+	public final fun getMessages ()Ljava/util/List;
+	public final fun getOmittedMessages ()I
+}
+
+public final class dev/ai/elements/harness/HistoryWindow {
+	public static final field Companion Ldev/ai/elements/harness/HistoryWindow$Companion;
+	public fun <init> (IZLkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (IZLkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun select (Ljava/util/List;)Ldev/ai/elements/harness/HistorySelection;
+}
+
+public final class dev/ai/elements/harness/HistoryWindow$Companion {
+	public final fun tokens (IZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/HistoryWindow;
+	public static synthetic fun tokens$default (Ldev/ai/elements/harness/HistoryWindow$Companion;IZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/ai/elements/harness/HistoryWindow;
+}
+
+public final class dev/ai/elements/harness/HistoryWindowKt {
+	public static final fun withHistoryWindow (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;Z)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun withHistoryWindow$default (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;ZILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
 public final class dev/ai/elements/harness/LocalSubAgent {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ModelBinding;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ModelBinding;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

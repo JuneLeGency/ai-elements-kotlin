@@ -45,6 +45,23 @@ class ResearchFlowTest {
         compose.onNodeWithTag("settings-$page").performClick()
     }
 
+    @Test fun historyWindowIsOptInAndDoesNotChangeGrants() {
+        val app = resetDemoApp(mock)
+        val original = app.agents.settings.value
+        assertFalse(original.limitHistory)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            open(SettingsPage.DEVICE)
+            val tag = "cap-history-window"
+            compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitUntil(10_000) { app.agents.settings.value.limitHistory }
+            assertEquals(original.copy(limitHistory = true), AgentsStore(app).settings.value)
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitUntil(10_000) { !app.agents.settings.value.limitHistory }
+            assertEquals(original, AgentsStore(app).settings.value)
+        }
+    }
+
     @Test fun bothConnectionGroupsAndProviderSelectionSurviveLocalResearch() {
         val app = resetDemoApp(mock)
         val original = app.providers.profiles.value
