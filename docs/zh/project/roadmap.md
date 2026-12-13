@@ -22,7 +22,11 @@ JVM 通过 351 项，包含 8 项循环检测和 3 项 UI 分层测试，55 项�
 
 - API 和 lint 通过。上一候选的 4,682 条 JVM 声明全部保留，使用旧 AAR 编译的 Java 消费者直接换用新 AAR 运行通过。离线测试通过 342 项，含 3 项 UI 分层测试，另有 55 项按环境跳过。
 - 单独实测无需密钥的 Wikipedia 和 DuckDuckGo，均通过。博查及付费服务使用脱敏样例和模拟响应。本机模拟服务返回 HTTP 503 并提示立即重试，实测仍只收到一次请求。
-- 只读 API 36 模拟器通过 10 项 Demo、6 项任务 UI、2 项执行历史与 4 项独立 WorkManager 消费测试。隔离 Maven 验收覆盖 27 个库、两个 BOM、36 组类路径和 10 个应用，含外部搜索单测。公开发布仍需维护者确认。
+- 只读 API 36 模拟器通过 10 项 Demo、6 项任务 UI、2 项执行历史与 4 项独立 WorkManager 消费测试。隔离 Maven 验收覆盖 27 个库、两个 BOM、36 组类路径和 10 个应用，含外部搜索单测。
+
+2026 年 12 月 14 日（上海时间），[v0.6.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0) 从 `c9c2357` 发布。下载依赖遇到 HTTP 429 后重试，[发布流程](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/49133750335)通过，[文档站](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/49133750291)部署成功。正式 APK 的 SHA-256 与发布记录一致，Android 签名校验通过，版本码为 9。
+
+直接从 [Maven Central](https://repo.maven.apache.org/maven2/io/github/junelegency/ai-elements-bom/0.6.0/) 核验 27 个 AAR 和包含两个 BOM 的 29 份 POM。56 个文件均与校验值匹配且有独立签名文件。禁用 Gradle 构建缓存后，原标签消费工程通过 36 组类路径验证、搜索单测、独立调度与个人助理构建和组合工程编译。
 
 ## ✅ 0.6.0 本地验收 (`c3bdaf1`)
 

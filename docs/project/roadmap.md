@@ -30,7 +30,11 @@ Verification of this revision
 
 - API and lint passed. All 4,682 JVM declarations from the prior candidate were retained. A Java consumer compiled against that candidate ran unchanged on the new AARs. The offline run passed 342 tests, including all three UI layering checks, and skipped 55 environment-specific cases.
 - The live keyless Wikipedia and DuckDuckGo tests passed separately. Bocha and paid services used sanitized examples and simulated responses. A loopback server received a single request even on HTTP 503 with an immediate retry hint.
-- A read-only API 36 emulator passed ten Demo tests, six task UI tests, two history tests and four standalone WorkManager consumer tests. Maven checks covered 27 libraries, both BOMs, 36 dependency graphs and ten apps including the external search unit test. Publication still requires maintainer approval.
+- A read-only API 36 emulator passed ten Demo tests, six task UI tests, two history tests and four standalone WorkManager consumer tests. Maven checks covered 27 libraries, both BOMs, 36 dependency graphs and ten apps including the external search unit test.
+
+On December 14, 2026 (Shanghai), [v0.6.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0) shipped from `c9c2357`. The [release workflow](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/49133750335) succeeded after retries for HTTP 429 during dependency downloads. The [documentation workflow](https://github.com/JuneLeGency/ai-elements-kotlin/actions/runs/49133750291) deployed the site. The APK matched the published SHA-256 and passed Android signature verification (version code 9).
+
+Direct [Central](https://repo.maven.apache.org/maven2/io/github/junelegency/ai-elements-bom/0.6.0/) verification covered 27 AARs and 29 POMs, including both BOMs. All 56 files matched their checksums and had detached signatures. With the Gradle build cache disabled, the tagged consumer resolved 36 classpaths, ran the search test, built the standalone scheduler and personal agent, and compiled the combined app.
 
 ## ✅ 0.6.0 local checks (`c3bdaf1`)
 
