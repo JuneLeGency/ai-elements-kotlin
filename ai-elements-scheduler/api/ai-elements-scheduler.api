@@ -48,6 +48,26 @@ public final class dev/ai/elements/scheduler/WorkMode : java/lang/Enum {
 	public static fun values ()[Ldev/ai/elements/scheduler/WorkMode;
 }
 
+public final class dev/ai/elements/scheduler/WorkOutcome : java/lang/Enum {
+	public static final field CANCELLED Ldev/ai/elements/scheduler/WorkOutcome;
+	public static final field FAILED Ldev/ai/elements/scheduler/WorkOutcome;
+	public static final field RETRY Ldev/ai/elements/scheduler/WorkOutcome;
+	public static final field RUNNING Ldev/ai/elements/scheduler/WorkOutcome;
+	public static final field SUCCEEDED Ldev/ai/elements/scheduler/WorkOutcome;
+	public static final field UNKNOWN Ldev/ai/elements/scheduler/WorkOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/scheduler/WorkOutcome;
+	public static fun values ()[Ldev/ai/elements/scheduler/WorkOutcome;
+}
+
+public final class dev/ai/elements/scheduler/WorkReceipt {
+	public final fun getElapsedMillis ()Ljava/lang/Long;
+	public final fun getExecutionId ()Ljava/lang/String;
+	public final fun getFinishedAt ()Ljava/lang/Long;
+	public final fun getOutcome ()Ldev/ai/elements/scheduler/WorkOutcome;
+	public final fun getRun ()Ldev/ai/elements/scheduler/WorkRun;
+}
+
 public final class dev/ai/elements/scheduler/WorkRun {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/scheduler/WorkMode;JJJII)V
 	public final fun component1 ()Ljava/lang/String;
@@ -86,5 +106,6 @@ public final class dev/ai/elements/scheduler/WorkScheduler {
 	public static synthetic fun once$default (Ldev/ai/elements/scheduler/WorkScheduler;Ljava/lang/String;Ljava/time/Duration;Landroidx/work/Constraints;ILjava/lang/Object;)Landroidx/work/Operation;
 	public final fun periodic (Ljava/lang/String;Ljava/time/Duration;Ljava/time/Duration;Landroidx/work/Constraints;)Landroidx/work/Operation;
 	public static synthetic fun periodic$default (Ldev/ai/elements/scheduler/WorkScheduler;Ljava/lang/String;Ljava/time/Duration;Ljava/time/Duration;Landroidx/work/Constraints;ILjava/lang/Object;)Landroidx/work/Operation;
+	public final fun receipts (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

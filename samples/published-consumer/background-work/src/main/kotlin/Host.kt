@@ -12,11 +12,17 @@ import android.os.Build
 import androidx.work.ListenableWorker
 import dev.ai.elements.scheduler.ScheduledWorkHost
 import dev.ai.elements.scheduler.WorkRun
+import kotlinx.coroutines.awaitCancellation
 
 /** No Activity, agent, model credentials or network required. */
 class Host : Application(), ScheduledWorkHost {
     override suspend fun runScheduledWork(run: WorkRun): ListenableWorker.Result {
         // A real host would resolve the opaque key and check current consent before doing the work.
+        when (run.name) {
+            "test-failure" -> return ListenableWorker.Result.failure()
+            "test-retry" -> if (run.attempt == 0) return ListenableWorker.Result.retry()
+            "test-block" -> awaitCancellation()
+        }
         if (run.name in setOf("once", "urgent", "periodic")) notifyStart(run)
         return ListenableWorker.Result.success()
     }

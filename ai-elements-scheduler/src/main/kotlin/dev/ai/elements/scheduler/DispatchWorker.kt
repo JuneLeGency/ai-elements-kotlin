@@ -3,17 +3,16 @@ package dev.ai.elements.scheduler
 import android.content.Context
 import android.os.Process
 import android.os.SystemClock
-import android.util.AtomicFile
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import java.io.File
-import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
 
 internal class DispatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -25,71 +24,43 @@ internal class DispatchWorker(context: Context, params: WorkerParameters) : Coro
             now - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()),
             Process.myPid(), runAttemptCount,
         )
-        // Diagnostics must never cause an otherwise valid job to be dropped or replayed.
-        withContext(Dispatchers.IO) {
-            try {
-                RunHistory.append(applicationContext, run)
-            } catch (e: IOException) {
-                Log.w(TAG, "Cannot persist worker start", e)
-            }
-        }
-        val host = applicationContext as? ScheduledWorkHost ?: return Result.failure()
-        return host.runScheduledWork(run)
-    }
-}
-
-/** Single-process history for the default WorkManager process. Newest entry first. */
-internal object RunHistory {
-    private const val LIMIT = 100
-    private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "ai-elements-work-starts.json"))
-
-    @Synchronized
-    fun read(context: Context): List<WorkRun> {
-        val source = file(context)
-        if (!source.baseFile.exists()) return emptyList()
-        return try {
-            val values = JSONArray(source.readFully().decodeToString())
-            List(values.length()) { index ->
-                val item = values.getJSONObject(index)
-                WorkRun(
-                    item.getString("name"), item.getString("id"), WorkMode.valueOf(item.getString("mode")),
-                    item.getLong("enqueued"), item.getLong("started"), item.getLong("processStart"),
-                    item.getInt("pid"), item.getInt("attempt"),
-                )
-            }
-        } catch (_: JSONException) {
-            emptyList()
-        } catch (_: IllegalArgumentException) {
-            emptyList()
-        }
-    }
-
-    @Synchronized
-    fun append(context: Context, run: WorkRun) {
-        val records = JSONArray()
-        for (item in listOf(run) + read(context).take(LIMIT - 1)) {
-            records.put(JSONObject().apply {
-                put("name", item.name)
-                put("id", item.workId)
-                put("mode", item.mode.name)
-                put("enqueued", item.enqueuedAt)
-                put("started", item.startedAt)
-                put("processStart", item.processStartedAt)
-                put("pid", item.pid)
-                put("attempt", item.attempt)
-            })
-        }
-        val target = file(context)
-        val stream = target.startWrite()
+        val execution = UUID.randomUUID().toString()
+        val started = SystemClock.elapsedRealtime()
+        var outcome = WorkOutcome.UNKNOWN
         try {
-            stream.write(records.toString().encodeToByteArray())
-            target.finishWrite(stream)
-        } catch (e: IOException) {
-            target.failWrite(stream)
+            record { RunHistory.start(applicationContext, run, execution) }
+            currentCoroutineContext().ensureActive()
+            val host = applicationContext as? ScheduledWorkHost
+            val result = host?.runScheduledWork(run) ?: Result.failure()
+            currentCoroutineContext().ensureActive()
+            // The concrete WorkManager result classes are library-restricted. Compare public
+            // factory types instead of comparing output data or parsing diagnostic strings.
+            outcome = when (result.javaClass) {
+                Result.success().javaClass -> WorkOutcome.SUCCEEDED
+                Result.failure().javaClass -> WorkOutcome.FAILED
+                Result.retry().javaClass -> WorkOutcome.RETRY
+                else -> WorkOutcome.UNKNOWN
+            }
+            return result
+        } catch (e: CancellationException) {
+            outcome = WorkOutcome.CANCELLED
             throw e
+        } catch (e: Exception) {
+            outcome = WorkOutcome.FAILED
+            throw e
+        } finally {
+            val finished = System.currentTimeMillis()
+            val elapsed = SystemClock.elapsedRealtime() - started
+            record { RunHistory.finish(applicationContext, execution, outcome, finished, elapsed) }
         }
     }
 
-    @Synchronized
-    fun clear(context: Context) = file(context).delete()
+    // Diagnostics cannot discard a job, replay it, or swallow host cancellation.
+    private suspend fun record(write: () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
+        try {
+            write()
+        } catch (_: Exception) {
+            Log.w(TAG, "Cannot persist worker receipt")
+        }
+    }
 }

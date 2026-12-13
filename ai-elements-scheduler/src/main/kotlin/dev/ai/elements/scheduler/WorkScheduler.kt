@@ -43,6 +43,23 @@ data class WorkRun(
     val attempt: Int,
 )
 
+/** Host result for one invocation. A retry is a completed attempt, not a new schedule. */
+enum class WorkOutcome { RUNNING, SUCCEEDED, FAILED, RETRY, CANCELLED, UNKNOWN }
+
+/**
+ * One host invocation. [executionId] is unique across retries and periodic runs, null for
+ * legacy starts. [run] retains the WorkManager ID and zero-based attempt. [finishedAt] is
+ * epoch milliseconds, [elapsedMillis] uses the monotonic clock. Neither proves delivery of
+ * a notification or any other external side effect.
+ */
+class WorkReceipt internal constructor(
+    val executionId: String?,
+    val run: WorkRun,
+    val outcome: WorkOutcome,
+    val finishedAt: Long?,
+    val elapsedMillis: Long?,
+)
+
 /**
  * Schedule named work without an agent, UI or model. Use opaque names: WorkManager
  * persists them and the local diagnostic history retains the most recent 100 starts.
@@ -111,7 +128,10 @@ class WorkScheduler(context: Context) {
     /** Cancels only requests issued by this module. */
     fun cancelAll(): Operation = manager.cancelAllWorkByTag(TAG)
 
-    suspend fun history(): List<WorkRun> = withContext(Dispatchers.IO) { RunHistory.read(app) }
+    suspend fun history(): List<WorkRun> = receipts().map { it.run }
+
+    /** Up to 100 starts, newest first. Missing completion evidence after process death means UNKNOWN. */
+    suspend fun receipts(): List<WorkReceipt> = withContext(Dispatchers.IO) { RunHistory.read(app) }
 
     suspend fun clearHistory(): Unit = withContext(Dispatchers.IO) { RunHistory.clear(app) }
 

@@ -7,6 +7,8 @@ import androidx.work.WorkInfo
 import dev.ai.elements.scheduler.BackgroundAccess
 import dev.ai.elements.scheduler.WorkMode
 import dev.ai.elements.scheduler.WorkScheduler
+import dev.ai.elements.scheduler.WorkOutcome
+import kotlinx.coroutines.delay
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -42,7 +44,11 @@ class WorkSchedulerTest {
                 scheduler.observe(name, false).first { items -> items.any { it.state == WorkInfo.State.SUCCEEDED } }
             }
         }
+        val receipts = WorkScheduler(app).receipts()
+        assertEquals(2, receipts.mapNotNull { it.executionId }.distinct().size)
+        assertTrue(receipts.all { it.outcome == WorkOutcome.SUCCEEDED && it.finishedAt != null && it.elapsedMillis!! >= 0 })
         val history = WorkScheduler(app).history()
+        assertEquals(history, receipts.map { it.run })
         assertEquals(setOf(WorkMode.ONCE, WorkMode.EXPEDITED), history.map { it.mode }.toSet())
         assertEquals(2, history.size)
         for (run in history) {
@@ -70,6 +76,28 @@ class WorkSchedulerTest {
         assertTrue(scheduler.observe("same", false).first().any { !it.state.isFinished })
         scheduler.cancelAll().waitForCommit()
         assertTrue(scheduler.work.first().all { it.state.isFinished })
+    }
+
+    private suspend fun awaitOutcome(name: String, outcome: WorkOutcome) = withTimeout(60_000) {
+        while (scheduler.receipts().none { it.run.name == name && it.outcome == outcome }) delay(100)
+    }
+
+    @Test
+    fun independentReceiptsSurviveRetriesAndCancellation() = runBlocking<Unit> {
+        scheduler.clearHistory()
+        scheduler.once("test-failure").waitForCommit()
+        scheduler.once("test-retry").waitForCommit()
+        scheduler.once("test-block").waitForCommit()
+        awaitOutcome("test-block", WorkOutcome.RUNNING)
+        scheduler.cancel("test-block", false).waitForCommit()
+        awaitOutcome("test-block", WorkOutcome.CANCELLED)
+        awaitOutcome("test-failure", WorkOutcome.FAILED)
+        awaitOutcome("test-retry", WorkOutcome.RETRY)
+        awaitOutcome("test-retry", WorkOutcome.SUCCEEDED)
+        val retries = scheduler.receipts().filter { it.run.name == "test-retry" }
+        assertEquals(listOf(1, 0), retries.map { it.run.attempt })
+        assertEquals(1, retries.map { it.run.workId }.distinct().size)
+        assertEquals(2, retries.mapNotNull { it.executionId }.distinct().size)
     }
 
     @Test

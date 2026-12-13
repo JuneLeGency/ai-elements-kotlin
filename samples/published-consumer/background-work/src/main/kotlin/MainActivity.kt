@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.work.WorkInfo
 import dev.ai.elements.scheduler.BackgroundAccess
 import dev.ai.elements.scheduler.BackgroundSettings
 import dev.ai.elements.scheduler.WorkScheduler
@@ -112,16 +113,25 @@ class MainActivity : Activity() {
         observer?.cancel()
         observer = scope.launch {
             scheduler.work.collectLatest { work ->
-                val history = scheduler.history()
+                val history = scheduler.receipts()
                 val format = DateFormat.getTimeInstance()
                 records.text = buildString {
                     append(getString(R.string.counts, work.count { !it.state.isFinished }, history.size))
-                    for (run in history) {
+                    work.filter { it.state == WorkInfo.State.ENQUEUED }
+                        .map { it.nextScheduleTimeMillis }
+                        .filter { it in 1 until Long.MAX_VALUE }
+                        .minOrNull()?.let { next ->
+                            append("\n")
+                            append(getString(R.string.earliest, DateFormat.getDateTimeInstance().format(Date(next))))
+                        }
+                    for (receipt in history) {
+                        val run = receipt.run
                         append("\n\n")
                         append(getString(
                             R.string.record, run.mode, run.pid, run.attempt + 1,
                             format.format(Date(run.enqueuedAt)), format.format(Date(run.startedAt)),
-                            format.format(Date(run.processStartedAt)),
+                            format.format(Date(run.processStartedAt)), receipt.outcome,
+                            receipt.elapsedMillis?.let { "$it ms" } ?: getString(R.string.unknown),
                         ))
                     }
                 }
