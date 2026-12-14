@@ -647,12 +647,14 @@ class TaskRuntime(
                     if (event is ChatEvent.Error) throw IllegalStateException(event.message)
                     reply = reply.reduce(event, System.currentTimeMillis())
                     val durable = event is ChatEvent.Metadata || event is ChatEvent.Usage ||
-                        event is ChatEvent.ToolInputAvailable || (event is ChatEvent.ToolOutput && !event.preliminary)
+                        event is ChatEvent.ToolInputAvailable || event is ChatEvent.ToolError || event is ChatEvent.ToolDenied ||
+                        (event is ChatEvent.ToolOutput && !event.preliminary)
                     if (reply.parts.isNotEmpty() || durable) lock.withLock {
                         val updated = current().copy(messages = history + reply)
                         val next = replace(if (durable) updated.accounted() else updated)
                         snapshots.value = next
                         if (durable) save(next)
+                        if (event is ChatEvent.ToolOutput && !event.preliminary) budget.outputSaved(event.id)
                     }
                 }
             }

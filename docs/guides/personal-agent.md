@@ -6,6 +6,24 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Parallel reads and step recovery { #tool-steps }
+
+In the 0.6.1-SNAPSHOT Demo, enable **Settings → In-app agent → Parallel reads and checkpoints**. Assign a new local task to a direct model with tools. Ask it to calculate two expressions in the same step. The Demo can run two independent calculations or eligible workspace reads at a time. The model receives the results in its original order. Approval requests and writes wait for earlier work to finish.
+
+For a model that returns both calculations together, interrupt the connection after the calculations. Open **Run history** to check the saved read count. Confirm the restart from the task. The next request includes the saved model calls and results. **View original run** opens the earlier tools without executing them. The new model request can still incur a charge. Restoring the app alone never resends it.
+
+Use `FileToolSteps` from `harness-runtime` inside the existing task backend. Supply a dedicated app-private directory for each account. Grant only deterministic, thread-safe reads with text results. Recheck the original account, credentials and capabilities in `authorized`. The callback must be fast and thread-safe.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:tool-steps"
+```
+
+- `parallelism` limits work in each group. A group joins before the next model request. Cancellation stops its children. Tools must cooperate with cancellation. Calls count against the original task budget. A batch too large for the remaining allowance is rejected before any call starts.
+- Recovery covers a contiguous prefix of fully saved read steps in a restartable request containing just the task prompt. An approval, error, file, source, nested agent or other non-text output ends that prefix. A partially completed group is never restored as a complete step. The original safe-read cache still applies on explicit restart. A non-read effect closes the restart window.
+- Use `steps.completedCalls(task, runId)` to inspect a saved count. To forget a conversation use `tasks.forgetConversation(id) { steps.clear(it) }`. Keep the original task store and step files together. The latter include sensitive tool arguments, results and provider-specific items such as signed content. A checksum detects corruption. Protect the directory from untrusted writers.
+- A restart requires a matching owner, assignment, model, endpoint, instructions, initial input and tool definitions. A mismatched checkpoint stops before another request. The Demo excludes scheduled tasks, remote agents, OAuth, Koog, native search, backup routes and custom reasoning settings. With the switch off, existing behavior is unchanged.
+- For an in-app client without task storage, apply `flowOn(ToolStepPolicy(setOf("calculate"), parallelism = 2))` to the direct backend stream. The policy is in `dev.ai.elements.core.provider`. Without storage callbacks this only schedules independent reads. Preserve the original tool events through any adapters.
+
 ## Budget model requests { #task-spend }
 
 In the 0.6.1-SNAPSHOT source build, open **Settings → In-app agent → Task model budget**. Choose a direct model with tools enabled. Enter USD per million input and output tokens, including rates for any approved task backup. Set a positive reservation per request, a task ceiling and an account ceiling, in that order from smallest to largest. Open **Run history** to see the original model, token counts and cost estimate. The settings dialog also shows the account estimate and outstanding reservations.

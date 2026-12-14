@@ -2,7 +2,6 @@ package dev.ai.elements.core.provider.openai
 
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.runTool
-import dev.ai.elements.core.agent.runToolWithContent
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -20,6 +19,8 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.ToolInvocation
+import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -75,7 +76,8 @@ class OpenAiChatBackend(
             }
         }.toMutableList()
 
-        repeat(maxSteps) { step ->
+        val steps = ToolSteps.begin("openai-chat", baseUrl, model, systemPrompt, tools, approver, messages)
+        for (step in steps.start until maxSteps) {
             val calls = modelStep(model) { streamStep(JsonArray(messages), step) }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)
@@ -97,8 +99,10 @@ class OpenAiChatBackend(
                     }
                 }
             }
-            val content = calls.flatMap { call ->
-                val result = runToolWithContent(tools, approver, call.id, call.name, call.args.toString())
+            val results = steps.run(this, calls.map { call ->
+                ToolInvocation(call.id, call.name, call.args.toString())
+            })
+            val content = calls.zip(results).flatMap { (call, result) ->
                 messages += buildJsonObject {
                     put("role", "tool")
                     put("tool_call_id", call.id)
@@ -111,6 +115,7 @@ class OpenAiChatBackend(
                 put("role", "user")
                 put("content", Message("tool-content", Role.USER, content).openAiContent())
             }
+            steps.checkpoint(step, messages)
         }
         emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)

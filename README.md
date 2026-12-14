@@ -37,6 +37,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
+[Parallel reads and step recovery](docs/guides/personal-agent.md#tool-steps) are available in the source build. Approved read tools can overlap within one model step. After a disconnect, a task can reuse the last matching provider exchange on manual restart.
+
 The source build also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
 
 [Model routing in the source build](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.

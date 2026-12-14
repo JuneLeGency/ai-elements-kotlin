@@ -60,6 +60,10 @@ import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.FileTaskSpend
+import dev.ai.elements.harness.runtime.FileToolSteps
+import dev.ai.elements.harness.runtime.TaskPolicy
+import dev.ai.elements.harness.runtime.selectedCapabilities
+import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.ModelPrice
 import dev.ai.elements.harness.runtime.SpendLimits
@@ -1261,3 +1265,29 @@ fun budgetedTasks(
     }
 }
 // --8<-- [end:task-spend]
+
+// --8<-- [start:tool-steps]
+fun resumableCalculations(
+    scope: kotlinx.coroutines.CoroutineScope,
+    directory: File,
+    account: String,
+    profile: ProviderProfile,
+    readKey: suspend () -> String,
+    authorized: (String) -> Boolean,
+): TaskRuntime {
+    val reads = setOf(CalculatorTool.name)
+    val steps = FileToolSteps(directory.resolve("steps"), account)
+    val router = ModelRouter(listOf(ModelCandidate(profile.model, supportsTools = true)))
+    return TaskRuntime(scope, FileTaskStore(directory.resolve("tasks.json")), policy = {
+        TaskPolicy(allowLocalRestart = true, readOnlyTools = reads, allowedTools = reads, maxTaskToolCalls = 8)
+    }) { task, approver ->
+        val granted = { authorized(task.agent) }
+        val model = router.model(profile, stillAuthorized = granted, apiKey = readKey)
+        AgentHarness(steps.bind(task, model, reads, parallelism = 2, stillAuthorized = granted), capabilities = {
+            selectedCapabilities(setOf("math"), mapOf("math" to {
+                dev.ai.elements.core.agent.StaticCapability(tools = listOf(CalculatorTool))
+            })) { granted() }
+        }).backend(approver)
+    }
+}
+// --8<-- [end:tool-steps]

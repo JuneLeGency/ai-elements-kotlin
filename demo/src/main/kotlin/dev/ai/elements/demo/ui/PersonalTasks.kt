@@ -325,14 +325,29 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         }
     }
     if (snapshot != null && attempt != null) {
-        AgentRunHistory(snapshot, Modifier.weight(1f)) { AttemptSummary(attempt, spend) }
+        AgentRunHistory(snapshot, Modifier.weight(1f)) {
+            Column {
+                AttemptSummary(attempt, spend)
+                ToolCheckpointSummary(viewModel, task, runId)
+            }
+        }
     } else {
         Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
-            if (attempt != null) AttemptSummary(attempt, spend)
+            if (attempt != null) {
+                AttemptSummary(attempt, spend)
+                ToolCheckpointSummary(viewModel, task, runId)
+            }
             Text(stringResource(dev.ai.elements.ui.R.string.ai_run_unavailable))
         }
     }
     if (task != null && attempt != null) {
+        val source = attempt.restartedFrom
+        if (source != null && source != runId && task.runSnapshot(source) != null) {
+            TextButton(
+                onClick = { viewModel.openRun(task.conversationId, task.id, source, fromTask = true) },
+                modifier = Modifier.align(Alignment.End).testTag("open-source-run"),
+            ) { Text(stringResource(R.string.tool_steps_original)) }
+        }
         TextButton(
             onClick = { viewModel.openTasks(task.id) },
             modifier = Modifier.align(Alignment.End).testTag("open-live-task"),

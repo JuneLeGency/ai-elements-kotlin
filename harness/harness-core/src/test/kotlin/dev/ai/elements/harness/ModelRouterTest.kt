@@ -8,6 +8,8 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.provider.ModelRequestObserver
+import dev.ai.elements.core.provider.ToolStepPolicy
+import dev.ai.elements.core.provider.ToolStepSnapshot
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -286,6 +288,51 @@ data: {"type":"message_delta","usage":{"output_tokens":7}}""",
             assertEquals(listOf("first"), models)
         } finally {
             release.countDown()
+        }
+    }
+
+    @Test fun providerContinuationUsesTheExactOriginalWireItemsAfterRestart() = runBlocking<Unit> {
+        val read = object : AgentTool {
+            override val name = "read"
+            override val description = "Independent read"
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject): String {
+                effects++
+                return "saved-value"
+            }
+        }
+        val response = mapOf(
+            ProviderKind.OLLAMA to """{"message":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":{}}}]},"done":true}""",
+            ProviderKind.OPENAI to """data: {"choices":[{"delta":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":"{}"}}]}}]}""",
+            ProviderKind.OPENAI_RESPONSES to """data: {"type":"response.output_item.done","item":{"type":"reasoning","id":"r","encrypted_content":"opaque"}}
+
+data: {"type":"response.output_item.done","item":{"id":"i","type":"function_call","call_id":"a","name":"read","arguments":"{}"}}
+
+data: {"type":"response.completed","response":{}}""",
+            ProviderKind.ANTHROPIC to """data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"read","input":{}}}
+
+data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}""",
+            ProviderKind.GEMINI to """data: {"candidates":[{"content":{"parts":[{"thoughtSignature":"opaque","functionCall":{"id":"a","name":"read","args":{}}}]}}]}""",
+        )
+        for ((kind, body) in response) {
+            requests.clear()
+            effects = 0
+            val model = router.model(profile.copy(kind = kind), { true })
+            val saved = mutableMapOf<String, ToolStepSnapshot>()
+            val rules = ToolStepPolicy(setOf("read"), restore = { saved[it] }, save = { key, snapshot -> saved[key] = snapshot })
+            replies += Reply(200, body + "\n\n")
+            replies += Reply(500)
+            assertTrue(runCatching { model.run(tools = listOf(read)).flowOn(rules).toList() }.isFailure)
+            assertEquals(kind.name, 1, saved.size)
+            replies += Reply(200, if (kind == ProviderKind.OLLAMA) finish else "data: [DONE]\n\n")
+            model.run(tools = listOf(read)).flowOn(rules).toList()
+            assertEquals(kind.name, 1, effects)
+            assertEquals(kind.name, 3, requests.size)
+            assertEquals(kind.name, requests[1], requests[2])
+            assertTrue(kind.name, "saved-value" in requests[2].toString())
+            if (kind == ProviderKind.GEMINI || kind == ProviderKind.OPENAI_RESPONSES) {
+                assertTrue(kind.name, "opaque" in requests[2].toString())
+            }
         }
     }
 }

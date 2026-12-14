@@ -57,6 +57,8 @@ data class CapabilitySettings(
     val mcpEnabled: Boolean = true,
     val subAgents: List<SubAgentDef> = DefaultSubAgents,
     val remoteAgents: List<RemoteAgentDef> = DefaultRemoteAgents,
+    val toolSteps: Boolean = false,
+    val toolStepsRevision: String = "",
     val limitHistory: Boolean = false,
     val historySearch: Boolean = false,
     val taskHistorySearch: Boolean = false,
@@ -101,6 +103,8 @@ class AgentsStore(context: Context) {
             },
             fallback = if (previous.fallback == proposed.fallback) previous.fallback
                 else proposed.fallback.copy(revision = UUID.randomUUID().toString()),
+            toolStepsRevision = if (proposed.toolSteps == previous.toolSteps) previous.toolStepsRevision
+                else UUID.randomUUID().toString(),
             historyRevision = if (proposed.historySearch == previous.historySearch) previous.historyRevision
                 else UUID.randomUUID().toString(),
             taskHistoryRevision = if (proposed.taskHistorySearch == previous.taskHistorySearch) previous.taskHistoryRevision
@@ -137,6 +141,11 @@ class AgentsStore(context: Context) {
 
     suspend fun saveFallback(expected: ModelFallback, next: ModelFallback): Boolean =
         savePolicy { if (it.fallback == expected) it.copy(fallback = next) else null }
+
+    suspend fun saveToolSteps(expected: CapabilitySettings, enabled: Boolean): Boolean =
+        savePolicy {
+            if (it.toolStepsRevision == expected.toolStepsRevision) it.copy(toolSteps = enabled) else null
+        }
 
     suspend fun saveHistory(expected: CapabilitySettings, tasks: Boolean, enabled: Boolean): Boolean =
         savePolicy { current ->

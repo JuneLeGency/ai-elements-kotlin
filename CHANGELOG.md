@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `FileToolSteps` lets task hosts run independent reads concurrently within one direct model step. An explicit restart can continue from the last fully saved read step on a matching profile. `ToolStepPolicy` is also available to in-app clients without the task runtime. Approval and write tools remain sequential.
 - `FileTaskSpend` in `harness-runtime` reserves model spend against task and account limits. `ModelRequestObserver` in `ai-elements-core` tracks reported usage before tools run. The Demo offers opt-in prices and per-run estimates. Uncertain usage retains the reservation.
 - `ModelRouter` selects compatible models on one direct profile. An optional, bounded switch requires a first-request rejection. The Demo pins separate grants for new tasks. `ProviderProfile.createModelBackend` accepts a host HTTP client for direct model calls.
 - Cancelling a streaming HTTP request closes the socket even while waiting for the first response or the next line.

@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- 可选启用 `FileToolSteps`，并发运行同一模型步骤中的独立读取。手动重启时可接续上一个完整保存的只读步骤。应用内客户端也可单独使用 `ToolStepPolicy`。审批和写入操作仍串行处理。
 - `harness-runtime` 新增 `FileTaskSpend`，按账号和任务预留模型费用。`ai-elements-core` 的 `ModelRequestObserver` 在工具执行前汇总上报用量。Demo 可选配置单价并按原轮次查看估算，未确认的请求保留预留额。
 - 新增 `ModelRouter`，在同一配置内按能力选模型。明确授权且首个请求被拒绝时最多切换一次。Demo 单独授权新任务。`ProviderProfile.createModelBackend` 支持为直连模型指定 HTTP 客户端。
 - 取消流式请求时，等待响应头或下一段输出的阻塞连接也会关闭。

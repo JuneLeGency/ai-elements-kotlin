@@ -2,7 +2,6 @@ package dev.ai.elements.core.provider.gemini
 
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.runTool
-import dev.ai.elements.core.agent.runToolWithContent
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -20,6 +19,8 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.ToolInvocation
+import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -60,7 +61,8 @@ class GeminiBackend(
 
     override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
         val contents = history.inlineModelContext().filter { it.hasContent }.map { it.toContent() }.toMutableList()
-        repeat(maxSteps) { step ->
+        val steps = ToolSteps.begin("gemini", baseUrl, model, systemPrompt, tools, approver, contents)
+        for (step in steps.start until maxSteps) {
             val parts = modelStep(model) { streamStep(JsonArray(contents), step) }
             val calls = parts.mapNotNull { it.obj("functionCall") }
             if (calls.isEmpty()) {
@@ -71,11 +73,11 @@ class GeminiBackend(
                 put("role", "model")
                 put("parts", JsonArray(parts))
             }
-            val results = calls.map { call ->
+            val results = calls.zip(steps.run(this, calls.map { call ->
                 val id = call.str("id") ?: "call_${UUID.randomUUID()}"
                 val name = call.str("name").orEmpty()
-                call to runToolWithContent(tools, approver, id, name, call["args"]?.toString() ?: "{}")
-            }
+                ToolInvocation(id, name, call["args"]?.toString() ?: "{}")
+            }))
             val responses = results.map { (call, result) ->
                 buildJsonObject {
                     putJsonObject("functionResponse") {
@@ -92,6 +94,7 @@ class GeminiBackend(
                 put("role", "user")
                 put("parts", JsonArray(responses + extra))
             }
+            steps.checkpoint(step, contents)
         }
         emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)

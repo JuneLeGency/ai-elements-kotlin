@@ -1,0 +1,7 @@
+<resources>
+    <string name="cap_tool_steps">并行读取与步骤恢复</string>
+    <string name="cap_tool_steps_desc">新建直连任务可同时执行两次独立读取。在本机保存符合条件的工具结果，供手动重启时接续。不含备用路由、原生搜索和定时任务。</string>
+    <string name="tool_steps_saved">检查点中的读取结果 · %1$d 条</string>
+    <string name="tool_steps_unavailable">检查点不可用</string>
+    <string name="tool_steps_original">查看重启前的执行记录</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="cap_tool_steps">平行讀取與步驟復原</string>
+    <string name="cap_tool_steps_desc">新建直連任務可同時執行兩次獨立讀取。在本機儲存符合條件的工具結果，供手動重新啟動時接續。不含備用路由、原生搜尋及排程任務。</string>
+    <string name="tool_steps_saved">檢查點中的讀取結果 · %1$d 筆</string>
+    <string name="tool_steps_unavailable">檢查點無法使用</string>
+    <string name="tool_steps_original">查看重新啟動前的執行紀錄</string>
+</resources>

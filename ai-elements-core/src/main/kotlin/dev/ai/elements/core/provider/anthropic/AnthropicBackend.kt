@@ -2,7 +2,6 @@ package dev.ai.elements.core.provider.anthropic
 
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.runTool
-import dev.ai.elements.core.agent.runToolWithContent
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -20,6 +19,8 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.ToolInvocation
+import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +75,8 @@ class AnthropicBackend(
             }
         }.toMutableList<JsonElement>()
 
-        repeat(maxSteps) {
+        val steps = ToolSteps.begin("anthropic", baseUrl, model, systemPrompt, tools, approver, messages)
+        for (step in steps.start until maxSteps) {
             val blocks = modelStep(model) { streamStep(JsonArray(messages)) }
             val toolUses = blocks.filter { it.type == "tool_use" }
             if (toolUses.isEmpty()) {
@@ -85,9 +87,9 @@ class AnthropicBackend(
                 put("role", "assistant")
                 put("content", buildJsonArray { blocks.forEach { add(it.toContent()) } })
             }
-            val results = toolUses.map { block ->
-                block to runToolWithContent(tools, approver, block.id, block.name, block.text.toString())
-            }
+            val results = toolUses.zip(steps.run(this, toolUses.map { block ->
+                ToolInvocation(block.id, block.name, block.text.toString())
+            }))
             val content = results.flatMap { it.second.content }
             messages += buildJsonObject {
                 put("role", "user")
@@ -103,6 +105,7 @@ class AnthropicBackend(
                     if (content.isNotEmpty()) (Message("tool-content", Role.USER, content).anthropicContent() as? JsonArray)?.forEach { add(it) }
                 })
             }
+            steps.checkpoint(step, messages)
         }
         emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)

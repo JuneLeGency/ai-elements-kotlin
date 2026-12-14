@@ -1215,6 +1215,22 @@ public final class dev/ai/elements/core/provider/ModelRequestObserver : kotlin/c
 public final class dev/ai/elements/core/provider/ModelRequestObserver$Key : kotlin/coroutines/CoroutineContext$Key {
 }
 
+public final class dev/ai/elements/core/provider/ToolStepPolicy : kotlin/coroutines/AbstractCoroutineContextElement {
+	public static final field Key Ldev/ai/elements/core/provider/ToolStepPolicy$Key;
+	public fun <init> (Ljava/util/Set;ILkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V
+	public synthetic fun <init> (Ljava/util/Set;ILkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/ai/elements/core/provider/ToolStepPolicy$Key : kotlin/coroutines/CoroutineContext$Key {
+}
+
+public final class dev/ai/elements/core/provider/ToolStepSnapshot {
+	public fun <init> (ILjava/util/Map;Lkotlinx/serialization/json/JsonArray;)V
+	public final fun getCalls ()Ljava/util/Map;
+	public final fun getItems ()Lkotlinx/serialization/json/JsonArray;
+	public final fun getStep ()I
+}
+
 public final class dev/ai/elements/core/provider/anthropic/AnthropicBackend : dev/ai/elements/core/chat/ChatBackend {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;IILokhttp3/OkHttpClient;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;IILokhttp3/OkHttpClient;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

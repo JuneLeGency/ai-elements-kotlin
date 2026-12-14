@@ -8,6 +8,17 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Parallel reads and tool step checkpoints
+
+[Parallel reads and step recovery](../guides/personal-agent.md#tool-steps) are opt-in. Consecutive independent reads can overlap within one model step. A manually restarted task can use the saved provider exchange from a completed read prefix. Tool events stay with their original run.
+
+- 420 offline JVM tests passed. Eight more passed with Ollama 0.15.2 and `qwen3:4b`. 55 other environment-dependent tests were skipped. The four tool tests used the local native, Chat Completions, Responses and Anthropic-compatible APIs. Chat Completions initially timed out after 120 seconds. With a shorter prompt it passed in 107 seconds. Replay tests compared the exact continuation request for all five direct API formats, including Gemini.
+- 11 fault and lifecycle tests cover parallel completion order, interrupted storage, account and checksum mismatches, cancellation, missing permissions, approval barriers, repeated IDs, budget refusal and reuse of the previous model spend hold. A saved in-flight task image required explicit restart before dispatch.
+- 23 Android tests passed on an API 36 emulator. The Demo saved two calculations, encountered a simulated 503 and resumed with zero new tool calls. The new run links back to the original tool history. The focused test passed again on the final APK.
+- API, lint and all three layering checks passed. The 4,785 JVM declarations from 0.6.0 remain available. The isolated `0.6.1-local-steps` build verified 27 library POMs, both BOMs and 36 classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. An independent consumer resumed after a dropped connection within a one-call tool budget.
+
+Next, handle work that outlives a model request, including result delivery, cancellation and additional inference costs.
+
 ## ✅ E2 · Task model spend
 
 [Task model budgets](../guides/personal-agent.md#task-spend) are opt-in. The host supplies decimal USD rates and a conservative reservation per request. `FileTaskSpend` checks both ceilings before each request and records the selected model, task and run. Incomplete usage retains the hold. This covers flat-rate token estimates in a single process. Tool fees and provider-side billing limits remain separate.
@@ -15,8 +26,6 @@ The December upstream parity work includes device-tested question cards and stru
 - 412 JVM tests passed including four live local checks. 55 environment-specific tests were skipped. Ollama 0.15.2 and `qwen3:4b` returned complete usage through the native, Chat Completions and Responses APIs. Its Anthropic-compatible endpoint reported zero input tokens and the run stopped with its reservation intact. The Gemini test used a loopback fixture. No paid endpoints were called.
 - 22 Android tests passed on an API 36 emulator, including editing rates, rejecting an unaffordable follow-up, reviewing the original estimate and invalidating the grant on a credential change. JVM checks cover separate reservations across approvals, concurrent admission, cancellations, corrupt storage, unknown rates and authorized fallback.
 - API, lint and three layering checks passed. All 4,785 JVM declarations in 0.6.0 were retained. The isolated `0.6.1-local-spend` repository covers 27 libraries, both BOMs and 36 resolved classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. The runtime consumer settled the first request and blocked another conversation sharing the account limit.
-
-Next, handle background tools and step checkpoints.
 
 ## ✅ E2 · Model routing and controlled fallback
 
@@ -333,6 +342,8 @@ Public launch (2026-10-09): ✅ keep the existing repository and GitHub Pages pr
 | Artifact split: `ai-elements-chat` (models + controller) under both `ai-elements-core` and `ai-elements-ui` | ✅ UI runtime classpath has no OkHttp / AG-UI / JSON Patch; all modules build, lint clean, ElementsTest 14/14, demo E2E 11/11 |
 
 ## Decisions log
+
+- [Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) and [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) guide this stage. The Python run queue is unavailable inside the Kotlin client. Use structured coroutines to overlap adjacent independent reads in one provider step. Join before the next model request so each API receives its own tool responses in request order. Preserve settled native tool exchanges in app-private storage on explicitly restartable runs. No synthetic user prompts, provider retries or detached host jobs.
 
 - E2 spend follows [Pydantic AI Spend](https://pydantic.dev/docs/ai/harness/spend/) with explicit rates and strict handling of missing prices. Its Python stores cannot share Android task lifetimes. Reuse the existing local snapshot writer and JVM decimal arithmetic for a single-process ledger. Keep price data with the host so private deployments and model aliases do not inherit public rates. Gate each provider step before local tools can run, since downstream Flow collectors can lag behind a buffered producer.
 

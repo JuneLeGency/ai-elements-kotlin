@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -88,6 +89,7 @@ internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: 
                 items(attempts.asReversed(), key = { it.runId }) { attempt ->
                     Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
                         AttemptSummary(attempt, spend)
+                        ToolCheckpointSummary(viewModel, task, attempt.runId)
                         if (!attempt.status.isActive) {
                             TextButton(
                                 onClick = { onOpen(attempt.runId) },
@@ -123,6 +125,28 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?) 
         for (decision in attempt.decisions) {
             Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
         }
+    }
+}
+
+@Composable
+internal fun ToolCheckpointSummary(viewModel: ChatViewModel, task: AgentTask, runId: String) {
+    if ("/steps:" !in task.agent) return
+    val reads by produceState(0, task.id, runId, task.status) {
+        value = try {
+            viewModel.runtime.completedReads(task, runId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            -1
+        }
+    }
+    if (reads != 0) {
+        Text(
+            if (reads < 0) stringResource(R.string.tool_steps_unavailable) else stringResource(R.string.tool_steps_saved, reads),
+            modifier = Modifier.testTag("tool-checkpoint-$runId"),
+            color = if (reads < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -192,7 +216,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
                             else runtime.resumeFollowUps(task.id, task.runId)
                         }
                     }
-                }) { Text(stringResource(action)) }
+                }, modifier = Modifier.testTag("confirm-task-recovery")) { Text(stringResource(action)) }
             },
         )
     }

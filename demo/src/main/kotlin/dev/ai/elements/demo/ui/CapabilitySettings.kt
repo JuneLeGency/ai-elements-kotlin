@@ -120,6 +120,18 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
         }
         item { ModelFallbackRow(viewModel, settings) }
         item { TaskSpendRow(viewModel, settings) }
+        item {
+            CapabilitySwitch(
+                DemoIcons.Checklist, R.string.cap_tool_steps, stringResource(R.string.cap_tool_steps_desc),
+                settings.toolSteps, "cap-tool-steps",
+            ) { enabled ->
+                val expected = settings
+                scope.launch {
+                    val saved = withContext(NonCancellable) { viewModel.agents.saveToolSteps(expected, enabled) }
+                    if (!saved) Toast.makeText(context, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         item { SectionHeader(stringResource(R.string.cap_harness)) }
         item {
             CapabilitySwitch(DemoIcons.Extension, R.string.cap_builtin_tools, stringResource(R.string.cap_builtin_tools_desc), settings.builtinTools, "cap-builtin") { on ->

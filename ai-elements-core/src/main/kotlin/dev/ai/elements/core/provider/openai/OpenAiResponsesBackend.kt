@@ -2,7 +2,6 @@ package dev.ai.elements.core.provider.openai
 
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.runTool
-import dev.ai.elements.core.agent.runToolWithContent
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -20,6 +19,8 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.ToolInvocation
+import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -87,7 +88,8 @@ class OpenAiResponsesBackend(
     private fun stream(history: List<Message>, effort: String?, policy: ResponsesWebSearch? = null): Flow<ChatEvent> = flow {
         val search = policy?.start()
         val input = history.inlineModelContext().filter { it.hasContent }.map { it.toInputItem() }.toMutableList()
-        repeat(maxSteps) {
+        val steps = ToolSteps.begin("responses", baseUrl, model, instructions, tools, approver, input, enabled = search == null && effort == null)
+        for (step in steps.start until maxSteps) {
             val output = modelStep(model) { streamStep(JsonArray(input), effort, search) }
             val calls = output.filter { it.str("type") == "function_call" }
             if (calls.isEmpty()) {
@@ -99,18 +101,20 @@ class OpenAiResponsesBackend(
                 it.str("type") in setOf("reasoning", "function_call") ||
                     (search != null && it.str("type") == "web_search_call")
             }
-            val content = calls.flatMap { call ->
-                val callId = call.str("call_id").orEmpty()
-                val result = runToolWithContent(tools, approver, callId, call.str("name").orEmpty(), call.str("arguments").orEmpty())
+            val results = steps.run(this, calls.map { call ->
+                ToolInvocation(call.str("call_id").orEmpty(), call.str("name").orEmpty(), call.str("arguments").orEmpty())
+            })
+            val content = calls.zip(results).flatMap { (call, result) ->
                 input += buildJsonObject {
                     put("type", "function_call_output")
-                    put("call_id", callId)
+                    put("call_id", call.str("call_id").orEmpty())
                     put("output", result.text)
                 }
                 result.content
             }
             // What tools returned for the model (screenshots…) follows as a user message.
             if (content.isNotEmpty()) input += Message("tool-content", Role.USER, content).toInputItem()
+            steps.checkpoint(step, input)
         }
         emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)

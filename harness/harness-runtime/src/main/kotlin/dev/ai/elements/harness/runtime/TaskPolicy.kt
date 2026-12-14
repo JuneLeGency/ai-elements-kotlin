@@ -11,6 +11,9 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -204,6 +207,34 @@ internal class RunBudget(
         private set
 
     fun allows(name: String): Boolean = policy.allowedTools?.contains(name) != false
+
+    private val savedOutputs = MutableStateFlow(emptySet<String>())
+    private val scheduled = mutableSetOf<String>()
+
+    fun permitsReads(names: Set<String>) = policy.readOnlyTools.containsAll(names)
+
+    @Synchronized
+    fun admitBatch(calls: Map<String, String>) {
+        val remaining = (policy.maxToolCalls ?: Int.MAX_VALUE) - toolCalls
+        if (calls.size > remaining) throw RunLimit(RunFailure.TOOL_LIMIT, "Insufficient budget for tool batch.")
+        for ((id, name) in calls) {
+            checkTool(name, 0)
+            if (!scheduled.add(id)) throw RunLimit(RunFailure.POLICY, "Repeated tool call ID.")
+        }
+    }
+
+    @Synchronized
+    fun outputSaved(id: String) {
+        if (id in scheduled) savedOutputs.value = savedOutputs.value + id
+    }
+
+    suspend fun awaitOutputs(ids: Set<String>) {
+        val current = synchronized(this) { ids.intersect(scheduled) }
+        // A host adapter that drops terminal events must not stall the producer forever.
+        if (withTimeoutOrNull(30_000) { savedOutputs.first { it.containsAll(current) } } == null) {
+            throw RunLimit(RunFailure.POLICY, "Tool outputs were not checkpointed.")
+        }
+    }
 
     fun cachedRead(tool: AgentTool, arguments: JsonObject): String? {
         if (tool.requiresApproval || tool.name !in policy.readOnlyTools) return null

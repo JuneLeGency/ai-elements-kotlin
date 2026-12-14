@@ -67,6 +67,7 @@ import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.acceptsAlternative
 import dev.ai.elements.demo.data.TaskSpendSettings
 import dev.ai.elements.harness.runtime.FileTaskSpend
+import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.harness.ModelAttempt
@@ -329,9 +330,31 @@ class AgentRuntime(
         return spendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
     }
 
+    private fun stepGrant(profile: ProviderProfile, settings: CapabilitySettings): String {
+        if (!settings.toolSteps || settings.toolStepsRevision.isEmpty() ||
+            !profile.canRouteModels(settings.koogRuntime) || selectedEffort(profile) != null
+        ) return ""
+        return "/steps:${routeOwner(profile)}:${settings.toolStepsRevision}"
+    }
+
+    private fun stepStore(task: AgentTask): FileToolSteps? {
+        val owner = task.agent.substringAfter("/steps:", "").substringBefore(':')
+        if (!owner.matches(Regex("[a-zA-Z0-9_-]{43}="))) return null
+        return FileToolSteps(taskDirectory.resolve("steps/$owner"), owner)
+    }
+
+    internal suspend fun completedReads(task: AgentTask, runId: String): Int {
+        val store = stepStore(task) ?: return 0
+        val owner = task.agent.substringAfter("/steps:").substringBefore(':')
+        fun authorized() = providers.profiles.value.any { routeOwner(it) == owner }
+        if (!authorized()) return 0
+        return store.completedCalls(task, runId).takeIf { authorized() } ?: 0
+    }
+
     private fun String.withTaskGrants(role: String, profile: ProviderProfile): String {
         val snapshot = agents.settings.value
         val spend = spendGrant(profile, snapshot)
+        if (role == "writer") return this + spend + stepGrant(profile, snapshot)
         if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this + spend
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
@@ -340,7 +363,8 @@ class AgentRuntime(
             snapshot.search.route(profile, snapshot.koogRuntime) == SearchMode.NATIVE
         }.getOrDefault(true)
         val route = if (native || history.isNotEmpty()) null else fallback(profile, snapshot, task = true)
-        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + spend
+        val steps = if (native || route != null) "" else stepGrant(profile, snapshot)
+        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + spend + steps
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -375,6 +399,7 @@ class AgentRuntime(
 
     suspend fun clearTaskData(owned: List<AgentTask>) {
         for (task in owned) {
+            stepStore(task)?.clear(task)
             taskPlan(task).clear()
             taskMemory(task).clearLocal()
         }
@@ -549,11 +574,13 @@ class AgentRuntime(
     private class Assignment(
         val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
         val historyOwner: String?, val fallback: ModelFallback?, val spend: TaskSpendSettings?,
+        val steps: FileToolSteps?,
     )
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
-        val target = task.agent.removePrefix("scheduled:").substringBefore("/spend:")
+        val local = task.agent.removePrefix("scheduled:").substringBefore("/steps:")
+        val target = local.substringBefore("/spend:")
         val route = target.substringAfter("/route:", "").ifEmpty { null }
         val assignment = target.substringBefore("/route:")
         val key = assignment.substringBefore("/history:")
@@ -588,13 +615,38 @@ class AgentRuntime(
             val profile = worker.profile
             val saved = snapshot.spending[profile.id]
             require(saved != null && saved.revision.isNotBlank() && saved.owner == routeOwner(profile) &&
-                task.agent.removePrefix("scheduled:") == target + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
+                local == target + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
                 selectedEffort(profile) == null && (option == null || option.model == saved.backup) &&
                 ("search" !in tools.groups || snapshot.search.route(profile, snapshot.koogRuntime) != SearchMode.NATIVE)
             ) { "Review the task model budget and submit a new task." }
             saved
         }
-        return Assignment(worker, tools, snapshot, history, option, spend)
+        val steps = if ("/steps:" !in task.agent) null else {
+            require(option == null && worker.route.name in setOf("assistant", "researcher", "writer") &&
+                task.agent == local + stepGrant(worker.profile, snapshot) &&
+                ("search" !in tools.groups || snapshot.search.route(worker.profile, snapshot.koogRuntime) != SearchMode.NATIVE)
+            ) { "The original tool checkpoint grant is unavailable." }
+            requireNotNull(stepStore(task))
+        }
+        return Assignment(worker, tools, snapshot, history, option, spend, steps)
+    }
+
+    private fun stepsAuthorized(task: AgentTask, assignment: Assignment): Boolean {
+        val profile = assignment.worker.profile
+        val current = agents.settings.value
+        val grant = stepGrant(profile, current)
+        val pinned = assignment.snapshot
+        val groups = assignment.tools.groups
+        return grant.isNotEmpty() && task.agent.endsWith(grant) &&
+            providers.profiles.value.any { it == profile } &&
+            ("builtin" !in groups || current.builtinTools) &&
+            ("files" !in groups || current.workspaceFiles) &&
+            ("search" !in groups || current.search == pinned.search) &&
+            ("reading" !in groups || current.research == pinned.research) &&
+            (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner) &&
+            (assignment.worker.route.name == "assistant" || current.subAgents.any { def ->
+                def.enabled && def.name == assignment.worker.route.name && def in pinned.subAgents
+            })
     }
 
     private fun budgetedModel(task: AgentTask, assignment: Assignment, spend: TaskSpendSettings): ModelBinding {
@@ -608,6 +660,7 @@ class AgentRuntime(
                 providers.profiles.value.any { it == profile } && current.spending[profile.id] == spend &&
                     !current.koogRuntime && selectedEffort(profile) == null && spend.owner == routeOwner(profile) &&
                     account == spendAccount(profile) && (option == null || fallback(profile, current, true) == option) &&
+                    (assignment.steps == null || stepsAuthorized(task, assignment)) &&
                     current.search == assignment.snapshot.search && current.research == assignment.snapshot.research &&
                     (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner)
             },
@@ -663,13 +716,21 @@ class AgentRuntime(
             )
             val model = when {
                 assignment.spend != null -> budgetedModel(task, assignment, assignment.spend)
+                assignment.steps != null -> modelRouter(worker.profile, null).model(
+                    worker.profile, stillAuthorized = { stepsAuthorized(task, assignment) },
+                    apiKey = { withContext(Dispatchers.IO) { providers.apiKey(worker.profile.id) } },
+                )
                 native -> nativeSearchModel(worker.profile, snapshot, task = true)
                 assignment.fallback != null -> routedModel(worker.profile, assignment.fallback, snapshot, task = true)
                 else -> modelOf(worker.profile)
             }
             val enabled = if (native) assignment.tools.groups - "search" else assignment.tools.groups
-            val harness = AgentHarness(model.withConfiguredHistory(worker.profile, snapshot), capabilities = {
+            val binding = assignment.steps?.bind(task, model, assignment.tools.policy().readOnlyTools) {
+                stepsAuthorized(task, assignment)
+            } ?: model
+            val harness = AgentHarness(binding.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
+                    if (assignment.steps != null && !stepsAuthorized(task, assignment)) return@selectedCapabilities false
                     val current = agents.settings.value
                     when (group) {
                         "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime

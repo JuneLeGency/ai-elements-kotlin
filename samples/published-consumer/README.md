@@ -44,6 +44,8 @@ The `in-app-agent` module compiles `Routing.kt` against the published harness. I
 
 The `personal-agent` unit test runs two conversations against a loopback model. It verifies exact cost attribution and blocks a second reservation against the same account using only published AARs.
 
+The `personal-agent` recovery test uses only the published runtime and its dependencies. A loopback model requests a calculation, then drops the connection. The restarted task sends the original tool exchange without executing the calculator again, even with a one-call task limit.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.

@@ -1,0 +1,7 @@
+<resources>
+    <string name="cap_tool_steps">Parallel reads and checkpoints</string>
+    <string name="cap_tool_steps_desc">New direct tasks can run two independent reads together. Save eligible tool results on this device for manual restart. Excludes backup routes, native search and schedules.</string>
+    <string name="tool_steps_saved">Read results in checkpoint · %1$d</string>
+    <string name="tool_steps_unavailable">Checkpoint unavailable</string>
+    <string name="tool_steps_original">View original run</string>
+</resources>

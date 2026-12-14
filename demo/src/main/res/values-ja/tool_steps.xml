@@ -1,0 +1,7 @@
+<resources>
+    <string name="cap_tool_steps">並列読み取りとステップ復元</string>
+    <string name="cap_tool_steps_desc">新しい直接接続タスクで独立した読み取りを 2 件まで並行実行します。対象の結果を端末に保存し、手動再開時に使用します。予備モデル、ネイティブ検索、定期実行は対象外です。</string>
+    <string name="tool_steps_saved">チェックポイントの読み取り結果 · %1$d 件</string>
+    <string name="tool_steps_unavailable">チェックポイントを利用できません</string>
+    <string name="tool_steps_original">再開前の実行履歴を見る</string>
+</resources>
