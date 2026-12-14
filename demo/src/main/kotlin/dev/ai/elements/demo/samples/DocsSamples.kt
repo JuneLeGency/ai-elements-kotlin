@@ -65,6 +65,8 @@ import dev.ai.elements.harness.HistoryTurn
 import dev.ai.elements.harness.HistoryWindow
 import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.ToolSearch
+import dev.ai.elements.harness.ModelCandidate
+import dev.ai.elements.harness.ModelRouter
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.memory.FileMemoryStore
@@ -1211,3 +1213,22 @@ fun PastRun(
     }
 }
 // --8<-- [end:run-history]
+
+// --8<-- [start:model-router]
+fun routedAgent(
+    profile: ProviderProfile,
+    backup: String,
+    readKey: suspend () -> String,
+    grantIsCurrent: () -> Boolean,
+): AgentHarness {
+    val route = ModelRouter(
+        candidates = listOf(
+            ModelCandidate(profile.model, supportsTools = true, supportsImages = true),
+            ModelCandidate(backup, supportsTools = true),
+        ),
+        fallbackOn = setOf(429, 503),
+    )
+    val model = route.model(profile, stillAuthorized = grantIsCurrent, apiKey = readKey)
+    return AgentHarness(model.withHistoryWindow(HistoryWindow(maxMessages = 25)))
+}
+// --8<-- [end:model-router]

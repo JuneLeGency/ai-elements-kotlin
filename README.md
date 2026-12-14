@@ -37,6 +37,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
+[Model routing in the source build](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
+
 **Run history in the source build** · Open [an earlier task report](docs/guides/personal-agent.md#run-history) to inspect its tool calls and embedded screenshots after a follow-up.
 
 **From source (0.6.1-SNAPSHOT)** · The in-app harness can [limit model history](docs/guides/harness.md#history-window), [recall authorized turns](docs/guides/harness.md#conversation-search), [discover tools on demand](docs/guides/harness.md#tool-search) and [stop repeated calls](docs/guides/harness.md#tool-loop-detection). The stable BOM below stays at 0.6.0.

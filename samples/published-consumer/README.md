@@ -40,6 +40,8 @@ The development examples use 0.6.1-SNAPSHOT APIs. In `personal-agent`, `Grants.k
 
 For read-only task review, `ui-only` opens a local tool card from an app-owned `AgentTaskView`. The `personal-agent` example resolves a specific task and run through `priorRun` in `Grants.kt`.
 
+The `in-app-agent` module compiles `Routing.kt` against the published harness. Its unit test verifies that a revoked grant blocks both credential access and HTTP dispatch.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.

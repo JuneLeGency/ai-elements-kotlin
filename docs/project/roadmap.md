@@ -8,6 +8,16 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Model routing and controlled fallback
+
+[ModelRouter](../guides/harness.md#model-routing) selects compatible models within one approved direct profile. Only a confirmed first-request rejection can trigger one optional switch. The Demo stores a separate grant for new tasks. Cancelling a blocked HTTP read releases the task slot.
+
+- 400 JVM tests passed and 55 environment-specific cases were skipped. Local mock endpoints exercised five model API formats. Tests checked redirects, connection loss, retry hints, approval waits, downstream errors, partial output, usage limits and tool execution counts.
+- 21 API 36 emulator tests passed, including grant changes while queued, credential replacement and a real client switching to the approved alternative on a simulated 503. No commercial model calls were made.
+- API and lint passed with all 4,785 JVM declarations from 0.6.0 retained. The isolated `0.6.1-local-routing` build covered 27 libraries, both BOMs, 36 classpaths and ten apps. A consumer test verified that revocation prevents even the credential lookup.
+
+Next, handle cost attribution and spending limits for long-running tasks. Keep background tools and checkpoints in scope.
+
 ## ✅ E2 · Read-only run history
 
 [Review a past run](../guides/personal-agent.md#run-history) from the original report, notification or attempt list. The Demo checks the conversation, task and run. Missing or ambiguous links never fall back to newer results. Local partial results remain distinct from successful reports and searchable history.
@@ -15,8 +25,6 @@ The December upstream parity work includes device-tested question cards and stru
 - 385 JVM tests passed, 55 environment-specific cases skipped. API, lint and all three layering checks passed. All 4,785 declarations from 0.6.0 remain available.
 - A read-only API 36 emulator passed 11 Demo and nine UI tests. The original calculator result stayed visible after a follow-up. The next run stayed unread and pending approvals remained untouched. Embedded screenshots opened locally and the remote file loader was never called.
 - The isolated `0.6.1-local-runs` build verified 27 libraries, both BOMs, 36 classpaths and ten consumer apps including independent UI and runtime usage.
-
-Next, handle model routing and controlled fallback within the host's authorization.
 
 ## ✅ E2 · Authorized conversation search
 

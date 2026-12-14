@@ -49,6 +49,28 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## Model routing and fallback { #model-routing }
+
+In the 0.6.1-SNAPSHOT source build, import `ModelCandidate` and `ModelRouter` from `dev.ai.elements.harness`. The host chooses the candidate names and confirms their capabilities. The list replaces the profile's default model selection. The endpoint, provider protocol, credentials, instructions and client tools stay fixed. Use this only with a service whose routing and billing rules you trust.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:model-router"
+```
+
+The router checks the supplied tools and image inputs before reading credentials. It selects the first compatible candidate and fails before dispatch when none qualify. The example excludes the second model for image requests. Supply `toolSearch` to `route.model` and register the same `ToolSearch` capability when using discovery. Direct OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini and Ollama clients are supported.
+
+| Situation | Behavior |
+|---|---|
+| No `fallbackOn` | A single eligible model runs. |
+| The first request is rejected with a listed 429 or 503 | Try at most one other eligible model, only if the service guarantees rejection before processing. |
+| A positive, dated or unknown `Retry-After` | Stop and respect the wait. No automatic sleep or resend. |
+| Authorization fails, the call times out, a connection breaks, or a response has started | Stop. Never switch models on uncertain delivery, tool errors, a refusal or an approval decision. |
+| A model invokes tools | Keep subsequent requests on that model. Approvals and cumulative task limits still apply. |
+
+Check the original grant and credential revision in `stillAuthorized`. This predicate runs on multiple threads, including at dispatch and after approval. `onAttempt` receives the candidate index, outcome and optional HTTP status only. A switch may change price. A configured gateway can still route upstream according to its own policy.
+
+In **Settings → In-app agent → Backup model**, the Demo remembers one route. Enter a different model ID on the current service and confirm the provider's behavior. Access for new assistant and researcher tasks requires a separate checkbox. Existing tasks cannot gain new routes. Changing the saved route invalidates pinned assignments. Scheduled jobs, remote agents, sub-agents, OAuth, Koog, custom reasoning effort, native search and conversation recall keep their original paths.
+
 ## Search earlier turns { #conversation-search }
 
 With the 0.6.1-SNAPSHOT source build, add `ConversationSearch` from `harness-core`. It follows the [Pydantic AI conversation search](https://pydantic.dev/docs/ai/harness/conversation-search/) tool name. The model supplies a keyword query. The host owns the account, conversation, optional task and authorization. Pass a real approver. The app may send the returned text to the current model.

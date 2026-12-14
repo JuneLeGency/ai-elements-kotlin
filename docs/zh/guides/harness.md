@@ -49,6 +49,28 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## 模型路由与受控回退 { #model-routing }
+
+源码开发版 0.6.1-SNAPSHOT 从 `dev.ai.elements.harness` 导入 `ModelCandidate` 和 `ModelRouter`。候选列表由宿主决定，取代配置中的默认模型选择。所有候选共用服务地址、提供商协议、凭证、指令和本地工具。接入前需核实服务商的路由和计费规则。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:model-router"
+```
+
+路由器在读取密钥前检查工具和图片需求，选用第一个符合条件的模型。没有匹配项时在发送前停止。示例中，带图片的请求只会用第一个模型。若需按需发现工具，可将同一 `ToolSearch` 实例传给 `route.model` 的 `toolSearch` 参数和能力列表。支持应用内 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 与 Ollama 客户端。
+
+| 情况 | 行为 |
+|---|---|
+| 未配置 `fallbackOn` | 只使用一个符合条件的模型。 |
+| 首次请求收到已允许的 429 或 503 | 需服务商确认请求尚未处理，最多尝试一个符合条件的备用模型。 |
+| `Retry-After` 为正数、日期或无法识别的值 | 尊重等待要求，本轮停止，不自动等待或重发。 |
+| 鉴权失败、请求超时、断线或响应已经开始 | 停止。处理状态不明、工具报错、模型拒答和审批结果都不会触发切换。 |
+| 模型发起工具调用 | 后续请求固定在该模型，审批与任务累计预算继续生效。 |
+
+`stillAuthorized` 应快速核对首次派单的授权和凭证版本，支持多线程调用。发送前及工具获批后都会复核。`onAttempt` 仅回报候选序号、状态和可用的 HTTP 状态码。切换可能改变价格。服务端网关仍可按其自身策略选择上游。
+
+Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置。输入当前服务下的其他模型 ID，确认服务行为后保存。新建的助手与研究员任务需要单独勾选授权。已有任务不会自动获取新路由，更换配置会使原有路由授权失效。定时任务、远程智能体、本地子智能体、OAuth、Koog、自定义推理强度、托管搜索和历史检索保持原有路径。
+
 ## 检索历史对话 { #conversation-search }
 
 源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 增加 `ConversationSearch`，沿用 [Pydantic AI 会话检索](https://pydantic.dev/docs/ai/harness/conversation-search/)工具名。模型只提供关键词，宿主指定账号、会话、可选任务和授权检查。默认需要审批，请传入实际的审批处理器。批准后，匹配片段可能发送给本轮模型。

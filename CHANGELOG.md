@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `ModelRouter` selects compatible models on one direct profile. An optional, bounded switch requires a first-request rejection. The Demo pins separate grants for new tasks. `ProviderProfile.createModelBackend` accepts a host HTTP client for direct model calls.
+- Cancelling a streaming HTTP request closes the socket even while waiting for the first response or the next line.
 - `AgentTask.runSnapshot(runId)` resolves a terminal reply for read-only inspection, including safely linked local partial results. `AgentRunHistory` renders saved tools and embedded screenshots independently of the runtime. The Demo opens reports and notifications at their original run.
 - `ConversationSearch` retrieves bounded text from completed turns within the assigned scope. `AgentTask.historyTurns` respects recovery boundaries. `ProviderStore.credentialRevision` lets hosts invalidate grants on credential changes. The Demo requires separate opt-in for ordinary conversations and new tasks.
 - `ModelBinding.withHistoryWindow` in `harness-core` lets in-app agents select complete turns by message count or a host token estimate. It preserves pending approvals, pinned turns and the current request. The optional Demo setting keeps the full chat and task records on device.

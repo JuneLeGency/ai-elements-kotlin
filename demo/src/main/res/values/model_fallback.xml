@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fallback_title">Backup model</string>
+    <string name="fallback_unsupported">Select a direct API-key model or Ollama with tools enabled. Disable Koog and custom reasoning effort.</string>
+    <string name="fallback_name">Backup model ID</string>
+    <string name="fallback_hint">One saved route. An alternative on this same service may receive the chat, instructions and tool definitions once, at a different price. No switch for images, hosted search, history search or scheduled work.</string>
+    <string name="fallback_tasks">Also allow new assistant and researcher tasks</string>
+    <string name="fallback_consent">Both models support tools. This service rejects HTTP 429 and 503 requests before processing. I allow one switch.</string>
+    <string name="fallback_clear">Remove saved route</string>
+    <string name="fallback_completed">Last completed model attempt · %1$s</string>
+    <string name="fallback_stopped">Last model attempt stopped · %1$s</string>
+</resources>

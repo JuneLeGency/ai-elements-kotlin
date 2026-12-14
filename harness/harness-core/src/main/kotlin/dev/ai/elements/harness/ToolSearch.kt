@@ -54,8 +54,11 @@ class ToolSearch(deferred: Set<String>, private val maxResults: Int = 5) : Capab
         systemPrompt: String? = null,
     ): ModelBinding {
         require(profile.useTools && profile.kind in CLIENTS) { "Tool search requires a tool-enabled client model." }
-        val delegate = profile.model(apiKey, tokens, systemPrompt)
-        return ModelBinding { tools, prompt, approver ->
+        return bind(profile.model(apiKey, tokens, systemPrompt))
+    }
+
+    internal fun bind(delegate: ModelBinding): ModelBinding =
+        ModelBinding { tools, prompt, approver ->
             require(tools.any { it.name == TOOL_NAME }) { "Include and authorize the ToolSearch capability." }
             deferredBackend {
                 val (hidden, initial) = tools.partition { it.name in names }
@@ -64,7 +67,6 @@ class ToolSearch(deferred: Set<String>, private val maxResults: Int = 5) : Capab
                 ChatBackend { history -> backend.stream(history).flowOn(catalog) }
             }
         }
-    }
 
     override suspend fun tools(): List<AgentTool> = listOf(search)
 

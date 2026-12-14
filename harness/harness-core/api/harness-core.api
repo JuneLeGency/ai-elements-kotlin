@@ -83,8 +83,40 @@ public final class dev/ai/elements/harness/LocalSubAgent {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/ModelAttempt {
+	public final fun getCandidateIndex ()I
+	public final fun getHttpStatus ()Ljava/lang/Integer;
+	public final fun getOutcome ()Ldev/ai/elements/harness/ModelAttemptOutcome;
+}
+
+public final class dev/ai/elements/harness/ModelAttemptOutcome : java/lang/Enum {
+	public static final field CANCELLED Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static final field COMPLETED Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static final field FAILED Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static final field REJECTED Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static final field REVOKED Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ModelAttemptOutcome;
+	public static fun values ()[Ldev/ai/elements/harness/ModelAttemptOutcome;
+}
+
 public abstract interface class dev/ai/elements/harness/ModelBinding {
 	public abstract fun backend (Ljava/util/List;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolApprover;)Ldev/ai/elements/core/chat/ChatBackend;
+}
+
+public final class dev/ai/elements/harness/ModelCandidate {
+	public fun <init> (Ljava/lang/String;ZZ)V
+	public synthetic fun <init> (Ljava/lang/String;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getSupportsImages ()Z
+	public final fun getSupportsTools ()Z
+}
+
+public final class dev/ai/elements/harness/ModelRouter {
+	public fun <init> (Ljava/util/List;Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun model (Ldev/ai/elements/core/config/ProviderProfile;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun model$default (Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
 }
 
 public final class dev/ai/elements/harness/ToolLoopDetectionKt {

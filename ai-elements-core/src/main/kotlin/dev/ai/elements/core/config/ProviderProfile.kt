@@ -105,7 +105,6 @@ data class ProviderProfile(
     ): ChatBackend {
         val agentTools = if (useTools) tools else emptyList()
         val base = baseUrl.trimEnd('/')
-        val system = listOf(systemPrompt, instructions).filter { it.isNotBlank() }.joinToString("\n\n")
         return when (kind) {
             ProviderKind.MOCK -> MockAgentBackend(tools, approver)
             ProviderKind.AGENT_SERVER -> UiMessageStreamBackend("$base/api/chat", model, apiKey, agentTools, approver)
@@ -114,13 +113,37 @@ data class ProviderProfile(
                 context = listOfNotNull(instructions.takeIf { it.isNotBlank() }?.let { "Client capabilities" to it }),
                 eventLog = agUiEventLog,
             )
-            ProviderKind.OPENAI -> OpenAiChatBackend(base, model, apiKey, system, agentTools, approver, extraHeaders = headers)
-            ProviderKind.OPENAI_RESPONSES -> OpenAiResponsesBackend(base, model, apiKey, system, agentTools, approver, extraHeaders = headers)
-            ProviderKind.ANTHROPIC -> AnthropicBackend(base, model, apiKey, system, agentTools, approver)
-            ProviderKind.GEMINI -> GeminiBackend(base, model, apiKey, system, agentTools, approver)
-            ProviderKind.OLLAMA -> OllamaBackend(base, model, system, agentTools, approver)
+            ProviderKind.OPENAI, ProviderKind.OPENAI_RESPONSES, ProviderKind.ANTHROPIC,
+            ProviderKind.GEMINI, ProviderKind.OLLAMA ->
+                createModelBackend(apiKey, DefaultHttpClient, tools, approver, headers, instructions)
             ProviderKind.A2A -> throw UnsupportedOperationException("A2A agents need the ai-elements-a2a module: A2aBackend(A2aAgent(\"$baseUrl\"))")
             ProviderKind.ACP -> throw UnsupportedOperationException("ACP agents need the ai-elements-acp module: AcpBackend(AcpAgent.webSocket(\"$baseUrl\"))")
+        }
+    }
+
+    /**
+     * Build a direct model client with a host-supplied HTTP transport. This keeps the same
+     * protocol mapping, profile prompt and tool policy as [createBackend]. Remote agents
+     * and scripted models do not use this path.
+     */
+    fun createModelBackend(
+        apiKey: String,
+        client: OkHttpClient,
+        tools: List<AgentTool>,
+        approver: ToolApprover,
+        headers: Map<String, String> = emptyMap(),
+        instructions: String = "",
+    ): ChatBackend {
+        val agentTools = if (useTools) tools else emptyList()
+        val base = baseUrl.trimEnd('/')
+        val system = listOf(systemPrompt, instructions).filter { it.isNotBlank() }.joinToString("\n\n")
+        return when (kind) {
+            ProviderKind.OPENAI -> OpenAiChatBackend(base, model, apiKey, system, agentTools, approver, client = client, extraHeaders = headers)
+            ProviderKind.OPENAI_RESPONSES -> OpenAiResponsesBackend(base, model, apiKey, system, agentTools, approver, client = client, extraHeaders = headers)
+            ProviderKind.ANTHROPIC -> AnthropicBackend(base, model, apiKey, system, agentTools, approver, client = client)
+            ProviderKind.GEMINI -> GeminiBackend(base, model, apiKey, system, agentTools, approver, client = client)
+            ProviderKind.OLLAMA -> OllamaBackend(base, model, system, agentTools, approver, client = client)
+            else -> throw IllegalArgumentException("Expected a direct model profile.")
         }
     }
 

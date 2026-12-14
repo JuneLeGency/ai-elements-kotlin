@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 新增 `ModelRouter`，在同一配置内按能力选模型。明确授权且首个请求被拒绝时最多切换一次。Demo 单独授权新任务。`ProviderProfile.createModelBackend` 支持为直连模型指定 HTTP 客户端。
+- 取消流式请求时，等待响应头或下一段输出的阻塞连接也会关闭。
 - `AgentTask.runSnapshot(runId)` 读取指定终态轮次的记录，`AgentRunHistory` 独立展示只读工具卡片和内嵌截图。Demo 的旧报告与通知在追问后仍指向原轮次。
 - 新增 `ConversationSearch`、`AgentTask.historyTurns` 与 `ProviderStore.credentialRevision`。按授权范围检索已完成对话，遵守任务恢复边界。前台与新任务分别授权，默认关闭。
 - `harness-core` 新增 `ModelBinding.withHistoryWindow`。可按消息数或宿主估算的 token 数保留整轮对话，保护待审批操作、固定轮次和当前请求。Demo 默认关闭，开启后本机聊天和任务记录仍完整保留。

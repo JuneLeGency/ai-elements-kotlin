@@ -118,6 +118,7 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 settings.taskHistorySearch, "cap-task-history",
             ) { on -> setHistory(tasks = true, enabled = on) }
         }
+        item { ModelFallbackRow(viewModel, settings) }
         item { SectionHeader(stringResource(R.string.cap_harness)) }
         item {
             CapabilitySwitch(DemoIcons.Extension, R.string.cap_builtin_tools, stringResource(R.string.cap_builtin_tools_desc), settings.builtinTools, "cap-builtin") { on ->

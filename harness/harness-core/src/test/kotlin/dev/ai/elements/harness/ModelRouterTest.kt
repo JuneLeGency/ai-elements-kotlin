@@ -1,0 +1,267 @@
+package dev.ai.elements.harness
+
+import com.sun.net.httpserver.HttpServer
+import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.chat.ChatBackendException
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import java.net.InetSocketAddress
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+class ModelRouterTest {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private val base get() = "http://127.0.0.1:${server.address.port}"
+    private val profile get() = ProviderProfile("local", "fixture", ProviderKind.OLLAMA, base, "first")
+    private val history = listOf(Message("u", Role.USER, listOf(TextPart("t", "private-prompt"))))
+    private val candidates = listOf("first", "second", "third").map { ModelCandidate(it, supportsTools = true) }
+    private val router = ModelRouter(candidates, setOf(429, 503))
+    private val finish = """{"message":{"role":"assistant","content":"ok"},"done":true}""" + "\n"
+    private val invoke = """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"change","arguments":{}}}]},"done":true}""" + "\n"
+    private class Reply(val status: Int, val body: String = "private-upstream", val retry: String? = null)
+    private val replies = ConcurrentLinkedQueue<Reply>()
+    private val models = CopyOnWriteArrayList<String>()
+    private val requests = CopyOnWriteArrayList<JsonObject>()
+    private val attempts = mutableListOf<ModelAttempt>()
+    private val called = CompletableDeferred<Unit>()
+    private val release = CountDownLatch(1)
+    private var effects = 0
+    private val tool = object : AgentTool {
+        override val name = "change"
+        override val description = "Change"
+        override val requiresApproval = true
+        override val parameters = JsonObject(emptyMap())
+        override suspend fun execute(arguments: JsonObject): String {
+            effects++
+            return "done"
+        }
+    }
+
+    @Before fun start() {
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val body = Json.parseToJsonElement(it.requestBody.bufferedReader().use { reader -> reader.readText() }).jsonObject
+                requests += body
+                models += body["model"]?.jsonPrimitive?.content
+                    ?: it.requestURI.path.substringAfter("/models/").substringBefore(":")
+                val reply = replies.poll() ?: Reply(500)
+                called.complete(Unit)
+                if (reply.status == -1) return@use // Response lost after the server accepted the request.
+                if (reply.status == -2 || reply.status == -3) {
+                    if (reply.status == -3) {
+                        it.responseHeaders.add("Content-Type", "application/x-ndjson")
+                        it.sendResponseHeaders(200, 0)
+                        it.responseBody.write(finish.replace("true", "false").encodeToByteArray())
+                        it.responseBody.flush()
+                    }
+                    release.await(6, TimeUnit.SECONDS)
+                    return@use
+                }
+                val bytes = reply.body.encodeToByteArray()
+                it.responseHeaders.set("Content-Type", if (it.requestURI.path == "/api/chat") "application/x-ndjson" else "text/event-stream")
+                reply.retry?.let { delay -> it.responseHeaders.set("Retry-After", delay) }
+                if (reply.status == 307) it.responseHeaders.set("Location", "$base/redirect")
+                it.sendResponseHeaders(reply.status, bytes.size.toLong())
+                it.responseBody.use { output -> output.write(bytes) }
+            }
+        }
+        server.start()
+    }
+
+    @After fun stop() {
+        release.countDown()
+        server.stop(0)
+    }
+
+    private fun ModelBinding.run(approver: ToolApprover = ToolApprover.AlwaysApprove, tools: List<AgentTool> = emptyList()) =
+        backend(tools, "host instructions", approver).stream(history)
+
+    private suspend fun ModelBinding.failure(tools: List<AgentTool> = emptyList()): ChatBackendException {
+        val ex = runCatching { run(tools = tools).toList() }.exceptionOrNull()
+        assertTrue("Unexpected failure type: ${ex?.javaClass}", ex is ChatBackendException)
+        assertNull(ex!!.cause)
+        assertFalse(ex.stackTraceToString().contains("private-"))
+        return ex as ChatBackendException
+    }
+
+    @Test fun firstRejectionSwitchesOnceWithoutRetryingAnEndpointOrReadingTheKeyTwice() = runBlocking<Unit> {
+        var reads = 0
+        val binding = router.model(profile, { true }, { reads++; "private-key" }, attempts::add)
+        val stream = binding.run()
+        assertEquals(0, reads)
+        replies.addAll(listOf(Reply(503, retry = "0"), Reply(200, finish), Reply(200, finish)))
+        repeat(2) { assertEquals(ChatEvent.Finish, stream.toList().last()) }
+        assertEquals(listOf("first", "second", "first"), models)
+        assertEquals(2, reads)
+        assertEquals(listOf(0, 1, 0), attempts.map { it.candidateIndex })
+        assertEquals(listOf(503, null, null), attempts.map { it.httpStatus })
+        assertEquals(requests[0]["messages"], requests[1]["messages"])
+    }
+
+    @Test fun allFiveDirectClientsKeepTheirWireFormatAndUseOnlyTheApprovedPair() = runBlocking<Unit> {
+        for (kind in listOf(ProviderKind.OPENAI, ProviderKind.OPENAI_RESPONSES, ProviderKind.ANTHROPIC, ProviderKind.GEMINI, ProviderKind.OLLAMA)) {
+            models.clear()
+            requests.clear()
+            replies += Reply(429)
+            replies += Reply(200, when (kind) {
+                ProviderKind.OLLAMA -> finish
+                ProviderKind.OPENAI_RESPONSES -> "data: {\"type\":\"response.completed\",\"response\":{}}\n\n"
+                else -> "data: [DONE]\n\n"
+            })
+            val events = router.model(profile.copy(kind = kind), { true }).run(tools = listOf(tool)).toList()
+            assertEquals(kind.name, ChatEvent.Finish, events.last())
+            assertEquals(kind.name, listOf("first", "second"), models)
+            assertEquals(requests.first() - "model", requests.last() - "model")
+            assertTrue(requests.all { "change" in it["tools"].toString() })
+        }
+    }
+
+    @Test fun toolDiscoveryRetainsActualWrappersAfterSwitching() = runBlocking<Unit> {
+        val catalog = ToolSearch(setOf("change"))
+        val discover = """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"search_tools","arguments":{"queries":["change"]}}}]},"done":true}""" + "\n"
+        val binding = router.model(profile, { true }, toolSearch = catalog)
+        replies.addAll(listOf(Reply(503), Reply(200, discover), Reply(200, invoke), Reply(200, finish)))
+        val events = binding.run(ToolApprover { false }, catalog.tools() + tool).toList()
+        assertEquals(listOf("first", "second", "second", "second"), models)
+        assertEquals(1, events.filterIsInstance<ChatEvent.ToolDenied>().size)
+        assertTrue(requests.take(2).none { "change" in it["tools"].toString() })
+        assertTrue("change" in requests[2]["tools"].toString())
+        assertEquals(0, effects)
+    }
+
+    @Test fun neverCyclesOrSilentlyRetriesAResponse() = runBlocking<Unit> {
+        val binding = router.model(profile, { true }, onAttempt = { error("observer failed") })
+        replies.addAll(listOf(Reply(429), Reply(503, retry = "0"), Reply(200, finish)))
+        assertEquals(503, binding.failure().statusCode)
+        assertEquals(listOf("first", "second"), models)
+    }
+
+    @Test fun noDefaultFallbackForAuthRedirectsAmbiguousFailuresAndRetryAfter() = runBlocking<Unit> {
+        val single = ModelRouter(candidates).model(profile, { true })
+        replies += Reply(429)
+        assertEquals(429, single.failure().statusCode)
+        val binding = router.model(profile, { true })
+        for (status in listOf(400, 401, 403, 408, 500, 502, 504, 307, -1)) {
+            replies += Reply(status)
+            assertEquals(status.takeIf { it > 0 }, binding.failure().statusCode)
+        }
+        for (value in listOf("40", "Thu, 01 Jan 2037 00:00:00 GMT", "invalid")) {
+            replies += Reply(429, retry = value)
+            assertEquals(429, binding.failure().statusCode)
+        }
+        assertEquals(List(13) { "first" }, models)
+    }
+
+    @Test fun capabilitySelectionAndStrictPreflightHappenBeforeSecretsOrNetwork() = runBlocking<Unit> {
+        var reads = 0
+        val routes = ModelRouter(listOf(ModelCandidate("text"), ModelCandidate("vision", supportsImages = true)))
+        val image = Message("image", Role.USER, listOf(FilePart("f", "image/png", "data:image/png;base64,AA==")))
+        val binding = routes.model(profile, { true }, { reads++; "" })
+        binding.failure(listOf(tool))
+        val unsupported = image.copy(parts = listOf(FilePart("f", "application/pdf", "https://example.org/ignored")))
+        val failure = runCatching {
+            binding.backend(emptyList(), "", ToolApprover.AlwaysApprove).stream(listOf(unsupported)).toList()
+        }.exceptionOrNull()
+        assertTrue(failure is ChatBackendException)
+        assertEquals(0, reads)
+        replies += Reply(200, finish)
+        binding.backend(emptyList(), "", ToolApprover.AlwaysApprove).stream(listOf(image)).toList()
+        assertEquals(listOf("vision"), models)
+        assertEquals(1, reads)
+        assertTrue(runCatching { ModelRouter(candidates, setOf(401)) }.isFailure)
+        assertTrue(runCatching { ModelRouter(candidates + candidates.first()) }.isFailure)
+        for (kind in ProviderKind.entries.filter { it.serverSideAgent || it == ProviderKind.MOCK }) {
+            assertTrue(runCatching { router.model(profile.copy(kind = kind), { true }) }.isFailure)
+        }
+    }
+
+    @Test fun revocationAfterCredentialReadOrRejectionStopsBeforeTheNextRequest() = runBlocking<Unit> {
+        var allowed = true
+        router.model(profile, { allowed }, { allowed = false; "" }).failure()
+        assertTrue(models.isEmpty())
+        allowed = true
+        replies += Reply(429)
+        router.model(profile, { allowed }, onAttempt = { allowed = false }).failure()
+        assertEquals(listOf("first"), models)
+    }
+
+    @Test fun aToolStepCommitsTheChosenModelAndTheActionIsNeverReplayed() = runBlocking<Unit> {
+        replies.addAll(listOf(Reply(200, invoke), Reply(503), Reply(200, finish)))
+        val binding = router.model(profile, { true })
+        assertEquals(503, binding.failure(listOf(tool)).statusCode)
+        assertEquals(listOf("first", "first"), models)
+        assertEquals(1, effects)
+    }
+
+    @Test fun changingPermissionDuringApprovalPreventsTheEffect() = runBlocking<Unit> {
+        var granted = true
+        replies.addAll(listOf(Reply(200, invoke), Reply(200, finish)))
+        val binding = router.model(profile, { granted })
+        val error = runCatching { binding.run(ToolApprover { granted = false; true }, listOf(tool)).toList() }.exceptionOrNull()
+        assertTrue(error is ChatBackendException)
+        assertEquals(0, effects)
+        assertEquals(listOf("first"), models)
+    }
+
+    @Test fun noSwitchAfterPartialOutputOrDownstreamFailure() = runBlocking<Unit> {
+        val binding = router.model(profile, { true })
+        replies += Reply(200, finish.replace("true", "false") + """{"error":"private-upstream"}""" + "\n")
+        binding.failure()
+        replies += Reply(200, finish)
+        val ex = ChatBackendException("host stopped", statusCode = 503)
+        val failure = runCatching { binding.run().collect { throw ex } }.exceptionOrNull()
+        assertSame(ex, failure)
+        assertEquals(listOf("first", "first"), models)
+    }
+
+    @Test fun cancellingAfterTheFirstChunkUnblocksTheReader() = runBlocking<Unit> {
+        replies += Reply(-3)
+        val started = CompletableDeferred<Unit>()
+        val client = launch {
+            router.model(profile, { true }, onAttempt = attempts::add).run().collect { started.complete(Unit) }
+        }
+        try {
+            withTimeout(5_000) { started.await() }
+            withTimeout(2_500) { client.cancelAndJoin() }
+            assertEquals(ModelAttemptOutcome.CANCELLED, attempts.single().outcome)
+            assertEquals(listOf("first"), models)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test fun cancellationUnblocksAnInFlightCallAndDoesNotSwitch() = runBlocking<Unit> {
+        replies += Reply(-2)
+        val client = launch { router.model(profile, { true }).run().toList() }
+        try {
+            withTimeout(5_000) { called.await() }
+            withTimeout(2_500) { client.cancelAndJoin() }
+            assertTrue(client.isCancelled)
+            assertEquals(listOf("first"), models)
+        } finally {
+            release.countDown()
+        }
+    }
+}

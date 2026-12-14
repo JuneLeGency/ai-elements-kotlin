@@ -10,8 +10,6 @@ import java.net.ServerSocket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -28,23 +26,7 @@ class ToolDiscoveryTest {
                     """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"search_tools","arguments":{"queries":["find_files"]}}}]},"done":true}""",
                     """{"message":{"role":"assistant","content":"done"},"done":true}""",
                 ).map { reply ->
-                    server.accept().use { socket ->
-                        socket.soTimeout = 10_000
-                        val reader = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                        val headers = generateSequence { reader.readLine()?.takeIf(String::isNotEmpty) }.toList()
-                        val size = headers.single { it.startsWith("Content-Length:", true) }.substringAfter(':').trim().toInt()
-                        val body = CharArray(size)
-                        var offset = 0
-                        while (offset < size) {
-                            val n = reader.read(body, offset, size - offset)
-                            check(n > 0)
-                            offset += n
-                        }
-                        val bytes = (reply + "\n").encodeToByteArray()
-                        val header = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
-                        socket.getOutputStream().write(header.encodeToByteArray() + bytes)
-                        Json.parseToJsonElement(String(body)).jsonObject.getValue("tools").toString()
-                    }
+                    server.ollamaReply(200, reply).getValue("tools").toString()
                 }
             }
             assertEquals("done", agent.runHeadless("Discover file tools").text)

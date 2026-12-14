@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fallback_title">予備モデル</string>
+    <string name="fallback_unsupported">ツール対応の API キー方式または Ollama を選び、Koog と推論強度の指定をオフにしてください。</string>
+    <string name="fallback_name">予備モデル ID</string>
+    <string name="fallback_hint">設定は 1 件のみ保存します。同じサービスとアカウントの予備モデルに会話、指示、ツール定義を送る場合があります。料金は異なる場合があります。画像、組み込み検索、履歴検索、定期実行は対象外です。</string>
+    <string name="fallback_tasks">新しいアシスタントと調査タスクにも許可する</string>
+    <string name="fallback_consent">両モデルがツール対応で、このサービスは処理前に 429 と 503 を返すことを確認しました。1 回の切り替えを許可します。</string>
+    <string name="fallback_clear">保存した設定を削除</string>
+    <string name="fallback_completed">直近のモデル実行が完了 · %1$s</string>
+    <string name="fallback_stopped">直近のモデル実行が停止 · %1$s</string>
+</resources>

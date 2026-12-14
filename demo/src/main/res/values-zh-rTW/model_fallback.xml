@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fallback_title">備用模型</string>
+    <string name="fallback_unsupported">請選擇啟用工具的 API 金鑰模型或 Ollama，關閉 Koog 和自訂推理強度。</string>
+    <string name="fallback_name">備用模型 ID</string>
+    <string name="fallback_hint">只儲存一組設定。同一服務和帳號的備用模型可能收到對話、指令和工具定義，價格可能不同。含圖片的請求、託管搜尋、歷史搜尋和排程工作不切換。</string>
+    <string name="fallback_tasks">同時允許新建的助理和研究員工作使用</string>
+    <string name="fallback_consent">兩個模型都支援工具。此服務在處理前拒絕 429 和 503 請求，我允許切換一次。</string>
+    <string name="fallback_clear">移除已儲存的設定</string>
+    <string name="fallback_completed">最近一次模型請求已完成 · %1$s</string>
+    <string name="fallback_stopped">最近一次模型請求已停止 · %1$s</string>
+</resources>

@@ -62,6 +62,7 @@ data class CapabilitySettings(
     val taskHistorySearch: Boolean = false,
     val historyRevision: String = "",
     val taskHistoryRevision: String = "",
+    val fallback: ModelFallback = ModelFallback(),
 )
 
 val DefaultSubAgents = listOf(
@@ -94,6 +95,8 @@ class AgentsStore(context: Context) {
 
     private fun versioned(previous: CapabilitySettings, proposed: CapabilitySettings) =
         proposed.copy(
+            fallback = if (previous.fallback == proposed.fallback) previous.fallback
+                else proposed.fallback.copy(revision = UUID.randomUUID().toString()),
             historyRevision = if (proposed.historySearch == previous.historySearch) previous.historyRevision
                 else UUID.randomUUID().toString(),
             taskHistoryRevision = if (proposed.taskHistorySearch == previous.taskHistorySearch) previous.taskHistoryRevision
@@ -120,6 +123,9 @@ class AgentsStore(context: Context) {
 
     suspend fun saveSearch(expected: SearchSettings, next: SearchSettings): Boolean =
         savePolicy { if (it.search == expected) it.copy(search = next) else null }
+
+    suspend fun saveFallback(expected: ModelFallback, next: ModelFallback): Boolean =
+        savePolicy { if (it.fallback == expected) it.copy(fallback = next) else null }
 
     suspend fun saveHistory(expected: CapabilitySettings, tasks: Boolean, enabled: Boolean): Boolean =
         savePolicy { current ->

@@ -63,7 +63,13 @@ import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.LocalSubAgent
+import dev.ai.elements.demo.data.ModelFallback
+import dev.ai.elements.demo.data.acceptsAlternative
+import dev.ai.elements.demo.data.canRouteModels
+import dev.ai.elements.harness.ModelAttempt
 import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.ModelCandidate
+import dev.ai.elements.harness.ModelRouter
 import dev.ai.elements.harness.HistoryWindow
 import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.browser.WebBrowser
@@ -185,14 +191,54 @@ class AgentRuntime(
         )
     }
 
-    /** Resolve per model, including a local child using a different provider. Never retry via another route. */
+    internal fun routeOwner(profile: ProviderProfile): String =
+        routeKey("${profile.taskKey()}:${providers.credentialRevision(profile.id)}")
+
+    private val lastAttempt = MutableStateFlow<Pair<String, ModelAttempt>?>(null)
+    internal val lastModelAttempt = lastAttempt.asStateFlow()
+
+    private fun fallback(profile: ProviderProfile, settings: CapabilitySettings, task: Boolean): ModelFallback? {
+        val option = settings.fallback
+        if (option.revision.isEmpty() || option.model.isEmpty() || task && !option.tasks) return null
+        if (!profile.canRouteModels(settings.koogRuntime) || !profile.acceptsAlternative(option.model) ||
+            selectedEffort(profile) != null || option.owner != routeOwner(profile)
+        ) return null
+        return option
+    }
+
+    private fun routedModel(profile: ProviderProfile, option: ModelFallback, snapshot: CapabilitySettings, task: Boolean): ModelBinding {
+        val router = ModelRouter(listOf(
+            ModelCandidate(profile.model, supportsTools = true, supportsImages = true),
+            ModelCandidate(option.model, supportsTools = true),
+        ), fallbackOn = setOf(429, 503))
+        return router.model(
+            profile,
+            stillAuthorized = {
+                val current = agents.settings.value
+                val owner = if (task) providers.profiles.value.any { it == profile } else providers.selected == profile
+                owner && fallback(profile, current, task) == option &&
+                    current.search == snapshot.search && current.research == snapshot.research &&
+                    (task || current.historyRevision == snapshot.historyRevision)
+            },
+            apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+            onAttempt = { lastAttempt.value = option.revision to it },
+        )
+    }
+
+    /** Enable fallback only for an explicit foreground grant, never through a child or schedule. */
     private fun classicModel(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
+        foreground: Boolean = false,
     ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
             val path = if (allowSearch) snapshot.search.route(profile, snapshot.koogRuntime) else SearchMode.DISABLED
-            val model = if (path == SearchMode.NATIVE) nativeSearchModel(profile, snapshot, task = false) else modelOf(profile)
+            val option = if (foreground && recall == null && !snapshot.historySearch) fallback(profile, snapshot, task = false) else null
+            val model = when {
+                path == SearchMode.NATIVE -> nativeSearchModel(profile, snapshot, task = false)
+                option != null -> routedModel(profile, option, snapshot, task = false)
+                else -> modelOf(profile)
+            }
             val selected = when {
                 profile.kind.serverSideAgent -> tools.filterNot { it.name in setOf("web_search", "web_fetch", "search_knowledge") }
                 path == SearchMode.EXTERNAL -> {
@@ -214,9 +260,9 @@ class AgentRuntime(
     }
 
     private fun classicHarness(
-        profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
+        profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null, allowFallback: Boolean = false,
     ) = AgentHarness(
-        model = classicModel(profile, allowSearch, recall),
+        model = classicModel(profile, allowSearch, recall, foreground = allowFallback),
         capabilities = {
             val snapshot = agents.settings.value
             buildList {
@@ -230,7 +276,7 @@ class AgentRuntime(
             agents.settings.value.subAgents.filter { it.enabled }.map { def ->
                 val child = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
                 // A child gets its own model binding, never the parent conversation's recall tool.
-                val scoped = if (child != null || recall != null) classicModel(child ?: profile, allowSearch) else null
+                val scoped = classicModel(child ?: profile, allowSearch)
                 LocalSubAgent(def.name, def.description, def.instructions, scoped)
             }
         },
@@ -253,17 +299,21 @@ class AgentRuntime(
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */
     val localTaskAgent: String get() = providers.selected.taskKey()
-    private fun String.withResearchGrants(role: String, profile: ProviderProfile): String {
+    private fun String.withTaskGrants(role: String, profile: ProviderProfile): String {
         if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this
         val snapshot = agents.settings.value
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
         val history = historyGrant(profile, task = true)?.let { "/history:$it" }.orEmpty()
-        return this + search + reading + history
+        val native = search.isNotEmpty() && runCatching {
+            snapshot.search.route(profile, snapshot.koogRuntime) == SearchMode.NATIVE
+        }.getOrDefault(true)
+        val route = if (native || history.isNotEmpty()) null else fallback(profile, snapshot, task = true)
+        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty()
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
-    val taskAgent: String get() = chosenDevice.value ?: providers.selected.let { it.taskKey().withResearchGrants("assistant", it) }
+    val taskAgent: String get() = chosenDevice.value ?: providers.selected.let { it.taskKey().withTaskGrants("assistant", it) }
 
     /** Target changes affect future assignments. A missing pinned device must fail visibly. */
     internal fun selectDevice(key: String?): Boolean {
@@ -438,7 +488,7 @@ class AgentRuntime(
         val pinned = chosenDevice.value
         val desk = AgentHarness(modelOf(profile).withConfiguredHistory(profile, agents.settings.value), capabilities = {
             val routes = if (pinned == null) {
-                workers(profile).map { it.route.copy(key = it.route.key.withResearchGrants(it.route.name, it.profile)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
+                workers(profile).map { it.route.copy(key = it.route.key.withTaskGrants(it.route.name, it.profile)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
             } else {
                 listOf(requireNotNull(agents.settings.value.remoteAgents.find { it.enabled && it.route().key == pinned }) {
                     "The selected task endpoint is unavailable."
@@ -465,11 +515,16 @@ class AgentRuntime(
         }
     }
 
-    private class Assignment(val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings)
+    private class Assignment(
+        val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
+        val historyOwner: String?, val fallback: ModelFallback?,
+    )
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
-        val assignment = task.agent.removePrefix("scheduled:")
+        val target = task.agent.removePrefix("scheduled:")
+        val route = target.substringAfter("/route:", "").ifEmpty { null }
+        val assignment = target.substringBefore("/route:")
         val key = assignment.substringBefore("/history:")
         val history = assignment.substringAfter("/history:", "").ifEmpty { null }
         val base = key.substringBefore("/reading:")
@@ -490,7 +545,15 @@ class AgentRuntime(
             readingGrant = key.substringAfter("/reading:", "").ifEmpty { null },
             historyGranted = history != null,
         )
-        return Assignment(worker, tools, snapshot)
+        val option = if (route == null) null else {
+            val authorized = fallback(worker.profile, snapshot, task = true)
+            require(authorized?.revision == route && history == null && !task.agent.startsWith("scheduled:") &&
+                worker.route.name in setOf("assistant", "researcher") &&
+                (grant == null || snapshot.search.route(worker.profile, snapshot.koogRuntime) != SearchMode.NATIVE)
+            ) { "The original model route is no longer available." }
+            authorized
+        }
+        return Assignment(worker, tools, snapshot, history, option)
     }
 
     internal fun taskPolicy(task: AgentTask): TaskPolicy {
@@ -513,7 +576,7 @@ class AgentRuntime(
         val decisions = if (scheduled) ToolApprover { false } else approver
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
-            val historyOwner = key.substringAfter("/history:", "")
+            val historyOwner = assignment.historyOwner.orEmpty()
             fun historyAuthorized() = historyOwner.isNotEmpty() &&
                 providers.profiles.value.any { it == worker.profile } &&
                 historyOwner == historyGrant(worker.profile, task = true)
@@ -538,7 +601,11 @@ class AgentRuntime(
                 "device" to { DeviceTools(appContext, PermissionBroker, features = setOf(DeviceFeature.INFO)) },
                 "browser" to { WebBrowser(appContext).also { sessionBrowser = it } },
             )
-            val model = if (native) nativeSearchModel(worker.profile, snapshot, task = true) else modelOf(worker.profile)
+            val model = when {
+                native -> nativeSearchModel(worker.profile, snapshot, task = true)
+                assignment.fallback != null -> routedModel(worker.profile, assignment.fallback, snapshot, task = true)
+                else -> modelOf(worker.profile)
+            }
             val enabled = if (native) assignment.tools.groups - "search" else assignment.tools.groups
             val harness = AgentHarness(model.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
@@ -560,14 +627,14 @@ class AgentRuntime(
     }
 
     /** The backend of the chat's next turn. */
-    fun backend(approver: ToolApprover, allowSearch: Boolean = true): ChatBackend {
+    fun backend(approver: ToolApprover, allowSearch: Boolean = true, allowFallback: Boolean = true): ChatBackend {
         val profile = providers.selected
         return when {
             profile.kind == ProviderKind.A2A -> A2aBackend(a2aAgent(profile.baseUrl))
             // The ACP agent brings its own tools; the app answers its permission requests.
             profile.kind == ProviderKind.ACP -> AcpBackend(acpAgent(profile.baseUrl), approver)
             profile.kind.serverSideAgent -> deviceToolsOnly(profile).backend(approver)
-            else -> classicHarness(profile, allowSearch).backend(approver)
+            else -> classicHarness(profile, allowSearch, allowFallback = allowFallback).backend(approver)
         }
     }
 

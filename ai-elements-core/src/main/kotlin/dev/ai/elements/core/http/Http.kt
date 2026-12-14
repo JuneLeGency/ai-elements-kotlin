@@ -94,7 +94,10 @@ private fun <T> OkHttpClient.streamLines(
     parse: suspend kotlinx.coroutines.flow.FlowCollector<T>.(Sequence<String>) -> Unit,
 ): Flow<T> = flow {
     val call = newCall(request)
-    val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { call.cancel() }
+    // Waiting for the reader job itself to complete deadlocks cancellation while execute()
+    // or readUtf8Line() blocks. An empty child is cancelled immediately with its parent.
+    val lifetime = Job(currentCoroutineContext()[Job])
+    lifetime.invokeOnCompletion { cause -> if (cause != null) call.cancel() }
     try {
         call.execute().use { response ->
             response.ensureSuccess()
@@ -106,7 +109,7 @@ private fun <T> OkHttpClient.streamLines(
         if (call.isCanceled()) throw CancellationException("Request cancelled")
         throw ChatBackendException(e.friendlyMessage(request), e)
     } finally {
-        cancelHandle?.dispose()
+        lifetime.complete()
     }
 }.flowOn(Dispatchers.IO)
 
