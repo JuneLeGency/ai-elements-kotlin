@@ -148,28 +148,33 @@ class Shell(
             return withContext(Dispatchers.IO) {
                 synchronized(this@Shell) { check(!closed && !uncertain) }
                 val process = runtime.start(command)
-                val running = RunningCommand(process, limits.bytesPerStream) { finish(it, id) }
-                try {
-                    ensureActive()
-                    synchronized(this@Shell) {
-                        check(!closed && !uncertain)
-                        starting--
-                        registered = running
-                        active.add(running)
-                        if (id != null) background[id] = running
-                    }
-                    running.start()
-                    running
+                // Own every returned Process, even if cancellation or close won during start().
+                val running = try {
+                    RunningCommand(process, limits.bytesPerStream) { finish(it, id) }
                 } catch (error: Throwable) {
-                    synchronized(this@Shell) {
-                        if (registered != null) {
-                            active.remove(running)
-                            uncertain = true
-                        }
-                    }
                     runCatching { if (process.isAlive) process.destroyTree() }
                     throw error
                 }
+                synchronized(this@Shell) {
+                    active.add(running)
+                    if (!closed && id != null) background[id] = running
+                    starting--
+                    registered = running
+                }
+                try {
+                    running.start()
+                } catch (error: Throwable) {
+                    synchronized(this@Shell) {
+                        active.remove(running)
+                        uncertain = true
+                    }
+                    running.stop(ShellExit.UNCONFIRMED)
+                    running.done.complete(Unit)
+                    throw error
+                }
+                ensureActive()
+                synchronized(this@Shell) { check(!closed) }
+                running
             }
         } catch (error: Throwable) {
             synchronized(this) {
@@ -179,7 +184,10 @@ class Shell(
                     completed.remove(id)
                 }
             }
-            registered?.stop(ShellExit.STOPPED)
+            registered?.let {
+                it.stop(ShellExit.STOPPED)
+                withContext(NonCancellable) { it.done.await() }
+            }
             throw error
         }
     }

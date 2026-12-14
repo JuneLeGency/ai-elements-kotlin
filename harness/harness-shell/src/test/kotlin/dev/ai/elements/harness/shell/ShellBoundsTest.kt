@@ -156,4 +156,26 @@ class ShellBoundsTest {
             assertTrue(runCatching { instance.capture("again") }.isFailure)
         } finally { close.countDown() }
     }
+
+    @Test fun cancelledLaunchKeepsItsSlotUntilTheProcessIsReaped() = runBlocking<Unit> {
+        val launched = CompletableDeferred<Process>()
+        val release = CountDownLatch(1)
+        val runtime = object : ShellRuntime by host {
+            override fun start(command: String) = host.start(command).also {
+                launched.complete(it)
+                check(release.await(5, TimeUnit.SECONDS))
+            }
+        }
+        val instance = Shell(runtime, ShellLimits(maxProcesses = 1))
+        val job = async(Dispatchers.IO) { instance.startCommand("exec sleep 10") }
+        val child = withTimeout(5000) { launched.await() }
+        job.cancel()
+        try {
+            assertTrue(runCatching { instance.capture("true") }.isFailure)
+        } finally { release.countDown() }
+        withTimeout(5000) { job.join() }
+        assertFalse(child.isAlive)
+        assertEquals("fresh", instance.capture("printf fresh").requireCompleteOutput())
+        instance.close()
+    }
 }
