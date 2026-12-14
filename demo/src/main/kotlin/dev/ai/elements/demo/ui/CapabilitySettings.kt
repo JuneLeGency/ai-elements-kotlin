@@ -68,6 +68,10 @@ import dev.ai.elements.demo.data.SubAgentDef
 import dev.ai.elements.ui.chat.Agent
 import dev.ai.elements.ui.chat.AgentToolSpec
 import dev.ai.elements.ui.markdown.MarkdownContent
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -83,6 +87,15 @@ internal object CapabilityPage {
 @Composable
 internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val settings by viewModel.agents.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    fun setHistory(tasks: Boolean, enabled: Boolean) {
+        val expected = settings
+        scope.launch {
+            val saved = withContext(NonCancellable) { viewModel.agents.saveHistory(expected, tasks, enabled) }
+            if (!saved) Toast.makeText(context, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
     PaneScaffold(stringResource(R.string.cap_in_app), showBack, onClose, modifier) {
         item { SectionHeader(stringResource(R.string.cap_runtime)) }
         item { CapabilitySwitch(DemoIcons.Hub, R.string.cap_koog, stringResource(R.string.cap_koog_desc), settings.koogRuntime, "cap-koog") { on -> viewModel.agents.update { it.copy(koogRuntime = on) } } }
@@ -92,6 +105,18 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 stringResource(R.string.cap_history_window_desc, HISTORY_MESSAGE_LIMIT),
                 settings.limitHistory, "cap-history-window",
             ) { on -> viewModel.agents.update { it.copy(limitHistory = on) } }
+        }
+        item {
+            CapabilitySwitch(
+                DemoIcons.Search, R.string.cap_history_search, stringResource(R.string.cap_history_search_desc),
+                settings.historySearch, "cap-history-search",
+            ) { on -> setHistory(tasks = false, enabled = on) }
+        }
+        item {
+            CapabilitySwitch(
+                DemoIcons.Checklist, R.string.cap_task_history, stringResource(R.string.cap_task_history_desc),
+                settings.taskHistorySearch, "cap-task-history",
+            ) { on -> setHistory(tasks = true, enabled = on) }
         }
         item { SectionHeader(stringResource(R.string.cap_harness)) }
         item {

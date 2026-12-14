@@ -596,6 +596,7 @@ public final class dev/ai/elements/core/config/ProviderStore {
 	public fun <init> (Landroid/content/Context;Ljava/util/List;)V
 	public synthetic fun <init> (Landroid/content/Context;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun apiKey (Ljava/lang/String;)Ljava/lang/String;
+	public final fun credentialRevision (Ljava/lang/String;)Ljava/lang/String;
 	public final fun getPresets ()Ljava/util/List;
 	public final fun getProfiles ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSecrets ()Ldev/ai/elements/core/config/SecretStore;

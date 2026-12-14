@@ -59,6 +59,9 @@ import dev.ai.elements.demo.data.AgentsStore
 import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.ConversationSearch
+import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.HistoryWindow
@@ -183,7 +186,9 @@ class AgentRuntime(
     }
 
     /** Resolve per model, including a local child using a different provider. Never retry via another route. */
-    private fun classicModel(profile: ProviderProfile, allowSearch: Boolean) = ModelBinding { tools, prompt, approver ->
+    private fun classicModel(
+        profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
+    ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
             val path = if (allowSearch) snapshot.search.route(profile, snapshot.koogRuntime) else SearchMode.DISABLED
@@ -196,12 +201,22 @@ class AgentRuntime(
                 }
                 else -> tools
             }
-            model.withConfiguredHistory(profile, snapshot).backend(selected, prompt, approver)
+            val binding = model.withConfiguredHistory(profile, snapshot)
+            if (recall == null) {
+                binding.backend(selected, prompt, approver)
+            } else {
+                check(selected.none { it.name == ConversationSearch.TOOL_NAME }) { "Duplicate conversation search tool" }
+                binding.backend(
+                    selected + recall.tools(), listOf(prompt, recall.instructions).filter { it.isNotBlank() }.joinToString("\n\n"), approver,
+                )
+            }
         }
     }
 
-    private fun classicHarness(profile: ProviderProfile, allowSearch: Boolean) = AgentHarness(
-        model = classicModel(profile, allowSearch),
+    private fun classicHarness(
+        profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
+    ) = AgentHarness(
+        model = classicModel(profile, allowSearch, recall),
         capabilities = {
             val snapshot = agents.settings.value
             buildList {
@@ -213,13 +228,28 @@ class AgentRuntime(
         },
         localSubAgents = {
             agents.settings.value.subAgents.filter { it.enabled }.map { def ->
-                val profile = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
-                val scoped = profile?.let { classicModel(it, allowSearch) }
+                val child = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
+                // A child gets its own model binding, never the parent conversation's recall tool.
+                val scoped = if (child != null || recall != null) classicModel(child ?: profile, allowSearch) else null
                 LocalSubAgent(def.name, def.description, def.instructions, scoped)
             }
         },
         remoteSubAgents = ::remoteAgents,
     )
+
+    internal fun historyGrant(profile: ProviderProfile, task: Boolean): String? {
+        val settings = agents.settings.value
+        if (profile.kind.serverSideAgent || !profile.useTools) return null
+        val revision = if (task) settings.taskHistoryRevision.takeIf { settings.taskHistorySearch }
+            else settings.historyRevision.takeIf { settings.historySearch }
+        if (revision.isNullOrEmpty()) return null
+        return routeKey("${profile.taskKey()}:${providers.credentialRevision(profile.id)}:$revision")
+    }
+
+    internal fun historyBackend(profile: ProviderProfile, approver: ToolApprover, recall: ConversationSearch): ChatBackend {
+        require(!profile.kind.serverSideAgent && profile.useTools)
+        return classicHarness(profile, allowSearch = true, recall = recall).backend(approver)
+    }
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */
     val localTaskAgent: String get() = providers.selected.taskKey()
@@ -228,7 +258,8 @@ class AgentRuntime(
         val snapshot = agents.settings.value
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
-        return this + search + reading
+        val history = historyGrant(profile, task = true)?.let { "/history:$it" }.orEmpty()
+        return this + search + reading + history
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -438,7 +469,9 @@ class AgentRuntime(
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
-        val key = task.agent.removePrefix("scheduled:")
+        val assignment = task.agent.removePrefix("scheduled:")
+        val key = assignment.substringBefore("/history:")
+        val history = assignment.substringAfter("/history:", "").ifEmpty { null }
         val base = key.substringBefore("/reading:")
         val worker = workerFor(base.substringBefore("/search:"))
         val snapshot = agents.settings.value
@@ -448,10 +481,14 @@ class AgentRuntime(
                 "The original search route is unavailable."
             }
         }
+        if (history != null) require(history == historyGrant(worker.profile, task = true)) {
+            "History authorization changed. Submit a new task."
+        }
         val tools = TaskToolProfile.forWorker(
             worker.route.name, snapshot, task.agent.startsWith("scheduled:"),
             searchGrant = grant?.substringBefore(':'),
             readingGrant = key.substringAfter("/reading:", "").ifEmpty { null },
+            historyGranted = history != null,
         )
         return Assignment(worker, tools, snapshot)
     }
@@ -476,11 +513,20 @@ class AgentRuntime(
         val decisions = if (scheduled) ToolApprover { false } else approver
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
+            val historyOwner = key.substringAfter("/history:", "")
+            fun historyAuthorized() = historyOwner.isNotEmpty() &&
+                providers.profiles.value.any { it == worker.profile } &&
+                historyOwner == historyGrant(worker.profile, task = true)
             val groups = mapOf<String, suspend () -> Capability>(
                 "builtin" to { StaticCapability(tools = BuiltinTools + appTools) },
                 "questions" to { AskUser() },
                 "search" to {
                     snapshot.search.capability(providers.secrets) { agents.settings.value.search }
+                },
+                "history" to {
+                    ConversationSearch(
+                        HistoryScope(historyOwner, task.conversationId, task.id), ::historyAuthorized,
+                    ) { task.historyTurns(historyOwner) }
                 },
                 "reading" to {
                     StaticCapability(tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research)))
@@ -500,6 +546,7 @@ class AgentRuntime(
                     when (group) {
                         "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime
                         "reading" -> current.research == snapshot.research
+                        "history" -> historyAuthorized()
                         else -> true
                     }
                 }

@@ -8,6 +8,7 @@ import dev.ai.elements.core.auth.OAuthTokens
 import dev.ai.elements.core.auth.TokenSource
 import dev.ai.elements.core.auth.TokenStore
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -106,7 +107,9 @@ class ProviderStore(context: Context, val presets: List<ProviderProfile> = Provi
         save()
     }
 
+    @Synchronized
     fun remove(id: String) {
+        invalidateCredential(id)
         _profiles.update { list -> list.filterNot { it.id == id && !it.builtIn } }
         secrets.put(id, "")
         secrets.put(TOKENS_PREFIX + id, "")
@@ -120,15 +123,44 @@ class ProviderStore(context: Context, val presets: List<ProviderProfile> = Provi
     }
 
     fun apiKey(id: String): String = secrets.get(id)
-    fun setApiKey(id: String, key: String) = secrets.put(id, key.trim())
+
+    @Synchronized
+    fun setApiKey(id: String, key: String) {
+        val value = key.trim()
+        if (value.isNotEmpty() && apiKey(id) == value) return
+        invalidateCredential(id)
+        secrets.put(id, value)
+    }
+
+    /**
+     * Opaque generation for host grants, never a key or account identifier. Compare only
+     * within one profile. Explicit credential replacement, sign-out and removal invalidate
+     * previous generations. Automatic OAuth refresh preserves the same account's grants.
+     * Use [setApiKey] and [tokenStore] to manage provider credentials. Direct SecretStore
+     * writes do not update the revision.
+     */
+    @Synchronized
+    fun credentialRevision(id: String): String = prefs.getString("revision:$id", null).orEmpty()
+
+    private fun invalidateCredential(id: String) {
+        // Persist invalidation before writing new credentials to the separate encrypted store.
+        check(prefs.edit().putString("revision:$id", UUID.randomUUID().toString()).commit()) {
+            "Cannot update the credential revision."
+        }
+    }
 
     /** OAuth tokens for a signed-in profile, encrypted like API keys. */
-    fun tokenStore(id: String): TokenStore = object : TokenStore {
+    fun tokenStore(id: String): TokenStore = tokenStore(id, refreshing = false)
+
+    private fun tokenStore(id: String, refreshing: Boolean): TokenStore = object : TokenStore {
         override fun load(): OAuthTokens? =
             secrets.get(TOKENS_PREFIX + id).takeIf { it.isNotEmpty() }?.let { runCatching { json.decodeFromString<OAuthTokens>(it) }.getOrNull() }
 
         override fun save(tokens: OAuthTokens?) {
-            secrets.put(TOKENS_PREFIX + id, tokens?.let { json.encodeToString(OAuthTokens.serializer(), it) }.orEmpty())
+            synchronized(this@ProviderStore) {
+                if (!refreshing || tokens == null || load()?.accountId != tokens.accountId) invalidateCredential(id)
+                secrets.put(TOKENS_PREFIX + id, tokens?.let { json.encodeToString(OAuthTokens.serializer(), it) }.orEmpty())
+            }
             _tokenVersion.update { it + 1 }
         }
     }
@@ -137,7 +169,7 @@ class ProviderStore(context: Context, val presets: List<ProviderProfile> = Provi
     private val tokenSources = mutableMapOf<String, TokenSource>()
 
     fun tokenSource(profile: ProviderProfile): TokenSource = synchronized(tokenSources) {
-        tokenSources.getOrPut(profile.id) { TokenSource(requireNotNull(profile.oauth), tokenStore(profile.id)) }
+        tokenSources.getOrPut(profile.id) { TokenSource(requireNotNull(profile.oauth), tokenStore(profile.id, refreshing = true)) }
     }
 
     /** Bumps whenever sign-in state changes, so UI can re-read it. */

@@ -49,6 +49,20 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## 检索历史对话 { #conversation-search }
+
+源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 增加 `ConversationSearch`，沿用 [Pydantic AI 会话检索](https://pydantic.dev/docs/ai/harness/conversation-search/)工具名。模型只提供关键词，宿主指定账号、会话、可选任务和授权检查。默认需要审批，请传入实际的审批处理器。批准后，匹配片段可能发送给本轮模型。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:conversation-search"
+```
+
+- 从裁剪前的原始记录按时间顺序读取已完成的 `HistoryTurn` 问答对，使用写入时记录的 `HistoryScope`。数据源先按授权过滤，工具再复核归属后排序。不要用当前账号给旧记录重新打标签。任务标识为空时只匹配前台会话。
+- 分配时固定不含凭证的账号标识和授权版本，在 `grantIsCurrent` 中与当前授权比较。使用 `ProviderStore` 时，可同时检查 `credentialRevision(id)`、模型配置、账号和端点。直接写入 `SecretStore` 不会更新该版本。普通模型输入的访问范围仍由宿主管理。
+- 任务使用 `harness-runtime` 的 `task.historyTurns(assignedAccount)`，只选恢复边界之后、回执能唯一确认的已完成轮次。显式允许 `ConversationSearch.TOOL_NAME`，通过 `selectedCapabilities` 加载，避免加入可自动重放的只读工具。参见[独立消费示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/src/main/kotlin/Grants.kt)。
+- 工具只接受 `query`，最多 1,000 个字符和 32 个不同词项。按字面匹配词频和文本长度进行 BM25 排序。最多扫描最近 1,000 个合格轮次，每条最多 32,768 个字符，总计最多 200 万个字符。达到扫描上限会提示。默认返回 5 个片段，每段正文最多 500 个字符。只检索用户和助手的可见文字，排除附件、推理、工具输入输出、元数据和其他回答分支。可见文字中引用的私人信息仍可能被命中。
+- Demo 的「设置 → 本机智能体」有两个独立开关，默认都关闭。先启用「检索当前对话」，使用离线模型在普通本机会话发送 `虹膜项目编号 451`，再发送 `search_conversation_history {"query":"虹膜"}` 并批准。仅本次授权后记录的轮次可检索。「新任务检索自身历史」只允许新建的助手和研究员任务检索自身历史。关闭开关会使相应旧授权失效。定时任务和远程智能体不会继承权限。
+
 ## 精简模型历史 { #history-window }
 
 源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 提供 `dev.ai.elements.harness.HistoryWindow` 和 `withHistoryWindow`。Demo 在「设置 → 本机智能体 → 精简发送给模型的历史」提供开关，默认关闭。开启后，本机对话和个人助理任务以 25 条消息为目标，固定所有包含工具操作的轮次。远程智能体的历史保持原样。

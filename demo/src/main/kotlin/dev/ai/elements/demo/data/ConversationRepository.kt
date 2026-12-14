@@ -25,6 +25,8 @@ data class Conversation(
     val messages: List<Message> = emptyList(),
     /** Rendered from the app's delivery ledger, never serialized or sent to a model. */
     @kotlinx.serialization.Transient val taskPreview: String? = null,
+    /** Local provenance for successful replies only. Never put this into Message.metadata. */
+    val historyOwners: Map<String, String> = emptyMap(),
 )
 
 /** All conversations in one JSON file; small enough for a demo, atomic via temp-file rename. */

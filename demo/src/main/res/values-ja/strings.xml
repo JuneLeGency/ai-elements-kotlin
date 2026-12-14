@@ -208,6 +208,10 @@
     <string name="schedule_every">%1$d 分ごと</string>
     <string name="schedule_cancel">キャンセル</string>
     <string name="folders_add">フォルダを追加</string>
+    <string name="cap_history_search">この会話の履歴を検索</string>
+    <string name="cap_history_search_desc">承認後、有効にしてから現在のモデル設定で完了した会話の抜粋をモデルに送信します。オフにすると権限がリセットされます。</string>
+    <string name="cap_task_history">新しいタスクで履歴を検索</string>
+    <string name="cap_task_history_desc">新しいアシスタントとリサーチャーのタスクで、そのタスク内の過去の会話を検索する承認を求められます。</string>
     <string name="cap_history_window">モデルに送る履歴を制限</string>
     <string name="cap_history_window_desc">目安は %1$d 件です。最初のやり取りとツールの操作は常に含め、保存済みの会話は変更しません。</string>
     <string name="cap_koog">JetBrains Koog で実行</string>

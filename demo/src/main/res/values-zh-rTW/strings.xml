@@ -208,6 +208,10 @@
     <string name="schedule_every">每 %1$d 分鐘</string>
     <string name="schedule_cancel">取消</string>
     <string name="folders_add">新增資料夾</string>
+    <string name="cap_history_search">搜尋目前對話</string>
+    <string name="cap_history_search_desc">核准後可將本次開啟以來、目前模型設定下完成的對話片段傳給模型。關閉後重設授權。</string>
+    <string name="cap_task_history">新任務搜尋自身歷史</string>
+    <string name="cap_task_history_desc">新建的助理與研究員任務可申請搜尋本任務已完成的對話。</string>
     <string name="cap_history_window">精簡傳送給模型的歷史</string>
     <string name="cap_history_window_desc">盡量控制在 %1$d 則訊息內，始終保留首輪對話和工具操作。完整記錄仍保存在本機。</string>
     <string name="cap_koog">使用 JetBrains Koog 執行</string>

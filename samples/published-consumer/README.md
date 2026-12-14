@@ -36,7 +36,7 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
-The development examples use 0.6.1-SNAPSHOT APIs. In `personal-agent`, `Grants.kt` pairs a discoverable tool list with task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
+The development examples use 0.6.1-SNAPSHOT APIs. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
 
 ## Public search and scheduling APIs
 

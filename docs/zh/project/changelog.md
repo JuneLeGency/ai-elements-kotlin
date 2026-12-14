@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- 新增 `ConversationSearch`、`AgentTask.historyTurns` 与 `ProviderStore.credentialRevision`。按授权范围检索已完成对话，遵守任务恢复边界。前台与新任务分别授权，默认关闭。
 - `harness-core` 新增 `ModelBinding.withHistoryWindow`。可按消息数或宿主估算的 token 数保留整轮对话，保护待审批操作、固定轮次和当前请求。Demo 默认关闭，开启后本机聊天和任务记录仍完整保留。
 - `ToolSearch` 支持模型按需发现本地工具。仅在命中后发送完整定义，保留原始审批、任务权限与预算。新轮次不继承发现结果。
 - `harness-core` 新增可选的 `ChatBackend.withToolLoopDetection`。可识别工具多次返回相同结果、反复调用和交替调用。Demo 为本机任务的部分读取和计算启用重复结果检测，保留最后一次结果和任务计数。

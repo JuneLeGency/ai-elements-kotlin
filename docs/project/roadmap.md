@@ -8,6 +8,15 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Authorized conversation search
+
+[Conversation search](../guides/harness.md#conversation-search) recalls excerpts from completed turns after windowing. Account, conversation and task boundaries are applied before ranking. The Demo stores foreground provenance outside the model transcript and binds new task access at dispatch. Prior grants cannot be restored by toggling the feature back on.
+
+- 379 JVM tests passed with 55 environment-specific skips. API, lint and all three UI layering tests passed. All 4,785 declarations in the 0.6.0 API baselines remain available.
+- A read-only API 36 emulator passed 16 tests. Three history scenarios passed again after expanding the profile switch case. They covered credential replacement, sign-out, thread isolation and revocation during approval. The isolated `0.6.1-local-recall` build covered 27 libraries, both BOMs, 36 classpaths and ten apps. A separate client ran the packaged tool against mixed account and task records.
+
+Next, handle model routing and controlled fallback within the host's authorization.
+
 ## ✅ E2 · Model history window
 
 The [model history window](../guides/harness.md#history-window) selects whole turns for in-app models by message count or a host-supplied token estimate. The Demo keeps the setting off by default. The first turn, current input, pending approvals and pinned turns remain intact. Resuming follow-ups cannot restore earlier failed prompts or reset task usage.
@@ -15,7 +24,7 @@ The [model history window](../guides/harness.md#history-window) selects whole tu
 - 369 JVM tests passed, including three UI layering checks. 55 environment-specific tests were skipped. Five in-app model formats used local simulated endpoints. API and lint checks passed. All 4,785 JVM declarations from 0.6.0 remain available.
 - A read-only API 36 emulator passed 13 tests including setting persistence, tool discovery, loop detection and task authorization. The `0.6.1-local-history` build verified 27 libraries, two BOMs, 36 classpaths and ten consumer apps. A separate client using the packaged AARs selected 25 of 20,001 messages and left the original transcript intact.
 
-Next, scope history retrieval by account and task. Single-turn compression and generated summaries remain separate work.
+Single-turn compression and generated summaries remain separate work.
 
 ## ✅ E2 · On-demand tool discovery
 

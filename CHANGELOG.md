@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `ConversationSearch` retrieves bounded text from completed turns within the assigned scope. `AgentTask.historyTurns` respects recovery boundaries. `ProviderStore.credentialRevision` lets hosts invalidate grants on credential changes. The Demo requires separate opt-in for ordinary conversations and new tasks.
 - `ModelBinding.withHistoryWindow` in `harness-core` lets in-app agents select complete turns by message count or a host token estimate. It preserves pending approvals, pinned turns and the current request. The optional Demo setting keeps the full chat and task records on device.
 - Use `ToolSearch` to defer selected function definitions until the model requests them. The local catalog keeps the original authorized tools and resets each turn.
 - Opt into `ChatBackend.withToolLoopDetection` in `harness-core` to stop repeated local calls, repeated results or alternating pairs. The Demo applies the repeated-result check to selected reads and calculations in local tasks. Each collection starts fresh. The final result and task accounting survive a stop.

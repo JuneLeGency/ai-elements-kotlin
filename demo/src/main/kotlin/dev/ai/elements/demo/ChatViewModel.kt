@@ -14,8 +14,14 @@ import dev.ai.elements.core.chat.ChatController
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.harness.ConversationSearch
+import dev.ai.elements.harness.HistoryScope
+import kotlinx.coroutines.flow.flow
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.mcp.McpAuthRequiredException
@@ -185,17 +191,42 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _conversationId = MutableStateFlow(settings.singleChat.value ?: newId())
     val conversationId: StateFlow<String> = _conversationId.asStateFlow()
 
-    private val chat = ChatController(
-        backend = { approver ->
-            ChatBackend { history ->
-                val auto = settings.executionMode.value == ExecutionMode.AUTO && runtime.canDelegate &&
-                    history.lastOrNull()?.parts?.all { it is TextPart } == true
-                val backend = if (auto) runtime.frontDesk(conversationId.value, approver) else runtime.backend(approver)
-                backend.stream(history)
+    private var historyOwners = emptyMap<String, String>()
+    private val chat = ChatController(backend = ::chatBackend, scope = viewModelScope)
+
+    private fun chatBackend(approver: ToolApprover) = ChatBackend { history ->
+        val owner = conversationId.value
+        val profile = providers.selected
+        val auto = settings.executionMode.value == ExecutionMode.AUTO && runtime.canDelegate &&
+            history.lastOrNull()?.parts?.all { it is TextPart } == true
+        val grant = runtime.historyGrant(profile, task = false)
+        when {
+            auto -> runtime.frontDesk(owner, approver).stream(history)
+            grant == null -> runtime.backend(approver).stream(history)
+            else -> flow {
+                val owners = historyOwners
+                fun allowed() = conversationId.value == owner && providers.selected == profile &&
+                    runtime.historyGrant(profile, task = false) == grant
+                val recall = ConversationSearch(HistoryScope(grant, owner), ::allowed) { scope ->
+                    history.searchableTurns(scope, owners)
+                }
+                var failed = false
+                runtime.historyBackend(profile, approver, recall).stream(history).collect { event ->
+                    if (event is ChatEvent.Error) failed = true
+                    emit(event)
+                }
+                // The controller publishes the active reply before the upstream flow completes.
+                // Keep ownership outside Message.metadata so no protocol can forward it.
+                val reply = controller.state.value.messages.lastOrNull()
+                val request = history.lastOrNull()
+                if (!failed && allowed() && request?.role == Role.USER && reply?.role == Role.ASSISTANT &&
+                    controller.state.value.messages.getOrNull(history.lastIndex)?.id == request.id
+                ) {
+                    historyOwners = historyOwners + (reply.id to "$grant:$owner:${request.id}")
+                }
             }
-        },
-        scope = viewModelScope,
-    )
+        }
+    }
 
     /** For voice mode, which drives the conversation itself (persistence follows its state). */
     val controller: ChatController get() = chat
@@ -207,7 +238,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             repository.load()
             settings.singleChat.value?.let { id ->
                 if (!chat.state.value.isBusy && chat.state.value.messages.isEmpty()) {
-                    repository.get(id)?.let { chat.load(it.messages) }
+                    repository.get(id)?.let {
+                        historyOwners = it.historyOwners
+                        chat.load(it.messages)
+                    }
                 }
             }
             // Persist every settled turn (not each streamed delta), and let the run notification follow.
@@ -278,6 +312,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         runtime.detach(conversationId.value)
         synchronized(appContext) { appContext.clear() }
         runtime.newSession()
+        historyOwners = emptyMap()
         chat.load(emptyList())
         _conversationId.value = newId()
     }
@@ -290,6 +325,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         synchronized(appContext) { appContext.clear() }
         _conversationId.value = id
         runtime.newSession()
+        historyOwners = conversation.historyOwners
         chat.load(conversation.messages)
     }
 
@@ -388,6 +424,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 updatedAt = System.currentTimeMillis(),
                 providerId = providers.selected.id,
                 messages = state.messages,
+                historyOwners = historyOwners.filterKeys(state.messages.mapTo(mutableSetOf()) { it.id }::contains),
             ),
         )
     }

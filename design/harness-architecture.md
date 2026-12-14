@@ -57,6 +57,15 @@ flowchart TD
 - `ChatController` 和任务存储不改写消息。窗口不跨请求保存状态，也不产生摘要调用。默认保留超过目标的受保护内容，宿主可以选择在发出请求前失败。
 - Demo 默认关闭，开启后只对应用内模型生效。AI SDK、AG-UI、A2A 和 ACP 的远程续接由原协议处理。窗口不干预单次执行内部的工具循环。
 
+## E2 · 授权范围内的会话检索
+
+[ConversationSearch](https://pydantic.dev/docs/ai/harness/conversation-search/) 使用本地工具 `search_conversation_history`。窗口控制本轮发送的消息，检索从授权范围内的原始已完成轮次按需提取文字。两者独立启用。检索不会改变普通后端收到的聊天历史，也不会补写原始记录。
+
+- `harness-core` 的 `HistoryScope` 由宿主指定账号、会话和可选任务。模型只能提交查询。宿主先按权限读取数据，工具再验证每个 `HistoryTurn` 的归属，在范围内计算排序统计量。读取前、读取后、返回匹配片段前复核授权。默认请求审批。
+- `harness-runtime` 通过 `AgentTask.historyTurns` 提取 `historyStart` 以后的成功问答对。跳过缺少回执、标识重复和未完成的轮次。工具经过 `selectedCapabilities`，受已有调用预算及撤销机制约束。账号标识来自原始派单，由宿主保证与任务绑定。
+- Demo 只给明确开启后的普通本机会话记录轮次归属，按模型配置、凭证版本、授权版本、会话及请求与回复标识匹配。归属数据和消息共同保存在应用本地，避免写入可能转发给后端的消息元数据。无法确认归属的旧记录仍可查看。切换模型不会将此前记录重新归给当前账号。
+- 任务权限单独开启。授权版本在派单时固定，撤销后再开启也不能激活旧授权。助手与研究员可查自己的任务，写作角色、计划任务和远端智能体不会继承。关闭检索并不删除历史。权限失效后已发出的内容无法收回。
+
 ## 未来扩展的判断标准
 
 网页正文读取与操作 WebView 分开。知识库先定义检索结果，再按需引入向量化和排序。附件、语音或图片由各自提供商处理。先通过两种实际实现验证共性，再决定哪些配置或生命周期可以共享。模型原生能力采用兼容的可选扩展，现有 ModelBinding 调用保持有效。跨模块策略放入宿主或独立桥接。禁止自定义网络封装和动态加载不受信任的代码。
@@ -71,7 +80,7 @@ flowchart TD
 | B | [Subagents](https://pydantic.dev/docs/ai/harness/subagents/)、[Permissions](https://pydantic.dev/docs/ai/harness/permissions/) | 已有 delegate_task、任务策略与审批。普通委托持续返回子任务结果，独立委托按 taskId 和 runId 接续。撤销期间不能继续执行。 |
 | C | [WebFetch](https://pydantic.dev/docs/ai/capabilities/web-fetch/)、[Citations](https://pydantic.dev/docs/ai/core-concepts/citations/) | 分开完成资料定位、原文阅读和本地证据检索。工具只接收查询词或 URL。中立来源可用于任何后端，不能把候选来源声称为已定位的句子引用。 |
 | D | [原生能力协商](https://pydantic.dev/docs/ai/capabilities/overview/#provider-adaptive-tools)、[Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/) | 首版为 OpenAI Responses。模型绑定保持兼容，协商按实际模型与限制执行。禁止丢弃域名约束、重复计费或将敏感内容自动送至新端点。 |
-| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口和循环检测。后台工具回传和分账户费用跟踪单独验收。 |
+| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。后台工具回传和分账户费用跟踪单独验收。 |
 | F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 待完成。可选图像、文档与语音模块独立注册，复用 FilePart，宿主控制文件访问、费用与保留期限。 |
 
 ### 连接页兼容约束

@@ -49,6 +49,20 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:limit-tool-text"
 ```
 
+## Search earlier turns { #conversation-search }
+
+With the 0.6.1-SNAPSHOT source build, add `ConversationSearch` from `harness-core`. It follows the [Pydantic AI conversation search](https://pydantic.dev/docs/ai/harness/conversation-search/) tool name. The model supplies a keyword query. The host owns the account, conversation, optional task and authorization. Pass a real approver. The app may send the returned text to the current model.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:conversation-search"
+```
+
+- Read completed `HistoryTurn` pairs from the original transcript in chronological order. Label each pair with its recorded `HistoryScope`. Filter at the source before returning data. The capability checks those labels again before ranking. Never relabel an old transcript with the current account. A null task selects the foreground chat only.
+- Capture an opaque account and grant revision at assignment. Check it against current permissions in `grantIsCurrent`. When managing a profile through `ProviderStore`, compare `credentialRevision(id)` along with the profile, account and endpoint. Direct writes to `SecretStore` bypass that signal. The host remains responsible for access to regular model history.
+- For tasks, pass `task.historyTurns(assignedAccount)` from `harness-runtime`. Only unambiguous completed replies after the recovery boundary qualify. Admit `ConversationSearch.TOOL_NAME` explicitly, wrap the capability in `selectedCapabilities`, and keep it out of replayable reads. See [the standalone example](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/src/main/kotlin/Grants.kt).
+- The tool accepts only `query` (up to 1,000 characters and 32 distinct terms). It ranks literal terms using BM25 with text-length normalization. It scans up to 1,000 recent eligible turns, 32,768 characters per message and two million characters total. Limited scans are marked. The default is five excerpts of up to 500 characters each. Only visible user and assistant text is eligible. Files, reasoning, tool input and output, metadata and other branches are excluded. A visible answer that quotes private information still contains it.
+- The Demo has two independent switches in **Settings → In-app agent**, both off by default. Enable **Search this conversation** before an ordinary local chat, send `iris document 451` to the offline model, then send `search_conversation_history {"query":"iris"}` and approve the lookup. Only turns recorded under that grant qualify. **History search for new tasks** enables new assistant and researcher tasks to search only their own prior turns. Turning either switch off invalidates its old grants. Scheduled work and remote agents do not inherit access.
+
 ## Limit model history { #history-window }
 
 In the 0.6.1-SNAPSHOT source build, use `HistoryWindow` and `withHistoryWindow` from `dev.ai.elements.harness` in `harness-core`. In the Demo, **Settings → In-app agent → Limit history sent to the model** is off by default. When enabled, local conversations and personal tasks aim for 25 messages and pin every turn containing a tool. Remote agent connections keep their original history.

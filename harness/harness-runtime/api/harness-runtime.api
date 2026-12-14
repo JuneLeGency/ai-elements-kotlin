@@ -273,6 +273,10 @@ public final class dev/ai/elements/harness/runtime/TaskDelivery$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/harness/runtime/TaskHistoryKt {
+	public static final fun historyTurns (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ljava/util/List;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskIntent {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/runtime/TaskAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

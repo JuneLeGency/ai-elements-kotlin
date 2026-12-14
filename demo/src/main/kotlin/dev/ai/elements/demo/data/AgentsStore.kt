@@ -1,6 +1,7 @@
 package dev.ai.elements.demo.data
 
 import android.content.Context
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,10 @@ data class CapabilitySettings(
     val subAgents: List<SubAgentDef> = DefaultSubAgents,
     val remoteAgents: List<RemoteAgentDef> = DefaultRemoteAgents,
     val limitHistory: Boolean = false,
+    val historySearch: Boolean = false,
+    val taskHistorySearch: Boolean = false,
+    val historyRevision: String = "",
+    val taskHistoryRevision: String = "",
 )
 
 val DefaultSubAgents = listOf(
@@ -89,6 +94,10 @@ class AgentsStore(context: Context) {
 
     private fun versioned(previous: CapabilitySettings, proposed: CapabilitySettings) =
         proposed.copy(
+            historyRevision = if (proposed.historySearch == previous.historySearch) previous.historyRevision
+                else UUID.randomUUID().toString(),
+            taskHistoryRevision = if (proposed.taskHistorySearch == previous.taskHistorySearch) previous.taskHistoryRevision
+                else UUID.randomUUID().toString(),
             search = if (proposed.search == previous.search) previous.search else
                 proposed.search.copy(revision = java.util.UUID.randomUUID().toString()),
             research = if (proposed.research == previous.research) previous.research else
@@ -111,6 +120,15 @@ class AgentsStore(context: Context) {
 
     suspend fun saveSearch(expected: SearchSettings, next: SearchSettings): Boolean =
         savePolicy { if (it.search == expected) it.copy(search = next) else null }
+
+    suspend fun saveHistory(expected: CapabilitySettings, tasks: Boolean, enabled: Boolean): Boolean =
+        savePolicy { current ->
+            if (tasks) {
+                if (current.taskHistoryRevision == expected.taskHistoryRevision) current.copy(taskHistorySearch = enabled) else null
+            } else {
+                if (current.historyRevision == expected.historyRevision) current.copy(historySearch = enabled) else null
+            }
+        }
 
     private suspend fun savePolicy(change: (CapabilitySettings) -> CapabilitySettings?): Boolean = withContext(Dispatchers.IO) {
         synchronized(this@AgentsStore) {

@@ -3,6 +3,9 @@ package dev.ai.elements.samples.personalagent
 import dev.ai.elements.core.agent.Capability
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.ConversationSearch
+import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.ToolSearch
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.selectedCapabilities
@@ -34,3 +37,13 @@ fun discoveryPolicy() = TaskPolicy(
     allowedTools = setOf(ToolSearch.TOOL_NAME, "read_file", "list_directory"),
     maxToolCalls = 8,
 )
+
+// Supply the immutable assignment identity and check the current grant again after approval.
+suspend fun recallForTask(task: AgentTask, assignedAccount: String, granted: () -> Boolean): List<Capability> {
+    val scope = HistoryScope(assignedAccount, task.conversationId, task.id)
+    return selectedCapabilities(setOf("history"), mapOf(
+        "history" to { ConversationSearch(scope, granted) { task.historyTurns(assignedAccount) } },
+    )) { granted() }
+}
+
+fun recallPolicy() = TaskPolicy(allowedTools = setOf(ConversationSearch.TOOL_NAME), maxToolCalls = 3)

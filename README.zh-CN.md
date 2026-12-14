@@ -37,7 +37,7 @@
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
 | 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-**源码开发版 0.6.1-SNAPSHOT** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。下方稳定版 BOM 仍为 0.6.0。
+**源码开发版 0.6.1-SNAPSHOT** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按授权检索历史](docs/zh/guides/harness.md#conversation-search)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。下方稳定版 BOM 仍为 0.6.0。
 
 **0.6.0** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
 

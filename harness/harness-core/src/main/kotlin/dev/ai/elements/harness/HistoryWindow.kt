@@ -99,7 +99,7 @@ class HistoryWindow private constructor(
     }
 }
 
-private fun Message.hasPendingWork(): Boolean = parts.any { part ->
+internal fun Message.hasPendingWork(): Boolean = parts.any { part ->
     part.isStreaming || part is ToolPart && (part.preliminary || part.subagent?.hasPendingWork() == true)
 }
 

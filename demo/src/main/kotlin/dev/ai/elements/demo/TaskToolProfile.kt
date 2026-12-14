@@ -3,6 +3,7 @@ package dev.ai.elements.demo
 import dev.ai.elements.a2a.AgentTarget
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.demo.data.CapabilitySettings
+import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.withToolLoopDetection
 import dev.ai.elements.harness.runtime.TaskPolicy
 
@@ -34,7 +35,7 @@ internal class TaskToolProfile private constructor(
     companion object {
         fun forWorker(
             role: String, settings: CapabilitySettings, scheduled: Boolean,
-            searchGrant: String? = null, readingGrant: String? = null,
+            searchGrant: String? = null, readingGrant: String? = null, historyGranted: Boolean = false,
         ): TaskToolProfile {
             val groups = mutableSetOf("role")
             val tools = mutableSetOf<String>()
@@ -61,6 +62,9 @@ internal class TaskToolProfile private constructor(
                 }
                 if (settings.research.web) include("reading", "web_fetch")
                 if (settings.research.guides) include("reading", "search_knowledge")
+            }
+            if (!scheduled && historyGranted && settings.taskHistorySearch && role in setOf("assistant", "researcher")) {
+                include("history", ConversationSearch.TOOL_NAME)
             }
             if (settings.planning) {
                 include("planning", "write_plan", "read_plan", "add_task", "update_task_status", "update_task_statuses", "remove_task")

@@ -58,6 +58,9 @@ import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.ConversationSearch
+import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.HistoryTurn
 import dev.ai.elements.harness.HistoryWindow
 import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.ToolSearch
@@ -1168,3 +1171,21 @@ fun estimatedHistory(
     failOnOverflow = true,
 )
 // --8<-- [end:history-window]
+
+// --8<-- [start:conversation-search]
+fun recallAgent(
+    model: dev.ai.elements.harness.ModelBinding,
+    account: String,
+    conversation: String,
+    grantIsCurrent: () -> Boolean,
+    completedTurns: suspend (HistoryScope) -> List<HistoryTurn>,
+): AgentHarness {
+    val scope = HistoryScope(account, conversation)
+    return AgentHarness(
+        model.withHistoryWindow(HistoryWindow(maxMessages = 25)),
+        capabilities = {
+            listOf(ConversationSearch(scope, grantIsCurrent, history = completedTurns))
+        },
+    )
+}
+// --8<-- [end:conversation-search]
