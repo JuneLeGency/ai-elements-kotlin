@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- `AgentTask.runSnapshot(runId)` 读取指定终态轮次的记录，`AgentRunHistory` 独立展示只读工具卡片和内嵌截图。Demo 的旧报告与通知在追问后仍指向原轮次。
 - 新增 `ConversationSearch`、`AgentTask.historyTurns` 与 `ProviderStore.credentialRevision`。按授权范围检索已完成对话，遵守任务恢复边界。前台与新任务分别授权，默认关闭。
 - `harness-core` 新增 `ModelBinding.withHistoryWindow`。可按消息数或宿主估算的 token 数保留整轮对话，保护待审批操作、固定轮次和当前请求。Demo 默认关闭，开启后本机聊天和任务记录仍完整保留。
 - `ToolSearch` 支持模型按需发现本地工具。仅在命中后发送完整定义，保留原始审批、任务权限与预算。新轮次不继承发现结果。

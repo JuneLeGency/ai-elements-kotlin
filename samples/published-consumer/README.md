@@ -38,6 +38,8 @@ The scheduler and its integration with the personal agent ship separately. Use `
 
 The development examples use 0.6.1-SNAPSHOT APIs. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
 
+For read-only task review, `ui-only` opens a local tool card from an app-owned `AgentTaskView`. The `personal-agent` example resolves a specific task and run through `priorRun` in `Grants.kt`.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.

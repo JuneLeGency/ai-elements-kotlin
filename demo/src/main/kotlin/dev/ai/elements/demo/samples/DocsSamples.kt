@@ -58,6 +58,7 @@ import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
@@ -1189,3 +1190,24 @@ fun recallAgent(
     )
 }
 // --8<-- [end:conversation-search]
+
+// --8<-- [start:run-history]
+@Composable
+fun PastRun(
+    ownedTasks: List<dev.ai.elements.harness.runtime.AgentTask>,
+    conversationId: String,
+    taskId: String,
+    runId: String,
+    prepareForDisplay: (AgentTaskView) -> AgentTaskView,
+) {
+    val task = ownedTasks.singleOrNull {
+        it.conversationId == conversationId && it.id == taskId
+    }
+    val snapshot = task?.runSnapshot(runId)
+    if (snapshot == null) {
+        Text("Run details unavailable")
+    } else {
+        AgentRunHistory(prepareForDisplay(snapshot))
+    }
+}
+// --8<-- [end:run-history]

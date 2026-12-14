@@ -19,6 +19,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentComputerScaffold](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-scaffold.html) | `ai-elements-ui` |
 | [AgentComputerPanel](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-panel.html) | `ai-elements-ui` |
 | [StepView](../api/ai-elements-ui/dev.ai.elements.ui.chat/-step-view.html) | `ai-elements-ui` |
+| [AgentRunHistory](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-history.html) | `ai-elements-ui` |
 | [AgentTaskBar](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
 | [AgentTaskCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
 | [AgentReport](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |

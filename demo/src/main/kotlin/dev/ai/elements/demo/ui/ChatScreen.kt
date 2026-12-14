@@ -335,7 +335,9 @@ private fun ChatPane(
     val conversationId by viewModel.conversationId.collectAsStateWithLifecycle()
     val currentTasks = tasks.filter { it.conversationId == conversationId }
     val reports = remember(conversationId, currentTasks, deliveries) {
-        reportsFor(conversationId, currentTasks, deliveries) { viewModel.openTasks(it) }
+        reportsFor(conversationId, currentTasks, deliveries) { taskId, runId ->
+            viewModel.openRun(conversationId, taskId, runId)
+        }
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()

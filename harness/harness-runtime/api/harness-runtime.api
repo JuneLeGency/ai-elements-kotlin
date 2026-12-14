@@ -119,6 +119,10 @@ public final class dev/ai/elements/harness/runtime/RunMetrics {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/runtime/RunSnapshotKt {
+	public static final fun runSnapshot (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskAction : java/lang/Enum {
 	public static final field CLARIFY Ldev/ai/elements/harness/runtime/TaskAction;
 	public static final field DELEGATE Ldev/ai/elements/harness/runtime/TaskAction;

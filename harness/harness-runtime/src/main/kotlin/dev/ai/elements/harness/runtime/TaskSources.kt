@@ -27,12 +27,8 @@ fun AgentTask.reportSourceDetails(): List<SourceDetails> {
 
 private fun AgentTask.reportReply(): Message? {
     if (status != AgentTaskStatus.COMPLETED) return null
-    val reply = if (attempts.isEmpty()) messages.lastOrNull() else {
-        val attempt = attempts.singleOrNull { it.runId == runId && it.status == AgentTaskStatus.COMPLETED }
-        val id = attempt?.reportMessageId ?: return null
-        messages.singleOrNull { it.id == id }
-    }
-    return reply?.takeIf { it.role == Role.ASSISTANT }
+    if (attempts.isEmpty()) return messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+    return runSnapshot(runId)?.takeIf { it.status == AgentTaskStatus.COMPLETED }?.messages?.single()
 }
 
 private fun Message.reportLinks(runId: String): List<SourcePart> {

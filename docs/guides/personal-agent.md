@@ -6,6 +6,20 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Review a past run { #run-history }
+
+In the 0.6.1-SNAPSHOT source build, open a delivered report or its notification to see the tools used in that specific run. In the Demo you can also open a task, select **Run history** and choose **View run details**. Expanding a card shows its saved arguments, result or error. The header shows timing, reported usage and recorded decisions. **Open task** takes you to the current task if you want to follow up.
+
+For example, delegate `What is 11 + 12?` to the offline agent, wait for its report, then follow up with `What is 6 * 7?`. The earlier report still shows **23**. Opening it does not acknowledge the later result or answer a pending question.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:run-history"
+```
+
+- `harness-runtime` provides `AgentTask.runSnapshot(runId)`. Resolve the task in the authorized account and conversation first. A snapshot contains one saved assistant message. If a link is missing or ambiguous, show an unavailable state. A partial local result can be inspected after a failure, cancellation or interruption. Only completed attempts qualify for delivery as successful reports or for model recall.
+- `ai-elements-ui` provides `AgentRunHistory`. An app with its own task engine can pass a terminal `AgentTaskView` containing a single assistant message. This view has no approval callbacks and runs no interactive renderers. It can display embedded screenshots. Remote files are represented by labels without fetching their contents.
+- Apply your own access and redaction policy in `prepareForDisplay`. The Demo masks common credential fields and browser form input for this screen only. Free text and screenshots may still contain sensitive information. The task store retains the original saved data under the host's retention policy. Truncated outputs stay truncated. Reviewing a run never executes tools or sends history to a model.
+
 ## Try the offline sample
 
 Connect one Android device or emulator. Install the sample from the repository root.

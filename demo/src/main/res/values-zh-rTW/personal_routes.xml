@@ -26,4 +26,7 @@
     <string name="route_restart_confirm">將重新執行上一條指令。如收到新的審批要求，請重新核對。</string>
     <string name="route_resume_confirm">僅執行尚未處理的追加要求，使用新的上下文。</string>
     <string name="route_next_turn">追加要求，於目前輪次結束後執行</string>
+    <string name="route_open_run">查看本輪詳情</string>
+    <string name="route_run_detail">執行詳情 · 唯讀</string>
+    <string name="route_open_task">開啟任務</string>
 </resources>

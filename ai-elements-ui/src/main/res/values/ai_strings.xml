@@ -255,4 +255,5 @@
     <string name="ai_task_details">View task details</string>
     <string name="ai_pdf_page">Page %1$d</string>
     <string name="ai_pdf_unavailable">Couldn’t display this PDF. Try again or open it in another app.</string>
+    <string name="ai_run_unavailable">Details for this run are unavailable.</string>
 </resources>

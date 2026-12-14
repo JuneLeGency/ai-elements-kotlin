@@ -8,14 +8,22 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Read-only run history
+
+[Review a past run](../guides/personal-agent.md#run-history) from the original report, notification or attempt list. The Demo checks the conversation, task and run. Missing or ambiguous links never fall back to newer results. Local partial results remain distinct from successful reports and searchable history.
+
+- 385 JVM tests passed, 55 environment-specific cases skipped. API, lint and all three layering checks passed. All 4,785 declarations from 0.6.0 remain available.
+- A read-only API 36 emulator passed 11 Demo and nine UI tests. The original calculator result stayed visible after a follow-up. The next run stayed unread and pending approvals remained untouched. Embedded screenshots opened locally and the remote file loader was never called.
+- The isolated `0.6.1-local-runs` build verified 27 libraries, both BOMs, 36 classpaths and ten consumer apps including independent UI and runtime usage.
+
+Next, handle model routing and controlled fallback within the host's authorization.
+
 ## ✅ E2 · Authorized conversation search
 
 [Conversation search](../guides/harness.md#conversation-search) recalls excerpts from completed turns after windowing. Account, conversation and task boundaries are applied before ranking. The Demo stores foreground provenance outside the model transcript and binds new task access at dispatch. Prior grants cannot be restored by toggling the feature back on.
 
 - 379 JVM tests passed with 55 environment-specific skips. API, lint and all three UI layering tests passed. All 4,785 declarations in the 0.6.0 API baselines remain available.
 - A read-only API 36 emulator passed 16 tests. Three history scenarios passed again after expanding the profile switch case. They covered credential replacement, sign-out, thread isolation and revocation during approval. The isolated `0.6.1-local-recall` build covered 27 libraries, both BOMs, 36 classpaths and ten apps. A separate client ran the packaged tool against mixed account and task records.
-
-Next, handle model routing and controlled fallback within the host's authorization.
 
 ## ✅ E2 · Model history window
 

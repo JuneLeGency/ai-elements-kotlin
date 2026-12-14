@@ -3,6 +3,7 @@ package dev.ai.elements.demo.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.demo.forHistoryDisplay
+import dev.ai.elements.ui.chat.AgentRunHistory
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.R
@@ -192,15 +196,23 @@ internal fun PersonalTaskActions(
 internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     TaskCommandDialog(viewModel)
     val panel by viewModel.taskPanel.collectAsStateWithLifecycle()
-    if (panel == null) return
+    val target = panel ?: return
     val runtime = viewModel.taskRuntime
     val rawTasks by runtime.tasks.collectAsStateWithLifecycle()
     val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
     val tasks = policy.forDisplay(rawTasks)
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
-    val task = tasks.firstOrNull { it.id == panel?.taskId }
+    val task = target.resolve(tasks)
     val scope = rememberCoroutineScope()
-    val back = { if (task != null) viewModel.openTasks() else viewModel.closeTasks() }
+    val runId = target.runId
+    val reviewing = runId != null && (!target.allowLive || task?.runId != runId || !task.isActive)
+    val back = {
+        when {
+            reviewing && target.fromTask && task != null -> viewModel.openTasks(task.id)
+            reviewing || task == null -> viewModel.closeTasks()
+            else -> viewModel.openTasks()
+        }
+    }
     Dialog(
         onDismissRequest = back,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -208,6 +220,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+                    if (reviewing && runId != null) {
+                        RunDetails(viewModel, task, runId, back)
+                        return@Column
+                    }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (task != null) {
                             IconButton(onClick = back) { Icon(DemoIcons.ArrowBack, stringResource(R.string.back)) }
@@ -231,7 +247,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             IconButton(onClick = { trace = true }, modifier = Modifier.testTag("task-history")) {
                                 Icon(DemoIcons.Schedule, stringResource(R.string.route_trace))
                             }
-                            if (trace) TaskTraceDialog(task, onDismiss = { trace = false })
+                            if (trace) TaskTraceDialog(task, onOpen = { runId ->
+                                trace = false
+                                viewModel.openRun(task.conversationId, task.id, runId, fromTask = true)
+                            }, onDismiss = { trace = false })
                         }
                         if (task?.isActive == true) {
                             TextButton(
@@ -286,6 +305,37 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, runId: String, back: () -> Unit) {
+    val attempt = task?.attempts?.singleOrNull { it.runId == runId }
+    val recorded = task?.runSnapshot(runId)
+    val snapshot = remember(recorded) { recorded?.forHistoryDisplay() }
+    if (task != null && task.runId == runId && task.unread && snapshot != null) {
+        LaunchedEffect(task.id, runId) { viewModel.taskAction { viewModel.taskRuntime.markRead(task.id, runId) } }
+    }
+    Row(Modifier.fillMaxWidth().testTag("run-detail-$runId").padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = back) { Icon(DemoIcons.ArrowBack, stringResource(R.string.back)) }
+        Text(stringResource(R.string.route_run_detail), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        IconButton(onClick = viewModel::closeTasks, modifier = Modifier.testTag("close-tasks")) {
+            Icon(DemoIcons.Close, stringResource(R.string.close))
+        }
+    }
+    if (snapshot != null && attempt != null) {
+        AgentRunHistory(snapshot, Modifier.weight(1f)) { AttemptSummary(attempt) }
+    } else {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
+            if (attempt != null) AttemptSummary(attempt)
+            Text(stringResource(dev.ai.elements.ui.R.string.ai_run_unavailable))
+        }
+    }
+    if (task != null && attempt != null) {
+        TextButton(
+            onClick = { viewModel.openTasks(task.id) },
+            modifier = Modifier.align(Alignment.End).testTag("open-live-task"),
+        ) { Text(stringResource(R.string.route_open_task)) }
     }
 }
 

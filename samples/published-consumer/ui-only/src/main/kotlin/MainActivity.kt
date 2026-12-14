@@ -7,6 +7,11 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.ui.chat.AgentTaskCard
+import dev.ai.elements.ui.chat.AgentRunHistory
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,19 +33,26 @@ class MainActivity : ComponentActivity() {
             AiElementsTheme {
                 val chat = rememberChat { ChatBackend { flowOf(ChatEvent.TextDelta("answer", "Published library works"), ChatEvent.Finish) } }
                 // The app supplies a task from its own storage. No harness or provider is installed.
+                var expanded by remember { mutableStateOf(false) }
                 var task by remember {
                     mutableStateOf(AgentTaskView(
                         id = "report", conversationId = "local", runId = "run",
                         goal = "Offline report", createdAt = 0, status = AgentTaskStatus.COMPLETED, unread = true,
+                        messages = listOf(Message("reply", Role.ASSISTANT, listOf(
+                            ToolPart("step", "read_note", ToolState.OUTPUT_AVAILABLE, "{}", "Offline result"),
+                        ))),
                     ))
                 }
                 Column {
                     // Apply one visual role locally. The chat below still uses its original theme.
                     val card = AiElementStyles.mist()[AiElementSlot.Task]
                     ProvideAiElementStyle(AiElementStyles.Plain.withSurface(AiElementSlot.Task, card)) {
-                        AgentTaskCard(task, onOpen = { task = task.copy(unread = false) })
+                        AgentTaskCard(task, onOpen = {
+                            task = task.copy(unread = false)
+                            expanded = !expanded
+                        })
                     }
-                    Chat(chat)
+                    if (expanded) AgentRunHistory(task) else Chat(chat)
                 }
             }
         }

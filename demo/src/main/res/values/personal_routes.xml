@@ -26,4 +26,7 @@
     <string name="route_restart_confirm">This starts a new attempt. Review any new approval requests.</string>
     <string name="route_resume_confirm">Only the queued instructions will run, starting with a fresh context.</string>
     <string name="route_next_turn">Add to the next turn</string>
+    <string name="route_open_run">View run details</string>
+    <string name="route_run_detail">Run details · Read only</string>
+    <string name="route_open_task">Open task</string>
 </resources>

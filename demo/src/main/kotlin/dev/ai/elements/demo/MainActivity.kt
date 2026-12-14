@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTask(intent: Intent) {
+        val conversationId = intent.getStringExtra(EXTRA_PERSONAL_CONVERSATION)
         val taskId = intent.getStringExtra(EXTRA_PERSONAL_TASK) ?: return
         val runId = intent.getStringExtra(EXTRA_PERSONAL_RUN) ?: return
         lifecycleScope.launch {
@@ -176,8 +177,11 @@ class MainActivity : ComponentActivity() {
                 true
             }
             if (ready) {
-                val current = runtime.tasks.value.firstOrNull { it.id == taskId && it.runId == runId }
-                viewModel.openTasks(current?.id)
+                val owner = runtime.tasks.value.singleOrNull { it.id == taskId } ?: return@launch
+                // Legacy notifications still carry both IDs. Never resolve them by title or latest run.
+                if (conversationId != null && conversationId != owner.conversationId) return@launch
+                if (owner.runId != runId && owner.attempts.none { it.runId == runId }) return@launch
+                viewModel.openRun(owner.conversationId, taskId, runId, allowLive = true)
             }
         }
     }

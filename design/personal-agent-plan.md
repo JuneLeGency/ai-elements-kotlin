@@ -87,6 +87,10 @@ adb -s "$EMULATOR" shell am instrument -w -e class dev.ai.elements.demo.TaskProc
 
 `tools/check-published-consumer.sh` 会先对照 API 基线检查本地发布的两组 23 个 AAR 坐标、直接依赖和 BOM 的 23 个版本约束。随后 `checkLayers` 校验上表的解析结果。第六个工程 integrations 同时加载完整可选集。只使用定时模块的宿主在应用清单中声明通知权限，授权交给应用处理。
 
+### E2 开发版 · 回看原轮次
+
+从任务执行记录、对话报告和通知进入只读详情。按原轮次显示工具参数、结果、错误、嵌套工具和已保存的内嵌截图。验证落盘恢复、回执缺失、错误归属、追问后仍有新审批，以及回看不触发调用。逐工具耗时、费用与大文件保存另行验收。
+
 ### 第二轮功能与验证边界
 
 | 阶段 | 可用入口 | 回归与边界 |

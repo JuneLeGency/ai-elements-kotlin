@@ -734,9 +734,15 @@ class TaskRuntime(
     private fun AgentTask.ended(status: AgentTaskStatus, failure: RunFailure? = null): AgentTask {
         val finished = System.currentTimeMillis()
         val completed = status == AgentTaskStatus.COMPLETED
-        val attempt = currentAttempt().copy(
+        val current = currentAttempt()
+        // A reconnect can replace its checkpoint in place with the same message ID. Only
+        // link partial replies for local turns with their own prompt and no remote receipt.
+        val reply = messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+        val localPartial = current.startedAt != null && reply != null && !reply.hasReceiptMetadata() &&
+            messages.getOrNull(messages.lastIndex - 1)?.role == Role.USER
+        val attempt = current.copy(
             status = status, finishedAt = finished, failure = failure?.name,
-            reportMessageId = messages.lastOrNull()?.takeIf { completed && it.role == Role.ASSISTANT }?.id,
+            reportMessageId = if (completed || localPartial) reply?.id else null,
             continued = completed && followUps.isNotEmpty(),
         )
         val resumable = status == AgentTaskStatus.INTERRUPTED || status == AgentTaskStatus.FAILED

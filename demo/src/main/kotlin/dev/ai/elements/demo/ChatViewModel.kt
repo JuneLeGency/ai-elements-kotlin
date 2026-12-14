@@ -57,7 +57,17 @@ import java.util.UUID
  */
 private val ChatGptModels = listOf("gpt-5.5", "gpt-5.3-codex")
 
-internal data class TaskPanel(val taskId: String? = null)
+internal data class TaskPanel(
+    val taskId: String? = null,
+    val conversationId: String? = null,
+    val runId: String? = null,
+    val fromTask: Boolean = false,
+    val allowLive: Boolean = false,
+) {
+    fun resolve(tasks: List<AgentTask>): AgentTask? = tasks.singleOrNull {
+        it.id == taskId && (conversationId == null || it.conversationId == conversationId)
+    }
+}
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val demo = app as DemoApplication
@@ -92,6 +102,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _taskPanel = MutableStateFlow<TaskPanel?>(null)
     internal val taskPanel = _taskPanel.asStateFlow()
     internal fun openTasks(taskId: String? = null) { _taskPanel.value = TaskPanel(taskId) }
+    internal fun openRun(
+        conversationId: String, taskId: String, runId: String,
+        fromTask: Boolean = false, allowLive: Boolean = false,
+    ) {
+        _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive)
+    }
+
     internal fun closeTasks() { _taskPanel.value = null }
 
     private val pendingCommand = MutableStateFlow<TaskCommand?>(null)

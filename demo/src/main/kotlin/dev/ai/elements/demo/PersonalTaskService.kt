@@ -12,8 +12,8 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.core.chat.AgentTaskStatus
-import dev.ai.elements.core.model.Role
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.notifications.AgentRunNotifications
@@ -39,17 +39,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val RUNNING_ID = 4103
+internal const val EXTRA_PERSONAL_CONVERSATION = "dev.ai.elements.demo.PERSONAL_CONVERSATION"
 internal const val EXTRA_PERSONAL_TASK = "dev.ai.elements.demo.PERSONAL_TASK"
 internal const val EXTRA_PERSONAL_RUN = "dev.ai.elements.demo.PERSONAL_RUN"
 
-private fun Context.openTask(task: AgentTask): PendingIntent {
-    val intent = Intent(this, MainActivity::class.java)
+internal fun Context.taskNotificationIntent(task: AgentTask): Intent =
+    Intent(this, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
         .setAction("dev.ai.elements.demo.OPEN_TASK.${task.id}.${task.runId}")
+        .putExtra(EXTRA_PERSONAL_CONVERSATION, task.conversationId)
         .putExtra(EXTRA_PERSONAL_TASK, task.id)
         .putExtra(EXTRA_PERSONAL_RUN, task.runId)
-    return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-}
+
+private fun Context.openTask(task: AgentTask): PendingIntent =
+    PendingIntent.getActivity(this, 0, taskNotificationIntent(task), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
 /** The Application owns the runs. Only keep the service while work is actually executing. */
 class PersonalTaskService : Service() {
@@ -250,8 +253,7 @@ internal class TaskAlertDelivery(
         if (previousRun == runId) return null
         val attempt = attempts.firstOrNull { it.runId == previousRun } ?: return null
         if (attempt.status != AgentTaskStatus.COMPLETED || attempt.continued || attempt.reportedInline) return null
-        val messageId = attempt.reportMessageId ?: return null
-        val reply = messages.firstOrNull { it.id == messageId && it.role == Role.ASSISTANT } ?: return null
+        val reply = runSnapshot(previousRun)?.messages?.single() ?: return null
         return copy(
             runId = previousRun, status = attempt.status, finishedAt = attempt.finishedAt, messages = listOf(reply),
             unread = false, approvalId = null, input = null, error = null, inlinePending = false, reportedInline = false,

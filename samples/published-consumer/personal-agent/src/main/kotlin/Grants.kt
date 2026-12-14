@@ -11,6 +11,7 @@ import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.selectedCapabilities
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.reportSources
+import dev.ai.elements.harness.runtime.runSnapshot
 
 suspend fun capabilitiesForAssignment(
     granted: Set<String>,
@@ -47,3 +48,7 @@ suspend fun recallForTask(task: AgentTask, assignedAccount: String, granted: () 
 }
 
 fun recallPolicy() = TaskPolicy(allowedTools = setOf(ConversationSearch.TOOL_NAME), maxToolCalls = 3)
+
+// Use the signed-in account's own task store. Never fall back to a newer reply.
+fun priorRun(owned: List<AgentTask>, conversationId: String, taskId: String, runId: String) =
+    owned.singleOrNull { it.conversationId == conversationId && it.id == taskId }?.runSnapshot(runId)

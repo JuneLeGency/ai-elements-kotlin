@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.SourceDetails
@@ -46,7 +47,7 @@ internal fun reportsFor(
     conversationId: String,
     tasks: List<AgentTask>,
     deliveries: List<TaskReport>,
-    onOpen: (String) -> Unit,
+    onOpen: (String, String) -> Unit,
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
     return deliveries.mapNotNull { report ->
@@ -66,19 +67,16 @@ internal fun reportsFor(
             error = task.error.takeIf { current },
         )
         ConversationReport(report.runId, report.finishedAt) {
-            var history by rememberSaveable { mutableStateOf(false) }
             Box(Modifier.testTag("chat-report-${report.runId}")) {
-                AgentReport(snapshot.asView(), onOpen = { if (current) onOpen(task.id) else history = true })
+                AgentReport(snapshot.asView(), onOpen = { onOpen(task.id, report.runId) })
             }
-            if (history) TaskTraceDialog(task, report.runId, onDismiss = { history = false })
         }
     }
 }
 
 @Composable
-internal fun TaskTraceDialog(task: AgentTask, specificRun: String? = null, onDismiss: () -> Unit) {
-    val attempts = task.attempts.filter { specificRun == null || it.runId == specificRun }
-    val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
+internal fun TaskTraceDialog(task: AgentTask, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val attempts = task.attempts
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.route_trace)) },
@@ -87,21 +85,12 @@ internal fun TaskTraceDialog(task: AgentTask, specificRun: String? = null, onDis
                 if (attempts.isEmpty()) item { Text(stringResource(R.string.route_no_trace)) }
                 items(attempts.asReversed(), key = { it.runId }) { attempt ->
                     Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
-                        Text(
-                            "#${attempt.runId.take(8)} · " + stringResource(statusLabel(attempt.status)),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(date.format(Date(attempt.queuedAt)))
-                        val start = attempt.startedAt
-                        val end = attempt.finishedAt
-                        if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
-                        if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
-                        Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
-                        attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
-                        if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
-                        attempt.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        for (decision in attempt.decisions) {
-                            Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
+                        AttemptSummary(attempt)
+                        if (!attempt.status.isActive) {
+                            TextButton(
+                                onClick = { onOpen(attempt.runId) },
+                                modifier = Modifier.testTag("open-attempt-${attempt.runId}"),
+                            ) { Text(stringResource(R.string.route_open_run)) }
                         }
                     }
                 }
@@ -109,6 +98,29 @@ internal fun TaskTraceDialog(task: AgentTask, specificRun: String? = null, onDis
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.close)) } },
     )
+}
+
+@Composable
+internal fun AttemptSummary(attempt: TaskAttempt) {
+    val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "#${attempt.runId.take(8)} · " + stringResource(statusLabel(attempt.status)),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(date.format(Date(attempt.queuedAt)))
+        val start = attempt.startedAt
+        val end = attempt.finishedAt
+        if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
+        if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
+        Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
+        attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
+        if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
+        attempt.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        for (decision in attempt.decisions) {
+            Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
+        }
+    }
 }
 
 private fun statusLabel(status: AgentTaskStatus) = when (status) {

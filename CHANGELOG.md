@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `AgentTask.runSnapshot(runId)` resolves a terminal reply for read-only inspection, including safely linked local partial results. `AgentRunHistory` renders saved tools and embedded screenshots independently of the runtime. The Demo opens reports and notifications at their original run.
 - `ConversationSearch` retrieves bounded text from completed turns within the assigned scope. `AgentTask.historyTurns` respects recovery boundaries. `ProviderStore.credentialRevision` lets hosts invalidate grants on credential changes. The Demo requires separate opt-in for ordinary conversations and new tasks.
 - `ModelBinding.withHistoryWindow` in `harness-core` lets in-app agents select complete turns by message count or a host token estimate. It preserves pending approvals, pinned turns and the current request. The optional Demo setting keeps the full chat and task records on device.
 - Use `ToolSearch` to defer selected function definitions until the model requests them. The local catalog keeps the original authorized tools and resets each turn.

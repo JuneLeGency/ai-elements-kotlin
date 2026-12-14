@@ -25,7 +25,7 @@ data class TaskAttempt(
     val decisions: List<TaskDecisionRecord> = emptyList(),
     val restartedFrom: String? = null,
     val reportedInline: Boolean = false,
-    /** Stable link into the owning task's history, including an immediate follow-up. */
+    /** Stable link to a terminal reply, including a partial local result. Check [status] before delivery. */
     val reportMessageId: String? = null,
     /** An already queued follow-up took over immediately, so no standalone alert was due. */
     val continued: Boolean = false,

@@ -26,4 +26,7 @@
     <string name="route_restart_confirm">直前の指示を再試行します。新しい承認要求があれば確認してください。</string>
     <string name="route_resume_confirm">新しいコンテキストで待機中の指示のみ実行します。</string>
     <string name="route_next_turn">現在の処理後に指示を実行</string>
+    <string name="route_open_run">この実行の詳細を見る</string>
+    <string name="route_run_detail">実行の詳細 · 読み取り専用</string>
+    <string name="route_open_task">タスクを開く</string>
 </resources>

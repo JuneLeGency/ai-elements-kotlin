@@ -17,6 +17,7 @@
 | [AgentComputerScaffold](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-scaffold.html) | `ai-elements-ui` |
 | [AgentComputerPanel](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-computer-panel.html) | `ai-elements-ui` |
 | [StepView](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-step-view.html) | `ai-elements-ui` |
+| [AgentRunHistory](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-history.html) | `ai-elements-ui` |
 | [AgentTaskBar](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
 | [AgentTaskCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
 | [AgentReport](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |

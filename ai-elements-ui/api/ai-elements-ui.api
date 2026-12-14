@@ -82,6 +82,10 @@ public final class dev/ai/elements/ui/chat/AgentProgress$Phase : java/lang/Enum 
 	public static fun values ()[Ldev/ai/elements/ui/chat/AgentProgress$Phase;
 }
 
+public final class dev/ai/elements/ui/chat/AgentRunHistoryKt {
+	public static final fun AgentRunHistory (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class dev/ai/elements/ui/chat/AgentStep {
 	public static final field $stable I
 	public fun <init> (Ldev/ai/elements/core/model/ToolPart;Ljava/util/List;)V

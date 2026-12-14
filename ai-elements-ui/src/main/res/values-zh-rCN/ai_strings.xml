@@ -249,4 +249,5 @@
     <string name="ai_task_details">查看任务详情</string>
     <string name="ai_pdf_page">第 %1$d 页</string>
     <string name="ai_pdf_unavailable">无法显示这份 PDF。请重试，或用其他应用打开。</string>
+    <string name="ai_run_unavailable">本轮没有可核对的记录。</string>
 </resources>

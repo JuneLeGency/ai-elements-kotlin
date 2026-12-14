@@ -1,0 +1,100 @@
+package dev.ai.elements.ui.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.ai.elements.core.chat.AgentTaskView
+import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Part
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.SourcePart
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiSpacing
+
+/**
+ * Read-only, local inspection of one terminal run. Supply a view with a single assistant
+ * message. The host owns access checks and redaction. [header] can show usage or timing.
+ * No approvals, application renderers, remote file loads or model calls are involved.
+ */
+@Composable
+fun AgentRunHistory(
+    run: AgentTaskView,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    val reply = run.messages.singleOrNull()?.takeIf { !run.isActive && it.role == Role.ASSISTANT }
+    if (reply == null) {
+        Text(stringResource(R.string.ai_run_unavailable), modifier.padding(AiSpacing.l))
+        return
+    }
+    key(run.conversationId, run.id, run.runId) {
+        val rows = remember(reply) { buildList { addParts(reply, 0) } }
+        LazyColumn(
+            modifier = modifier.fillMaxSize().testTag("agent-run-history"),
+            contentPadding = PaddingValues(AiSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(AiSpacing.m),
+        ) {
+            item { Text(run.goal, style = MaterialTheme.typography.titleMedium) }
+            if (header != null) item { header() }
+            itemsIndexed(rows) { index, row ->
+                val inset = Modifier.fillMaxWidth().padding(start = (row.depth.coerceAtMost(3) * 12).dp)
+                when (val part = row.part) {
+                    is ToolPart -> {
+                        // A saved approval cannot be answered. Do not inherit a live decision
+                        // callback from the surrounding conversation, even for a nested call.
+                        val settled = if (part.isStreaming || part.preliminary) part.copy(
+                            state = ToolState.OUTPUT_ERROR, preliminary = false,
+                            errorText = stringResource(R.string.ai_task_interrupted),
+                        ) else part
+                        ToolCall(settled, inset, onApproval = null, onDecision = null)
+                    }
+                    is TextPart -> Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
+                    is FilePart -> {
+                        if (part.isImage && part.url.startsWith("data:image/") && part.base64Data != null) {
+                            FileAttachment(part, inset)
+                        } else {
+                            Text(part.filename ?: part.mediaType, inset.testTag("run-file-$index"),
+                                style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    is SourcePart -> Text(part.title, inset, color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge)
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
+
+private class RunRow(val part: Part, val depth: Int)
+
+private fun MutableList<RunRow>.addParts(message: Message, depth: Int) {
+    for (part in message.parts) {
+        when (part) {
+            is ToolPart -> {
+                add(RunRow(part, depth))
+                part.subagent?.let { addParts(it, depth + 1) }
+            }
+            is FilePart, is SourcePart -> add(RunRow(part, depth))
+            is TextPart -> if (depth == 0 && part.text.isNotBlank()) add(RunRow(part, depth))
+            else -> Unit // Never render reasoning, app-defined data, forms or interactive views.
+        }
+    }
+}
