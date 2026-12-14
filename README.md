@@ -132,7 +132,7 @@ Open **Components → Finance demo** for selectable chart ranges, grouped subtot
 
 The development build [checks grants during delivery](docs/guides/personal-agent.md#delivery-check). Run the standalone [document](samples/published-consumer/documents) and [site](samples/published-consumer/sites) examples against local Maven artifacts.
 
-The [development shell](docs/guides/harness.md#bounded-shell-output) bounds both pipes while reading. PRoot commands now request approval by default.
+The [development shell](docs/guides/harness.md) bounds both pipes while reading. PRoot commands now request approval by default.
 
 ## Run and verify
 

@@ -131,7 +131,7 @@ AiElementsTheme {
 
 开发版支持[交付前复核授权](docs/zh/guides/personal-agent.md#delivery-check)。可用本地 Maven 制品验证[文档助理](samples/published-consumer/documents)和[巡检站点](samples/published-consumer/sites)。
 
-[开发版 Shell](docs/zh/guides/harness.md#有界命令输出) 在读取时限制双流保留量。PRoot 命令默认需要审批。
+[开发版 Shell](docs/zh/guides/harness.md) 在读取时限制双流保留量。PRoot 命令默认需要审批。
 
 ## 运行与验证
 

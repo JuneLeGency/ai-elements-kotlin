@@ -309,7 +309,7 @@ It mounts the workspace and exposes /dev, /proc and /sys. Network denial and gro
 `AlpineSandbox.isolated` is now false. Connect a real approver for run and start. Require stronger
 isolation before launching untrusted code. Never fall back to a system shell on a missing guarantee.
 
-### Bounded shell output
+### Bounded shell output { #bounded-shell-output }
 
 Both foreground and background commands drain both pipes concurrently. The original constructor keeps
 four bytes per display character per stream, four active commands and eight completed background records.

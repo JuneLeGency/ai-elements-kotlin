@@ -8,6 +8,14 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Execution ownership and revocation
+
+Two separate consumers reproduced late event delivery and persisted tool output after revocation. A third regression confirmed that a replacement worker could retrieve the original scheduled result. The source build checks the original grant before delivery and new direct model requests. Occurrence retries must match the original worker. See the [integration guide](../guides/personal-agent.md#delivery-check) and [responsibility matrix](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md).
+
+The [shell](../guides/harness.md#bounded-shell-output) passed foreground and background 32 MiB per stream tests with a 64 KiB high-water mark per retained stream. PRoot now asks for approval. Separate UID, network denial, read-only storage and process group termination remain unverified. Missing usage retains the spending reservation.
+
+Local acceptance on 2026-12-14 used `0.6.1-local-boundaries`. The published consumer check verified 27 libraries, two BOMs, 15 Debug and Release builds with lint, 56 resolved classpaths and 30 consumer tests including ten for the new hosts. The main build passed `apiCheck`, `LayeringTest`, unit tests and lint. All 48 selected Android tests passed on an API 36 arm64 emulator, with an additional real Alpine smoke test. Physical devices, provider billing and OS-level process isolation remain separate checks.
+
 ## ✅ Selective attachment review and grouped human input
 
 The [inspection sample](../guides/personal-agent.md#inspection-review) uses public APIs and synthetic data only. Maven Central 0.6.0 passed 13 JVM tests. `0.6.1-local-identity` passed three additional loopback tests for single-image delivery, non-sensitive checkpoints, spending and revocation. Both builds passed Debug, Release, lint, resolved classpaths and API 36 emulator interaction.

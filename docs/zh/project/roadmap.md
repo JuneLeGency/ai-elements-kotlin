@@ -1,5 +1,13 @@
 # 项目进度
 
+## ✅ 执行归属与动态授权
+
+两个独立消费者复现了撤权后事件仍交付、工具结果仍写入任务的问题。另复现同一调度窗口更换执行者后可取到原回报。开发版在交付和后续直连请求前复核原授权，调度重试必须匹配原执行者。见[接入说明](../guides/personal-agent.md#delivery-check)和[责任矩阵](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md)。
+
+[Shell](../guides/harness.md#bounded-shell-output) 在前后台每流 32 MiB 压测中，每流保留高水位为 64 KiB。PRoot 默认请求审批。独立 UID、禁网、只读文件系统和进程组回收仍未验证。用量不完整时保留支出预留。
+
+2026-12-14 本地候选 `0.6.1-local-boundaries` 通过 27 个库、两个 BOM、15 个消费应用的 Debug、Release 与 lint、56 组实际依赖和 30 个消费端测试，其中新宿主 10 个。主工程通过 `apiCheck`、`LayeringTest`、单测与 lint。API 36 arm64 模拟器通过所选 48 个测试，另通过真实 Alpine 冒烟。实体设备、厂商账单和操作系统级进程隔离单列。
+
 ## ✅ 多附件核验与分组人工确认
 
 [巡检示例](../guides/personal-agent.md#inspection-review)只使用公开 API 和合成数据。Central 0.6.0 主流程通过 13 个 JVM 用例。`0.6.1-local-identity` 另通过 3 个本地回环测试，核对模型实际收到的单张 PNG、非敏感检查点、支出预留与撤权。两个版本都通过 Debug、Release、lint、实际依赖与 API 36 模拟器交互验证。
