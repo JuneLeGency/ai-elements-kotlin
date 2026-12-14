@@ -130,6 +130,8 @@ speech and scheduled tasks. [Compare backends](https://junelegency.github.io/ai-
 
 Open **Components → Finance demo** for selectable chart ranges, grouped subtotals and a simulated maturity form. Use **Booking** to filter and confirm a time slot. Both demonstrate [interactive A2UI cards](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card). The optional [presentation catalog](docs/guides/generative-ui.md#carousel-catalog) adds a native carousel.
 
+The development build [checks grants during delivery](docs/guides/personal-agent.md#delivery-check). Run the standalone [document](samples/published-consumer/documents) and [site](samples/published-consumer/sites) examples against local Maven artifacts.
+
 The [development shell](docs/guides/harness.md#bounded-shell-output) bounds both pipes while reading. PRoot commands now request approval by default.
 
 ## Run and verify

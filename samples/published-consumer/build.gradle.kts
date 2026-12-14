@@ -19,6 +19,8 @@ subprojects {
         "in-app-agent" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core", "harness-core", "harness-filesystem", "harness-planning")
         "web-fetch" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-web-fetch")
         "inspection" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-runtime")
+        "documents" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core")
+        "sites" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-runtime", "harness-scheduler", "harness-scheduler-runtime")
         "identity" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core")
         "memory" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-memory")
         "knowledge" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-knowledge")

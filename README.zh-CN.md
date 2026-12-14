@@ -129,6 +129,8 @@ AiElementsTheme {
 
 在 Demo 的**组件**里打开**零钱管家**，可以切换区间、查看资产小计和模拟处理存单到期。**预约**演示了筛选、选时和确认。两者都使用 [A2UI 交互卡片](docs/zh/guides/generative-ui.md#从模型输出到可交互卡片)，还可以添加[原生轮播](docs/zh/guides/generative-ui.md#轮播-catalog)。
 
+开发版支持[交付前复核授权](docs/zh/guides/personal-agent.md#delivery-check)。可用本地 Maven 制品验证[文档助理](samples/published-consumer/documents)和[巡检站点](samples/published-consumer/sites)。
+
 [开发版 Shell](docs/zh/guides/harness.md#有界命令输出) 在读取时限制双流保留量。PRoot 命令默认需要审批。
 
 ## 运行与验证

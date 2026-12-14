@@ -26,6 +26,8 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `knowledge` | App-selected documents without jsoup, network permissions, UI or task runtime. |
 | `web-search` | Search with an app model or direct provider, no Compose, runtime or scheduler, minSdk 26 |
 | [`inspection`](inspection/README.md) | Standalone inspection workflow with three synthetic photos, selective review, grouped questions and recovery. Run `tools/check-inspection.sh central` for 0.6.0. |
+| [`documents`](documents/src/main/kotlin/DocumentAssistant.kt) | Two projects, one model. Revoke access during a read and inspect loopback requests, events and observations. No task runtime or UI. |
+| [`sites`](sites/src/main/kotlin/SiteHost.kt) | Bind a scheduled inspection to the original site, share admission capacity, reopen the task store and reject orphaned assignments. No Shell or UI. |
 | `identity` | Reuse a versioned assistant identity with two model bindings on minSdk 24. No Compose, memory, scheduler or task runtime. |
 | `memory` | Account-scoped notebooks and reviewed imports without Compose, task runtime or scheduler |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |

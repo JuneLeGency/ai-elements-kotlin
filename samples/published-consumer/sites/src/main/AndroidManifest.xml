@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The scheduler also packages a headless worker. This fixture never requests permission. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:label="sites consumer" />
+</manifest>
