@@ -1,5 +1,7 @@
 # Changelog
 
+## (unreleased)
+
 ## 0.6.1
 
 Configure an assistant identity, review its notebook and delegate work. Open an earlier report to inspect the tools used in that run. Existing UI-only and in-app agent integrations can upgrade independently.

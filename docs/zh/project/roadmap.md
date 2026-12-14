@@ -1,6 +1,8 @@
 # 项目进度
 
-## 0.6.1 · 产品接入
+## ✅ 0.6.1 · 产品接入
+
+2026-12-15 [正式发布](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1)。已从 Maven Central 取得全部 29 个 POM，15 个独立消费应用通过 Debug、Release 和 lint，核对 56 组类路径，33 个独立消费用例通过。云端 Android 15 的 10 个模块共 190 项通过、26 项跳过。发布工作流在等待 Central 同步时超时，原部署随后成功，GitHub 附件由同一标签独立构建并回下载校验。APK 签名与 GitHub 0.6.0 不同，不能直接覆盖。
 
 [0.6.1 安装指南](../getting-started/installation.md)列出两个 BOM 和可选依赖。各产品可独立升级，请先核对[审批、记忆及 Shell 的变化](changelog.md)。后续继续推进用户资料和受控记忆整理。
 

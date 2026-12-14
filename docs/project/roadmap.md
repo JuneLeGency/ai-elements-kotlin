@@ -8,7 +8,9 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
-## 0.6.1 · Product integration
+## ✅ 0.6.1 · Product integration
+
+[Released 0.6.1](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1) on 2026-12-15 Shanghai time. Verified 29 POMs from Maven Central, 15 independent apps in Debug and Release with lint, 56 resolved classpaths and 33 consumer tests. Android 15 covered ten modules with 190 passes and 26 skips. The publishing workflow timed out waiting for Central. The original deployment completed. The GitHub APK was built separately from the same tag and verified by downloading it again. Its signing key differs from the 0.6.0 GitHub APK and prevents an in-place update.
 
 The [0.6.1 installation guide](../getting-started/installation.md) covers the two BOMs and optional dependencies. Existing apps can adopt the changes independently. Review [approval, memory and Shell changes](changelog.md) before upgrading. New profile and automatic memory management work remains on the roadmap.
 
