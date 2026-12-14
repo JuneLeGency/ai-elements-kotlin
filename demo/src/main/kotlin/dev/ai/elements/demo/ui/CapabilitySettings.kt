@@ -119,6 +119,7 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 settings.taskHistorySearch, "cap-task-history",
             ) { on -> setHistory(tasks = true, enabled = on) }
         }
+        item { IdentitySettingsRow(viewModel, settings) }
         item { ModelFallbackRow(viewModel, settings) }
         item { TaskSpendRow(viewModel, settings) }
         item {

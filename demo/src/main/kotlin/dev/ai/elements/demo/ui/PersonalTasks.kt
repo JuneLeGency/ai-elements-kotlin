@@ -328,6 +328,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         AgentRunHistory(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend)
+                TaskIdentitySummary(viewModel, task)
                 ToolCheckpointSummary(viewModel, task, runId)
             }
         }
@@ -335,6 +336,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
             if (attempt != null) {
                 AttemptSummary(attempt, spend)
+                TaskIdentitySummary(viewModel, task)
                 ToolCheckpointSummary(viewModel, task, runId)
             }
             Text(stringResource(dev.ai.elements.ui.R.string.ai_run_unavailable))

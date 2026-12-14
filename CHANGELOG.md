@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `AgentIdentity`, `AgentHarness.backendWithIdentity` and `LocalSubAgent.withIdentity` in `harness-core` apply host-selected instructions without adding any dependency. The Demo saves revisions locally and binds them separately to chat, new tasks and each child or task role. Existing assignments keep their original version. Detaching a role or deleting the profile invalidates affected pins.
 - The source Demo isolates notebook contents by connection, endpoint, model and credential generation. Use **Memory center** to manage notes, pause access and optionally share the main note with newly assigned assistant tasks. Legacy chat notes remain local until explicitly copied. Older tasks do not acquire new memory grants.
 - `FileMemoryStore.scoped` opens a single layer. `MemoryStore.copyReviewedNote` rejects partial or stale previews and never overwrites an existing destination.
 - Opt into one additional billed inference during a slow read with `FileToolSteps.bindBackground` or `ToolStepPolicy.withBackgroundReads`. The Demo requires separate per-profile consent. Only a different independent read may run. Early answers, duplicate calls and proposed changes are discarded.

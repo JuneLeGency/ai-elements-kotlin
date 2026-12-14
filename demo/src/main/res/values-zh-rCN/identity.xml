@@ -1,0 +1,31 @@
+<resources>
+    <string name="identity_title">助理人格</string>
+    <string name="identity_description">创建独立档案，按角色选择使用</string>
+    <string name="identity_local_only">可在此编辑档案，选择直连模型后即可应用。</string>
+    <string name="identity_active">当前 · %1$s v%2$d</string>
+    <string name="identity_none">未选择人格</string>
+    <string name="identity_chat">普通聊天与前台派单</string>
+    <string name="identity_task">新建助理任务</string>
+    <string name="identity_child">对话子智能体 · %1$s</string>
+    <string name="identity_worker">任务角色 · %1$s</string>
+    <string name="identity_scope">应用后，此连接的所选角色会收到人格指令，包含已授权的备用路由。已派任务保留原版本。</string>
+    <string name="identity_hint">档案保存在本机，保存后需单独应用。人格不会修改记忆或工具权限。请勿填写密钥。</string>
+    <string name="identity_new">新建人格</string>
+    <string name="identity_edit">编辑档案</string>
+    <string name="identity_name">名称（最多 80 字）</string>
+    <string name="identity_role">角色与职责</string>
+    <string name="identity_personality">性格特点</string>
+    <string name="identity_style">表达风格</string>
+    <string name="identity_values">价值偏好与优先级</string>
+    <string name="identity_boundaries">回答边界</string>
+    <string name="identity_save">保存 v%1$d</string>
+    <string name="identity_apply">应用</string>
+    <string name="identity_applied">已应用</string>
+    <string name="identity_revoke">解除绑定</string>
+    <string name="identity_confirm_revoke">解除此角色的所有人格版本绑定？绑定旧版本的任务将无法继续。</string>
+    <string name="identity_confirm_delete">删除此档案的全部版本和绑定？相关任务将无法继续。历史消息会保留。</string>
+    <string name="identity_failure">档案已变化或无法读写，请重新打开设置再试。</string>
+    <string name="identity_pinned">派单人格 · %1$s v%2$d</string>
+    <string name="identity_unavailable">原人格绑定已失效</string>
+    <string name="identity_from">从 v%1$d 开始编辑</string>
+</resources>

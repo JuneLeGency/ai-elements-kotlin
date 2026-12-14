@@ -8,6 +8,18 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Personal Agent · Assistant identity and 0.6.1 assessment
+
+[Assistant identities](../guides/harness.md#assistant-identity) separate authoring, revision selection and recipient binding. The root run and each local child receive only their selected instructions. Existing assignments pin the original version. See the [0.6.1 candidate scope](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/release-0.6.1.md) for upgrade notes and release gates.
+
+- 437 offline JVM tests and one live local model test passed. 65 environment-dependent tests were skipped. The same local Ollama 0.15.2 and `qwen3:4b` returned the two selected names with independent prompts. No paid service was called.
+- All 36 Android tests passed on an API 36 emulator. Coverage includes saved and applied versions, changes across two model bindings, notebook isolation, child and task roles, original version after restore, a real approval denial and revocation before a subsequent request.
+- API, lint and three layering checks passed. All 4,785 public JVM declarations from 0.6.0 remain. `0.6.1-local-identity` verified 27 libraries, both BOMs and 44 resolved classpaths. All twelve consumers passed Debug, Release and lint, including six R8 builds. The identity-only app uses just `harness-core` and its transitive dependencies.
+
+- The local R8 Release APK installed over a same-signed local 0.6.0 build and started successfully. The GitHub 0.6.0 APK has a different signature. The final version, tag and Central publication remain pending maintainer confirmation.
+
+Next, give user profiles clear provenance, correction and revocation controls. Automatic memory consolidation is still planned.
+
 ## ✅ Personal Agent · Memory ownership and import
 
 Identity, user profiles, layered memory, a memory center and consolidation are now in the [overall goal](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/GOAL.md). The first [Memory center](../guides/harness.md#memory-center) isolates connections, endpoints, models and credential generations. Copy one reviewed legacy chat note at a time without overwriting its destination or moving the original. New assistant tasks can receive separate read-only access to the main note.
@@ -15,8 +27,6 @@ Identity, user profiles, layered memory, a memory center and consolidation are n
 - 431 offline JVM tests and a live local model check passed. 64 environment-dependent cases were skipped. Two synthetic accounts using the same local `qwen3:4b` model on Ollama 0.15.2 received their own preferences. No paid service was called.
 - 31 API 36 emulator checks passed, including child isolation, credential changes, reopening tasks, revocation during approval, local import, search, editing and deletion. A regression exposed a stale prompt after access was paused. Direct clients now recheck access at the request boundary and the test verifies no second request leaves the app.
 - API, lint and three layering checks passed with all 4,785 JVM declarations from 0.6.0 retained. The `0.6.1-local-notebooks` build covered 27 libraries, both BOMs and 40 classpaths. All eleven apps passed Debug, Release and lint, including six R8 builds. The new memory consumer requires no Compose, task runtime or scheduler.
-
-Next, add reusable assistant identities and role bindings. User profiles, legacy task note ownership, provenance management and consolidation remain open.
 
 ## ✅ E2 · Background reads across requests
 
@@ -360,6 +370,8 @@ Public launch (2026-10-09): ✅ keep the existing repository and GitHub Pages pr
 | Artifact split: `ai-elements-chat` (models + controller) under both `ai-elements-core` and `ai-elements-ui` | ✅ UI runtime classpath has no OkHttp / AG-UI / JSON Patch; all modules build, lint clean, ElementsTest 14/14, demo E2E 11/11 |
 
 ## Decisions log
+
+- Keep [identity instructions](https://developers.openai.com/api/docs/guides/prompt-engineering) independent of tools, credentials and memory. Use the existing harness instruction path for the selected recipient. See [Pydantic AI instructions](https://pydantic.dev/docs/ai/core-concepts/agent/), [Agents SDK local context](https://openai.github.io/openai-agents-python/context/) and [Langfuse prompt versions](https://langfuse.com/docs/prompt-management/features/prompt-version-control). Local version selection needs no hosted prompt service or custom transport.
 
 - [Pydantic AI Memory](https://pydantic.dev/docs/ai/harness/memory/) and [LangGraph long-term memory](https://docs.langchain.com/oss/python/langgraph/add-memory) both let the host choose the namespace. Reuse the existing Markdown store, scope hierarchy and version checks. Keep the selected endpoint and credential binding in the host. Store no model credentials in the notebook. Import only a reviewed version into an absent destination.
 

@@ -62,6 +62,7 @@ import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.LocalSubAgent
+import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.acceptsAlternative
 import dev.ai.elements.demo.data.TaskSpendSettings
@@ -152,6 +153,7 @@ class AgentRuntime(
     private val device = DeviceTools(context, PermissionBroker)
     private val speech = Speech(context)
     val scheduler = Scheduler(context)
+    internal val identities = IdentityBindings(context, providers)
     internal val notebooks = PersonalMemory(context.filesDir, providers, agents)
 
     /** One plan per conversation. */
@@ -234,7 +236,7 @@ class AgentRuntime(
     /** Enable fallback only for an explicit foreground grant, never through a child or schedule. */
     private fun classicModel(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
-        foreground: Boolean = false, allowMemory: Boolean = false,
+        foreground: Boolean = false, allowMemory: Boolean = false, identity: IdentitySelection? = null,
     ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
@@ -266,34 +268,45 @@ class AgentRuntime(
             val instructions = dev.ai.elements.core.agent.composeInstructions(prompt, extras)
             val all = selected + dev.ai.elements.core.agent.collectTools(extras)
             val backend = model.withConfiguredHistory(profile, snapshot).backend(all, instructions, approver)
-            notebooks.guard(backend, profile, memoryGrant, foreground = true)
+            if (memoryGrant == null && identity == null) backend else backend.guardModelRequests {
+                (memoryGrant == null || providers.selected == profile && notebooks.valid(profile, memoryGrant)) &&
+                    (identity == null || identities.valid(profile, identity) &&
+                        (identity.target.use != IdentityUse.CHAT || providers.selected == profile))
+            }
         }
     }
 
-    private fun classicHarness(
-        profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null, allowFallback: Boolean = false,
-        allowMemory: Boolean = true,
-    ) = AgentHarness(
-        model = classicModel(profile, allowSearch, recall, foreground = allowFallback, allowMemory = allowMemory),
-        capabilities = {
-            val snapshot = agents.settings.value
-            buildList {
-                addAll(capabilities(serverSide = false, settings = snapshot))
-                if (allowSearch && profile.useTools) {
-                    addAll(research.capabilities(snapshot.research))
+    private fun classicBackend(
+        profile: ProviderProfile, approver: ToolApprover, allowSearch: Boolean, recall: ConversationSearch? = null,
+        allowFallback: Boolean = false, allowMemory: Boolean = true, allowIdentity: Boolean = true,
+    ) = deferredBackend {
+        val root = if (allowIdentity) identities.selected(profile, identities.chat) else null
+        AgentHarness(
+            model = classicModel(profile, allowSearch, recall, foreground = allowFallback, allowMemory = allowMemory, identity = root),
+            capabilities = {
+                val snapshot = agents.settings.value
+                buildList {
+                    addAll(capabilities(serverSide = false, settings = snapshot))
+                    if (allowSearch && profile.useTools) {
+                        addAll(research.capabilities(snapshot.research))
+                    }
                 }
-            }
-        },
-        localSubAgents = {
-            agents.settings.value.subAgents.filter { it.enabled }.map { def ->
-                val child = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
-                // A child gets its own model binding, never the parent conversation's recall tool.
-                val scoped = classicModel(child ?: profile, allowSearch)
-                LocalSubAgent(def.name, def.description, def.instructions, scoped)
-            }
-        },
-        remoteSubAgents = ::remoteAgents,
-    )
+            },
+            localSubAgents = {
+                agents.settings.value.subAgents.filter { it.enabled }.map { def ->
+                    val child = def.providerId?.let { id -> providers.profiles.value.firstOrNull { it.id == id } }
+                    // A child gets its own model binding, never the parent conversation's recall tool.
+                    val recipient = child ?: profile
+                    val target = IdentityTarget(IdentityUse.CHILD, def.id, def.name)
+                    val selected = if (allowIdentity) identities.selected(recipient, target) else null
+                    val scoped = classicModel(recipient, allowSearch, identity = selected)
+                    val agent = LocalSubAgent(def.name, def.description, def.instructions, scoped)
+                    if (selected == null) agent else agent.withIdentity(selected.bound.identity)
+                }
+            },
+            remoteSubAgents = ::remoteAgents,
+        ).forRecipient(root, approver)
+    }
 
     internal fun historyGrant(profile: ProviderProfile, task: Boolean): String? {
         val settings = agents.settings.value
@@ -306,7 +319,7 @@ class AgentRuntime(
 
     internal fun historyBackend(profile: ProviderProfile, approver: ToolApprover, recall: ConversationSearch): ChatBackend {
         require(!profile.kind.serverSideAgent && profile.useTools)
-        return classicHarness(profile, allowSearch = true, recall = recall).backend(approver)
+        return classicBackend(profile, approver, allowSearch = true, recall = recall)
     }
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */
@@ -362,13 +375,17 @@ class AgentRuntime(
         return store.completedCalls(task, runId).takeIf { authorized() } ?: 0
     }
 
-    private fun String.withTaskGrants(role: String, profile: ProviderProfile): String {
+    private fun String.withTaskGrants(
+        role: String, profile: ProviderProfile, recipient: IdentityTarget = identities.assistant,
+    ): String {
+        val selection = identities.selected(profile, recipient)
+        val assigned = this + selection?.let { "/identity:${it.bound.token}" }.orEmpty()
         val snapshot = agents.settings.value
         val spend = spendGrant(profile, snapshot)
         val privateNotes = notebooks.taskGrant(profile, snapshot, allowMain = false)
-        if (role == "writer") return this + privateNotes + spend + stepGrant(profile, snapshot)
+        if (role == "writer") return assigned + privateNotes + spend + stepGrant(profile, snapshot)
         if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) {
-            return this + privateNotes + spend
+            return assigned + privateNotes + spend
         }
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
@@ -381,7 +398,7 @@ class AgentRuntime(
         val notes = if (role == "assistant" && route == null) {
             notebooks.taskGrant(profile, snapshot, allowMain = true)
         } else privateNotes
-        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + notes + spend + steps
+        return assigned + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + notes + spend + steps
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -513,7 +530,10 @@ class AgentRuntime(
     val waitingConversations get() = router.waitingConversations
     fun detach(conversationId: String) = router.detach(conversationId)
 
-    private data class Worker(val route: TaskAgent, val profile: ProviderProfile, val instructions: String = "")
+    private data class Worker(
+        val route: TaskAgent, val profile: ProviderProfile, val instructions: String = "",
+        val recipient: IdentityTarget = IdentityTarget(IdentityUse.TASK),
+    )
 
     private fun workers(profile: ProviderProfile): List<Worker> = buildList {
         add(Worker(TaskAgent("assistant", "Handle independent assignments", profile.taskKey()), profile))
@@ -524,7 +544,8 @@ class AgentRuntime(
             if (worker.kind.serverSideAgent) continue
             val role = routeKey(kotlinx.serialization.json.Json.encodeToString(dev.ai.elements.demo.data.SubAgentDef.serializer(), def))
             val key = "${worker.taskKey()}/$role"
-            add(Worker(TaskAgent(def.name, def.description, key), worker, def.instructions))
+            add(Worker(TaskAgent(def.name, def.description, key), worker, def.instructions,
+                IdentityTarget(IdentityUse.WORKER, def.id, def.name)))
         }
     }.distinctBy { it.route.name }
 
@@ -558,7 +579,7 @@ class AgentRuntime(
         val pinned = chosenDevice.value
         val desk = AgentHarness(modelOf(profile).withConfiguredHistory(profile, agents.settings.value), capabilities = {
             val routes = if (pinned == null) {
-                workers(profile).map { it.route.copy(key = it.route.key.withTaskGrants(it.route.name, it.profile)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
+                workers(profile).map { it.route.copy(key = it.route.key.withTaskGrants(it.route.name, it.profile, it.recipient)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
             } else {
                 listOf(requireNotNull(agents.settings.value.remoteAgents.find { it.enabled && it.route().key == pinned }) {
                     "The selected task endpoint is unavailable."
@@ -573,7 +594,14 @@ class AgentRuntime(
                 }
             }
         })
-        return router.withTaskContext(conversationId, desk.backend(approver), ::sameProvider)
+        val dispatch = deferredBackend {
+            val identity = identities.selected(profile, identities.chat)
+            val backend = desk.forRecipient(identity, approver)
+            if (identity == null) backend else backend.guardModelRequests {
+                providers.selected == profile && identities.valid(profile, identity)
+            }
+        }
+        return router.withTaskContext(conversationId, dispatch, ::sameProvider)
     }
 
     private fun workerFor(key: String): Worker {
@@ -585,10 +613,17 @@ class AgentRuntime(
         }
     }
 
+    /** Resolve the original version only. History never substitutes the current selection. */
+    internal fun taskIdentity(task: AgentTask) = runCatching {
+        val worker = workerFor(task.agent.substringBefore("/identity:"))
+        val token = task.agent.substringAfter("/identity:", "").substringBefore('/')
+        identities.pinned(worker.profile, worker.recipient, token).bound.identity
+    }.getOrNull()
+
     private class Assignment(
         val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
         val historyOwner: String?, val fallback: ModelFallback?, val spend: TaskSpendSettings?,
-        val steps: FileToolSteps?, val memoryGrant: String?,
+        val steps: FileToolSteps?, val memoryGrant: String?, val identity: IdentitySelection?,
     )
 
     /** Unversioned targets keep their original, empty research grants. */
@@ -601,7 +636,12 @@ class AgentRuntime(
         val key = assignment.substringBefore("/history:")
         val history = assignment.substringAfter("/history:", "").ifEmpty { null }
         val base = key.substringBefore("/reading:")
-        val worker = workerFor(base.substringBefore("/search:"))
+        val recipient = base.substringBefore("/search:")
+        val worker = workerFor(recipient.substringBefore("/identity:"))
+        val identity = if ("/identity:" !in task.agent) null else {
+            require(!task.agent.startsWith("scheduled:") && "/identity:" in recipient) { "Invalid task identity." }
+            identities.pinned(worker.profile, worker.recipient, recipient.substringAfter("/identity:"))
+        }
         val snapshot = agents.settings.value
         val grant = base.substringAfter("/search:", "").ifEmpty { null }
         if (grant != null && !task.agent.startsWith("scheduled:")) {
@@ -650,7 +690,7 @@ class AgentRuntime(
             ) { "The original tool checkpoint grant is unavailable." }
             requireNotNull(stepStore(task))
         }
-        return Assignment(worker, tools, snapshot, history, option, spend, steps, memoryGrant)
+        return Assignment(worker, tools, snapshot, history, option, spend, steps, memoryGrant, identity)
     }
 
     private fun stepsAuthorized(task: AgentTask, assignment: Assignment): Boolean {
@@ -684,6 +724,7 @@ class AgentRuntime(
                     account == spendAccount(profile) && (option == null || fallback(profile, current, true) == option) &&
                     (assignment.steps == null || stepsAuthorized(task, assignment)) &&
                     (assignment.memoryGrant == null || notebooks.valid(profile, assignment.memoryGrant)) &&
+                    (assignment.identity == null || identities.valid(profile, assignment.identity)) &&
                     current.search == assignment.snapshot.search && current.research == assignment.snapshot.research &&
                     (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner)
             },
@@ -769,10 +810,14 @@ class AgentRuntime(
                 }
             })
             try {
-                val backend = harness.backend(decisions).withTaskLoopDetection()
+                val identity = assignment.identity
+                val backend = harness.forRecipient(identity, decisions).withTaskLoopDetection()
                 // Spend installs its own per-request observer and rechecks the grant in the router.
-                val guarded = if (assignment.spend != null) backend else
-                    notebooks.guard(backend, worker.profile, memoryGrant, foreground = false)
+                val guarded = if (assignment.spend != null || memoryGrant == null && identity == null) backend else
+                    backend.guardModelRequests {
+                        (memoryGrant == null || notebooks.valid(worker.profile, memoryGrant)) &&
+                            (identity == null || identities.valid(worker.profile, identity))
+                    }
                 emitAll(guarded.stream(history))
             } finally {
                 withContext(NonCancellable) { sessionBrowser?.close() }
@@ -783,6 +828,7 @@ class AgentRuntime(
     /** The backend of the chat's next turn. */
     fun backend(
         approver: ToolApprover, allowSearch: Boolean = true, allowFallback: Boolean = true, allowMemory: Boolean = true,
+        allowIdentity: Boolean = true,
     ): ChatBackend {
         val profile = providers.selected
         return when {
@@ -790,7 +836,8 @@ class AgentRuntime(
             // The ACP agent brings its own tools; the app answers its permission requests.
             profile.kind == ProviderKind.ACP -> AcpBackend(acpAgent(profile.baseUrl), approver)
             profile.kind.serverSideAgent -> deviceToolsOnly(profile).backend(approver)
-            else -> classicHarness(profile, allowSearch, allowFallback = allowFallback, allowMemory = allowMemory).backend(approver)
+            else -> classicBackend(profile, approver, allowSearch, allowFallback = allowFallback,
+                allowMemory = allowMemory, allowIdentity = allowIdentity)
         }
     }
 

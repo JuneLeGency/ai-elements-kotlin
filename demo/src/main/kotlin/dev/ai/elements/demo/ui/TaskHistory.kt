@@ -22,6 +22,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -89,6 +90,7 @@ internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: 
                 items(attempts.asReversed(), key = { it.runId }) { attempt ->
                     Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
                         AttemptSummary(attempt, spend)
+                        TaskIdentitySummary(viewModel, task)
                         ToolCheckpointSummary(viewModel, task, attempt.runId)
                         if (!attempt.status.isActive) {
                             TextButton(
@@ -126,6 +128,20 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?) 
             Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
         }
     }
+}
+
+@Composable
+internal fun TaskIdentitySummary(viewModel: ChatViewModel, task: AgentTask) {
+    if ("/identity:" !in task.agent) return
+    val catalog by viewModel.runtime.identities.store.state.collectAsStateWithLifecycle()
+    val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
+    val identity = remember(task.agent, catalog, profiles) { viewModel.runtime.taskIdentity(task) }
+    Text(
+        if (identity == null) stringResource(R.string.identity_unavailable)
+        else stringResource(R.string.identity_pinned, identity.name, identity.version),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag("identity-pinned"),
+    )
 }
 
 @Composable

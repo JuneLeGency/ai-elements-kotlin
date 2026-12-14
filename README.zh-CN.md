@@ -37,6 +37,8 @@
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
 | 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
+源码版新增[助理人格](docs/zh/guides/harness.md#assistant-identity)。同一份档案可按直连模型与角色分别应用。已派任务保留原版本，切换人格不会复制笔记、注册工具或跳过审批。
+
 源码版[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模型和凭证版本隔离笔记。旧笔记预览后由用户确认复制，新助理任务读取主笔记需要单独授权。独立示例 `memory` 仅引入 `harness-memory` 及其传递依赖。
 
 源码版可单独授权[慢读取期间继续推理](docs/zh/guides/personal-agent.md#background-reads)。[角色与记忆指南](docs/zh/guides/harness.md#role-and-memory)说明系统提示词、子智能体指令、持久笔记与写入审批的边界。

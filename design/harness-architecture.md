@@ -116,10 +116,25 @@ flowchart TD
 
 | 能力 | 已接入 | 当前边界 |
 |---|---|---|
-| 回复风格与角色 | `ProviderProfile.systemPrompt`、`StaticCapability.instructions`、`LocalSubAgent.instructions` 与独立任务的角色指令 | 直连模型和子智能体可单独配置。远端智能体自主管理。`Persona` 仅负责语音状态展示。暂无独立人格档案。 |
+| 回复风格与角色 | `ProviderProfile.systemPrompt`、`StaticCapability.instructions`、`LocalSubAgent.instructions` 与独立任务的角色指令 | 直连模型和子智能体可单独配置。远端智能体自主管理。`Persona` 仅负责语音状态展示。`AgentIdentity` 已支持独立、版本化的人格档案。 |
 | 持久记忆 | `harness-memory` 支持主笔记、主题文件、限定长度的上下文、查找、版本冲突检查 | 写入和删除在工具循环中请求审批。特定调用方始终批准或直接调用工具会跳过交互审批。 |
 | 分层记忆 | `LayeredMemory.files` 以用户、项目、会话、任务为独立目录层级，最具体的一层可写 | 普通聊天按连接、模型和凭证隔离。独立任务有单独笔记，只有显式授权的新助理任务可只读普通聊天的主笔记片段。 |
 | 历史检索和执行记录 | 授权检索已完成轮次，报告与通知可回看原轮次 | 不会自动晋升为长期偏好，也不自动合并旧笔记。 |
+
+## 独立人格与角色绑定
+
+参考 [Pydantic AI 的指令组合](https://pydantic.dev/docs/ai/core-concepts/agent/)、[OpenAI 的身份与指令组织](https://developers.openai.com/api/docs/guides/prompt-engineering)、[Agents SDK 的本地上下文](https://openai.github.io/openai-agents-python/context/) 和 [Langfuse 的版本与部署选择](https://langfuse.com/docs/prompt-management/features/prompt-version-control)。采用现有原生指令位置和宿主本地版本选择。没有增加云端提示服务、运行依赖或私有传输格式。
+
+| 层 | 责任 | 约束 |
+|---|---|---|
+| `harness-core` | `AgentIdentity` 从名称、职责、性格、表达风格、价值偏好和回答边界生成静态指令 | 不引用模型、记忆、角色权限或存储。ID 和版本仅供宿主查找。 |
+| `AgentHarness` | `backendWithIdentity` 对根调用设置专属指令，`LocalSubAgent.withIdentity` 从子智能体原始定义构造新快照 | 不把人格放入主子共用的能力工厂。现有系统提示、角色任务、工具、审批器和消息保持原状。 |
+| Demo 本地档案库 | 独立于 `ProviderProfile` 和 `CapabilitySettings` 存储，保存只追加版本，应用才改变接收方选择 | 编辑器按已有快照提交，拒绝过期更新。使用本机应用私有存储，禁止把凭证或用户隐私写进人格。 |
+| 绑定与派单 | 按连接、协议、端点、主模型、认证方式、凭证代次、用途和角色定位。四类用途独立选择 | 保存或复用人格不修改原模型、记忆目录和执行策略。已授权的同一连接备用路由可收到同一指令，远端和定时任务不继承。 |
+
+普通聊天和对话子智能体取当前选择。独立任务的派单键仅追加不透明引用，旧任务、追问和重启解析原版本。任务重新选择新版时保留旧任务的引用。解除角色绑定会撤销该接收方的历史引用。删除档案会移除其全部版本和关联。已发送内容无法撤回。重建时找不到原版、原身份或原绑定就停止，不能替换为另一个角色。
+
+直连模型复用同一个请求观察器核对数据使用资格，分别调用独立的记忆与人格检查，避免多个协程上下文互相覆盖。带费用限制的任务保留原费用观察器，在路由层同时复核资格。人格文字只是行为指引，权限依旧由工具声明、宿主审批、执行预算和授权策略决定。对第三方自定义循环，宿主需自行在每次请求前检查。
 
 ## 记忆所有权与授权
 

@@ -2,9 +2,6 @@ package dev.ai.elements.demo
 
 import android.util.Base64
 import dev.ai.elements.core.agent.Capability
-import dev.ai.elements.core.chat.ChatBackend
-import dev.ai.elements.core.chat.ChatBackendException
-import dev.ai.elements.core.provider.ModelRequestObserver
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.config.ProviderStore
 import dev.ai.elements.demo.data.AgentsStore
@@ -22,9 +19,6 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.Json
 
 /** Only the host chooses a notebook. Never infer ownership from an unassigned legacy file. */
@@ -69,25 +63,6 @@ internal class PersonalMemory(
         if (grant == base) return true
         val access = settings.notebooks[base.substringBefore(':')] ?: return false
         return access.shareMain && access.shareRevision.isNotEmpty() && grant == "$base:${access.shareRevision}"
-    }
-
-    /** A direct loop may keep its system prompt for multiple model requests. */
-    fun guard(backend: ChatBackend, profile: ProviderProfile, grant: String?, foreground: Boolean): ChatBackend {
-        if (grant == null) return backend
-        fun verify() {
-            if (foreground && providers.selected != profile || !valid(profile, grant)) {
-                throw ChatBackendException("Memory access changed. Start a new turn.")
-            }
-        }
-        return ChatBackend { history -> flow {
-            verify()
-            val observer = ModelRequestObserver {
-                verify()
-                val completed: suspend (Long, Long) -> Unit = { _, _ -> verify() }
-                completed
-            }
-            emitAll(backend.stream(history).flowOn(observer))
-        } }
     }
 
     suspend fun classic(profile: ProviderProfile, grant: String): List<Capability> {

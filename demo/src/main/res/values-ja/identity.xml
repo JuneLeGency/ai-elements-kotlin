@@ -1,0 +1,31 @@
+<resources>
+    <string name="identity_title">アシスタントの個性</string>
+    <string name="identity_description">プロフィールを作成して役割別に設定</string>
+    <string name="identity_local_only">ここで編集できます。適用には直接接続モデルを選んでください。</string>
+    <string name="identity_active">使用中 · %1$s v%2$d</string>
+    <string name="identity_none">未選択</string>
+    <string name="identity_chat">チャットと振り分け</string>
+    <string name="identity_task">新規アシスタントタスク</string>
+    <string name="identity_child">子エージェント · %1$s</string>
+    <string name="identity_worker">タスクの役割 · %1$s</string>
+    <string name="identity_scope">この接続の選択した役割に指示を送ります。許可済みの予備モデルも対象です。既存タスクのバージョンは変わりません。</string>
+    <string name="identity_hint">端末に保存し、適用は別に行います。メモリやツール権限は変わりません。秘密情報を入力しないでください。</string>
+    <string name="identity_new">新規作成</string>
+    <string name="identity_edit">編集</string>
+    <string name="identity_name">名前（80 文字まで）</string>
+    <string name="identity_role">役割と目的</string>
+    <string name="identity_personality">性格</string>
+    <string name="identity_style">話し方</string>
+    <string name="identity_values">価値観と優先順位</string>
+    <string name="identity_boundaries">回答の範囲</string>
+    <string name="identity_save">v%1$d を保存</string>
+    <string name="identity_apply">適用</string>
+    <string name="identity_applied">適用済み</string>
+    <string name="identity_revoke">解除</string>
+    <string name="identity_confirm_revoke">この役割の全バージョンを解除しますか？対象のタスクは再開できなくなります。</string>
+    <string name="identity_confirm_delete">全バージョンと割り当てを削除しますか？対象タスクは再開できません。履歴は残ります。</string>
+    <string name="identity_failure">変更されたか、読み書きできません。設定を開き直してください。</string>
+    <string name="identity_pinned">割り当て · %1$s v%2$d</string>
+    <string name="identity_unavailable">割り当ては無効です</string>
+    <string name="identity_from">v%1$d を基に編集</string>
+</resources>

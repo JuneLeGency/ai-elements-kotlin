@@ -58,6 +58,8 @@ import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.AgentIdentity
+import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
@@ -1340,3 +1342,23 @@ class NotebookEditor(root: File, ownerId: String) {
         old.copyReviewedNote(preview, current, targetName)
 }
 // --8<-- [end:reviewed-memory]
+
+// --8<-- [start:assistant-identity]
+fun assistantWithIdentity(
+    model: dev.ai.elements.harness.ModelBinding,
+    approver: dev.ai.elements.core.chat.ToolApprover,
+    editor: dev.ai.elements.harness.LocalSubAgent,
+    editorIdentity: AgentIdentity?,
+): dev.ai.elements.core.chat.ChatBackend {
+    val primary = AgentIdentity(
+        id = "local-assistant", version = 2, name = "Tern",
+        role = "Help plan short trips.", personality = "Patient and curious.",
+        style = "Lead with a short recommendation.",
+        values = "Prefer accessible options.",
+        boundaries = "State when a detail is uncertain.",
+    )
+    val child = editorIdentity?.let { editor.withIdentity(it) } ?: editor
+    val harness = AgentHarness(model, localSubAgents = { listOf(child) })
+    return harness.backendWithIdentity(primary, approver)
+}
+// --8<-- [end:assistant-identity]

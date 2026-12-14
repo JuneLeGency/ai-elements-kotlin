@@ -2,9 +2,27 @@
 
 `AgentHarness` runs the agent loop in your Android app. A `ModelBinding` connects it to a model, and each `Capability` contributes tools, guidance or context. The result is a `ChatBackend` that works with the same `ChatController` and Compose elements as a server-backed chat. The model can run on another machine.
 
+## Assistant identity { #assistant-identity }
+
+In the 0.6.1-SNAPSHOT Demo, select a direct model and open **Settings → In-app agent → Assistant identity**. Create a profile with a name and optional role, personality, communication style, values and response boundaries. The name is limited to 80 characters and the other fields to 4,096 characters combined. Keep secrets and private notes out of this text.
+
+1. Save v1, select **Chat and foreground routing**, then choose **Apply**. Start a fresh chat. Apply the same profile separately to **New assistant tasks** and assign a task.
+2. Edit and save v2. Only the recipients you explicitly update get v2. Select a second model and apply the same profile there to reuse it. Notes, tools, budgets and approvals stay with their own configuration. You can start editing from an older version and save a new revision.
+3. Open run history to verify the assigned name and version. Queued work, follow-ups and restarts keep that version. Unlinking a role revokes all its historical pins. Deleting a profile removes its revisions and assignments. Tasks that depend on a revoked revision cannot continue. Existing messages and requests already sent remain unaffected.
+
+Chat, assistant tasks, local children and automatically dispatched task roles have separate selections. A new connection, endpoint, primary model or credential generation requires a fresh selection. An approved backup model on that connection may receive the same instructions. Offline and remote profiles can manage the local catalog without applying it. Scheduled work does not inherit a chat identity.
+
+The library requires only `harness-core`. Your host owns storage, selection and revision pinning. Pass an immutable `AgentIdentity` to `backendWithIdentity` for the root run. Apply `withIdentity` separately to a local child. The rendered instructions omit the local profile ID and revision number.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:assistant-identity"
+```
+
+Identity text is guidance supplied by a trusted host. Different models can express it differently. Enforce tool permissions and sensitive actions through the execution policy and approver. Keep user preferences, revocable memory and untrusted retrieved text outside this guidance.
+
 ## Role instructions and memory { #role-and-memory }
 
-A direct model profile has a **System prompt**. Give a local sub-agent its own **Instructions** in the Demo agent editor. For example, set the profile to give short answers and ask an editor sub-agent to preserve proper names. Only the editor receives the latter instruction. An external agent controls its own prompts. The `Persona` Compose component displays voice activity. There is no standalone personality profile shared across providers.
+A direct model profile has a **System prompt**. Give a local sub-agent its own **Instructions** in the Demo agent editor. For example, set the profile to give short answers and ask an editor sub-agent to preserve proper names. Only the editor receives the latter instruction. An external agent controls its own prompts. The `Persona` Compose component displays voice activity.
 
 The optional `harness-memory` artifact supports `MEMORY.md`, topic files and search. Supply trusted role instructions separately from retrieved notes. Use a stable account ID and private directory per owner in production.
 

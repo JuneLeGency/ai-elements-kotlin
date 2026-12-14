@@ -1,0 +1,31 @@
+<resources>
+    <string name="identity_title">Assistant identity</string>
+    <string name="identity_description">Create profiles and assign them to individual roles</string>
+    <string name="identity_local_only">Edit profiles here. Select a direct model to apply them.</string>
+    <string name="identity_active">Active · %1$s v%2$d</string>
+    <string name="identity_none">No identity selected</string>
+    <string name="identity_chat">Chat and foreground routing</string>
+    <string name="identity_task">New assistant tasks</string>
+    <string name="identity_child">Local child · %1$s</string>
+    <string name="identity_worker">Task role · %1$s</string>
+    <string name="identity_scope">Applying sends these instructions to the selected role on this connection, including approved backup routes. Existing tasks keep their original version.</string>
+    <string name="identity_hint">Saved locally. Apply separately after saving. Guidance changes neither memory nor tool permissions. Do not include secrets.</string>
+    <string name="identity_new">New identity</string>
+    <string name="identity_edit">Edit profile</string>
+    <string name="identity_name">Name (up to 80 characters)</string>
+    <string name="identity_role">Role and purpose</string>
+    <string name="identity_personality">Personality</string>
+    <string name="identity_style">Communication style</string>
+    <string name="identity_values">Values and priorities</string>
+    <string name="identity_boundaries">Response boundaries</string>
+    <string name="identity_save">Save v%1$d</string>
+    <string name="identity_apply">Apply</string>
+    <string name="identity_applied">Applied</string>
+    <string name="identity_revoke">Unlink role</string>
+    <string name="identity_confirm_revoke">Unlink all identity versions for this role? Tasks pinned to them cannot resume.</string>
+    <string name="identity_confirm_delete">Delete all versions and assignments of this profile? Affected tasks cannot resume. Chat history stays on this device.</string>
+    <string name="identity_failure">The profile changed or could not be loaded. Reopen the settings and try again.</string>
+    <string name="identity_pinned">Assigned identity · %1$s v%2$d</string>
+    <string name="identity_unavailable">Assigned identity no longer available</string>
+    <string name="identity_from">Start from v%1$d</string>
+</resources>

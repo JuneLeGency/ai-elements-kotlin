@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- `harness-core` 新增 `AgentIdentity`、`AgentHarness.backendWithIdentity` 和 `LocalSubAgent.withIdentity`，不增加依赖。Demo 在本机保存版本，按普通聊天、新助理任务、子智能体和任务角色分别应用。已派任务保留原版本。解除绑定或删除档案会使相应任务的人格引用失效。
 - 源码版 Demo 按连接、端点、模型和凭证版本隔离记忆。在「记忆中心」管理笔记、暂停授权或允许新助理任务只读主笔记。旧版聊天笔记保留在本机，只有用户确认后才复制，旧任务不会获得新增权限。
 - `FileMemoryStore.scoped` 可单独打开一层笔记。`MemoryStore.copyReviewedNote` 拒绝过期及不完整的预览，目标同名时不覆盖。
 - `FileToolSteps.bindBackground` 和 `ToolStepPolicy.withBackgroundReads` 支持慢读取期间额外推理一次。Demo 按配置单独授权，可能增加费用。仅接受不同的独立读取，忽略提前回答、重复调用和修改请求。

@@ -88,6 +88,14 @@ class AgentHarness(
     /** The backend of the next turn; pass it as `ChatController(backend = harness::backend)`. */
     fun backend(approver: ToolApprover): ChatBackend = deferredBackend { run(model, "", approver, depth = 1) }
 
+    /**
+     * Use an explicitly selected identity on the root run. A local child uses its own
+     * instructions even when it reuses the same model. Use [LocalSubAgent.withIdentity]
+     * to select a child identity separately. Tools, permissions and history are unchanged.
+     */
+    fun backendWithIdentity(identity: AgentIdentity, approver: ToolApprover): ChatBackend =
+        deferredBackend { run(model, identity.instructions, approver, depth = 1) }
+
     private suspend fun run(model: ModelBinding, ownInstructions: String, approver: ToolApprover, depth: Int): ChatBackend {
         val all = capabilities() + listOfNotNull(if (depth < maxDepth) subAgents(depth) else null)
         val instructions = composeInstructions(ownInstructions, all)
