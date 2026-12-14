@@ -24,13 +24,22 @@ Releases are cut from `main` by pushing a tag. The `Release` workflow
 
 ## Each release
 
+Run the main branch CI checks on the exact commit before creating a public tag. Record focused runs separately from full coverage, including skips, retries and their reasons. For changes to processes, grants and background tasks, check all three areas.
+
+1. Run the Shell tests on Linux and the development host. Exercise waiting parents, timeouts, stops, interrupted reads, held pipes and disposable workspaces. Repeat concurrency and process tests in fresh processes or containers.
+2. Build APKs before starting a clean emulator. Start the reference service with its scripted model. Stage the pinned Alpine image on the runner and keep the original SHA-256 check on Android. Run the full Android suite including the standalone scheduler and inspection apps. Check reports with `tools/check-android-test-results.py` and cover active, disabled and revoked grants.
+3. Build R8 and the independent Maven consumers with the final version. Check both BOMs, resolved dependencies and signing. Wait for both CI checks on that commit before pushing the tag. After publication verify Central consumption, the GitHub attachment and the deployed site.
+
 ```bash
-# 1. In CHANGELOG.md, rename "## X.Y.Z (unreleased)" to "## X.Y.Z"; set VERSION_NAME=X.Y.Z in gradle.properties.
-# 2. Commit, tag and push:
+# Set VERSION_NAME, the final changelog heading and the installation coordinates.
+python3 tools/validate_release.py vX.Y.Z
 git commit -am "Release X.Y.Z"
+git push origin main
+# Wait for CI on this exact commit. Only tag after both checks pass.
 git tag vX.Y.Z
-git push origin main vX.Y.Z
-# 3. Bump VERSION_NAME to the next -SNAPSHOT and open a new "## (unreleased)" section.
+git push origin vX.Y.Z
+# After publication, verify Central and start the next development snapshot.
+tools/check-published-consumer.sh X.Y.Z central
 ```
 
 Stable public APIs are preserved from the first public release, including 0.x. Read the

@@ -16,13 +16,22 @@
 
 ## 每次发布
 
+在创建公开标签前，先验证同一提交的主分支 CI。定向测试只能说明所选路径可用，必须单列跳过项、重跑及其原因。对涉及进程、授权和后台任务的版本，核对以下三项。
+
+1. 在 Linux 和本地开发系统运行 Shell 测试。覆盖父进程等待子进程、超时、停止、读取中断、未排空管道与临时工作区。并发或进程竞态应在全新的进程或容器内重复验证。
+2. 提前构建 APK，再启动干净的模拟器。用脚本模型启动仓库参考服务。由 CI 运行器预取固定的 Alpine 镜像，Android 端仍校验原 SHA-256。运行完整 Android 测试，必须包括独立调度与巡检应用，执行 `tools/check-android-test-results.py` 检查报告。确认授权开关开启、关闭和撤销时的行为。
+3. 用正式版本号运行独立 Maven 消费工程和 R8，核对两个 BOM、实际解析的依赖和签名。同一提交的两项 CI 检查都通过后再推送标签。发布后从 Central 再跑消费工程，并对照 GitHub 附件和文档站。
+
 ```bash
-# 1. In CHANGELOG.md, rename "## X.Y.Z (unreleased)" to "## X.Y.Z"; set VERSION_NAME=X.Y.Z in gradle.properties.
-# 2. Commit, tag and push:
+# Set VERSION_NAME, the final changelog heading and the installation coordinates.
+python3 tools/validate_release.py vX.Y.Z
 git commit -am "Release X.Y.Z"
+git push origin main
+# Wait for CI on this exact commit. Only tag after both checks pass.
 git tag vX.Y.Z
-git push origin main vX.Y.Z
-# 3. Bump VERSION_NAME to the next -SNAPSHOT and open a new "## (unreleased)" section.
+git push origin vX.Y.Z
+# After publication, verify Central and start the next development snapshot.
+tools/check-published-consumer.sh X.Y.Z central
 ```
 
 从首个公开版本起保留稳定公开 API，包括 0.x。修改声明或接受 API diff 前阅读 [兼容性策略](api-compatibility.md)。
