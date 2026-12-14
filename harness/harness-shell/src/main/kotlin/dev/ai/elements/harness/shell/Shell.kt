@@ -217,7 +217,11 @@ class Shell(
 
     fun checkCommand(id: String): String {
         val result = inspectCommand(id) ?: return "[Error: unknown command ID '$id']"
-        val status = if (result.reason == ShellExit.RUNNING) "running" else "finished"
+        val status = when (result.reason) {
+            ShellExit.RUNNING -> "running"
+            ShellExit.UNCONFIRMED -> "unconfirmed"
+            else -> "finished"
+        }
         return display(result, "(no output yet)", "\n[status: $status]" + exitLabel(result))
     }
 

@@ -147,7 +147,9 @@ class ShellBoundsTest {
         }
         val instance = Shell(runtime)
         try {
-            val end = withTimeout(3500) { instance.capture("fixture") }
+            val id = instance.startCommand("fixture").substringAfter("ID: ")
+            val end = withTimeout(3500) { requireNotNull(instance.awaitCommand(id)) }
+            assertTrue(instance.checkCommand(id).contains("[status: unconfirmed]"))
             assertEquals(0, end.exitCode)
             assertFalse(end.streamsDrained)
             assertEquals(ShellExit.UNCONFIRMED, end.reason)
