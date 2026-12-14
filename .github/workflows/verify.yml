@@ -87,11 +87,14 @@ jobs:
       - name: Build the test APKs
         run: |
           ./gradlew assembleDebug assembleDebugAndroidTest
-          # background-work lives in a separate build. Resolve only this checkout's scheduler.
+          # Publish the exact dependency closures for the two independent Android test hosts.
           ./gradlew :ai-elements-scheduler:publishToMavenLocal :ai-elements-scheduler-bom:publishToMavenLocal \
+            :ai-elements-bom:publishToMavenLocal :ai-elements-chat:publishToMavenLocal :ai-elements-core:publishToMavenLocal \
+            :harness:harness-core:publishToMavenLocal :harness:harness-runtime:publishToMavenLocal \
             "-PVERSION_NAME=$ORG_GRADLE_PROJECT_libraryVersion" "-Dmaven.repo.local=$ORG_GRADLE_PROJECT_artifactRepository"
           ./gradlew -p samples/published-consumer :background-work:checkLayers \
-            :background-work:assembleDebug :background-work:assembleDebugAndroidTest
+            :background-work:assembleDebug :background-work:assembleDebugAndroidTest \
+            :inspection:checkLayers :inspection:assembleDebug :inspection:assembleDebugAndroidTest
           # Free the compile daemons' memory for the emulator (the runner is killed when it runs out).
           ./gradlew --stop
           pkill -f KotlinCompileDaemon || true
@@ -116,7 +119,7 @@ jobs:
           # The check fails the job when a module's test process died before reporting (0 tests).
           script: |
             ./gradlew connectedDebugAndroidTest --max-workers=2
-            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest --max-workers=2
+            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest :inspection:connectedDebugAndroidTest --max-workers=2
             python3 tools/check-android-test-results.py
       - uses: actions/upload-artifact@v7
         if: always()
