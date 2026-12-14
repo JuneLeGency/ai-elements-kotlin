@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- `harness-runtime` 新增 `FileTaskSpend`，按账号和任务预留模型费用。`ai-elements-core` 的 `ModelRequestObserver` 在工具执行前汇总上报用量。Demo 可选配置单价并按原轮次查看估算，未确认的请求保留预留额。
 - 新增 `ModelRouter`，在同一配置内按能力选模型。明确授权且首个请求被拒绝时最多切换一次。Demo 单独授权新任务。`ProviderProfile.createModelBackend` 支持为直连模型指定 HTTP 客户端。
 - 取消流式请求时，等待响应头或下一段输出的阻塞连接也会关闭。
 - `AgentTask.runSnapshot(runId)` 读取指定终态轮次的记录，`AgentRunHistory` 独立展示只读工具卡片和内嵌截图。Demo 的旧报告与通知在追问后仍指向原轮次。

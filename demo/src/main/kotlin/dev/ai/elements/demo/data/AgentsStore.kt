@@ -63,6 +63,7 @@ data class CapabilitySettings(
     val historyRevision: String = "",
     val taskHistoryRevision: String = "",
     val fallback: ModelFallback = ModelFallback(),
+    val spending: Map<String, TaskSpendSettings> = emptyMap(),
 )
 
 val DefaultSubAgents = listOf(
@@ -95,6 +96,9 @@ class AgentsStore(context: Context) {
 
     private fun versioned(previous: CapabilitySettings, proposed: CapabilitySettings) =
         proposed.copy(
+            spending = proposed.spending.mapValues { (profile, value) ->
+                if (previous.spending[profile] == value) value else value.copy(revision = UUID.randomUUID().toString())
+            },
             fallback = if (previous.fallback == proposed.fallback) previous.fallback
                 else proposed.fallback.copy(revision = UUID.randomUUID().toString()),
             historyRevision = if (proposed.historySearch == previous.historySearch) previous.historyRevision
@@ -123,6 +127,13 @@ class AgentsStore(context: Context) {
 
     suspend fun saveSearch(expected: SearchSettings, next: SearchSettings): Boolean =
         savePolicy { if (it.search == expected) it.copy(search = next) else null }
+
+    suspend fun saveSpending(profile: String, expected: TaskSpendSettings?, next: TaskSpendSettings?): Boolean =
+        savePolicy {
+            if (it.spending[profile] != expected) null else it.copy(
+                spending = if (next == null) it.spending - profile else it.spending + (profile to next),
+            )
+        }
 
     suspend fun saveFallback(expected: ModelFallback, next: ModelFallback): Boolean =
         savePolicy { if (it.fallback == expected) it.copy(fallback = next) else null }

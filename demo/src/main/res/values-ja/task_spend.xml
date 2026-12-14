@@ -1,0 +1,18 @@
+<resources>
+    <string name="spend_title">タスクのモデル予算</string>
+    <string name="spend_unsupported">ツールを有効にした直接接続モデルが必要です。OAuth、Koog、推論強度の指定には対応していません。</string>
+    <string name="spend_review">新規タスクの前に料金をご確認ください</string>
+    <string name="spend_caps">タスクごとに %1$s 米ドル · 合計 %2$s 米ドル</string>
+    <string name="spend_hint">この設定の新規ローカルタスクに適用します。100 万トークンあたりの米ドル単価を入力してください。チャット、リモートエージェント、ツール料金は対象外です。変更前の予算を使うタスクは次のリクエスト前に停止します。</string>
+    <string name="spend_input">入力単価</string>
+    <string name="spend_output">出力単価</string>
+    <string name="spend_order">リクエストごとの最大見積額を確保します。リクエスト ≤ タスク ≤ アカウント。使用量が不明なら確保を維持します。実際の請求額が上回る場合があります。</string>
+    <string name="spend_request">リクエストごとの確保額（米ドル）</string>
+    <string name="spend_task">タスク上限（米ドル）</string>
+    <string name="spend_account">アカウント累計上限（米ドル）</string>
+    <string name="spend_clear">記録を残して予算を無効にする</string>
+    <string name="spend_estimate">モデル料金の見積額 · %1$s 米ドル</string>
+    <string name="spend_held">使用量未確定 · %1$s 米ドルを確保中</string>
+    <string name="spend_usage">%1$s · 入力 %2$d / 出力 %3$d トークン</string>
+    <string name="spend_unavailable">料金記録を読み込めません</string>
+</resources>

@@ -59,6 +59,11 @@ import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.harness.runtime.FileTaskSpend
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.ModelPrice
+import dev.ai.elements.harness.runtime.SpendLimits
+import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
@@ -1232,3 +1237,27 @@ fun routedAgent(
     return AgentHarness(model.withHistoryWindow(HistoryWindow(maxMessages = 25)))
 }
 // --8<-- [end:model-router]
+
+// --8<-- [start:task-spend]
+fun budgetedTasks(
+    scope: kotlinx.coroutines.CoroutineScope,
+    directory: File,
+    accountId: String,
+    profile: ProviderProfile,
+    price: ModelPrice,
+    limits: SpendLimits,
+    grantIsCurrent: (String) -> Boolean,
+    readKey: suspend () -> String,
+): TaskRuntime {
+    val spend = FileTaskSpend(directory.resolve("spend.json"), accountId)
+    val router = ModelRouter(listOf(ModelCandidate(profile.model)))
+    return TaskRuntime(scope, FileTaskStore(directory.resolve("tasks.json"))) { task, approver ->
+        val model = spend.model(
+            task, router, profile, limits, mapOf(profile.model to price),
+            stillAuthorized = { grantIsCurrent(task.agent) },
+            apiKey = readKey,
+        )
+        AgentHarness(model).backend(approver)
+    }
+}
+// --8<-- [end:task-spend]

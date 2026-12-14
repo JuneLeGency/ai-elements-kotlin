@@ -65,6 +65,9 @@ import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.acceptsAlternative
+import dev.ai.elements.demo.data.TaskSpendSettings
+import dev.ai.elements.harness.runtime.FileTaskSpend
+import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.harness.ModelAttempt
 import dev.ai.elements.harness.ModelBinding
@@ -206,12 +209,17 @@ class AgentRuntime(
         return option
     }
 
+    internal fun taskBackup(profile: ProviderProfile, settings: CapabilitySettings) =
+        fallback(profile, settings, task = true)?.model.orEmpty()
+
+    private fun modelRouter(profile: ProviderProfile, option: ModelFallback?): ModelRouter {
+        val primary = ModelCandidate(profile.model, supportsTools = true, supportsImages = true)
+        if (option == null) return ModelRouter(listOf(primary))
+        return ModelRouter(listOf(primary, ModelCandidate(option.model, supportsTools = true)), fallbackOn = setOf(429, 503))
+    }
+
     private fun routedModel(profile: ProviderProfile, option: ModelFallback, snapshot: CapabilitySettings, task: Boolean): ModelBinding {
-        val router = ModelRouter(listOf(
-            ModelCandidate(profile.model, supportsTools = true, supportsImages = true),
-            ModelCandidate(option.model, supportsTools = true),
-        ), fallbackOn = setOf(429, 503))
-        return router.model(
+        return modelRouter(profile, option).model(
             profile,
             stillAuthorized = {
                 val current = agents.settings.value
@@ -298,10 +306,33 @@ class AgentRuntime(
     }
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */
-    val localTaskAgent: String get() = providers.selected.taskKey()
+    val localTaskAgent: String get() = providers.selected.let { it.taskKey() + spendGrant(it, agents.settings.value) }
+
+    private fun spendAccount(profile: ProviderProfile) =
+        routeKey("spend:${profile.id}:${providers.credentialRevision(profile.id)}")
+
+    private fun spendGrant(profile: ProviderProfile, settings: CapabilitySettings): String =
+        settings.spending[profile.id]?.let { "/spend:${spendAccount(profile)}:${it.revision}" }.orEmpty()
+
+    private fun spendLedger(account: String) =
+        FileTaskSpend(taskDirectory.resolve("spending/$account.json"), account)
+
+    internal suspend fun accountSpend(profile: ProviderProfile): List<TaskSpendEntry> {
+        val account = spendAccount(profile)
+        return spendLedger(account).entries().takeIf { spendAccount(profile) == account }.orEmpty()
+    }
+
+    internal suspend fun spendEntries(task: AgentTask): List<TaskSpendEntry> {
+        val account = task.agent.substringAfter("/spend:", "").substringBefore(':')
+        fun owned() = providers.profiles.value.any { spendAccount(it) == account }
+        if (account.isEmpty() || !owned()) return emptyList()
+        return spendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
+    }
+
     private fun String.withTaskGrants(role: String, profile: ProviderProfile): String {
-        if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this
         val snapshot = agents.settings.value
+        val spend = spendGrant(profile, snapshot)
+        if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this + spend
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
         val history = historyGrant(profile, task = true)?.let { "/history:$it" }.orEmpty()
@@ -309,7 +340,7 @@ class AgentRuntime(
             snapshot.search.route(profile, snapshot.koogRuntime) == SearchMode.NATIVE
         }.getOrDefault(true)
         val route = if (native || history.isNotEmpty()) null else fallback(profile, snapshot, task = true)
-        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty()
+        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + spend
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -499,7 +530,7 @@ class AgentRuntime(
                 add(dispatch)
                 add(AskUser())
                 if (agents.settings.value.scheduledTasks) {
-                    add(scheduler.forConversation(conversationId, "scheduled:${profile.taskKey()}"))
+                    add(scheduler.forConversation(conversationId, "scheduled:${profile.taskKey()}${spendGrant(profile, agents.settings.value)}"))
                 }
             }
         })
@@ -517,12 +548,12 @@ class AgentRuntime(
 
     private class Assignment(
         val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
-        val historyOwner: String?, val fallback: ModelFallback?,
+        val historyOwner: String?, val fallback: ModelFallback?, val spend: TaskSpendSettings?,
     )
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
-        val target = task.agent.removePrefix("scheduled:")
+        val target = task.agent.removePrefix("scheduled:").substringBefore("/spend:")
         val route = target.substringAfter("/route:", "").ifEmpty { null }
         val assignment = target.substringBefore("/route:")
         val key = assignment.substringBefore("/history:")
@@ -553,7 +584,36 @@ class AgentRuntime(
             ) { "The original model route is no longer available." }
             authorized
         }
-        return Assignment(worker, tools, snapshot, history, option)
+        val spend = if ("/spend:" !in task.agent) null else {
+            val profile = worker.profile
+            val saved = snapshot.spending[profile.id]
+            require(saved != null && saved.revision.isNotBlank() && saved.owner == routeOwner(profile) &&
+                task.agent.removePrefix("scheduled:") == target + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
+                selectedEffort(profile) == null && (option == null || option.model == saved.backup) &&
+                ("search" !in tools.groups || snapshot.search.route(profile, snapshot.koogRuntime) != SearchMode.NATIVE)
+            ) { "Review the task model budget and submit a new task." }
+            saved
+        }
+        return Assignment(worker, tools, snapshot, history, option, spend)
+    }
+
+    private fun budgetedModel(task: AgentTask, assignment: Assignment, spend: TaskSpendSettings): ModelBinding {
+        val profile = assignment.worker.profile
+        val option = assignment.fallback
+        val account = task.agent.substringAfter("/spend:").substringBefore(':')
+        return spendLedger(account).model(
+            task, modelRouter(profile, option), profile, spend.limits(), spend.rates(profile.model),
+            stillAuthorized = {
+                val current = agents.settings.value
+                providers.profiles.value.any { it == profile } && current.spending[profile.id] == spend &&
+                    !current.koogRuntime && selectedEffort(profile) == null && spend.owner == routeOwner(profile) &&
+                    account == spendAccount(profile) && (option == null || fallback(profile, current, true) == option) &&
+                    current.search == assignment.snapshot.search && current.research == assignment.snapshot.research &&
+                    (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner)
+            },
+            apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+            onAttempt = { if (option != null) lastAttempt.value = option.revision to it },
+        )
     }
 
     internal fun taskPolicy(task: AgentTask): TaskPolicy {
@@ -602,6 +662,7 @@ class AgentRuntime(
                 "browser" to { WebBrowser(appContext).also { sessionBrowser = it } },
             )
             val model = when {
+                assignment.spend != null -> budgetedModel(task, assignment, assignment.spend)
                 native -> nativeSearchModel(worker.profile, snapshot, task = true)
                 assignment.fallback != null -> routedModel(worker.profile, assignment.fallback, snapshot, task = true)
                 else -> modelOf(worker.profile)

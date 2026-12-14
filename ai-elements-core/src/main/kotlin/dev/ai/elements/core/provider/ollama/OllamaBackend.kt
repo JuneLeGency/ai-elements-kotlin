@@ -19,6 +19,7 @@ import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.openai.toOpenAi
+import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -68,7 +69,7 @@ class OllamaBackend(
         }.toMutableList()
 
         repeat(maxSteps) { step ->
-            val calls = streamStep(JsonArray(messages), step)
+            val calls = modelStep(model) { streamStep(JsonArray(messages), step) }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)
                 return@flow

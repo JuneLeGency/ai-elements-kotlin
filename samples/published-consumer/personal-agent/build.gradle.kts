@@ -18,6 +18,7 @@ android {
     sourceSets.getByName("main") { kotlin.srcDir("../../personal-agent/src/main/kotlin"); manifest.srcFile("../../personal-agent/src/main/AndroidManifest.xml") }
 }
 dependencies {
+    testImplementation(libs.junit)
     implementation(platform("io.github.junelegency:ai-elements-bom:${providers.gradleProperty("libraryVersion").get()}"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency.harness:harness-runtime")

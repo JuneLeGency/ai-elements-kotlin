@@ -20,6 +20,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -60,7 +61,7 @@ class GeminiBackend(
     override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
         val contents = history.inlineModelContext().filter { it.hasContent }.map { it.toContent() }.toMutableList()
         repeat(maxSteps) { step ->
-            val parts = streamStep(JsonArray(contents), step)
+            val parts = modelStep(model) { streamStep(JsonArray(contents), step) }
             val calls = parts.mapNotNull { it.obj("functionCall") }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)

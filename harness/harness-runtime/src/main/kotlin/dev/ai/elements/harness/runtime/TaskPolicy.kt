@@ -162,6 +162,8 @@ internal class RunLimit(val reason: RunFailure, message: String) : CancellationE
 
 /** Count provider calls and local entries separately so reported calls aren't counted twice. */
 internal class RunBudget(
+    val taskId: String,
+    val runId: String,
     private val policy: TaskPolicy,
     private val reads: List<ToolPart>,
     val beforeExecution: suspend (String) -> Unit,

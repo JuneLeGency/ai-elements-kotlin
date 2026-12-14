@@ -7,6 +7,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.provider.ModelRequestObserver
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -18,6 +19,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -118,6 +120,28 @@ class ModelRouterTest {
         assertEquals(listOf(0, 1, 0), attempts.map { it.candidateIndex })
         assertEquals(listOf(503, null, null), attempts.map { it.httpStatus })
         assertEquals(requests[0]["messages"], requests[1]["messages"])
+    }
+
+    @Test fun eachDirectClientReportsOneCompleteUsagePairPerRequest() = runBlocking<Unit> {
+        val responses = mapOf(
+            ProviderKind.OLLAMA to """{"message":{"content":"ok"},"done":true,"prompt_eval_count":11,"eval_count":7}""",
+            ProviderKind.OPENAI to """data: {"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7}}""",
+            ProviderKind.OPENAI_RESPONSES to """data: {"type":"response.completed","response":{"usage":{"input_tokens":11,"output_tokens":7}}}""",
+            ProviderKind.GEMINI to """data: {"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":4,"thoughtsTokenCount":3}}""",
+            ProviderKind.ANTHROPIC to """data: {"type":"message_start","message":{"usage":{"input_tokens":11}}}
+
+data: {"type":"message_delta","usage":{"output_tokens":7}}""",
+        )
+        for ((kind, response) in responses) {
+            val usage = mutableListOf<Triple<String, Long, Long>>()
+            val observer = ModelRequestObserver { name ->
+                { input, output -> usage += Triple(name, input, output) }
+            }
+            replies += Reply(200, response + "\n\n")
+            val events = router.model(profile.copy(kind = kind), { true }).run().flowOn(observer).toList()
+            assertEquals(kind.name, ChatEvent.Finish, events.last())
+            assertEquals(kind.name, listOf(Triple("first", 11L, 7L)), usage)
+        }
     }
 
     @Test fun allFiveDirectClientsKeepTheirWireFormatAndUseOnlyTheApprovedPair() = runBlocking<Unit> {

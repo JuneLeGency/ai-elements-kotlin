@@ -75,10 +75,24 @@ public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/E
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryChannel;
 }
 
+public final class dev/ai/elements/harness/runtime/FileTaskSpend {
+	public fun <init> (Ljava/io/File;Ljava/lang/String;)V
+	public final fun entries (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun entries$default (Ldev/ai/elements/harness/runtime/FileTaskSpend;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun model (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun model$default (Ldev/ai/elements/harness/runtime/FileTaskSpend;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
 public final class dev/ai/elements/harness/runtime/FileTaskStore : dev/ai/elements/harness/runtime/TaskStore {
 	public fun <init> (Ljava/io/File;)V
 	public fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun save (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/ModelPrice {
+	public fun <init> (Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
+	public final fun getInputPerMillion ()Ljava/math/BigDecimal;
+	public final fun getOutputPerMillion ()Ljava/math/BigDecimal;
 }
 
 public final class dev/ai/elements/harness/runtime/RunFailure : java/lang/Enum {
@@ -121,6 +135,13 @@ public final class dev/ai/elements/harness/runtime/RunMetrics {
 
 public final class dev/ai/elements/harness/runtime/RunSnapshotKt {
 	public static final fun runSnapshot (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
+}
+
+public final class dev/ai/elements/harness/runtime/SpendLimits {
+	public fun <init> (Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
+	public final fun getAccountUsd ()Ljava/math/BigDecimal;
+	public final fun getRequestUsd ()Ljava/math/BigDecimal;
+	public final fun getTaskUsd ()Ljava/math/BigDecimal;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskAction : java/lang/Enum {
@@ -398,6 +419,16 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 public final class dev/ai/elements/harness/runtime/TaskSourcesKt {
 	public static final fun reportSourceDetails (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
 	public static final fun reportSources (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskSpendEntry {
+	public final fun getEstimatedUsd ()Ljava/math/BigDecimal;
+	public final fun getInputTokens ()Ljava/lang/Long;
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getOutputTokens ()Ljava/lang/Long;
+	public final fun getReservedUsd ()Ljava/math/BigDecimal;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
 }
 
 public abstract interface class dev/ai/elements/harness/runtime/TaskStore {

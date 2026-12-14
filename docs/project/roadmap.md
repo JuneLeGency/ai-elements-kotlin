@@ -8,6 +8,16 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Task model spend
+
+[Task model budgets](../guides/personal-agent.md#task-spend) are opt-in. The host supplies decimal USD rates and a conservative reservation per request. `FileTaskSpend` checks both ceilings before each request and records the selected model, task and run. Incomplete usage retains the hold. This covers flat-rate token estimates in a single process. Tool fees and provider-side billing limits remain separate.
+
+- 412 JVM tests passed including four live local checks. 55 environment-specific tests were skipped. Ollama 0.15.2 and `qwen3:4b` returned complete usage through the native, Chat Completions and Responses APIs. Its Anthropic-compatible endpoint reported zero input tokens and the run stopped with its reservation intact. The Gemini test used a loopback fixture. No paid endpoints were called.
+- 22 Android tests passed on an API 36 emulator, including editing rates, rejecting an unaffordable follow-up, reviewing the original estimate and invalidating the grant on a credential change. JVM checks cover separate reservations across approvals, concurrent admission, cancellations, corrupt storage, unknown rates and authorized fallback.
+- API, lint and three layering checks passed. All 4,785 JVM declarations in 0.6.0 were retained. The isolated `0.6.1-local-spend` repository covers 27 libraries, both BOMs and 36 resolved classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. The runtime consumer settled the first request and blocked another conversation sharing the account limit.
+
+Next, handle background tools and step checkpoints.
+
 ## ✅ E2 · Model routing and controlled fallback
 
 [ModelRouter](../guides/harness.md#model-routing) selects compatible models within one approved direct profile. Only a confirmed first-request rejection can trigger one optional switch. The Demo stores a separate grant for new tasks. Cancelling a blocked HTTP read releases the task slot.
@@ -15,8 +25,6 @@ The December upstream parity work includes device-tested question cards and stru
 - 400 JVM tests passed and 55 environment-specific cases were skipped. Local mock endpoints exercised five model API formats. Tests checked redirects, connection loss, retry hints, approval waits, downstream errors, partial output, usage limits and tool execution counts.
 - 21 API 36 emulator tests passed, including grant changes while queued, credential replacement and a real client switching to the approved alternative on a simulated 503. No commercial model calls were made.
 - API and lint passed with all 4,785 JVM declarations from 0.6.0 retained. The isolated `0.6.1-local-routing` build covered 27 libraries, both BOMs, 36 classpaths and ten apps. A consumer test verified that revocation prevents even the credential lookup.
-
-Next, handle cost attribution and spending limits for long-running tasks. Keep background tools and checkpoints in scope.
 
 ## ✅ E2 · Read-only run history
 
@@ -94,7 +102,7 @@ Local build `0.6.0` passed the checks below. Check [GitHub Releases](https://git
 
 **D and E · first hosted adapter, 2026-12-13.** [Responses hosted search](../guides/harness.md#hosted-search) preserves the existing external default. Automatic selection runs before dispatch. The task runtime checkpoints a conservative reservation before sending, then settles against reported calls on clean completion. Successful search receipts and URL annotations use the same timeline and source model as local tools.
 
-- Recorded Pydantic AI and Vercel SDK events passed, including URL position and continuation tests. Additional tests cover one-shot requests, HTTP 503, an interrupted stream, revoked permission and a mixed local/hosted budget. No direct OpenAI hosted search was run. Gemini and Anthropic native search, context management and spend tracking remain open.
+- Recorded Pydantic AI and Vercel SDK events passed, including URL position and continuation tests. Additional tests cover one-shot requests, HTTP 503, an interrupted stream, revoked permission and a mixed local/hosted budget. No direct OpenAI hosted search was run. Gemini and Anthropic native search, in-turn compression and fees for hosted tools remain open.
 - Separate live Kotlin lookups passed for Exa, You.com, SearchApi.io with DuckDuckGo, Firecrawl v2 and Keenable v1. Keenable public access initially rejected the missing application title, then passed with the documented identifier. No credentials are embedded in the app.
 
 - Final JVM checks passed 331 cases with 54 environment skips and no failures. The live searches above ran separately. API and lint checks, 27 POMs, both BOMs and 36 consumer classpaths passed. A two-slot task completed one hosted search and one local calculation. The last response offered no further search tool. Completed responses release unused slots immediately.
@@ -325,6 +333,8 @@ Public launch (2026-10-09): ✅ keep the existing repository and GitHub Pages pr
 | Artifact split: `ai-elements-chat` (models + controller) under both `ai-elements-core` and `ai-elements-ui` | ✅ UI runtime classpath has no OkHttp / AG-UI / JSON Patch; all modules build, lint clean, ElementsTest 14/14, demo E2E 11/11 |
 
 ## Decisions log
+
+- E2 spend follows [Pydantic AI Spend](https://pydantic.dev/docs/ai/harness/spend/) with explicit rates and strict handling of missing prices. Its Python stores cannot share Android task lifetimes. Reuse the existing local snapshot writer and JVM decimal arithmetic for a single-process ledger. Keep price data with the host so private deployments and model aliases do not inherit public rates. Gate each provider step before local tools can run, since downstream Flow collectors can lag behind a buffered producer.
 
 | Date | Decision | Why |
 |---|---|---|

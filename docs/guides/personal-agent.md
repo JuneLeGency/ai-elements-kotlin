@@ -6,6 +6,25 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Budget model requests { #task-spend }
+
+In the 0.6.1-SNAPSHOT source build, open **Settings → In-app agent → Task model budget**. Choose a direct model with tools enabled. Enter USD per million input and output tokens, including rates for any approved task backup. Set a positive reservation per request, a task ceiling and an account ceiling, in that order from smallest to largest. Open **Run history** to see the original model, token counts and cost estimate. The settings dialog also shows the account estimate and outstanding reservations.
+
+The Demo applies this opt-in policy to new local task assignments on this profile. Older unmetered assignments keep their original behavior. Editing or disabling a policy stops previously bound tasks at their next check. Changing credentials creates a separate ledger and requires fresh settings. The Demo excludes ordinary chat, remote agents, tool fees and native search. OAuth, Koog and custom reasoning settings are unsupported for budgeted work.
+
+Use `harness-runtime` alone for execution. Give each account a dedicated app-private directory and opaque ID. Bind `task.agent` to an immutable grant and check the original account, destination, price revision and credentials in `grantIsCurrent`. Supply `ModelPrice` and `SpendLimits` as decimal USD amounts constructed from strings. For example, at hypothetical rates of 1.25 and 3.50 per million, two input tokens and one output token cost an estimated USD 0.000006.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-spend"
+```
+
+- Every [routed model](harness.md#model-routing) step reserves the full request amount before sending, including continuations after tools. The ledger checks both limits in one operation. Missing prices block dispatch. An authorized fallback after a confirmed rejection transfers the reservation and uses the selected model’s own price.
+- Usage is counted at the producer before tool execution. Both token totals must be positive because some clients map missing fields to zero. Unknown usage stops the run. Cancellation or a lost response can leave a hold. A confirmed overrun is recorded in full and stops the run. These policy failures use the existing `POLICY` reason.
+- Read `spend.entries(taskId)` and filter by `runId`. An entry with a null `estimatedUsd` counts its full `reservedUsd`. The ledger survives restarts, follow-ups and task deletion. Keep it for the entire budget period. It has no automatic resets or reconciliation. Use a single process and one consistent account ceiling per file. This implementation rewrites the account snapshot and suits small local queues.
+- Choose a conservative request bound and verify actual invoices with the provider. The estimate uses the two reported token totals and flat rates. Discounts, cache-specific rates, tool charges and gateway markups may differ. A client cannot enforce a provider-side billing cap.
+
+On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions and Responses APIs reported both counts. Its Anthropic-compatible route reported zero input tokens, so the budgeted task stopped with its hold intact. This observation applies to that local endpoint.
+
 ## Review a past run { #run-history }
 
 In the 0.6.1-SNAPSHOT source build, open a delivered report or its notification to see the tools used in that specific run. In the Demo you can also open a task, select **Run history** and choose **View run details**. Expanding a card shows its saved arguments, result or error. The header shows timing, reported usage and recorded decisions. **Open task** takes you to the current task if you want to follow up.

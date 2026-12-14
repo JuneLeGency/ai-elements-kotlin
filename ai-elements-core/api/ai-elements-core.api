@@ -1207,6 +1207,14 @@ public final class dev/ai/elements/core/protocol/aisdk/UiMessageStreamBackend$Co
 	public final fun parseChunks (Lkotlinx/serialization/json/JsonObject;)Ljava/util/List;
 }
 
+public final class dev/ai/elements/core/provider/ModelRequestObserver : kotlin/coroutines/AbstractCoroutineContextElement {
+	public static final field Key Ldev/ai/elements/core/provider/ModelRequestObserver$Key;
+	public fun <init> (Lkotlin/jvm/functions/Function2;)V
+}
+
+public final class dev/ai/elements/core/provider/ModelRequestObserver$Key : kotlin/coroutines/CoroutineContext$Key {
+}
+
 public final class dev/ai/elements/core/provider/anthropic/AnthropicBackend : dev/ai/elements/core/chat/ChatBackend {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;IILokhttp3/OkHttpClient;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;IILokhttp3/OkHttpClient;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

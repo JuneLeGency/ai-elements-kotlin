@@ -540,6 +540,7 @@ class TaskRuntime(
         private val queuedMillis = task.queuedMillis()
         private val started = System.nanoTime()
         private val budget = RunBudget(
+            task.id, task.runId,
             limits,
             if (task.currentAttempt().restartedFrom != null) {
                 task.messages.getOrNull(task.historyStart - 1)?.parts?.filterIsInstance<ToolPart>().orEmpty()

@@ -20,6 +20,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -87,7 +88,7 @@ class OpenAiResponsesBackend(
         val search = policy?.start()
         val input = history.inlineModelContext().filter { it.hasContent }.map { it.toInputItem() }.toMutableList()
         repeat(maxSteps) {
-            val output = streamStep(JsonArray(input), effort, search)
+            val output = modelStep(model) { streamStep(JsonArray(input), effort, search) }
             val calls = output.filter { it.str("type") == "function_call" }
             if (calls.isEmpty()) {
                 emit(ChatEvent.Finish)

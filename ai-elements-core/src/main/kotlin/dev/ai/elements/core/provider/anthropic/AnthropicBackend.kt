@@ -20,6 +20,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.hasContent
 import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
+import dev.ai.elements.core.provider.modelStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -74,7 +75,7 @@ class AnthropicBackend(
         }.toMutableList<JsonElement>()
 
         repeat(maxSteps) {
-            val blocks = streamStep(JsonArray(messages))
+            val blocks = modelStep(model) { streamStep(JsonArray(messages)) }
             val toolUses = blocks.filter { it.type == "tool_use" }
             if (toolUses.isEmpty()) {
                 emit(ChatEvent.Finish)

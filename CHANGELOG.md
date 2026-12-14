@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `FileTaskSpend` in `harness-runtime` reserves model spend against task and account limits. `ModelRequestObserver` in `ai-elements-core` tracks reported usage before tools run. The Demo offers opt-in prices and per-run estimates. Uncertain usage retains the reservation.
 - `ModelRouter` selects compatible models on one direct profile. An optional, bounded switch requires a first-request rejection. The Demo pins separate grants for new tasks. `ProviderProfile.createModelBackend` accepts a host HTTP client for direct model calls.
 - Cancelling a streaming HTTP request closes the socket even while waiting for the first response or the next line.
 - `AgentTask.runSnapshot(runId)` resolves a terminal reply for read-only inspection, including safely linked local partial results. `AgentRunHistory` renders saved tools and embedded screenshots independently of the runtime. The Demo opens reports and notifications at their original run.

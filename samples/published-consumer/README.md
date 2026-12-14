@@ -42,6 +42,8 @@ For read-only task review, `ui-only` opens a local tool card from an app-owned `
 
 The `in-app-agent` module compiles `Routing.kt` against the published harness. Its unit test verifies that a revoked grant blocks both credential access and HTTP dispatch.
 
+The `personal-agent` unit test runs two conversations against a loopback model. It verifies exact cost attribution and blocks a second reservation against the same account using only published AARs.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.

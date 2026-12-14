@@ -247,7 +247,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             IconButton(onClick = { trace = true }, modifier = Modifier.testTag("task-history")) {
                                 Icon(DemoIcons.Schedule, stringResource(R.string.route_trace))
                             }
-                            if (trace) TaskTraceDialog(task, onOpen = { runId ->
+                            if (trace) TaskTraceDialog(viewModel, task, onOpen = { runId ->
                                 trace = false
                                 viewModel.openRun(task.conversationId, task.id, runId, fromTask = true)
                             }, onDismiss = { trace = false })
@@ -312,6 +312,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
 private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, runId: String, back: () -> Unit) {
     val attempt = task?.attempts?.singleOrNull { it.runId == runId }
     val recorded = task?.runSnapshot(runId)
+    val spend = if (task != null) taskSpend(viewModel, task) else emptyList()
     val snapshot = remember(recorded) { recorded?.forHistoryDisplay() }
     if (task != null && task.runId == runId && task.unread && snapshot != null) {
         LaunchedEffect(task.id, runId) { viewModel.taskAction { viewModel.taskRuntime.markRead(task.id, runId) } }
@@ -324,10 +325,10 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         }
     }
     if (snapshot != null && attempt != null) {
-        AgentRunHistory(snapshot, Modifier.weight(1f)) { AttemptSummary(attempt) }
+        AgentRunHistory(snapshot, Modifier.weight(1f)) { AttemptSummary(attempt, spend) }
     } else {
         Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
-            if (attempt != null) AttemptSummary(attempt)
+            if (attempt != null) AttemptSummary(attempt, spend)
             Text(stringResource(dev.ai.elements.ui.R.string.ai_run_unavailable))
         }
     }

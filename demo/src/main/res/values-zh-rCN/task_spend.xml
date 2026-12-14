@@ -1,0 +1,18 @@
+<resources>
+    <string name="spend_title">任务模型预算</string>
+    <string name="spend_unsupported">需要直连模型并启用工具，不支持 OAuth、Koog 或指定推理强度。</string>
+    <string name="spend_review">开始新任务前请核对价格</string>
+    <string name="spend_caps">每项任务 %1$s 美元 · 累计 %2$s 美元</string>
+    <string name="spend_hint">仅限此配置的新本地任务。请填写每百万 Token 的美元单价。对话、远端智能体和工具费用不计入。修改后，原预算任务将在下次请求前停止。</string>
+    <string name="spend_input">输入单价</string>
+    <string name="spend_output">输出单价</string>
+    <string name="spend_order">按单次最高预计费用预留。单次 ≤ 任务 ≤ 账号。用量缺失时保留预留额，实际账单可能更高。</string>
+    <string name="spend_request">单次预留（美元）</string>
+    <string name="spend_task">任务上限（美元）</string>
+    <string name="spend_account">账号累计上限（美元）</string>
+    <string name="spend_clear">停用预算并保留记录</string>
+    <string name="spend_estimate">模型费用估算 · %1$s 美元</string>
+    <string name="spend_held">用量待确认 · 已预留 %1$s 美元</string>
+    <string name="spend_usage">%1$s · 输入 %2$d / 输出 %3$d Token</string>
+    <string name="spend_unavailable">费用记录暂不可用</string>
+</resources>

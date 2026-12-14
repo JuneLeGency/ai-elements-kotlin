@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskAttempt
+import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.SourceDetails
@@ -75,8 +76,9 @@ internal fun reportsFor(
 }
 
 @Composable
-internal fun TaskTraceDialog(task: AgentTask, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val attempts = task.attempts
+    val spend = taskSpend(viewModel, task)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.route_trace)) },
@@ -85,7 +87,7 @@ internal fun TaskTraceDialog(task: AgentTask, onOpen: (String) -> Unit, onDismis
                 if (attempts.isEmpty()) item { Text(stringResource(R.string.route_no_trace)) }
                 items(attempts.asReversed(), key = { it.runId }) { attempt ->
                     Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
-                        AttemptSummary(attempt)
+                        AttemptSummary(attempt, spend)
                         if (!attempt.status.isActive) {
                             TextButton(
                                 onClick = { onOpen(attempt.runId) },
@@ -101,7 +103,7 @@ internal fun TaskTraceDialog(task: AgentTask, onOpen: (String) -> Unit, onDismis
 }
 
 @Composable
-internal fun AttemptSummary(attempt: TaskAttempt) {
+internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?) {
     val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -114,6 +116,7 @@ internal fun AttemptSummary(attempt: TaskAttempt) {
         if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
         if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
         Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
+        SpendSummary(spend?.filter { it.runId == attempt.runId }, attempt.runId)
         attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
         if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
         attempt.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }

@@ -83,6 +83,16 @@ flowchart TD
 4. Demo 用原配置、凭证版本和独立授权版本约束路由。派单时固定任务的备用资格，回退不重建任务或能力。任务原有预算和审批继续生效。前台授权不会延伸到存量任务、定时任务或其他账号。自定义推理强度、历史检索及托管搜索暂不参与回退。
 5. 诊断只含候选位置、结果和可用的 HTTP 状态码。宿主负责核算价格和网关上游行为。没有新增线协议，也没有把授权信息放进消息或 UI 模型。
 
+## E2 · 长任务的模型费用
+
+沿用 [Pydantic AI Spend](https://pydantic.dev/docs/ai/harness/spend/) 的按范围计量、十进制价格和未知价格策略。宿主传入经核实的费率，不从模型名猜测公开定价。独立任务可能并发争用一个余额，故在请求开始前同时检查账号与任务的可用额度。扣减依据为已确认估算与未决预留之和。
+
+1. `ai-elements-core` 的 `ModelRequestObserver` 环绕五种直连客户端的单次请求。复用原有 `ChatEvent.Usage` 映射，合并分段上报，工具开始前回传输入和输出。模型循环与下游收集器可在不同协程中运行。把额度检查放在生产端，能阻止缓冲区中的下一次调用提前外发。协议、网络请求字段和展示模型保持原样。
+2. `harness-runtime` 在 `TaskRuntime` 当前任务及轮次内组装 `FileTaskSpend.model`，复用 `ModelRouter` 的单次请求和授权边界。请求前用同一把进程内锁读取、检查、原子替换账号快照。一个账号每次请求使用同一个文件，宿主需为不同账号隔离文件。账本独立于任务记录。任务被删除、排队、恢复或继续执行均不会返还已占用的额度。
+3. 只有在路由确认拒绝并开始授权切换后才转移原预留。备用缺价时释放已拒绝的预留并停止。每次工具后续请求都重新申请。按模型的输入、输出单价乘以实际上报量再除以一百万。输入或输出合计非正时无法区分缺失和零，保留预留并停止。取消、连接中断或进程丢失也可能留下预留。超出预留时按完整估算结算并停止。策略拒绝沿用 `POLICY`，不修改公开的 `TaskAttempt` 或 `TaskPolicy`。
+4. Demo 按配置和凭证版本隔离账号，以独立修订号绑定新派单，旧的无预算派单继续沿用原策略。变更或移除预算后，已有绑定在下次核对时失效。原轮次详情只读取对应任务的收据。单价不会进入模型提示、工具参数、通知或第三方协议。
+5. 范围限于单进程小型队列和两档 Token 估价。宿主负责保守估算单次上界，服务端负责真实账单限额。缓存价、分层价、工具收费、多进程同步、账期轮换与未决金额对账单独设计。账本与任务文件各自原子写入。中断时优先保留预留，不承诺两个文件的一致事务。
+
 ## 未来扩展的判断标准
 
 网页正文读取与操作 WebView 分开。知识库先定义检索结果，再按需引入向量化和排序。附件、语音或图片由各自提供商处理。先通过两种实际实现验证共性，再决定哪些配置或生命周期可以共享。模型原生能力采用兼容的可选扩展，现有 ModelBinding 调用保持有效。跨模块策略放入宿主或独立桥接。禁止自定义网络封装和动态加载不受信任的代码。
@@ -97,7 +107,7 @@ flowchart TD
 | B | [Subagents](https://pydantic.dev/docs/ai/harness/subagents/)、[Permissions](https://pydantic.dev/docs/ai/harness/permissions/) | 已有 delegate_task、任务策略与审批。普通委托持续返回子任务结果，独立委托按 taskId 和 runId 接续。撤销期间不能继续执行。 |
 | C | [WebFetch](https://pydantic.dev/docs/ai/capabilities/web-fetch/)、[Citations](https://pydantic.dev/docs/ai/core-concepts/citations/) | 分开完成资料定位、原文阅读和本地证据检索。工具只接收查询词或 URL。中立来源可用于任何后端，不能把候选来源声称为已定位的句子引用。 |
 | D | [原生能力协商](https://pydantic.dev/docs/ai/capabilities/overview/#provider-adaptive-tools)、[Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/) | 首版为 OpenAI Responses。开发分支支持同一配置内的模型筛选与受控回退。模型绑定保持兼容，协商按实际模型与限制执行。禁止丢弃域名约束、重复计费或将敏感内容自动送至新端点。 |
-| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。后台工具回传和分账户费用跟踪单独验收。 |
+| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。开发分支提供按账号与任务累计的直连模型预算。后台工具回传和步骤检查点继续独立验收。 |
 | F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 待完成。可选图像、文档与语音模块独立注册，复用 FilePart，宿主控制文件访问、费用与保留期限。 |
 
 ### 连接页兼容约束

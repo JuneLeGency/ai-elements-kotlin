@@ -1,0 +1,18 @@
+<resources>
+    <string name="spend_title">Task model budget</string>
+    <string name="spend_unsupported">Requires a direct model with tools, without OAuth, Koog or a reasoning override.</string>
+    <string name="spend_review">Review prices before starting new tasks</string>
+    <string name="spend_caps">USD %1$s per task · %2$s total</string>
+    <string name="spend_hint">New local tasks on this profile only. Enter USD per million tokens. Excludes chat, remote agents and tool fees. Edits stop previously budgeted tasks at the next request.</string>
+    <string name="spend_input">Input price</string>
+    <string name="spend_output">Output price</string>
+    <string name="spend_order">Reserve a safe maximum per request. Request ≤ task ≤ account. Missing usage keeps the hold. Actual bills may be higher.</string>
+    <string name="spend_request">Reserve per request (USD)</string>
+    <string name="spend_task">Task limit (USD)</string>
+    <string name="spend_account">Account total limit (USD)</string>
+    <string name="spend_clear">Disable budget and retain records</string>
+    <string name="spend_estimate">Estimated model cost · USD %1$s</string>
+    <string name="spend_held">Usage unconfirmed · USD %1$s reserved</string>
+    <string name="spend_usage">%1$s · %2$d input / %3$d output tokens</string>
+    <string name="spend_unavailable">Cost records unavailable</string>
+</resources>
