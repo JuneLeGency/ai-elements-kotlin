@@ -60,7 +60,8 @@ class TaskDeviceTest {
     }
 
     @Test fun removedDestinationDoesNotSilentlyUseTheNewProvider() {
-        val app = resetDemoApp()
+        val profile = ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK }
+        val app = resetDemoApp(profile)
         val peer = app.agents.settings.value.remoteAgents.first()
         val runtime = app.runtime
         val key = with(runtime) { peer.route().key }
@@ -70,9 +71,15 @@ class TaskDeviceTest {
             assertFalse(runtime.selectDevice(key))
             assertEquals(key, runtime.taskAgent)
             assertTrue(runtime.selectDevice(null))
+            // The scheduling key excludes private notes. Explicitly selecting the assistant
+            // restores the original local provider with its current notebook grant.
+            val notes = runtime.notebooks.taskGrant(profile, app.agents.settings.value, allowMain = true)
+            assertTrue(notes.isNotEmpty())
+            assertEquals(runtime.localTaskAgent + notes, runtime.taskAgent)
+            app.agents.update { it.copy(memory = false) }
             assertEquals(runtime.localTaskAgent, runtime.taskAgent)
         } finally {
-            app.agents.update { it.copy(remoteAgents = listOf(peer)) }
+            app.agents.update { it.copy(remoteAgents = listOf(peer), memory = true) }
             runtime.selectDevice(null)
         }
     }

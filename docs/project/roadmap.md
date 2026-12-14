@@ -12,7 +12,7 @@ The December upstream parity work includes device-tested question cards and stru
 
 The [0.6.1 installation guide](../getting-started/installation.md) covers the two BOMs and optional dependencies. Existing apps can adopt the changes independently. Review [approval, memory and Shell changes](changelog.md) before upgrading. New profile and automatic memory management work remains on the roadmap.
 
-The 0.6.1 release checks exposed inherited pipes on Linux after the shell process exited. A new parent-wait fixture reproduced the issue. All 15 Shell tests passed three times in an isolated Ubuntu container with Temurin 21 after the fix. Complete process group disposal remains unverified.
+The 0.6.1 release checks exposed inherited pipes on Linux after the shell process exited. A new parent-wait fixture reproduced the issue. A second fault surfaced when stopping a process interrupted an active pipe read. The final 16 Shell tests passed in ten fresh Ubuntu containers with Temurin 21. The original five tests also passed 35 consecutive runs. Six affected Android tests passed on API 36, including a real Alpine install with the original checksum. Complete process group disposal remains unverified.
 
 ## ✅ Execution ownership and revocation
 

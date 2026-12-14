@@ -81,6 +81,14 @@ jobs:
           nohup uv run uvicorn main:app --host 0.0.0.0 --port 8788 > ../server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8788/health && break; sleep 2; done
           curl --fail http://127.0.0.1:8788/health
+      - name: Stage the pinned Alpine image for the emulator
+        run: |
+          # SandboxTest always checks the digest in RootfsImage, including through this mirror.
+          mkdir -p "$RUNNER_TEMP/alpine"
+          image=alpine-minirootfs-3.24.4-x86_64.tar.gz
+          curl -fsSL --retry 4 --max-time 90 "https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/x86_64/$image" -o "$RUNNER_TEMP/alpine/$image"
+          nohup python3 -m http.server 8789 --bind 127.0.0.1 --directory "$RUNNER_TEMP/alpine" > "$RUNNER_TEMP/alpine.log" 2>&1 &
+          curl --retry 5 --retry-connrefused -fsSI "http://127.0.0.1:8789/$image"
       # Build every APK before the emulator boots: compiling beside a 4-core emulator starves the
       # runner (the emulator's threads hang and the job is lost). With the emulator up, Gradle only
       # installs and runs.
@@ -118,7 +126,7 @@ jobs:
           disable-animations: true
           # The check fails the job when a module's test process died before reporting (0 tests).
           script: |
-            ./gradlew connectedDebugAndroidTest --max-workers=2
+            ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.alpineImageBase=http://10.0.2.2:8789
             ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest :inspection:connectedDebugAndroidTest --max-workers=2
             python3 tools/check-android-test-results.py
       - uses: actions/upload-artifact@v7

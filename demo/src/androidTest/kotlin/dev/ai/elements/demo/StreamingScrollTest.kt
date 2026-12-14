@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ActivityScenario
@@ -107,11 +106,17 @@ class StreamingScrollTest {
 
     /** Send a long prompt and return once the reply overflows the screen, with the clock paused. */
     private fun startLongStream() {
-        compose.onNodeWithTag("prompt-input").performClick().performTextInput("Write a long answer")
-        compose.onNodeWithTag("send-button").performClick()
+        compose.submitTaskText("Write a long answer")
         compose.mainClock.autoAdvance = false
         var waited = 0L
-        while (!(streaming() && compose.onAllNodesWithText("Section 3", substring = true).fetchSemanticsNodes().isNotEmpty())) {
+        // A lazy viewport may already have passed section 3 between rendered frames.
+        // Require a rendered heading at least that far into the reply while it is still streaming.
+        fun longEnough() = compose.onAllNodesWithText("Section ", substring = true).fetchSemanticsNodes().any { node ->
+            node.config[SemanticsProperties.Text].any { text ->
+                (text.text.removePrefix("Section ").trim().toIntOrNull() ?: 0) >= 3
+            }
+        }
+        while (!(streaming() && longEnough())) {
             pump(200)
             waited += 200
             check(waited < 60_000) { "stream never got long" }
