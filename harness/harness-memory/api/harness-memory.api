@@ -8,6 +8,8 @@ public final class dev/ai/elements/harness/memory/FileMemoryStore : dev/ai/eleme
 }
 
 public final class dev/ai/elements/harness/memory/FileMemoryStore$Companion {
+	public final fun scoped (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ldev/ai/elements/harness/memory/FileMemoryStore;
+	public static synthetic fun scoped$default (Ldev/ai/elements/harness/memory/FileMemoryStore$Companion;Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/memory/FileMemoryStore;
 	public final fun version (Ljava/lang/String;)Ljava/lang/String;
 }
 
@@ -68,6 +70,11 @@ public final class dev/ai/elements/harness/memory/MemoryFile {
 	public final fun getVersion ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/memory/MemoryKt {
+	public static final fun copyReviewedNote (Ldev/ai/elements/harness/memory/MemoryStore;Ldev/ai/elements/harness/memory/MemoryFile;Ldev/ai/elements/harness/memory/MemoryStore;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun copyReviewedNote$default (Ldev/ai/elements/harness/memory/MemoryStore;Ldev/ai/elements/harness/memory/MemoryFile;Ldev/ai/elements/harness/memory/MemoryStore;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public abstract interface class dev/ai/elements/harness/memory/MemoryStore {

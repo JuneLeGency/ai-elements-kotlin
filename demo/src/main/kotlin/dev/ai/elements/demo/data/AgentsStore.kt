@@ -39,6 +39,15 @@ data class RemoteAgentDef(
 @Serializable
 data class BackgroundReadGrant(val enabled: Boolean, val revision: String)
 
+/** The notebook itself and read-only delegation have separate revocation generations. */
+@Serializable
+data class NotebookAccess(
+    val enabled: Boolean = true,
+    val shareMain: Boolean = false,
+    val revision: String = "initial",
+    val shareRevision: String = "",
+)
+
 /** What the chat agent may use besides its provider: skills, MCP servers (see McpServerStore), agents. */
 @Serializable
 data class CapabilitySettings(
@@ -50,6 +59,7 @@ data class CapabilitySettings(
     val sandboxShell: Boolean = true,
     val memory: Boolean = true,
     val memoryRevision: String = "",
+    val notebooks: Map<String, NotebookAccess> = emptyMap(),
     val planning: Boolean = true,
     val webBrowser: Boolean = true,
     val search: SearchSettings = SearchSettings(),
@@ -110,6 +120,9 @@ class AgentsStore(context: Context) {
             fallback = if (previous.fallback == proposed.fallback) previous.fallback
                 else proposed.fallback.copy(revision = UUID.randomUUID().toString()),
             backgroundReads = if (proposed.toolSteps) proposed.backgroundReads else emptyMap(),
+            notebooks = if (proposed.memory) proposed.notebooks else proposed.notebooks.mapValues { (_, access) ->
+                access.copy(shareMain = false, shareRevision = "")
+            },
             memoryRevision = if (proposed.memory == previous.memory) previous.memoryRevision
                 else UUID.randomUUID().toString(),
             toolStepsRevision = if (proposed.toolSteps == previous.toolSteps) previous.toolStepsRevision
@@ -159,6 +172,24 @@ class AgentsStore(context: Context) {
                 backgroundReads = current.backgroundReads + (owner to BackgroundReadGrant(enabled, UUID.randomUUID().toString())),
             )
         }
+
+    suspend fun saveMemory(expected: CapabilitySettings, enabled: Boolean): Boolean =
+        savePolicy { if (it.memoryRevision == expected.memoryRevision) it.copy(memory = enabled) else null }
+
+    suspend fun saveNotebook(
+        expected: CapabilitySettings, owner: String, enabled: Boolean, shareMain: Boolean,
+    ): Boolean = savePolicy { current ->
+        if (!current.memory || current.memoryRevision != expected.memoryRevision ||
+            current.notebooks[owner] != expected.notebooks[owner] || owner.isBlank() || shareMain && !enabled
+        ) return@savePolicy null
+        val old = current.notebooks[owner] ?: NotebookAccess()
+        val next = NotebookAccess(
+            enabled, shareMain,
+            if (enabled == old.enabled) old.revision else UUID.randomUUID().toString(),
+            if (shareMain == old.shareMain) old.shareRevision else UUID.randomUUID().toString(),
+        )
+        current.copy(notebooks = current.notebooks + (owner to next))
+    }
 
     suspend fun saveToolSteps(expected: CapabilitySettings, enabled: Boolean): Boolean =
         savePolicy {

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- The source Demo isolates notebook contents by connection, endpoint, model and credential generation. Use **Memory center** to manage notes, pause access and optionally share the main note with newly assigned assistant tasks. Legacy chat notes remain local until explicitly copied. Older tasks do not acquire new memory grants.
+- `FileMemoryStore.scoped` opens a single layer. `MemoryStore.copyReviewedNote` rejects partial or stale previews and never overwrites an existing destination.
 - Opt into one additional billed inference during a slow read with `FileToolSteps.bindBackground` or `ToolStepPolicy.withBackgroundReads`. The Demo requires separate per-profile consent. Only a different independent read may run. Early answers, duplicate calls and proposed changes are discarded.
 - `Memory` and `LayeredMemory` now request approval for writes and deletes in the agent loop. The Demo rechecks access after the wait. Existing notes stay in place.
 - `FileToolSteps` lets task hosts run independent reads concurrently within one direct model step. An explicit restart can continue from the last fully saved read step on a matching profile. `ToolStepPolicy` is also available to in-app clients without the task runtime. Approval and write tools remain sequential.

@@ -1,0 +1,24 @@
+<resources>
+    <string name="notebook_title">メモリセンター</string>
+    <string name="notebook_preview">以前のノートを確認</string>
+    <string name="notebook_edit">ノートを編集</string>
+    <string name="notebook_use">この接続とモデルでメモリを使用</string>
+    <string name="notebook_share">新規アシスタントタスクに主ノートの読み取りを許可</string>
+    <string name="notebook_paused">メモリの使用は停止中です。端末で編集できます。</string>
+    <string name="notebook_current">現在のノート</string>
+    <string name="notebook_legacy">以前のノート</string>
+    <string name="notebook_hint">通常のチャットでは主ノート MEMORY.md とトピック名がこのモデルに送信される場合があります。タスクは専用ノートを使い、権限の停止は次の確認時に反映されます。</string>
+    <string name="notebook_old_hint">以前の共有ノートは端末に残ります。内容を確認してからこのモデルにコピーできます。</string>
+    <string name="notebook_search">タイトルと本文を検索</string>
+    <string name="notebook_new">新規ノート</string>
+    <string name="notebook_empty">該当するノートはありません</string>
+    <string name="notebook_filename">ファイル名</string>
+    <string name="notebook_body">本文</string>
+    <string name="notebook_truncated">一部のみ表示しています。変更と取り込みはできません。</string>
+    <string name="notebook_import_hint">コピーすると、メモリが有効なときにこのモデルがノートを利用できます。元のファイルは残ります。</string>
+    <string name="notebook_import">このモデルにコピー</string>
+    <string name="notebook_confirm">このノートから %1$s を削除しますか？過去のメッセージは残ります。</string>
+    <string name="notebook_conflict">内容が変更されたか、同名のノートがあります。開き直すか別の名前にしてください。</string>
+    <string name="notebook_failure">操作を完了できません。接続を確認して開き直してください。</string>
+    <string name="notebook_format">英数字、ハイフン、アンダースコアを使用してください。例 preferences.md</string>
+</resources>

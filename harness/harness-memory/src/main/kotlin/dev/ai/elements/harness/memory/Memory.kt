@@ -40,6 +40,28 @@ interface MemoryStore {
 class MemoryConflictException(message: String) : IllegalStateException(message)
 
 /**
+ * Copy exactly the complete [reviewed] version after the user selects a destination.
+ * Existing destination notes always win, even if another writer created one during review.
+ * The original is never edited. The host must check ownership and consent before calling.
+ */
+suspend fun MemoryStore.copyReviewedNote(
+    reviewed: MemoryFile, destination: MemoryStore, destinationName: String = reviewed.name,
+): String {
+    require(!reviewed.truncated && reviewed.name == Memory.normalize(reviewed.name)) { "Review the complete note first." }
+    val name = Memory.normalize(destinationName)
+    if (read(reviewed.name, reviewed.content.length) != reviewed) {
+        throw MemoryConflictException("The source changed. Review it again.")
+    }
+    return destination.write(name, reviewed.content, expectedVersion = null)
+}
+
+internal fun File.notebookDirectory(level: String, id: String): File {
+    require(id.isNotBlank()) { "Blank $level identifier" }
+    val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
+    return resolve("$level-$key")
+}
+
+/**
  * Markdown files in [directory] (one directory per namespace), written
  * atomically (temp file + rename) under a mutex for compare-and-swap.
  */
@@ -92,6 +114,25 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
 
     companion object {
         private val locks = Array(64) { Mutex() }
+
+        /**
+         * Open exactly one notebook in the same hierarchy as [LayeredMemory.files].
+         * Supply opaque IDs from the trusted host. Use app-private storage outside the
+         * agent workspace. No other layer is included or modified.
+         */
+        fun scoped(
+            root: File,
+            userId: String,
+            projectId: String? = null,
+            conversationId: String? = null,
+            taskId: String? = null,
+        ): FileMemoryStore {
+            var directory = root.notebookDirectory("user", userId)
+            if (projectId != null) directory = directory.notebookDirectory("project", projectId)
+            if (conversationId != null) directory = directory.notebookDirectory("conversation", conversationId)
+            if (taskId != null) directory = directory.notebookDirectory("task", taskId)
+            return FileMemoryStore(directory)
+        }
 
         fun version(text: String): String =
             MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)

@@ -8,6 +8,16 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Personal Agent · Memory ownership and import
+
+Identity, user profiles, layered memory, a memory center and consolidation are now in the [overall goal](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/GOAL.md). The first [Memory center](../guides/harness.md#memory-center) isolates connections, endpoints, models and credential generations. Copy one reviewed legacy chat note at a time without overwriting its destination or moving the original. New assistant tasks can receive separate read-only access to the main note.
+
+- 431 offline JVM tests and a live local model check passed. 64 environment-dependent cases were skipped. Two synthetic accounts using the same local `qwen3:4b` model on Ollama 0.15.2 received their own preferences. No paid service was called.
+- 31 API 36 emulator checks passed, including child isolation, credential changes, reopening tasks, revocation during approval, local import, search, editing and deletion. A regression exposed a stale prompt after access was paused. Direct clients now recheck access at the request boundary and the test verifies no second request leaves the app.
+- API, lint and three layering checks passed with all 4,785 JVM declarations from 0.6.0 retained. The `0.6.1-local-notebooks` build covered 27 libraries, both BOMs and 40 classpaths. All eleven apps passed Debug, Release and lint, including six R8 builds. The new memory consumer requires no Compose, task runtime or scheduler.
+
+Next, add reusable assistant identities and role bindings. User profiles, legacy task note ownership, provenance management and consolidation remain open.
+
 ## ✅ E2 · Background reads across requests
 
 [Continue during slow reads](../guides/personal-agent.md#background-reads) requires a separate per-profile grant. One additional model request may start a second independent read. Early answers, writes and duplicates are ignored. Real results are delivered together and saved in call order. Cancellation stops the worker and pending HTTP request.
@@ -16,9 +26,7 @@ The December upstream parity work includes device-tested question cards and stru
 - Nine local checks passed with Ollama 0.15.2 and `qwen3:4b`, including an actual model request starting while the calculator was blocked. Chat Completions exceeded 120 seconds in the first run and passed on its own with the same prompt and timeout. Another 55 environment-specific tests were skipped. Gemini used replay. No paid endpoint was called.
 - The isolated `0.6.1-local-background` build verified 27 POMs, two BOMs and 36 classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. A standalone app made the first read wait for the model to start a second read. The final request had both real results and no pending notice.
 - All 27 Android tests passed on an API 36 emulator. An initial emulator graphics failure interrupted the suite. A clean software-rendered emulator completed it.
-- The [role and memory audit](../guides/harness.md#role-and-memory) verified profile instructions, the scope of child instructions, approved task notes after reopening, isolation from another task in the same conversation and revocation during approval. The agent loop now requests approval for memory writes and deletes. Classic chats still share an app-local notebook across direct model profiles. No data was migrated.
-
-Next, address account-scoped memory grants, user-controlled assignment of existing notes and a reusable assistant profile. Keep delivery across turns separate from the current request overlap.
+- The [role and memory audit](../guides/harness.md#role-and-memory) verified profile instructions, the scope of child instructions, approved task notes after reopening, isolation from another task in the same conversation and revocation during approval. The agent loop now requests approval for memory writes and deletes. The following memory ownership milestone addresses the shared legacy notebook.
 
 ## ✅ E2 · Parallel reads and tool step checkpoints
 
@@ -352,6 +360,8 @@ Public launch (2026-10-09): ✅ keep the existing repository and GitHub Pages pr
 | Artifact split: `ai-elements-chat` (models + controller) under both `ai-elements-core` and `ai-elements-ui` | ✅ UI runtime classpath has no OkHttp / AG-UI / JSON Patch; all modules build, lint clean, ElementsTest 14/14, demo E2E 11/11 |
 
 ## Decisions log
+
+- [Pydantic AI Memory](https://pydantic.dev/docs/ai/harness/memory/) and [LangGraph long-term memory](https://docs.langchain.com/oss/python/langgraph/add-memory) both let the host choose the namespace. Reuse the existing Markdown store, scope hierarchy and version checks. Keep the selected endpoint and credential binding in the host. Store no model credentials in the notebook. Import only a reviewed version into an absent destination.
 
 - Follow [Pydantic AI Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) for independent work, cancellation and refusing early final answers. Android uses the existing five direct client loops. While a slow read is running, allow one additional billed request with a provisional tool response. Keep only independent read calls. Publish and checkpoint actual native results only. The Python run queue is unavailable to this Kotlin client.
 - The persona audit found that memory mutations lacked the approval flag. Cover approval, denial, role instructions and memory boundaries after the background loop change. Keep legacy notebooks in place pending a user-controlled migration.

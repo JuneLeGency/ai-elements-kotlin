@@ -1,0 +1,24 @@
+<resources>
+    <string name="notebook_title">記憶中心</string>
+    <string name="notebook_preview">預覽舊筆記</string>
+    <string name="notebook_edit">編輯筆記</string>
+    <string name="notebook_use">此連線和模型使用記憶</string>
+    <string name="notebook_share">允許新建的助理任務唯讀主筆記</string>
+    <string name="notebook_paused">目前已暫停使用記憶，仍可在本機管理筆記。</string>
+    <string name="notebook_current">目前筆記</string>
+    <string name="notebook_legacy">舊筆記</string>
+    <string name="notebook_hint">一般聊天可向此模型傳送 MEMORY.md 主筆記和主題名稱。任務分開記錄。暫停授權後，已綁定的任務會在下次檢查時停止。</string>
+    <string name="notebook_old_hint">舊版共用的聊天筆記保留在本機。逐條預覽後可複製到目前模型。</string>
+    <string name="notebook_search">搜尋標題或內文</string>
+    <string name="notebook_new">新增筆記</string>
+    <string name="notebook_empty">暫無符合條件的筆記</string>
+    <string name="notebook_filename">檔名</string>
+    <string name="notebook_body">筆記內容</string>
+    <string name="notebook_truncated">筆記過長，僅顯示部分內容，無法修改或匯入。</string>
+    <string name="notebook_import_hint">複製後，啟用記憶時此模型可使用這條筆記。原始檔不變。</string>
+    <string name="notebook_import">複製到目前模型</string>
+    <string name="notebook_confirm">從目前筆記本刪除 %1$s？歷史訊息會保留。</string>
+    <string name="notebook_conflict">內容已變更或檔名已存在。請重新開啟筆記或更改名稱。</string>
+    <string name="notebook_failure">操作未完成，請確認目前連線並重新開啟記憶中心。</string>
+    <string name="notebook_format">使用英文字母、數字、連字號或底線，例如 preferences.md。</string>
+</resources>

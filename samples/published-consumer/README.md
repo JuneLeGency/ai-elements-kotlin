@@ -25,6 +25,7 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `web-fetch` | HTTPS reading with jsoup. No UI, scheduler or task runtime. |
 | `knowledge` | App-selected documents without jsoup, network permissions, UI or task runtime. |
 | `web-search` | Search with an app model or direct provider, no Compose, runtime or scheduler, minSdk 26 |
+| `memory` | Account-scoped notebooks and reviewed imports without Compose, task runtime or scheduler |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |
 | `background-work` | Plain WorkManager app using only the scheduler BOM and standalone AAR, minSdk 26 |
 | `scheduler-only` | Scheduled agent via the scheduler BOM without Compose or runtime, minSdk 26 |

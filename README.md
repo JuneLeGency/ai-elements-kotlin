@@ -37,6 +37,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
+In the source build, [Memory center](docs/guides/harness.md#memory-center) isolates notebooks by connection, model and credential generation. Review old notes before copying them and choose whether new assistant tasks may read the main note. The independent `memory` sample uses only `harness-memory` and its dependencies.
+
 The source build can [continue during a slow read](docs/guides/personal-agent.md#background-reads) with separate consent. The [role and memory guide](docs/guides/harness.md#role-and-memory) explains prompt scope, persistent notes and mutation approvals.
 
 [Parallel reads and step recovery](docs/guides/personal-agent.md#tool-steps) are available in the source build. Approved read tools can overlap within one model step. After a disconnect, a task can reuse the last matching provider exchange on manual restart.

@@ -14,7 +14,22 @@ The optional `harness-memory` artifact supports `MEMORY.md`, topic files and sea
 
 `LayeredMemory` reads bounded main-notebook excerpts from user, project, conversation and task scopes. Its tools access the most specific notebook. In the source build, `write_memory` and `delete_memory` request approval. Read and search operations stay available without a mutation prompt. Use a real approver. Direct tool execution and an always-approve host bypass interactive confirmation.
 
-The Demo’s **Memory** switch controls two separate paths. Classic chats share one app-local notebook across direct model profiles. Changing models can therefore send those notes to another service. Independent tasks use a separate directory, fixed Demo user and workspace IDs, and distinct conversation and task IDs. Approved task notes persist across follow-ups. They do not automatically become shared preferences. Scheduled tasks cannot write memory. No existing notes are migrated, automatically merged or synchronized across devices.
+## Memory center { #memory-center }
+
+In the 0.6.1-SNAPSHOT Demo, select a local agent profile and open **Settings → In-app agent → Memory center**. Verify the target at the top. Search by title or text, create, edit or delete a note. `MEMORY.md` is the main note. Use an English letter or digit first, followed by letters, digits, dots, hyphens or underscores. The 80-character limit includes the automatic `.md` suffix. Notes above 65,536 characters have a read-only partial preview.
+
+- **Ownership.** Classic chat isolates notes by profile ID, protocol, endpoint, model, authentication method and credential generation. Changing the display name or system prompt keeps the same notebook. Replacing a key, signing out or removing the profile changes ownership. Previous files stay local without automatic reassignment. The Demo cannot infer a human identity from an API key. Production hosts should provide stable account IDs.
+- **Access.** The global and profile switches both apply. Pausing access still allows local management. Tool-enabled direct chats can send the main note and topic names. Classic chat with a configured backup route skips automatic notebook injection. Children, schedules and remote agents do not automatically inherit parent notes. Deletion cannot recall previous requests or erase past messages.
+- **New tasks.** By default each task uses its own notebook. A separate grant lets newly assigned local assistant tasks without a backup route read the current main excerpt. Other topics are excluded. Task tools write only to that task. Revoking a grant prevents further use by bound tasks. Turning it back on cannot revive an earlier grant.
+- **Upgrade.** Select **Old notes**, review an individual shared classic-chat note and its destination, then choose **Copy to this model**. Originals stay in place. Choose another name on conflict. Old tasks receive no new grants. This importer excludes legacy task notebooks. Existing task history remains available.
+
+Use `harness-memory` alone. Choose the directory and account in your host and recheck the owner after confirmation.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:reviewed-memory"
+```
+
+`FileMemoryStore.scoped` uses the same paths as `LayeredMemory.files`. A copy requires an untruncated preview matching the source version and content. The destination is created only if absent. On conflict reload and review. Keep notebook storage outside the model workspace. Standalone assistant identity, automatic consolidation and cross-device synchronization are separate work.
 
 ## Start with one conversation
 

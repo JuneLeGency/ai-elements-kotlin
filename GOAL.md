@@ -27,6 +27,20 @@
 
 第二轮已通过本地构建、分层检查、模拟器测试和模拟器与平板的双端验证。双实体设备漫游、厂商长期保活及正式发布独立跟踪。详见[验证记录](design/personal-agent-plan.md)。
 
+### Personal Agent · 人格、用户资料与长期记忆
+
+以下五项均为总目标的验收范围，贯穿既有两组 A–F。按所有权、用户控制、跨模型复用、自动化的依赖顺序实施。参见[分阶段计划](design/personal-agent-plan.md#personal-context)。
+
+| 能力 | 完成条件 |
+|---|---|
+| Identity · 助理人格 | 维护可命名、可版本化的角色、风格、价值偏好和行为边界。用户可选择哪些模型或角色使用，换模型不改变工具权限。 |
+| User Profile · 用户资料 | 由本人核对称呼、语言、习惯和长期偏好。标明来源、可见范围与更新时间，支持纠错、撤回和清除。 |
+| Memory · 分层记忆 | 用户、项目、会话、任务分层存储。明确所有者与配置授权，复核派单、子智能体、恢复和换号边界。旧资料仅经用户选择归属。 |
+| Memory Center · 记忆中心 | 本地查看和搜索，编辑、删除、暂停、限制用途、管理授权和导入旧笔记。验证并发修改不会覆盖新内容。 |
+| Memory Consolidation · 记忆整理 | 在授权及预算内提取候选、去重、处理矛盾与过期，保留来源和确认记录。尊重拒绝、遗忘和撤销，禁止从旧历史自动恢复已删除资料。 |
+
+人格是宿主选择的指令。个人资料与记忆是可撤回的上下文，不能授予工具权限。继续保障纯 UI、经典 Agent、独立任务和远程后端分开接入。每阶段同时验证权限撤销、进程重建、独立 Maven 消费及用户可见行为。
+
 ### 第四轮 · 可替换的能力与可恢复的异步执行
 
 **总目标包含第四轮提案 A–F 的全部六个阶段**。A 外部搜索，B 授权与异步，C 研究流程，D 模型协商，E 长任务治理，F 其他提供商。阶段划分只决定交付顺序。单个执行 Goal 或里程碑验收完成不关闭总目标。旧版 Personal Agent A–F 作为贯穿每个阶段的工作流与回归要求继续保留。两组范围及各自退出条件见[第四轮 PLAN](design/harness-plan.md)与[个人助理验收表](design/personal-agent-plan.md)。
@@ -119,7 +133,7 @@ Personal Agent 是本轮独立主线。沿用前三轮 A–F 的派单、等待�
 | | `harness-filesystem` | 工作区 + SAF 挂载目录；`read_file` `write_file` `edit_file` `list_directory` `search_files` `find_files` `create_directory` `file_info` | harness-core |
 | | `harness-shell` | `run_command` `start_command` `check_command` `stop_command`；可插拔 `ShellRuntime` | harness-core |
 | | `harness-sandbox-proot` | Alpine Linux：上游 proot 以独立进程运行，rootfs 首次使用时下载；GPL-2 二进制单独成包 | harness-shell |
-| | `harness-memory` | `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
+| | `harness-memory` | 分层笔记、单层访问、确认复制及 `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
 | | `harness-planning` | `write_plan` `read_plan` `add_task` `update_task_status(es)` `remove_task` | harness-core |
 | | `harness-web-fetch` | HTTPS 白名单网页读取、正文限额与来源 | harness-core、jsoup |
 | | `harness-knowledge` | 本地文档检索、应用知识源与摘要 | harness-core |
@@ -219,7 +233,7 @@ dev.ai.elements.core
 以[第四轮 PLAN](design/harness-plan.md)的阶段与[路线图](docs/project/roadmap.md)的验收证据定位当前工作。第 4 节 W1–W6 是持续有效的质量要求。阶段发布与总目标完成分开判断。
 
 1. 已发布的 0.6.0 覆盖 A 外部搜索、B 异步授权、C 研究流程、D1 Responses、E1 预算与 E2 首项文本限额。以用户配置服务、检索、批准阅读、核对本地资料、后台回报和追问为验收路径。无凭证的云端联调与真实设备覆盖单列。
-2. E2 开发分支已实现重复调用检测、按需工具发现、按整轮裁剪的模型历史窗口、授权范围内的历史检索和 Personal Agent 的逐轮只读执行历史。同一配置内的模型路由与受控回退已通过本地验收。直连模型已支持按账号、任务和轮次估算费用，请求前预留并核查累计上限。首批后台工具支持同一步骤内并发读取和从完整只读步骤手动恢复。已可单独授权慢读取期间追加一次模型请求，复用原任务的费用与取消边界。人格和记忆已完成接入盘点。后续优先处理按账号和配置授权的记忆、旧笔记归属及独立人格档案。跨轮次后台工具投递继续保留。工具单独计费及厂商账单核对继续保留。单轮内部压缩与摘要生成保留为独立工作项。按 [Personal Agent 验收表](design/personal-agent-plan.md)回归异步任务及恢复，补充双实体设备和厂商保活覆盖。
+2. E2 开发分支已实现重复调用检测、按需工具发现、按整轮裁剪的模型历史窗口、授权范围内的历史检索和 Personal Agent 的逐轮只读执行历史。同一配置内的模型路由与受控回退已通过本地验收。直连模型已支持按账号、任务和轮次估算费用，请求前预留并核查累计上限。首批后台工具支持同一步骤内并发读取和从完整只读步骤手动恢复。已可单独授权慢读取期间追加一次模型请求，复用原任务的费用与取消边界。已完成记忆归属隔离、用户确认导入旧版聊天笔记和记忆中心首版。下一项为可复用的人格档案与显式角色绑定，随后接入用户资料和受控的自动整理。继续补齐记忆来源、撤回与任务级清理。跨轮次后台工具投递继续保留。工具单独计费及厂商账单核对继续保留。单轮内部压缩与摘要生成保留为独立工作项。按 [Personal Agent 验收表](design/personal-agent-plan.md)回归异步任务及恢复，补充双实体设备和厂商保活覆盖。
 3. F 按实际场景逐个引入图像、语音、文档和检索基础设施，优先利用现有协议。每个可选模块都必须单独集成和验证。
 4. 模型原生搜索整体后移。保留 D1 已有的可选适配。暂缓 OpenAI 托管实测及 D2 的 Gemini、Anthropic 内置搜索扩展，不作为 0.6.0 或 E2 的发布前置条件。恢复时继续遵守多后端兼容、显式审批、目的地约束与调用预算。
 5. 每个里程碑都要复查第 0 节独立接入、公开 API、Maven 依赖、协议、故障路径、示例和文档。发布流程见[发布指南](docs/develop/releasing.md)。发版前核对版本、标签、发布记录与凭证边界。

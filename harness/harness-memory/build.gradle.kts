@@ -11,6 +11,11 @@ android {
         minSdk = 26
     }
 
+    testOptions.unitTests.all { test ->
+        (findProperty("liveOllama") as String?)?.let { test.systemProperty("live.ollama", it) }
+        (findProperty("liveModel") as String?)?.let { test.systemProperty("live.model", it) }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

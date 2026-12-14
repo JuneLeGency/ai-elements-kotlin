@@ -3,7 +3,6 @@ package dev.ai.elements.harness.memory
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.Capability
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Layered context with exactly one writable notebook. The most specific store receives every
@@ -78,9 +77,7 @@ class LayeredMemory(
         ): LayeredMemory {
             var directory = root
             fun notebook(level: String, id: String): FileMemoryStore {
-                require(id.isNotBlank()) { "Blank $level identifier" }
-                val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
-                directory = directory.resolve("$level-$key")
+                directory = directory.notebookDirectory(level, id)
                 return FileMemoryStore(directory)
             }
             return LayeredMemory(

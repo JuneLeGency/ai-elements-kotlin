@@ -15,6 +15,6 @@ dependencyResolutionManagement {
 rootProject.name = "published-consumer"
 include(":ui-only", ":pure-client", ":in-app-agent", ":integrations")
 include(":web-fetch")
-include(":knowledge")
+include(":knowledge", ":memory")
 include(":web-search")
 include(":personal-agent", ":scheduler-only", ":background-work")

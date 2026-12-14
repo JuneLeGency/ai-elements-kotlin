@@ -1,0 +1,24 @@
+<resources>
+    <string name="notebook_title">Memory center</string>
+    <string name="notebook_preview">Review old note</string>
+    <string name="notebook_edit">Edit note</string>
+    <string name="notebook_use">Use memory for this connection and model</string>
+    <string name="notebook_share">Let new assistant tasks read MEMORY.md</string>
+    <string name="notebook_paused">Memory use is paused. Local editing is still available.</string>
+    <string name="notebook_current">This model</string>
+    <string name="notebook_legacy">Old notes</string>
+    <string name="notebook_hint">Classic chat can send MEMORY.md and topic names to this model. Tasks keep separate notes. Pausing access stops bound tasks at the next check.</string>
+    <string name="notebook_old_hint">Previous shared chat notes stay on this device. Review each note before copying it to this model.</string>
+    <string name="notebook_search">Search titles and text</string>
+    <string name="notebook_new">New note</string>
+    <string name="notebook_empty">No matching notes</string>
+    <string name="notebook_filename">File name</string>
+    <string name="notebook_body">Note</string>
+    <string name="notebook_truncated">Only a preview is available. Changes and imports are disabled.</string>
+    <string name="notebook_import_hint">Copying makes this note available to the selected model when memory is on. The original stays unchanged.</string>
+    <string name="notebook_import">Copy to this model</string>
+    <string name="notebook_confirm">Delete %1$s from this notebook? Past messages stay unchanged.</string>
+    <string name="notebook_conflict">This note changed or its name is taken. Reopen it or choose another name.</string>
+    <string name="notebook_failure">Could not complete this action. Check the selected connection and reopen the notebook.</string>
+    <string name="notebook_format">Use English letters, digits, hyphens or underscores. For example, preferences.md.</string>
+</resources>

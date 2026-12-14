@@ -164,6 +164,17 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
         }
         item { SearchSettingsRow(viewModel, settings.search) }
         item { ResearchRow(viewModel, settings.research) }
+        item {
+            CapabilitySwitch(DemoIcons.Psychology, R.string.cap_memory, stringResource(R.string.cap_memory_desc),
+                settings.memory, "cap-memory") { enabled ->
+                val expected = settings
+                scope.launch {
+                    val saved = withContext(NonCancellable) { viewModel.agents.saveMemory(expected, enabled) }
+                    if (!saved) Toast.makeText(context, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        item { MemoryCenterRow(viewModel, settings) }
         item { InAppAgentItems(viewModel, settings) }
         item { AutomationSettingsButton(viewModel) }
     }
@@ -191,7 +202,6 @@ private fun InAppAgentItems(viewModel: ChatViewModel, settings: dev.ai.elements.
             else if (sandbox == dev.ai.elements.harness.sandbox.AlpineSandbox.State.Ready) TextButton(onClick = { scope.launch { viewModel.runtime.sandbox.reset() } }) { Text(stringResource(R.string.sandbox_reset)) }
         },
     ) { on -> viewModel.agents.update { it.copy(sandboxShell = on) } }
-    CapabilitySwitch(DemoIcons.Psychology, R.string.cap_memory, stringResource(R.string.cap_memory_desc), settings.memory, "cap-memory") { on -> viewModel.agents.update { it.copy(memory = on) } }
     CapabilitySwitch(DemoIcons.Language, R.string.cap_browser, stringResource(R.string.cap_browser_desc), settings.webBrowser, "cap-browser") { on -> viewModel.agents.update { it.copy(webBrowser = on) } }
     CapabilitySwitch(DemoIcons.PhoneAndroid, R.string.cap_device, stringResource(R.string.cap_device_desc), settings.deviceTools, "cap-device") { on -> viewModel.agents.update { it.copy(deviceTools = on) } }
     CapabilitySwitch(DemoIcons.Checklist, R.string.cap_planning, stringResource(R.string.cap_planning_desc), settings.planning, "cap-planning") { on -> viewModel.agents.update { it.copy(planning = on) } }

@@ -81,6 +81,8 @@ import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.memory.LayeredMemory
+import dev.ai.elements.harness.memory.MemoryFile
+import dev.ai.elements.harness.memory.copyReviewedNote
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.withTextOutputLimit
 import dev.ai.elements.harness.withToolLoopDetection
@@ -1323,3 +1325,18 @@ suspend fun assistantContext(
     )
 }
 // --8<-- [end:role-and-memory]
+
+// --8<-- [start:reviewed-memory]
+class NotebookEditor(root: File, ownerId: String) {
+    private val old = FileMemoryStore(root.resolve("legacy"))
+    private val current = FileMemoryStore.scoped(root.resolve("accounts"), ownerId)
+    val memory = Memory(current)
+
+    suspend fun preview(name: String): MemoryFile? =
+        old.read(Memory.normalize(name), 65_536)
+
+    // Recheck the owner and ask the user to confirm the destination first.
+    suspend fun copyConfirmed(preview: MemoryFile, targetName: String = preview.name) =
+        old.copyReviewedNote(preview, current, targetName)
+}
+// --8<-- [end:reviewed-memory]

@@ -12,7 +12,6 @@ import dev.ai.elements.harness.runtime.settleProviderToolCalls
 import dev.ai.elements.a2a.A2aAgent
 import dev.ai.elements.a2a.A2aTaskBackend
 import dev.ai.elements.harness.runtime.selectedCapabilities
-import dev.ai.elements.harness.memory.LayeredMemory
 import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.ToolPart
@@ -80,8 +79,6 @@ import dev.ai.elements.harness.browser.WebBrowser
 import dev.ai.elements.harness.device.DeviceTools
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.filesystem.SharedFolders
-import dev.ai.elements.harness.memory.FileMemoryStore
-import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.harness.sandbox.AlpineSandbox
@@ -155,7 +152,7 @@ class AgentRuntime(
     private val device = DeviceTools(context, PermissionBroker)
     private val speech = Speech(context)
     val scheduler = Scheduler(context)
-    private val memory = Memory(FileMemoryStore(java.io.File(context.filesDir, "memory")))
+    internal val notebooks = PersonalMemory(context.filesDir, providers, agents)
 
     /** One plan per conversation. */
     @Volatile private var planning = Planning()
@@ -237,12 +234,13 @@ class AgentRuntime(
     /** Enable fallback only for an explicit foreground grant, never through a child or schedule. */
     private fun classicModel(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
-        foreground: Boolean = false,
+        foreground: Boolean = false, allowMemory: Boolean = false,
     ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
             val path = if (allowSearch) snapshot.search.route(profile, snapshot.koogRuntime) else SearchMode.DISABLED
             val option = if (foreground && recall == null && !snapshot.historySearch) fallback(profile, snapshot, task = false) else null
+            val memoryGrant = if (allowMemory && option == null) notebooks.binding(profile, snapshot) else null
             val model = when {
                 path == SearchMode.NATIVE -> nativeSearchModel(profile, snapshot, task = false)
                 option != null -> routedModel(profile, option, snapshot, task = false)
@@ -256,34 +254,31 @@ class AgentRuntime(
                 }
                 else -> tools
             }
-            val binding = model.withConfiguredHistory(profile, snapshot)
-            if (recall == null) {
-                binding.backend(selected, prompt, approver)
-            } else {
-                check(selected.none { it.name == ConversationSearch.TOOL_NAME }) { "Duplicate conversation search tool" }
-                binding.backend(
-                    selected + recall.tools(), listOf(prompt, recall.instructions).filter { it.isNotBlank() }.joinToString("\n\n"), approver,
-                )
+            // Bind memory after selecting the actual recipient. The shared capability factory
+            // also constructs child agents and must never hand them the parent's notes.
+            val extras = buildList<Capability> {
+                if (memoryGrant != null) addAll(notebooks.classic(profile, memoryGrant))
+                if (recall != null) {
+                    check(selected.none { it.name == ConversationSearch.TOOL_NAME }) { "Duplicate conversation search tool" }
+                    add(recall)
+                }
             }
+            val instructions = dev.ai.elements.core.agent.composeInstructions(prompt, extras)
+            val all = selected + dev.ai.elements.core.agent.collectTools(extras)
+            val backend = model.withConfiguredHistory(profile, snapshot).backend(all, instructions, approver)
+            notebooks.guard(backend, profile, memoryGrant, foreground = true)
         }
     }
 
     private fun classicHarness(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null, allowFallback: Boolean = false,
+        allowMemory: Boolean = true,
     ) = AgentHarness(
-        model = classicModel(profile, allowSearch, recall, foreground = allowFallback),
+        model = classicModel(profile, allowSearch, recall, foreground = allowFallback, allowMemory = allowMemory),
         capabilities = {
             val snapshot = agents.settings.value
             buildList {
                 addAll(capabilities(serverSide = false, settings = snapshot))
-                if (snapshot.memory) {
-                    val owner = routeOwner(profile)
-                    addAll(selectedCapabilities(setOf("memory"), mapOf("memory" to { memory })) {
-                        val current = agents.settings.value
-                        current.memory && current.memoryRevision == snapshot.memoryRevision &&
-                            providers.selected == profile && routeOwner(profile) == owner
-                    })
-                }
                 if (allowSearch && profile.useTools) {
                     addAll(research.capabilities(snapshot.research))
                 }
@@ -370,8 +365,11 @@ class AgentRuntime(
     private fun String.withTaskGrants(role: String, profile: ProviderProfile): String {
         val snapshot = agents.settings.value
         val spend = spendGrant(profile, snapshot)
-        if (role == "writer") return this + spend + stepGrant(profile, snapshot)
-        if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) return this + spend
+        val privateNotes = notebooks.taskGrant(profile, snapshot, allowMain = false)
+        if (role == "writer") return this + privateNotes + spend + stepGrant(profile, snapshot)
+        if (role !in setOf("assistant", "researcher") || profile.kind.serverSideAgent || !profile.useTools) {
+            return this + privateNotes + spend
+        }
         val search = snapshot.search.assignedGrant(profile, snapshot.koogRuntime)?.let { "/search:$it" }.orEmpty()
         val reading = snapshot.research.taskGrant?.let { "/reading:$it" }.orEmpty()
         val history = historyGrant(profile, task = true)?.let { "/history:$it" }.orEmpty()
@@ -380,7 +378,10 @@ class AgentRuntime(
         }.getOrDefault(true)
         val route = if (native || history.isNotEmpty()) null else fallback(profile, snapshot, task = true)
         val steps = if (native || route != null) "" else stepGrant(profile, snapshot)
-        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + spend + steps
+        val notes = if (role == "assistant" && route == null) {
+            notebooks.taskGrant(profile, snapshot, allowMain = true)
+        } else privateNotes
+        return this + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + notes + spend + steps
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -408,16 +409,13 @@ class AgentRuntime(
 
     private val appContext = context.applicationContext
     private val taskDirectory = context.filesDir.resolve("task-data")
-    private suspend fun taskMemory(task: AgentTask) = withContext(Dispatchers.IO) {
-        LayeredMemory.files(taskDirectory.resolve("memory"), "demo", "workspace", task.conversationId, task.id)
-    }
     private fun taskPlan(task: AgentTask) = TaskPlanStore(taskDirectory.resolve("plans"), task.id, task.runId)
 
     suspend fun clearTaskData(owned: List<AgentTask>) {
         for (task in owned) {
             stepStore(task)?.clear(task)
             taskPlan(task).clear()
-            taskMemory(task).clearLocal()
+            notebooks.clear(task)
         }
     }
 
@@ -590,13 +588,14 @@ class AgentRuntime(
     private class Assignment(
         val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
         val historyOwner: String?, val fallback: ModelFallback?, val spend: TaskSpendSettings?,
-        val steps: FileToolSteps?,
+        val steps: FileToolSteps?, val memoryGrant: String?,
     )
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
         val local = task.agent.removePrefix("scheduled:").substringBefore("/steps:")
-        val target = local.substringBefore("/spend:")
+        val withMemory = local.substringBefore("/spend:")
+        val target = withMemory.substringBefore("/memory:")
         val route = target.substringAfter("/route:", "").ifEmpty { null }
         val assignment = target.substringBefore("/route:")
         val key = assignment.substringBefore("/history:")
@@ -613,8 +612,15 @@ class AgentRuntime(
         if (history != null) require(history == historyGrant(worker.profile, task = true)) {
             "History authorization changed. Submit a new task."
         }
+        val memoryGrant = withMemory.substringAfter("/memory:", "").takeIf {
+            it.isNotEmpty() && !task.agent.startsWith("scheduled:")
+        }
+        if (memoryGrant != null) require(
+            notebooks.valid(worker.profile, memoryGrant) &&
+                (memoryGrant.count { it == ':' } == 2 || worker.route.name == "assistant" && route == null)
+        ) { "The original task notebook is unavailable. Submit a new task." }
         val tools = TaskToolProfile.forWorker(
-            worker.route.name, snapshot, task.agent.startsWith("scheduled:"),
+            worker.route.name, snapshot.copy(memory = memoryGrant != null), task.agent.startsWith("scheduled:"),
             searchGrant = grant?.substringBefore(':'),
             readingGrant = key.substringAfter("/reading:", "").ifEmpty { null },
             historyGranted = history != null,
@@ -631,7 +637,7 @@ class AgentRuntime(
             val profile = worker.profile
             val saved = snapshot.spending[profile.id]
             require(saved != null && saved.revision.isNotBlank() && saved.owner == routeOwner(profile) &&
-                local == target + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
+                local == withMemory + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
                 selectedEffort(profile) == null && (option == null || option.model == saved.backup) &&
                 ("search" !in tools.groups || snapshot.search.route(profile, snapshot.koogRuntime) != SearchMode.NATIVE)
             ) { "Review the task model budget and submit a new task." }
@@ -644,7 +650,7 @@ class AgentRuntime(
             ) { "The original tool checkpoint grant is unavailable." }
             requireNotNull(stepStore(task))
         }
-        return Assignment(worker, tools, snapshot, history, option, spend, steps)
+        return Assignment(worker, tools, snapshot, history, option, spend, steps, memoryGrant)
     }
 
     private fun stepsAuthorized(task: AgentTask, assignment: Assignment): Boolean {
@@ -677,6 +683,7 @@ class AgentRuntime(
                     !current.koogRuntime && selectedEffort(profile) == null && spend.owner == routeOwner(profile) &&
                     account == spendAccount(profile) && (option == null || fallback(profile, current, true) == option) &&
                     (assignment.steps == null || stepsAuthorized(task, assignment)) &&
+                    (assignment.memoryGrant == null || notebooks.valid(profile, assignment.memoryGrant)) &&
                     current.search == assignment.snapshot.search && current.research == assignment.snapshot.research &&
                     (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner)
             },
@@ -706,7 +713,7 @@ class AgentRuntime(
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
             val historyOwner = assignment.historyOwner.orEmpty()
-            val memoryOwner = if ("memory" in assignment.tools.groups) routeOwner(worker.profile) else null
+            val memoryGrant = assignment.memoryGrant
             fun historyAuthorized() = historyOwner.isNotEmpty() &&
                 providers.profiles.value.any { it == worker.profile } &&
                 historyOwner == historyGrant(worker.profile, task = true)
@@ -725,7 +732,7 @@ class AgentRuntime(
                     StaticCapability(tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research)))
                 },
                 "planning" to { Planning(taskPlan(task)) },
-                "memory" to { taskMemory(task) },
+                "memory" to { notebooks.forTask(task, requireNotNull(memoryGrant)) },
                 "role" to { StaticCapability(instructions = worker.instructions) },
                 "files" to { fileSystem },
                 "device" to { DeviceTools(appContext, PermissionBroker, features = setOf(DeviceFeature.INFO)) },
@@ -751,19 +758,22 @@ class AgentRuntime(
             val harness = AgentHarness(binding.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
                     if (assignment.steps != null && !stepsAuthorized(task, assignment)) return@selectedCapabilities false
+                    if (memoryGrant != null && !notebooks.valid(worker.profile, memoryGrant)) return@selectedCapabilities false
                     val current = agents.settings.value
                     when (group) {
                         "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime
                         "reading" -> current.research == snapshot.research
                         "history" -> historyAuthorized()
-                        "memory" -> current.memory && current.memoryRevision == snapshot.memoryRevision &&
-                            memoryOwner == routeOwner(worker.profile) && providers.profiles.value.any { it == worker.profile }
                         else -> true
                     }
                 }
             })
             try {
-                emitAll(harness.backend(decisions).withTaskLoopDetection().stream(history))
+                val backend = harness.backend(decisions).withTaskLoopDetection()
+                // Spend installs its own per-request observer and rechecks the grant in the router.
+                val guarded = if (assignment.spend != null) backend else
+                    notebooks.guard(backend, worker.profile, memoryGrant, foreground = false)
+                emitAll(guarded.stream(history))
             } finally {
                 withContext(NonCancellable) { sessionBrowser?.close() }
             }
@@ -771,14 +781,16 @@ class AgentRuntime(
     }
 
     /** The backend of the chat's next turn. */
-    fun backend(approver: ToolApprover, allowSearch: Boolean = true, allowFallback: Boolean = true): ChatBackend {
+    fun backend(
+        approver: ToolApprover, allowSearch: Boolean = true, allowFallback: Boolean = true, allowMemory: Boolean = true,
+    ): ChatBackend {
         val profile = providers.selected
         return when {
             profile.kind == ProviderKind.A2A -> A2aBackend(a2aAgent(profile.baseUrl))
             // The ACP agent brings its own tools; the app answers its permission requests.
             profile.kind == ProviderKind.ACP -> AcpBackend(acpAgent(profile.baseUrl), approver)
             profile.kind.serverSideAgent -> deviceToolsOnly(profile).backend(approver)
-            else -> classicHarness(profile, allowSearch, allowFallback = allowFallback).backend(approver)
+            else -> classicHarness(profile, allowSearch, allowFallback = allowFallback, allowMemory = allowMemory).backend(approver)
         }
     }
 

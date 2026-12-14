@@ -1,0 +1,242 @@
+package dev.ai.elements.demo
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.demo.data.AgentsStore
+import dev.ai.elements.demo.data.SubAgentDef
+import dev.ai.elements.demo.ui.SettingsPage
+import dev.ai.elements.harness.memory.FileMemoryStore
+import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.runHeadless
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskRuntime
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalTestApi::class)
+class MemoryCenterFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val answer = """{"message":{"role":"assistant","content":"ok"},"done":true}"""
+
+    private fun tap(tag: String) {
+        compose.waitUntilAtLeastOneExists(hasTestTag(tag), 12_000)
+        val node = compose.onNodeWithTag(tag)
+        if (tag != "notes-back" && tag != "notes-confirm-delete") node.performScrollTo()
+        node.performClick()
+    }
+
+    private fun openNotes() {
+        tap("capabilities-button")
+        tap("capabilities-manage")
+        val page = "settings-${SettingsPage.DEVICE}"
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(page))
+        tap(page)
+        compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag("memory-center"))
+        tap("memory-center")
+    }
+
+    private fun profile(port: Int) = ProviderProfile(UUID.randomUUID().toString(), "Notebook", ProviderKind.OLLAMA,
+        "http://127.0.0.1:$port", "local")
+
+    private fun app(profile: ProviderProfile) = resetDemoApp(profile).also { app ->
+        app.leanAgent()
+        app.agents.update { it.copy(memory = true) }
+    }
+
+    private fun JsonObject.prompt() = getValue("messages").jsonArray.first().jsonObject.getValue("content").jsonPrimitive.content
+
+    @Test fun previewAndCopyOneLegacyNoteThenEditSearchPauseAndDelete() = runBlocking<Unit> {
+        val profile = profile(1)
+        val app = app(profile)
+        val books = app.runtime.notebooks
+        val owner = books.owner(profile)
+        val legacy = FileMemoryStore(app.filesDir.resolve("memory"))
+        val name = "legacy-${UUID.randomUUID()}.md"
+        val version = legacy.write(name, "old fixture", null)
+        try {
+            assertTrue(books.list(owner, false).isEmpty())
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                openNotes()
+                tap("notes-legacy")
+                tap("note-$name")
+                compose.onNodeWithTag("notes-body").assertTextContains("old fixture", substring = true)
+                assertTrue(books.list(owner, false).isEmpty())
+                tap("notes-save")
+                tap("note-$name")
+                compose.onNodeWithTag("notes-body").performTextReplacement("new fixture")
+                scenario.hideKeyboard()
+                tap("notes-save")
+                compose.waitUntilAtLeastOneExists(hasTestTag("notes-search"), 12_000)
+                compose.onNodeWithTag("notes-search").performTextReplacement("new fixture")
+                scenario.hideKeyboard()
+                tap("note-$name")
+                compose.onNodeWithTag("notes-body").assertTextContains("new fixture", substring = true)
+                tap("notes-back")
+                tap("notes-share")
+                compose.waitUntil(8_000) { app.agents.settings.value.notebooks[owner]?.shareMain == true }
+                assertTrue(AgentsStore(app).settings.value.notebooks.getValue(owner).shareMain)
+                tap("notes-enabled")
+                compose.waitUntil(8_000) { app.agents.settings.value.notebooks[owner]?.enabled == false }
+                assertFalse(app.agents.settings.value.notebooks.getValue(owner).shareMain)
+                tap("note-$name")
+                tap("notes-delete")
+                tap("notes-confirm-delete")
+                compose.waitUntilAtLeastOneExists(hasTestTag("notes-new"), 10_000)
+                assertTrue(books.list(owner, false).isEmpty())
+                tap("notes-new")
+                compose.onNodeWithTag("notes-body").performTextReplacement("local only")
+                scenario.hideKeyboard()
+                tap("notes-save")
+                compose.waitUntilAtLeastOneExists(hasTestTag("note-MEMORY.md"), 10_000)
+                assertEquals("local only", books.read(owner, Memory.MAIN, false).content)
+            }
+            assertEquals("old fixture", legacy.read(name, 100)!!.content)
+        } finally {
+            legacy.delete(name, version)
+            app.providers.remove(profile.id)
+        }
+    }
+
+    @Test fun onlyBoundNewTasksCanReadTheMainNoteAndTheyCannotReadTopicContents() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 15_000
+            val profile = profile(server.localPort)
+            val app = app(profile)
+            val runtime = app.runtime
+            val owner = runtime.notebooks.owner(profile)
+            runtime.notebooks.save(owner, Memory.MAIN, "main-only-fixture", null)
+            runtime.notebooks.save(owner, "private", "do-not-delegate", null)
+            val old = runtime.taskAgent
+            val initial = app.agents.settings.value
+            assertTrue(app.agents.saveNotebook(initial, owner, enabled = true, shareMain = true))
+            val shared = runtime.taskAgent
+            assertNotEquals(old, shared)
+            assertFalse(app.agents.saveNotebook(initial, owner, enabled = true, shareMain = false))
+            val tasks = TaskRuntime(this, FileTaskStore(app.cacheDir.resolve("notes-${UUID.randomUUID()}.json")),
+                policy = runtime::taskPolicy, backend = runtime::taskBackend)
+            suspend fun run(key: String): AgentTask {
+                val id = tasks.submit("parent", key, "check")
+                val run = tasks.tasks.value.single { it.id == id }.runId
+                return withTimeout(12_000) { requireNotNull(tasks.await(id, run)) }
+            }
+            try {
+                val requests = async(Dispatchers.IO) { List(3) { server.ollamaReply(200, answer) } }
+                assertEquals(AgentTaskStatus.COMPLETED, run(old).status)
+                val bound = run(shared)
+                assertEquals(AgentTaskStatus.COMPLETED, bound.status)
+                assertEquals(AgentTaskStatus.COMPLETED, run("scheduled:$shared").status)
+                val prompts = requests.await().map { it.prompt() }
+                assertEquals(listOf(false, true, false), prompts.map { "main-only-fixture" in it })
+                assertTrue(prompts.none { "do-not-delegate" in it })
+                assertTrue(app.agents.saveNotebook(app.agents.settings.value, owner, true, false))
+                assertTrue(runCatching { runtime.taskPolicy(bound) }.isFailure)
+                assertTrue(app.agents.saveNotebook(app.agents.settings.value, owner, true, true))
+                assertTrue(runCatching { runtime.taskPolicy(bound) }.isFailure)
+                assertEquals("POLICY", run(shared).attempts.single().failure)
+                app.providers.setApiKey(profile.id, UUID.randomUUID().toString())
+                assertEquals("POLICY", run(old).attempts.single().failure)
+                assertTrue(runCatching { runtime.notebooks.save(owner, "wrong", "stale", null) }.isFailure)
+            } finally {
+                runtime.clearTaskData(tasks.tasks.value)
+                app.providers.remove(profile.id)
+            }
+        }
+    }
+
+    @Test fun switchingProfilesCredentialsAndCallingChildrenCannotCarryNotebookContext() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 15_000
+            val a = profile(server.localPort)
+            val b = profile(server.localPort)
+            val app = app(a)
+            val runtime = app.runtime
+            val books = runtime.notebooks
+            val owner = books.owner(a)
+            assertEquals(owner, books.owner(a.copy(name = "changed", systemPrompt = "short")))
+            assertNotEquals(owner, books.owner(a.copy(model = "other")))
+            assertNotEquals(owner, books.owner(a.copy(baseUrl = "http://localhost:1")))
+            books.save(owner, Memory.MAIN, "notebook-owner-A", null)
+            app.providers.upsert(b)
+            app.agents.update { it.copy(subAgents = listOf(SubAgentDef("child", "child", "Helper", "child role", providerId = b.id))) }
+            val old = FileMemoryStore(app.filesDir.resolve("memory"))
+            val name = "unassigned-${UUID.randomUUID()}.md"
+            val version = old.write(name, "unassigned", null)
+            try {
+                val requests = async(Dispatchers.IO) {
+                    val delegate = """{"message":{"role":"assistant","tool_calls":[{"id":"a","function":{"name":"delegate_task","arguments":{"agent_name":"child","task":"help"}}}]},"done":true}"""
+                    listOf(server.ollamaReply(200, delegate)) + List(5) { server.ollamaReply(200, answer) }
+                }
+                suspend fun chat() = withTimeout(12_000) { runHeadless(runtime.backend(ToolApprover { false }), "check") }
+                chat()
+                app.providers.select(b.id)
+                chat()
+                app.providers.select(a.id)
+                assertTrue(app.agents.saveNotebook(app.agents.settings.value, owner, false, false))
+                chat()
+                assertTrue(app.agents.saveNotebook(app.agents.settings.value, owner, true, false))
+                app.providers.setApiKey(a.id, UUID.randomUUID().toString())
+                chat()
+                val prompts = requests.await().map { it.prompt() }
+                assertEquals(listOf(true, false, true, false, false, false), prompts.map { "notebook-owner-A" in it })
+                assertTrue(prompts.none { name in it })
+            } finally {
+                old.delete(name, version)
+                app.providers.remove(a.id)
+                app.providers.remove(b.id)
+            }
+        }
+    }
+
+    @Test fun revokingAccessDuringTheFirstRequestStopsAContinuationWithOldNotes() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 10_000
+            val profile = profile(server.localPort)
+            val app = app(profile)
+            val books = app.runtime.notebooks
+            val owner = books.owner(profile)
+            books.save(owner, Memory.MAIN, "temporary fixture", null)
+            try {
+                val request = async(Dispatchers.IO) {
+                    val call = """{"message":{"role":"assistant","tool_calls":[{"id":"calc","function":{"name":"calculate","arguments":{"expression":"4+5"}}}]},"done":true}"""
+                    server.ollamaReply(200, call) {
+                        app.agents.update { it.copy(memory = false) }
+                    }
+                }
+                val result = runCatching {
+                    withTimeout(5_000) { runHeadless(app.runtime.backend(ToolApprover { false }), "check") }
+                }
+                assertTrue("temporary fixture" in request.await().prompt())
+                assertTrue(result.isFailure)
+                server.soTimeout = 400
+                assertTrue(runCatching { server.accept().close() }.exceptionOrNull() is java.net.SocketTimeoutException)
+            } finally {
+                app.providers.remove(profile.id)
+            }
+        }
+    }
+}
