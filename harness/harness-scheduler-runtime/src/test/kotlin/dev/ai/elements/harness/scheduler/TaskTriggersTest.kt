@@ -56,6 +56,16 @@ class TaskTriggersTest {
     }
 
     @Test
+    fun sameWindowCannotExposeTheOriginalReplyToAReplacementWorker() = runTest {
+        val original = ScheduledRoute(runtime(), "parent", "A")
+        val result = original.execute(schedule, "window:0") { true }
+        val other = ScheduledRoute(runtime(), "parent", "B")
+        assertTrue(runCatching { other.execute(schedule, "window:0") { true } }.isFailure)
+        assertEquals(result, original.execute(schedule, "window:0") { true })
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun retriedWindowDoesNotConsumeOrCancelAHumanFollowUp() = runTest {
         val finish = CompletableDeferred<Unit>()
         val runtime = TaskRuntime(this, FileTaskStore(folder.root.resolve("tasks.json"))) { _, _ ->

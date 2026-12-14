@@ -1,5 +1,6 @@
 package dev.ai.elements.harness.runtime
 
+import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -147,7 +148,7 @@ class TaskRuntime(
 
     /**
      * Deduplicate a trigger occurrence within its conversation, including across restarts.
-     * Retries return the original task ID while its history is retained. Use a new occurrence
+     * Retries return the retained task ID only for its original agent. Use a new occurrence
      * for the next scheduled window, even if its text is identical.
      */
     suspend fun submitOnce(conversationId: String, agent: String, goal: String, occurrenceId: String): String {
@@ -160,7 +161,12 @@ class TaskRuntime(
         id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
     ): AgentTask {
         require(conversationId.isNotBlank() && agent.isNotBlank() && goal.isNotBlank())
-        retained(id, conversationId)?.let { return it }
+        retained(id, conversationId)?.let {
+            // Keep old occurrence IDs stable. A new executor must neither see the old
+            // report nor dispatch a second operation under the same occurrence.
+            require(it.agent == agent) { "Occurrence belongs to another agent" }
+            return it
+        }
         val task = newTask(id, conversationId, agent, goal, userMessage(goal), waitForInline)
         save(snapshots.value + task)
         return task
@@ -586,7 +592,7 @@ class TaskRuntime(
                     approval = pending
                     save(replace(current.copy(status = AgentTaskStatus.WAITING_APPROVAL, approvalId = toolCallId, input = null).accounted()))
                 }
-                pending.await()
+                pending.await().also { budget.verifyGrants() }
             } finally {
                 clearQuestion(pending)
             }
@@ -601,7 +607,7 @@ class TaskRuntime(
                     answer = pending
                     save(replace(current.copy(status = AgentTaskStatus.WAITING_INPUT, input = request, approvalId = null).accounted()))
                 }
-                pending.await()
+                pending.await().also { budget.verifyGrants() }
             } finally {
                 clearQuestion(pending)
             }
@@ -642,7 +648,8 @@ class TaskRuntime(
             var reply = checkpoint?.copy(parts = emptyList(), usage = null)
                 ?: Message(newId(), Role.ASSISTANT, createdAt = System.currentTimeMillis())
             withContext(budget) {
-                backend(task, this@Run).stream(if (checkpoint == null) history.drop(task.historyStart) else emptyList()).collect { event ->
+                val bound = backend(task, this@Run).withDeliveryCheck(budget::verifyGrants)
+                bound.stream(if (checkpoint == null) history.drop(task.historyStart) else emptyList()).collect { event ->
                     budget.observe(event)
                     if (event is ChatEvent.Error) throw IllegalStateException(event.message)
                     reply = reply.reduce(event, System.currentTimeMillis())
@@ -650,6 +657,7 @@ class TaskRuntime(
                         event is ChatEvent.ToolInputAvailable || event is ChatEvent.ToolError || event is ChatEvent.ToolDenied ||
                         (event is ChatEvent.ToolOutput && !event.preliminary)
                     if (reply.parts.isNotEmpty() || durable) lock.withLock {
+                        budget.verifyGrants()
                         val updated = current().copy(messages = history + reply)
                         val next = replace(if (durable) updated.accounted() else updated)
                         snapshots.value = next

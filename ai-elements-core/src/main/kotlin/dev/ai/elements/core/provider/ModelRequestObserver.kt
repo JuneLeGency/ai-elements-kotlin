@@ -1,5 +1,6 @@
 package dev.ai.elements.core.provider
 
+import dev.ai.elements.core.agent.DeliveryCheck
 import dev.ai.elements.core.chat.ChatEvent
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -27,10 +28,12 @@ internal suspend fun <T> FlowCollector<ChatEvent>.modelStep(
     request: suspend FlowCollector<ChatEvent>.() -> T,
 ): T {
     val context = currentCoroutineContext()
+    context[DeliveryCheck]?.verify()
     val observer = context[ModelRequestObserver] ?: return request()
     context.ensureActive()
     val complete = observer.begin(model)
     context.ensureActive()
+    context[DeliveryCheck]?.verify()
     var input = 0L
     var output = 0L
     fun add(total: Long, count: Int) =

@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- `ChatBackend.withDeliveryCheck` checks a host grant during a collection. Direct model routing, revocable task groups and file-backed tool steps recheck delivery, including late tool updates, attachments and follow-up requests. An occurrence cannot be reused by a different agent. Independent document and scheduled inspection consumers exercise revocation and recovery.
 - `harness-shell` bounds both streams while draining, caps processes and completed records, and exposes `Shell.capture` for strict output checks. `close` is terminal. PRoot now requests command approval by default because it shares application permissions.
 - New independent inspection sample for grouped human review, selective attachment reads and explicit restart. The main path works against Maven Central 0.6.0. Extra local checks cover provider checkpoints and cost limits. No new library API is required.
 - `AgentIdentity`, `AgentHarness.backendWithIdentity` and `LocalSubAgent.withIdentity` in `harness-core` apply host-selected instructions without adding any dependency. The Demo saves revisions locally and binds them separately to chat, new tasks and each child or task role. Existing assignments keep their original version. Detaching a role or deleting the profile invalidates affected pins.

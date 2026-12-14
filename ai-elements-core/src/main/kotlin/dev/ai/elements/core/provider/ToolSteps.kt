@@ -4,6 +4,7 @@ import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.ToolCallContext
 import dev.ai.elements.core.agent.ToolResult
 import dev.ai.elements.core.agent.runToolWithContent
+import dev.ai.elements.core.agent.verifyDelivery
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import java.security.MessageDigest
@@ -235,7 +236,7 @@ internal class ToolSteps private constructor(
             }
             first.append(input, quick ?: work.await())
             additional?.let { (batch, outputs) -> batch.append(input, outputs) }
-        }.collect { collector.emit(it) }
+        }.collect { verifyDelivery(); collector.emit(it) }
         return requested
     }
 
@@ -273,7 +274,7 @@ internal class ToolSteps private constructor(
                 channelFlow<ChatEvent> {
                     val sink = FlowCollector<ChatEvent> { send(it) }
                     ordered = calls.subList(from, end).map { call -> async { sink.execute(call) } }.awaitAll()
-                }.collect { relay.emit(it) }
+                }.collect { verifyDelivery(); relay.emit(it) }
                 results += checkNotNull(ordered)
             }
         }
@@ -283,6 +284,7 @@ internal class ToolSteps private constructor(
     suspend fun checkpoint(step: Int, input: List<JsonElement>) {
         if (!resumable || policy == null) return
         currentCoroutineContext().ensureActive()
+        verifyDelivery()
         policy.save(key, ToolStepSnapshot(step + 1, seen.toMap(), JsonArray(input.drop(offset))))
     }
 }

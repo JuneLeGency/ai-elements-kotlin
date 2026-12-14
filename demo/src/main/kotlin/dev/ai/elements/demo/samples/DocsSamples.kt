@@ -35,6 +35,7 @@ import dev.ai.elements.a2a.verifiedReceipt
 import dev.ai.elements.acp.AcpAgent
 import dev.ai.elements.acp.AcpBackend
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatController
 import dev.ai.elements.core.chat.ChatEvent
@@ -1375,3 +1376,14 @@ suspend fun readTrustedVersion(runtime: ShellRuntime): String {
     }
 }
 // --8<-- [end:bounded-shell]
+
+// --8<-- [start:delivery-check]
+fun protectTurn(
+    bound: ChatBackend,
+    issuedRevision: Long,
+    currentRevision: () -> Long?,
+    mayDeliver: () -> Boolean,
+): ChatBackend = bound.withDeliveryCheck {
+    currentRevision() == issuedRevision && mayDeliver()
+}
+// --8<-- [end:delivery-check]

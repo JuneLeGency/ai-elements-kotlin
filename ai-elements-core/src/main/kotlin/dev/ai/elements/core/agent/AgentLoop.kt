@@ -60,6 +60,7 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
     name: String,
     rawArgs: String,
 ): ToolResult {
+    verifyDelivery()
     val tool = tools.firstOrNull { it.name == name }
     val args = runCatching {
         if (rawArgs.isBlank()) JsonObject(emptyMap()) else BackendJson.parseToJsonElement(rawArgs).jsonObject
@@ -82,7 +83,9 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
         var arguments = args.getOrElse { throw IllegalArgumentException("Invalid JSON arguments: ${it.message}") }
         if (tool.requiresApproval) {
             emit(ChatEvent.ToolApprovalRequest(id))
+            verifyDelivery()
             val decision = approver.decide(id)
+            verifyDelivery()
             if (!decision.approved) {
                 emit(ChatEvent.ToolDenied(id, decision.reason))
                 return ToolResult(decision.reason?.let { "$DENIED_RESULT Reason: $it" } ?: DENIED_RESULT)
@@ -94,16 +97,21 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
             emit(ChatEvent.ToolApproved(id))
         }
         executed = arguments
-        executeReporting(tool, arguments, id, approver).also { emit(ChatEvent.ToolOutput(id, it.text)) }
+        executeReporting(tool, arguments, id, approver).also {
+            verifyDelivery()
+            emit(ChatEvent.ToolOutput(id, it.text))
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        verifyDelivery()
         failed = true
         val message = e.message ?: e::class.simpleName.orEmpty()
         emit(ChatEvent.ToolError(id, message))
         ToolResult("Error: $message")
     }
     // Do not turn a deliberate stop into a retryable tool error. Emit the terminal event first.
+    verifyDelivery()
     if (executed != null) currentCoroutineContext()[ToolResultObserver]?.onResult?.invoke(name, executed, result, failed)
     return result
 }
@@ -122,7 +130,12 @@ private suspend fun FlowCollector<ChatEvent>.executeReporting(
     // Keep one ordered event stream without adding cases to the public sealed Update type.
     val events = Channel<ChatEvent>(Channel.BUFFERED)
     val content = java.util.Collections.synchronizedList(mutableListOf<FilePart>())
-    val context = ToolCallContext(id, approver, sourceSink = { events.send(it) }) { update ->
+    val gate = currentCoroutineContext()[DeliveryCheck]
+    val context = ToolCallContext(id, gate?.guard(approver) ?: approver, sourceSink = {
+        gate?.verify()
+        events.send(it)
+    }) { update ->
+        gate?.verify()
         val event = when (update) {
             is ToolCallContext.Update.Preliminary -> ChatEvent.ToolOutput(id, update.output, preliminary = true)
             is ToolCallContext.Update.Subagent -> ChatEvent.SubagentUpdate(id, update.message)
@@ -136,11 +149,15 @@ private suspend fun FlowCollector<ChatEvent>.executeReporting(
     }
     val result = async(context) {
         try {
+            gate?.verify()
             tool.execute(arguments)
         } finally {
             events.close()
         }
     }
-    for (event in events) emit(event)
+    for (event in events) {
+        gate?.verify()
+        emit(event)
+    }
     ToolResult(result.await(), content)
 }

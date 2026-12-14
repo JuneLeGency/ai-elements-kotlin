@@ -1,6 +1,7 @@
 package dev.ai.elements.harness
 
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -119,6 +120,10 @@ class ModelRouter(candidates: List<ModelCandidate>, fallbackOn: Set<Int> = empty
                         selected.createModelBackend(key, transport.client, visible, decisions, instructions = instructions)
                     }
                     val backend = (toolSearch?.bind(binding) ?: binding).backend(guarded, prompt, approver)
+                        .withDeliveryCheck {
+                            if (!authorized(stillAuthorized)) throw RouteRevoked()
+                            true
+                        }
                     val rejection = attempt(backend, history, route.index, onAttempt) ?: return@flow
                     if (position != 0 || eligible.size < 2 || !rejection.firstRequest ||
                         rejection.status !in rejections || rejection.waitRequired

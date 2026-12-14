@@ -369,4 +369,34 @@ data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta"
             assertEquals(ChatEvent.Finish, events.last())
         }
     }
+
+    @Test fun missingReceiptIsDistinctFromReportedZeroAndCacheIsNotAddedTwice() = runBlocking<Unit> {
+        val direct = router.model(profile.copy(kind = ProviderKind.OPENAI), { true })
+        val receipts = mutableListOf<Pair<Long, Long>>()
+        val observer = ModelRequestObserver { _ ->
+            { input, output -> receipts += input to output }
+        }
+        val cases = listOf(
+            """{"choices":[]}""",
+            """{"choices":[],"usage":{"prompt_tokens":0,"completion_tokens":0}}""",
+            """{"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7,"prompt_tokens_details":{"cached_tokens":8}}}""",
+        )
+        val reported = cases.map { response ->
+            replies += Reply(200, "data: $response\n\ndata: [DONE]\n\n")
+            direct.run().flowOn(observer).toList().filterIsInstance<ChatEvent.Usage>().singleOrNull()
+        }
+        assertEquals(listOf(null, ChatEvent.Usage(0, 0), ChatEvent.Usage(11, 7)), reported)
+        // The legacy observer alone cannot distinguish the first two. Both keep a spend hold.
+        assertEquals(listOf(0L to 0L, 0L to 0L, 11L to 7L), receipts)
+    }
+
+    @Test fun accountingFailureNeverReplaysAnAcceptedRequest() = runBlocking<Unit> {
+        val direct = router.model(profile, { true }, onAttempt = { error("private-telemetry") })
+        replies += Reply(200, finish)
+        val observer = ModelRequestObserver { _ -> { _, _ -> error("private-accounting") } }
+        val error = runCatching { direct.run().flowOn(observer).toList() }.exceptionOrNull()
+        assertTrue(error is ChatBackendException)
+        assertFalse(error.toString().contains("private-"))
+        assertEquals(listOf("first"), models)
+    }
 }

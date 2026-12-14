@@ -6,6 +6,23 @@
 
 0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
+## 在交付前复核授权 { #delivery-check }
+
+源码开发版中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:delivery-check"
+```
+
+检查应快速、线程安全且无副作用。返回 false 或校验失败会停止本次收集。嵌套检查必须全部通过。内置循环在工具更新、交付结果和发起新直连请求前复核。自定义后端应自行保护传输和副作用。下游缓冲、已准入事件及远端执行由接收方管理。
+
+- `documents` 用 `ModelRouter.model(stillAuthorized = …)` 绑定一个获准的文本目的地。模型支持图片不代表可以外发原图。需要缩小子任务权限时，传入独立的 `SubAgent` 与后端。`LocalSubAgent` 使用父级能力工厂。
+- `sites` 在恢复和开始工作前解析原引用。`TaskRuntime` 中经 `selectedCapabilities(..., stillAuthorized)` 选择的各组授权都须持续有效。回答需匹配任务、轮次及请求。在写事务内复核编辑后的参数、版本与操作 ID。单独检查通知授权，按目标与调度触发标识去重。
+- 每份任务存储和共享账户预算各由一个协调者管理。工具检查点和回放资料可能含正文。独立调度器的无路由模式可能将结果正文发到通知。敏感任务请绑定路由，只给调度历史返回安全摘要，由宿主仅通知状态。断线后用原回执查询状态，不重试结果未知的操作。
+- `ModelRequestObserver` 观察直连逻辑请求。旧接口的零值可能来自缺失字段。`FileTaskSpend` 对不完整的用量保留预留。已计入输入总量的缓存部分不可重复相加。实际费用由服务端确认。
+
+在仓库根目录运行 `tools/check-published-consumer.sh 0.6.1-local-boundaries`。两个示例仅用合成数据、临时存储和本地后端，站点注册表以快照模拟重建。
+
 ## 多附件巡检与人工核验 { #inspection-review }
 
 [独立巡检应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection)使用 Maven Central 0.6.0、三张合成仪表图和离线模型替身。从仓库根目录运行 `tools/check-inspection.sh central`。附带的 Android 测试会加载随包 Skill，验证页面重建时可以重新绑定有效请求。

@@ -10,6 +10,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.withToolLoopDetection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -389,5 +390,42 @@ class TaskPolicyTest {
         assertEquals(1, localCalls)
         assertEquals(2, runtime.tasks.value.single().attempts.single().toolCalls)
         assertEquals(AgentTaskStatus.COMPLETED, runtime.tasks.value.single().status)
+    }
+
+    @Test fun cacheMatchCannotBypassRevokedGrantOrFailingStore() = runTest {
+        for (mode in listOf("grant", "revoke", "unavailable")) {
+            var matched = false
+            val tool = object : AgentTool {
+                override val name = "read"
+                override val description = name
+                // Pause at the last source comparison, after admission but before returning the hit.
+                override val source: String get() { matched = true; return "catalog" }
+                override val parameters = JsonObject(emptyMap())
+                override suspend fun execute(arguments: JsonObject): String = error("unexpected re-execution")
+            }
+            val hit = ToolPart("old", "read", ToolState.OUTPUT_AVAILABLE, "{}", "private", source = "catalog")
+            val budget = RunBudget("task", "new", TaskPolicy(readOnlyTools = setOf("read")), listOf(hit)) {
+                error("unexpected dispatch")
+            }
+            val result = runCatching {
+                withContext(budget) {
+                    val selected = selectedCapabilities(setOf("reads"), mapOf("reads" to {
+                        StaticCapability(tools = listOf(tool))
+                    })) {
+                        if (matched && mode == "unavailable") error("private-store")
+                        !matched || mode == "grant"
+                    }
+                    collectTools(selected).single().execute(JsonObject(emptyMap()))
+                }
+            }
+            assertTrue(matched)
+            if (mode == "grant") {
+                assertEquals("private", result.getOrThrow())
+            } else {
+                val failure = result.exceptionOrNull() as RunLimit
+                assertEquals(RunFailure.TOOL_NOT_ALLOWED, failure.reason)
+                assertFalse(failure.toString().contains("private"))
+            }
+        }
     }
 }

@@ -82,7 +82,9 @@ suspend fun selectedCapabilities(
  * Also verify a revocable host grant against the original assignment. [stillAuthorized] must be
  * quick, thread-safe and free of side effects. It can remove access but never add a group or tool.
  * A revoked group stops the attempt with [RunFailure.TOOL_NOT_ALLOWED], including after approval
- * waits and before cached reads. Already dispatched work cannot be recalled by this check.
+ * waits and on cached reads. Inside TaskRuntime each selected grant also guards subsequent
+ * delivery and direct requests for the entire attempt. Outside a task, wrap the backend with
+ * withDeliveryCheck to protect streaming updates. Already dispatched work cannot be recalled.
  */
 suspend fun selectedCapabilities(
     enabled: Set<String>,
@@ -96,23 +98,39 @@ private suspend fun selectGroups(
     stillAuthorized: ((String) -> Boolean)?,
 ): List<Capability> = enabled.map { key ->
     fun authorize() {
-        if (stillAuthorized?.invoke(key) == false) {
+        val granted = try {
+            stillAuthorized?.invoke(key) != false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        if (!granted) {
             throw RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task capability authorization changed")
         }
     }
-    authorize()
-    val capability = requireNotNull(factories[key]) { "Unknown capability group: $key" }.invoke()
+    suspend fun <T> checked(read: suspend () -> T): T {
+        authorize()
+        val value = try {
+            read()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            authorize()
+            throw error
+        }
+        authorize()
+        return value
+    }
+    val capability = checked { requireNotNull(factories[key]) { "Unknown capability group: $key" }.invoke() }
     val budget = currentCoroutineContext()[RunBudget]
     if (budget == null && stillAuthorized == null) return@map capability
+    if (stillAuthorized != null) budget?.guard(::authorize)
     object : Capability by capability {
-        override suspend fun context(): String? {
-            authorize()
-            return capability.context()
-        }
+        override suspend fun context(): String? = checked { capability.context() }
 
         override suspend fun tools(): List<AgentTool> {
-            authorize()
-            return capability.tools().filter { budget?.allows(it.name) != false }.map { tool ->
+            return checked { capability.tools() }.filter { budget?.allows(it.name) != false }.map { tool ->
                 object : AgentTool by tool {
                     override suspend fun execute(arguments: JsonObject): String {
                         currentCoroutineContext().ensureActive()
@@ -120,12 +138,11 @@ private suspend fun selectGroups(
                         authorize()
                         if (budget != null) {
                             budget.enter(tool.name)
-                            budget.cachedRead(tool, arguments)?.let { return it }
+                            budget.cachedRead(tool, arguments)?.let { authorize(); return it }
                             budget.beforeExecution(tool.name)
                             currentCoroutineContext().ensureActive()
-                            authorize()
                         }
-                        return tool.execute(arguments)
+                        return checked { tool.execute(arguments) }
                     }
                 }
             }
@@ -172,6 +189,15 @@ internal class RunBudget(
     val beforeExecution: suspend (String) -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<RunBudget>
+
+    // A complete step can contain results from several capabilities. Never drop a check
+    // when its own worker finishes, including during the next background model request.
+    private val guards = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    fun guard(check: () -> Unit) { guards.add(check) }
+    fun verifyGrants(): Boolean {
+        guards.forEach { it() }
+        return true
+    }
 
     private val reported = mutableSetOf<String>()
     private var localCalls = 0

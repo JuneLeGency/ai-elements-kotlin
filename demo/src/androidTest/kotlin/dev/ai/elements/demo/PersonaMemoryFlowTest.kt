@@ -5,6 +5,8 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.demo.data.SubAgentDef
 import dev.ai.elements.harness.runHeadless
 import dev.ai.elements.harness.runtime.AgentTask
@@ -109,7 +111,12 @@ class PersonaMemoryFlowTest {
                 }
                 val id = tasks.submit("chat", app.runtime.taskAgent, "remember")
                 val pending = withTimeout(10_000) {
-                    tasks.tasks.first { it.single().status == AgentTaskStatus.WAITING_APPROVAL }.single()
+                    // Revoke after both the producer and the visible approval have reached the wait.
+                    tasks.tasks.first { list ->
+                        val task = list.single()
+                        task.status == AgentTaskStatus.WAITING_APPROVAL &&
+                            task.messages.last().parts.filterIsInstance<ToolPart>().any { it.state == ToolState.APPROVAL_REQUESTED }
+                    }.single()
                 }
                 request.await()
                 app.agents.update { it.copy(memory = false) }

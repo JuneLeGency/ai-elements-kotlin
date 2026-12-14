@@ -138,6 +138,10 @@ public final class dev/ai/elements/core/agent/CurrentTimeTool : dev/ai/elements/
 	public fun titleFor (Lkotlinx/serialization/json/JsonObject;)Ljava/lang/String;
 }
 
+public final class dev/ai/elements/core/agent/DeliveryCheckKt {
+	public static final fun withDeliveryCheck (Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function0;)Ldev/ai/elements/core/chat/ChatBackend;
+}
+
 public final class dev/ai/elements/core/agent/StaticCapability : dev/ai/elements/core/agent/Capability {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V

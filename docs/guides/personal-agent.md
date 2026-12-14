@@ -6,6 +6,39 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Recheck access before delivery { #delivery-check }
+
+In the source build, bind the original data handle, recipient, approved endpoint and credential revision
+at dispatch. Use a fresh revision on every regrant. Switching screens leaves that binding intact.
+For a classic backend import `dev.ai.elements.core.agent.withDeliveryCheck` from `ai-elements-core`.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:delivery-check"
+```
+
+Use a quick thread-safe check without side effects. Returning false or failing the check stops the flow.
+Nested checks must all pass. The built-in loops check before tool updates, results and new direct model
+requests. A custom backend must guard its own transport and side effects. Buffers after this wrapper,
+already admitted events and remote work remain under the receiver’s control.
+
+- The `documents` consumer uses `ModelRouter.model(stillAuthorized = …)` and one authorized text destination.
+  Image support alone grants no access. With a smaller child grant, supply a separate `SubAgent` and backend.
+  `LocalSubAgent` uses the parent capability factory.
+- The `sites` consumer resolves the original reference before restoring or starting work. Within `TaskRuntime`,
+  every grant selected with `selectedCapabilities(..., stillAuthorized)` must remain valid for the attempt.
+  Match task, run and request when answering. Revalidate edited arguments, revision and operation ID inside
+  the write transaction. Guard delivery separately and deduplicate by destination and occurrence.
+- Keep a single owner per task store and shared account budget. Treat tool checkpoints and replay data as
+  sensitive. The standalone headless scheduler can notify with result text. For sensitive routes,
+  return only a safe summary to schedule history and let the host deliver status-only alerts. A lost response requires a status lookup using the original
+  receipt. Do not retry an uncertain action.
+- `ModelRequestObserver` tracks direct logical requests. Its legacy zero counts can also mean absent fields.
+  `FileTaskSpend` retains the reservation for incomplete pairs. Cached tokens included in the provider’s
+  input count must not be added again. Confirm actual charges on the server.
+
+Run `tools/check-published-consumer.sh 0.6.1-local-boundaries` at the repository root. The two examples
+use synthetic data, temporary storage and local backends. The standalone site registry simulates rehydration.
+
 ## Review selected evidence { #inspection-review }
 
 The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.6.0, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.

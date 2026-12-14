@@ -3,6 +3,8 @@ package dev.ai.elements.harness.runtime
 import com.sun.net.httpserver.HttpServer
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.StaticCapability
+import dev.ai.elements.core.agent.ToolCallContext
+import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderKind
@@ -205,7 +207,12 @@ class BackgroundToolTest {
         val tasks = runtime()
         val id = tasks.submit("thread", "worker", "test")
         val waiting = withTimeout(5_000) {
-            tasks.tasks.first { it.single().status == AgentTaskStatus.WAITING_APPROVAL }.single()
+            // Wait until the consumer has also admitted the prompt. The producer can be ahead.
+            tasks.tasks.first { list ->
+                val task = list.single()
+                task.status == AgentTaskStatus.WAITING_APPROVAL &&
+                    task.messages.last().parts.filterIsInstance<ToolPart>().any { it.state == ToolState.APPROVAL_REQUESTED }
+            }.single()
         }
         authorized = false
         assertTrue(tasks.decide(id, waiting.runId, "c0", ToolDecision(true)))
@@ -438,5 +445,51 @@ class BackgroundToolTest {
         } finally {
             release.countDown()
         }
+    }
+
+    @Test fun parallelRevocationRetainsAdmittedFileButDropsLateContentAndCheckpoint() = runBlocking<Unit> {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        perform = { key ->
+            val context = requireNotNull(ToolCallContext.current())
+            if (key == "read-0") {
+                started.await()
+                context.content("image/png", "data:image/png;base64,EARLY")
+            } else {
+                started.complete(Unit)
+                release.await()
+                context.content("image/png", "data:image/png;base64,LATE")
+                error("private-failure")
+            }
+        }
+        val tasks = runtime()
+        tasks.submit("thread", "worker", "test")
+        withTimeout(5000) {
+            tasks.tasks.first { "EARLY" in it.single().messages.toString() }
+        }
+        authorized = false
+        release.complete(Unit)
+        val task = tasks.waitForTask()
+        assertEquals("POLICY", task.attempts.single().failure)
+        assertTrue("EARLY" in task.messages.toString())
+        assertFalse("LATE" in task.messages.toString())
+        assertFalse("private-failure" in task.toString())
+        assertEquals(0, steps.completedCalls(task, task.runId))
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun revokedFailureBodyCannotBecomeAToolErrorOrFollowUp() = runBlocking<Unit> {
+        response = { if (it == 1) batch("read") else done }
+        perform = {
+            authorized = false
+            error("private-failure")
+        }
+        val tasks = runtime()
+        tasks.submit("thread", "worker", "test")
+        val task = tasks.waitForTask()
+        assertEquals("POLICY", task.attempts.single().failure)
+        assertFalse("private-failure" in task.toString())
+        assertEquals(0, steps.completedCalls(task, task.runId))
+        assertEquals(1, requests.size)
     }
 }

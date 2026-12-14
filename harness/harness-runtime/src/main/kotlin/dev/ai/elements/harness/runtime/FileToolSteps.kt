@@ -1,6 +1,7 @@
 package dev.ai.elements.harness.runtime
 
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.provider.ToolStepPolicy
 import dev.ai.elements.core.provider.ToolStepSnapshot
@@ -82,11 +83,12 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
                 object : AgentTool by tool {
                     override suspend fun execute(arguments: JsonObject): String {
                         authorize()
-                        return tool.execute(arguments)
+                        return tool.execute(arguments).also { authorize() }
                     }
                 }
             }
             val backend = model.backend(guarded, instructions, approver)
+                .withDeliveryCheck { authorize(); true }
             ChatBackend { history -> flow {
                 val budget = currentCoroutineContext()[RunBudget]
                 if (budget?.taskId != task.id || budget.runId != task.runId || !budget.permitsReads(names)) {
@@ -106,10 +108,14 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
                     restore = { key ->
                         authorize()
                         if (!eligible || previous == null) null else storage {
+                            budget.verifyGrants()
+                            authorize()
                             val saved = read(task, previous) ?: return@storage null
                             check(saved.key == key && saved.calls.values.all { it in names })
                             // Start a new lineage entry so another interrupted restart can
                             // continue without ever going back to the original request.
+                            budget.verifyGrants()
+                            authorize()
                             write(task, saved.copy(run = task.runId))
                             ToolStepSnapshot(saved.step, saved.calls, saved.items)
                         }.also { authorize() }
@@ -119,6 +125,8 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
                         if (eligible) {
                             budget.awaitOutputs(snapshot.calls.keys)
                             storage {
+                                budget.verifyGrants()
+                                authorize()
                                 write(task, Saved(accountId, task.id, task.conversationId, task.agent, task.runId,
                                     key, snapshot.step, snapshot.calls, snapshot.items))
                             }
