@@ -37,25 +37,25 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
-The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.6.0. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
+The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.6.1. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
 
-[Assistant identities](docs/guides/harness.md#assistant-identity) in the source build let you apply one versioned style to different direct models and roles. Existing tasks keep their assigned version. Identity changes do not copy notes, register tools or bypass approval.
+[Assistant identities](docs/guides/harness.md#assistant-identity) in 0.6.1 let you apply one versioned style to different direct models and roles. Existing tasks keep their assigned version. Identity changes do not copy notes, register tools or bypass approval.
 
-In the source build, [Memory center](docs/guides/harness.md#memory-center) isolates notebooks by connection, model and credential generation. Review old notes before copying them and choose whether new assistant tasks may read the main note. The independent `memory` sample uses only `harness-memory` and its dependencies.
+In the Demo, [Memory center](docs/guides/harness.md#memory-center) isolates notebooks by connection, model and credential generation. Review old notes before copying them and choose whether new assistant tasks may read the main note. The independent `memory` sample uses only `harness-memory` and its dependencies.
 
-The source build can [continue during a slow read](docs/guides/personal-agent.md#background-reads) with separate consent. The [role and memory guide](docs/guides/harness.md#role-and-memory) explains prompt scope, persistent notes and mutation approvals.
+The assistant can [continue during a slow read](docs/guides/personal-agent.md#background-reads) with separate consent. The [role and memory guide](docs/guides/harness.md#role-and-memory) explains prompt scope, persistent notes and mutation approvals.
 
-[Parallel reads and step recovery](docs/guides/personal-agent.md#tool-steps) are available in the source build. Approved read tools can overlap within one model step. After a disconnect, a task can reuse the last matching provider exchange on manual restart.
+[Parallel reads and step recovery](docs/guides/personal-agent.md#tool-steps) are available in 0.6.1. Approved read tools can overlap within one model step. After a disconnect, a task can reuse the last matching provider exchange on manual restart.
 
-The source build also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
+Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
 
-[Model routing in the source build](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
+[Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
 
-**Run history in the source build** · Open [an earlier task report](docs/guides/personal-agent.md#run-history) to inspect its tool calls and embedded screenshots after a follow-up.
+**Run history** · Open [an earlier task report](docs/guides/personal-agent.md#run-history) to inspect its tool calls and embedded screenshots after a follow-up.
 
-**From source (0.6.1-SNAPSHOT)** · The in-app harness can [limit model history](docs/guides/harness.md#history-window), [recall authorized turns](docs/guides/harness.md#conversation-search), [discover tools on demand](docs/guides/harness.md#tool-search) and [stop repeated calls](docs/guides/harness.md#tool-loop-detection). The stable BOM below stays at 0.6.0.
+**Tool controls** · The in-app harness can [limit model history](docs/guides/harness.md#history-window), [recall authorized turns](docs/guides/harness.md#conversation-search), [discover tools on demand](docs/guides/harness.md#tool-search) and [stop repeated calls](docs/guides/harness.md#tool-loop-detection).
 
-**0.6.0** adds web search, approved page reads and local knowledge with sources in background reports. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
+**Try local knowledge offline.** Background reports keep their original sources. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
 
 [Search dates and failures](docs/guides/harness.md#search-provenance) cover Bocha, optional call observations and domain restrictions. [Standalone scheduling](docs/getting-started/installation.md#background-work) now exposes per-attempt receipts.
 
@@ -79,7 +79,7 @@ Already have a task engine? Map its state to `AgentTaskView` for the Compose tas
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.0"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.1"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }
@@ -130,9 +130,9 @@ speech and scheduled tasks. [Compare backends](https://junelegency.github.io/ai-
 
 Open **Components → Finance demo** for selectable chart ranges, grouped subtotals and a simulated maturity form. Use **Booking** to filter and confirm a time slot. Both demonstrate [interactive A2UI cards](docs/guides/generative-ui.md#from-model-output-to-an-interactive-card). The optional [presentation catalog](docs/guides/generative-ui.md#carousel-catalog) adds a native carousel.
 
-The development build [checks grants during delivery](docs/guides/personal-agent.md#delivery-check). Run the standalone [document](samples/published-consumer/documents) and [site](samples/published-consumer/sites) examples against local Maven artifacts.
+The harness [checks grants during delivery](docs/guides/personal-agent.md#delivery-check). Run the standalone [document](samples/published-consumer/documents) and [site](samples/published-consumer/sites) examples against local Maven artifacts.
 
-The [development shell](docs/guides/harness.md) bounds both pipes while reading. PRoot commands now request approval by default.
+The [Shell](docs/guides/harness.md) bounds both pipes while reading. PRoot commands now request approval by default.
 
 ## Run and verify
 

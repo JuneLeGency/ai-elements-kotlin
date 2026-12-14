@@ -1,6 +1,6 @@
 # 安装与环境
 
-先[选择接入方式](choose.md)。**0.6.0** BOM 统一管理界面、协议客户端、应用内 Agent、任务运行时和调度模块的版本。按需添加对应的依赖。
+先[选择接入方式](choose.md)。**0.6.1** BOM 统一管理界面、协议客户端、应用内 Agent、任务运行时和调度模块的版本。按需添加对应的依赖。
 
 ## 从 Maven Central 接入
 
@@ -37,7 +37,7 @@
 
 打开应用后点 **Save a note in the background**，在 **Inbox** 审核写入请求。完整操作见[个人助理](../guides/personal-agent.md)。
 
-如需验证本地改动，运行[验证脚本](#verify-the-packages)，从 `build/consumer-repository` 解析全部模块。使用 Maven Central 时直接引入上方的 0.6.0 BOM。
+如需验证本地改动，运行[验证脚本](#verify-the-packages)，从 `build/consumer-repository` 解析全部模块。使用 Maven Central 时直接引入上方的 0.6.1 BOM。
 
 ## 独立后台调度 { #background-work }
 
@@ -45,7 +45,7 @@
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.6.0"))
+    implementation(platform("io.github.junelegency:ai-elements-scheduler-bom:0.6.1"))
     implementation("io.github.junelegency:ai-elements-scheduler")
 }
 ```
@@ -144,7 +144,7 @@ Compose UI 1.13.1 和 Material 3 1.5.0 均为稳定版。可选的 Google 渲染
 在仓库根目录运行以下命令，本地验证使用单独的版本号。
 
 ```bash
-tools/check-published-consumer.sh 0.6.0-local-check
+tools/check-published-consumer.sh 0.6.1-local-check
 ```
 
 [独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer)从生成的 Maven 仓库解析六个示例，检查依赖分层，并执行 Debug、Release（含 R8）和 Lint。仅使用 UI、纯客户端、传统 Agent、个人助理、独立调度以及完整集成各有一个消费模块。

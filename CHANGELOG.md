@@ -1,12 +1,25 @@
 # Changelog
 
-## (unreleased)
+## 0.6.1
+
+Configure an assistant identity, review its notebook and delegate work. Open an earlier report to inspect the tools used in that run. Existing UI-only and in-app agent integrations can upgrade independently.
+
+### Upgrade from 0.6.0
+
+Use `io.github.junelegency:ai-elements-bom:0.6.1` or the standalone `io.github.junelegency:ai-elements-scheduler-bom:0.6.1`. Existing public JVM declarations are retained.
+
+- Provide an approver for notebook mutations and PRoot commands. Background workers that deny approval will skip those actions. Recreate a Shell after closing it.
+- Use a thread-safe grant check tied to the original revision. A retry of a scheduled occurrence must use the original agent.
+- The Demo keeps old notebooks local until you approve a copy. Overlapping inference is optional and can add a billable request.
+- CI builds the Demo with a debug signing key. If Android reports a signature mismatch, preserve app data and use the original signing key for an in-place update.
+
+### Library and Demo changes
 
 - `ChatBackend.withDeliveryCheck` checks a host grant during a collection. Direct model routing, revocable task groups and file-backed tool steps recheck delivery, including late tool updates, attachments and follow-up requests. An occurrence cannot be reused by a different agent. Independent document and scheduled inspection consumers exercise revocation and recovery.
 - `harness-shell` bounds both streams while draining, caps processes and completed records, and exposes `Shell.capture` for strict output checks. `close` is terminal. PRoot now requests command approval by default because it shares application permissions.
 - New independent inspection sample for grouped human review, selective attachment reads and explicit restart. The main path works against Maven Central 0.6.0. Extra local checks cover provider checkpoints and cost limits. No new library API is required.
 - `AgentIdentity`, `AgentHarness.backendWithIdentity` and `LocalSubAgent.withIdentity` in `harness-core` apply host-selected instructions without adding any dependency. The Demo saves revisions locally and binds them separately to chat, new tasks and each child or task role. Existing assignments keep their original version. Detaching a role or deleting the profile invalidates affected pins.
-- The source Demo isolates notebook contents by connection, endpoint, model and credential generation. Use **Memory center** to manage notes, pause access and optionally share the main note with newly assigned assistant tasks. Legacy chat notes remain local until explicitly copied. Older tasks do not acquire new memory grants.
+- The Demo isolates notebook contents by connection, endpoint, model and credential generation. Use **Memory center** to manage notes, pause access and optionally share the main note with newly assigned assistant tasks. Legacy chat notes remain local until explicitly copied. Older tasks do not acquire new memory grants.
 - `FileMemoryStore.scoped` opens a single layer. `MemoryStore.copyReviewedNote` rejects partial or stale previews and never overwrites an existing destination.
 - Opt into one additional billed inference during a slow read with `FileToolSteps.bindBackground` or `ToolStepPolicy.withBackgroundReads`. The Demo requires separate per-profile consent. Only a different independent read may run. Early answers, duplicate calls and proposed changes are discarded.
 - `Memory` and `LayeredMemory` now request approval for writes and deletes in the agent loop. The Demo rechecks access after the wait. Existing notes stay in place.

@@ -37,25 +37,25 @@
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
 | 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-[三附件巡检示例](samples/published-consumer/inspection/README.md)可直接使用 Maven Central 0.6.0。执行 `tools/check-inspection.sh central` 验证单项补读、分组问答、独立写入审批与中断恢复。
+[三附件巡检示例](samples/published-consumer/inspection/README.md)可直接使用 Maven Central 0.6.1。执行 `tools/check-inspection.sh central` 验证单项补读、分组问答、独立写入审批与中断恢复。
 
-源码版新增[助理人格](docs/zh/guides/harness.md#assistant-identity)。同一份档案可按直连模型与角色分别应用。已派任务保留原版本，切换人格不会复制笔记、注册工具或跳过审批。
+0.6.1 新增[助理人格](docs/zh/guides/harness.md#assistant-identity)。同一份档案可按直连模型与角色分别应用。已派任务保留原版本，切换人格不会复制笔记、注册工具或跳过审批。
 
-源码版[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模型和凭证版本隔离笔记。旧笔记预览后由用户确认复制，新助理任务读取主笔记需要单独授权。独立示例 `memory` 仅引入 `harness-memory` 及其传递依赖。
+Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模型和凭证版本隔离笔记。旧笔记预览后由用户确认复制，新助理任务读取主笔记需要单独授权。独立示例 `memory` 仅引入 `harness-memory` 及其传递依赖。
 
-源码版可单独授权[慢读取期间继续推理](docs/zh/guides/personal-agent.md#background-reads)。[角色与记忆指南](docs/zh/guides/harness.md#role-and-memory)说明系统提示词、子智能体指令、持久笔记与写入审批的边界。
+可以单独授权[慢读取期间继续推理](docs/zh/guides/personal-agent.md#background-reads)。[角色与记忆指南](docs/zh/guides/harness.md#role-and-memory)说明系统提示词、子智能体指令、持久笔记与写入审批的边界。
 
-源码版提供[并行读取与步骤恢复](docs/zh/guides/personal-agent.md#tool-steps)。同一模型步骤中，获准的独立读取可以并发执行。断线后手动重启任务，满足条件时从上一个完整保存的步骤接续。
+0.6.1 提供[并行读取与步骤恢复](docs/zh/guides/personal-agent.md#tool-steps)。同一模型步骤中，获准的独立读取可以并发执行。断线后手动重启任务，满足条件时从上一个完整保存的步骤接续。
 
-源码版的 `harness-runtime` 可选启用[任务模型预算](docs/zh/guides/personal-agent.md#task-spend)。宿主配置单价，发出请求前预留额度，执行后按原轮次查看估算。
+`harness-runtime` 可选启用[任务模型预算](docs/zh/guides/personal-agent.md#task-spend)。宿主配置单价，发出请求前预留额度，执行后按原轮次查看估算。
 
-源码版支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
+0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
 
-**源码版任务历史**　追问后仍可点开[原轮次报告](docs/zh/guides/personal-agent.md#run-history)，回看当时的工具调用、结果和内嵌截图。
+**任务历史**　追问后仍可点开[原轮次报告](docs/zh/guides/personal-agent.md#run-history)，回看当时的工具调用、结果和内嵌截图。
 
-**源码开发版 0.6.1-SNAPSHOT** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按授权检索历史](docs/zh/guides/harness.md#conversation-search)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。下方稳定版 BOM 仍为 0.6.0。
+**工具与上下文** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按授权检索历史](docs/zh/guides/harness.md#conversation-search)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。
 
-**0.6.0** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
+**0.6.1** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
 
 [搜索时间与失败处理](docs/zh/guides/harness.md#search-provenance)涵盖博查、可选调用观察和域名限制。[独立调度](docs/zh/getting-started/installation.md#background-work)支持逐次执行回执。
 
@@ -79,7 +79,7 @@
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.0"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.1"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }
@@ -129,9 +129,9 @@ AiElementsTheme {
 
 在 Demo 的**组件**里打开**零钱管家**，可以切换区间、查看资产小计和模拟处理存单到期。**预约**演示了筛选、选时和确认。两者都使用 [A2UI 交互卡片](docs/zh/guides/generative-ui.md#从模型输出到可交互卡片)，还可以添加[原生轮播](docs/zh/guides/generative-ui.md#轮播-catalog)。
 
-开发版支持[交付前复核授权](docs/zh/guides/personal-agent.md#delivery-check)。可用本地 Maven 制品验证[文档助理](samples/published-consumer/documents)和[巡检站点](samples/published-consumer/sites)。
+0.6.1 支持[交付前复核授权](docs/zh/guides/personal-agent.md#delivery-check)。可用本地 Maven 制品验证[文档助理](samples/published-consumer/documents)和[巡检站点](samples/published-consumer/sites)。
 
-[开发版 Shell](docs/zh/guides/harness.md) 在读取时限制双流保留量。PRoot 命令默认需要审批。
+[Shell](docs/zh/guides/harness.md) 在读取时限制双流保留量。PRoot 命令默认需要审批。
 
 ## 运行与验证
 

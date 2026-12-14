@@ -8,6 +8,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## 0.6.1 · Product integration
+
+The [0.6.1 installation guide](../getting-started/installation.md) covers the two BOMs and optional dependencies. Existing apps can adopt the changes independently. Review [approval, memory and Shell changes](changelog.md) before upgrading. New profile and automatic memory management work remains on the roadmap.
+
 ## ✅ Execution ownership and revocation
 
 Two separate consumers reproduced late event delivery and persisted tool output after revocation. A third regression confirmed that a replacement worker could retrieve the original scheduled result. The source build checks the original grant before delivery and new direct model requests. Occurrence retries must match the original worker. See the [integration guide](../guides/personal-agent.md#delivery-check) and [responsibility matrix](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md).

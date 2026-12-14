@@ -1,12 +1,25 @@
 # 更新记录
 
-## 开发中
+## 0.6.1
+
+配置助理人格、核对笔记、委托后台任务，完成后可打开早先的报告查看当时的工具调用。纯 UI 和经典 Agent 仍能独立升级。
+
+### 从 0.6.0 升级
+
+使用 `io.github.junelegency:ai-elements-bom:0.6.1` 或独立调度 BOM `io.github.junelegency:ai-elements-scheduler-bom:0.6.1`。保留原有公开 JVM 声明。
+
+- 记忆写入、删除与 PRoot 命令需接入审批。无人值守时拒绝审批将跳过这些操作。Shell 关闭后需新建实例。
+- 授权检查需线程安全并固定原始版本。调度重试须沿用原执行者。
+- Demo 旧笔记经本人确认后才会复制。慢读取时追加推理默认关闭，开启可能产生额外费用。
+- CI 使用调试密钥签名 Demo。若系统报告签名不同，请保留原数据，使用原签名构建覆盖安装包。
+
+### 库和 Demo 更新
 
 - `ChatBackend.withDeliveryCheck` 在交付前复核宿主授权。直连路由、可撤销任务能力组和工具步骤存储覆盖迟到的工具更新、附件与后续请求。同一调度触发不能被其他执行者复用。新增文档和定时巡检两个独立消费者，验证撤权与恢复。
 - `harness-shell` 读取时限制双流保留量、活动进程与已结束记录，可用 `Shell.capture` 核对输出完整性。`close` 后不能重新启动。PRoot 共享应用权限，默认请求执行审批。
 - 新增独立巡检应用，验证多附件的单项复核、分组人工确认和显式中断恢复。主流程可用 Maven Central 0.6.0，另以本地候选验证模型检查点与费用。不新增库 API。
 - `harness-core` 新增 `AgentIdentity`、`AgentHarness.backendWithIdentity` 和 `LocalSubAgent.withIdentity`，不增加依赖。Demo 在本机保存版本，按普通聊天、新助理任务、子智能体和任务角色分别应用。已派任务保留原版本。解除绑定或删除档案会使相应任务的人格引用失效。
-- 源码版 Demo 按连接、端点、模型和凭证版本隔离记忆。在「记忆中心」管理笔记、暂停授权或允许新助理任务只读主笔记。旧版聊天笔记保留在本机，只有用户确认后才复制，旧任务不会获得新增权限。
+- Demo 按连接、端点、模型和凭证版本隔离记忆。在「记忆中心」管理笔记、暂停授权或允许新助理任务只读主笔记。旧版聊天笔记保留在本机，只有用户确认后才复制，旧任务不会获得新增权限。
 - `FileMemoryStore.scoped` 可单独打开一层笔记。`MemoryStore.copyReviewedNote` 拒绝过期及不完整的预览，目标同名时不覆盖。
 - `FileToolSteps.bindBackground` 和 `ToolStepPolicy.withBackgroundReads` 支持慢读取期间额外推理一次。Demo 按配置单独授权，可能增加费用。仅接受不同的独立读取，忽略提前回答、重复调用和修改请求。
 - `Memory` 和 `LayeredMemory` 的写入与删除现在会在智能体循环中请求审批，Demo 在等待结束后复核权限。旧笔记保持原位。

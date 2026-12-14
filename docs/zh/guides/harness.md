@@ -4,7 +4,7 @@
 
 ## 助理人格 { #assistant-identity }
 
-在 0.6.1-SNAPSHOT 源码版 Demo 中，选择直连模型后打开「设置 → 本机智能体 → 助理人格」。新建档案，填写名称和需要的角色、性格、表达风格、价值偏好及回答边界。名称最多 80 字，其他字段合计最多 4,096 个字符。不要写入密钥或隐私资料。
+在 0.6.1 Demo 中，选择直连模型后打开「设置 → 本机智能体 → 助理人格」。新建档案，填写名称和需要的角色、性格、表达风格、价值偏好及回答边界。名称最多 80 字，其他字段合计最多 4,096 个字符。不要写入密钥或隐私资料。
 
 1. 保存 v1 后选择「普通聊天与前台派单」，点「应用」。新建对话，观察风格。选择「新建助理任务」后再次应用，派发一项任务。
 2. 编辑并保存 v2。只有显式应用到的角色才会换版本。切换到第二个模型，再次选择同一档案即可复用。笔记、工具列表、预算和审批沿用各自的配置。编辑时可以从旧版文字开始，保存后形成新版本。
@@ -30,11 +30,11 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:role-and-memory"
 ```
 
-`LayeredMemory` 从用户、项目、会话、任务四层提取有长度限制的主笔记片段。工具只操作最具体的一层。源码版中 `write_memory` 和 `delete_memory` 请求审批，读取和搜索无需修改审批。宿主需要接入真实审批器。直接调用工具的执行方法或配置始终批准会跳过交互确认。
+`LayeredMemory` 从用户、项目、会话、任务四层提取有长度限制的主笔记片段。工具只操作最具体的一层。0.6.1 中 `write_memory` 和 `delete_memory` 请求审批，读取和搜索无需修改审批。宿主需要接入真实审批器。直接调用工具的执行方法或配置始终批准会跳过交互确认。
 
 ## 记忆中心 { #memory-center }
 
-在 0.6.1-SNAPSHOT 源码版 Demo 选择本机运行的模型，打开「设置 → 本机智能体 → 记忆中心」。页面顶部显示目标连接和模型。可按文件名或正文搜索、新建、编辑、删除笔记。`MEMORY.md` 是主笔记。主题文件用英文字母或数字开头，可包含短横线、下划线和点，最多 80 个字符，包含自动补全的 `.md` 后缀。超出 65,536 字符的笔记只提供部分预览。
+在 0.6.1 Demo 选择本机运行的模型，打开「设置 → 本机智能体 → 记忆中心」。页面顶部显示目标连接和模型。可按文件名或正文搜索、新建、编辑、删除笔记。`MEMORY.md` 是主笔记。主题文件用英文字母或数字开头，可包含短横线、下划线和点，最多 80 个字符，包含自动补全的 `.md` 后缀。超出 65,536 字符的笔记只提供部分预览。
 
 - **隔离。** 普通聊天按连接 ID、协议、服务地址、模型、认证方式和凭证版本选择笔记。修改显示名称或系统提示词不会换笔记。更换密钥、登出或移除配置会改变归属。旧目录保留，不会自动绑定新凭证。Demo 不能从 API 密钥推断真实用户身份。生产应用应由自己的账号系统提供稳定标识。
 - **授权。** 总开关与当前连接开关共同控制记忆。暂停后仍能在本机管理笔记。使用工具的直连普通聊天可以发送主笔记和主题名。选择了备用路由的普通对话不自动加载笔记。子智能体、定时任务和远端智能体不会自动获得父级笔记。已经发出的请求及历史消息不受删除影响。
@@ -98,7 +98,7 @@
 
 ## 模型路由与受控回退 { #model-routing }
 
-源码开发版 0.6.1-SNAPSHOT 从 `dev.ai.elements.harness` 导入 `ModelCandidate` 和 `ModelRouter`。候选列表由宿主决定，取代配置中的默认模型选择。所有候选共用服务地址、提供商协议、凭证、指令和本地工具。接入前需核实服务商的路由和计费规则。
+0.6.1 从 `dev.ai.elements.harness` 导入 `ModelCandidate` 和 `ModelRouter`。候选列表由宿主决定，取代配置中的默认模型选择。所有候选共用服务地址、提供商协议、凭证、指令和本地工具。接入前需核实服务商的路由和计费规则。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:model-router"
@@ -120,7 +120,7 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 
 ## 检索历史对话 { #conversation-search }
 
-源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 增加 `ConversationSearch`，沿用 [Pydantic AI 会话检索](https://pydantic.dev/docs/ai/harness/conversation-search/)工具名。模型只提供关键词，宿主指定账号、会话、可选任务和授权检查。默认需要审批，请传入实际的审批处理器。批准后，匹配片段可能发送给本轮模型。
+0.6.1 的 `harness-core` 增加 `ConversationSearch`，沿用 [Pydantic AI 会话检索](https://pydantic.dev/docs/ai/harness/conversation-search/)工具名。模型只提供关键词，宿主指定账号、会话、可选任务和授权检查。默认需要审批，请传入实际的审批处理器。批准后，匹配片段可能发送给本轮模型。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:conversation-search"
@@ -134,7 +134,7 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 
 ## 精简模型历史 { #history-window }
 
-源码开发版 0.6.1-SNAPSHOT 的 `harness-core` 提供 `dev.ai.elements.harness.HistoryWindow` 和 `withHistoryWindow`。Demo 在「设置 → 本机智能体 → 精简发送给模型的历史」提供开关，默认关闭。开启后，本机对话和个人助理任务以 25 条消息为目标，固定所有包含工具操作的轮次。远程智能体的历史保持原样。
+0.6.1 的 `harness-core` 提供 `dev.ai.elements.harness.HistoryWindow` 和 `withHistoryWindow`。Demo 在「设置 → 本机智能体 → 精简发送给模型的历史」提供开关，默认关闭。开启后，本机对话和个人助理任务以 25 条消息为目标，固定所有包含工具操作的轮次。远程智能体的历史保持原样。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:history-window"
@@ -148,7 +148,7 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 
 ## 按需工具发现 { #tool-search }
 
-源码开发版 0.6.1-SNAPSHOT 可用 `harness-core` 中同一个 `ToolSearch` 实例提供能力和模型绑定。参考 [Pydantic AI 的本地 search_tools](https://pydantic.dev/docs/ai/capabilities/tool-search/)，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama 的应用内循环。其他后端和 Koog 保留原接入方式。
+0.6.1 可用 `harness-core` 中同一个 `ToolSearch` 实例提供能力和模型绑定。参考 [Pydantic AI 的本地 search_tools](https://pydantic.dev/docs/ai/capabilities/tool-search/)，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama 的应用内循环。其他后端和 Koog 保留原接入方式。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:discover-tools"
@@ -160,7 +160,7 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 
 ## 检测工具调用循环 { #tool-loop-detection }
 
-源码开发版 0.6.1-SNAPSHOT 支持此功能。从 `harness-core` 导入 `dev.ai.elements.harness.withToolLoopDetection`。普通会话可直接使用下列后端，个人助理也可从任务的后端工厂返回它。示例只在同一调用连续三次得到相同结果时停止，允许结果持续变化。
+0.6.1 支持此功能。从 `harness-core` 导入 `dev.ai.elements.harness.withToolLoopDetection`。普通会话可直接使用下列后端，个人助理也可从任务的后端工厂返回它。示例只在同一调用连续三次得到相同结果时停止，允许结果持续变化。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:tool-loop-detection"
@@ -280,7 +280,7 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 
 `AlpineSandbox` 用 PRoot 运行 Alpine Linux，工作区位于 `/workspace`，可用 `apk add` 安装包并运行代码。约 4 MB 的 root filesystem 固定版本、校验 checksum，首次使用时下载。应用需解压原生库（`jniLibs.useLegacyPackaging = true`）。
 
-开发版中 `AlpineSandbox.isolated` 改为 false。PRoot 共用应用 UID、权限、可写根目录、HOME 与临时文件，并挂载工作区以及 /dev、/proc、/sys。禁网和整组回收均未验证。请给运行和启动工具接入真实审批器。运行不可信代码前必须验证所需隔离，条件缺失时拒绝，禁止回退到系统 Shell。
+0.6.1 中 `AlpineSandbox.isolated` 改为 false。PRoot 共用应用 UID、权限、可写根目录、HOME 与临时文件，并挂载工作区以及 /dev、/proc、/sys。禁网和整组回收均未验证。请给运行和启动工具接入真实审批器。运行不可信代码前必须验证所需隔离，条件缺失时拒绝，禁止回退到系统 Shell。
 
 ### 有界命令输出 { #bounded-shell-output }
 

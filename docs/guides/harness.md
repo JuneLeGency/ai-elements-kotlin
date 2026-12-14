@@ -4,7 +4,7 @@
 
 ## Assistant identity { #assistant-identity }
 
-In the 0.6.1-SNAPSHOT Demo, select a direct model and open **Settings → In-app agent → Assistant identity**. Create a profile with a name and optional role, personality, communication style, values and response boundaries. The name is limited to 80 characters and the other fields to 4,096 characters combined. Keep secrets and private notes out of this text.
+In the 0.6.1 Demo, select a direct model and open **Settings → In-app agent → Assistant identity**. Create a profile with a name and optional role, personality, communication style, values and response boundaries. The name is limited to 80 characters and the other fields to 4,096 characters combined. Keep secrets and private notes out of this text.
 
 1. Save v1, select **Chat and foreground routing**, then choose **Apply**. Start a fresh chat. Apply the same profile separately to **New assistant tasks** and assign a task.
 2. Edit and save v2. Only the recipients you explicitly update get v2. Select a second model and apply the same profile there to reuse it. Notes, tools, budgets and approvals stay with their own configuration. You can start editing from an older version and save a new revision.
@@ -30,11 +30,11 @@ The optional `harness-memory` artifact supports `MEMORY.md`, topic files and sea
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:role-and-memory"
 ```
 
-`LayeredMemory` reads bounded main-notebook excerpts from user, project, conversation and task scopes. Its tools access the most specific notebook. In the source build, `write_memory` and `delete_memory` request approval. Read and search operations stay available without a mutation prompt. Use a real approver. Direct tool execution and an always-approve host bypass interactive confirmation.
+`LayeredMemory` reads bounded main-notebook excerpts from user, project, conversation and task scopes. Its tools access the most specific notebook. In 0.6.1, `write_memory` and `delete_memory` request approval. Read and search operations stay available without a mutation prompt. Use a real approver. Direct tool execution and an always-approve host bypass interactive confirmation.
 
 ## Memory center { #memory-center }
 
-In the 0.6.1-SNAPSHOT Demo, select a local agent profile and open **Settings → In-app agent → Memory center**. Verify the target at the top. Search by title or text, create, edit or delete a note. `MEMORY.md` is the main note. Use an English letter or digit first, followed by letters, digits, dots, hyphens or underscores. The 80-character limit includes the automatic `.md` suffix. Notes above 65,536 characters have a read-only partial preview.
+In the 0.6.1 Demo, select a local agent profile and open **Settings → In-app agent → Memory center**. Verify the target at the top. Search by title or text, create, edit or delete a note. `MEMORY.md` is the main note. Use an English letter or digit first, followed by letters, digits, dots, hyphens or underscores. The 80-character limit includes the automatic `.md` suffix. Notes above 65,536 characters have a read-only partial preview.
 
 - **Ownership.** Classic chat isolates notes by profile ID, protocol, endpoint, model, authentication method and credential generation. Changing the display name or system prompt keeps the same notebook. Replacing a key, signing out or removing the profile changes ownership. Previous files stay local without automatic reassignment. The Demo cannot infer a human identity from an API key. Production hosts should provide stable account IDs.
 - **Access.** The global and profile switches both apply. Pausing access still allows local management. Tool-enabled direct chats can send the main note and topic names. Classic chat with a configured backup route skips automatic notebook injection. Children, schedules and remote agents do not automatically inherit parent notes. Deletion cannot recall previous requests or erase past messages.
@@ -98,7 +98,7 @@ Use `withTextOutputLimit(maxChars)` from `harness-core` for plain-text capabilit
 
 ## Model routing and fallback { #model-routing }
 
-In the 0.6.1-SNAPSHOT source build, import `ModelCandidate` and `ModelRouter` from `dev.ai.elements.harness`. The host chooses the candidate names and confirms their capabilities. The list replaces the profile's default model selection. The endpoint, provider protocol, credentials, instructions and client tools stay fixed. Use this only with a service whose routing and billing rules you trust.
+In 0.6.1, import `ModelCandidate` and `ModelRouter` from `dev.ai.elements.harness`. The host chooses the candidate names and confirms their capabilities. The list replaces the profile's default model selection. The endpoint, provider protocol, credentials, instructions and client tools stay fixed. Use this only with a service whose routing and billing rules you trust.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:model-router"
@@ -120,7 +120,7 @@ In **Settings → In-app agent → Backup model**, the Demo remembers one route.
 
 ## Search earlier turns { #conversation-search }
 
-With the 0.6.1-SNAPSHOT source build, add `ConversationSearch` from `harness-core`. It follows the [Pydantic AI conversation search](https://pydantic.dev/docs/ai/harness/conversation-search/) tool name. The model supplies a keyword query. The host owns the account, conversation, optional task and authorization. Pass a real approver. The app may send the returned text to the current model.
+With 0.6.1, add `ConversationSearch` from `harness-core`. It follows the [Pydantic AI conversation search](https://pydantic.dev/docs/ai/harness/conversation-search/) tool name. The model supplies a keyword query. The host owns the account, conversation, optional task and authorization. Pass a real approver. The app may send the returned text to the current model.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:conversation-search"
@@ -134,7 +134,7 @@ With the 0.6.1-SNAPSHOT source build, add `ConversationSearch` from `harness-cor
 
 ## Limit model history { #history-window }
 
-In the 0.6.1-SNAPSHOT source build, use `HistoryWindow` and `withHistoryWindow` from `dev.ai.elements.harness` in `harness-core`. In the Demo, **Settings → In-app agent → Limit history sent to the model** is off by default. When enabled, local conversations and personal tasks aim for 25 messages and pin every turn containing a tool. Remote agent connections keep their original history.
+In 0.6.1, use `HistoryWindow` and `withHistoryWindow` from `dev.ai.elements.harness` in `harness-core`. In the Demo, **Settings → In-app agent → Limit history sent to the model** is off by default. When enabled, local conversations and personal tasks aim for 25 messages and pin every turn containing a tool. Remote agent connections keep their original history.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:history-window"
@@ -148,7 +148,7 @@ A turn groups consecutive user messages with all their replies. Reserve the firs
 
 ## On-demand tool discovery { #tool-search }
 
-In 0.6.1-SNAPSHOT, use the same `ToolSearch` instance from `harness-core` as a capability and as the model factory. This opts into the [local search_tools approach](https://pydantic.dev/docs/ai/capabilities/tool-search/) for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini or Ollama. Other backends and Koog retain their existing registration.
+In 0.6.1, use the same `ToolSearch` instance from `harness-core` as a capability and as the model factory. This opts into the [local search_tools approach](https://pydantic.dev/docs/ai/capabilities/tool-search/) for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini or Ollama. Other backends and Koog retain their existing registration.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:discover-tools"
@@ -160,7 +160,7 @@ Discovery limits schema size. Capability factories, instructions and context sti
 
 ## Stop repeated tool calls { #tool-loop-detection }
 
-Available from source in 0.6.1-SNAPSHOT. Import `dev.ai.elements.harness.withToolLoopDetection` from `harness-core`. Use this backend for an ordinary chat turn or return it from a task backend factory. The example stops when a selected call produces the same outcome three times, allowing changing results.
+Available in 0.6.1. Import `dev.ai.elements.harness.withToolLoopDetection` from `harness-core`. Use this backend for an ordinary chat turn or return it from a task backend factory. The example stops when a selected call produces the same outcome three times, allowing changing results.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:tool-loop-detection"
@@ -304,7 +304,7 @@ install packages with `apk add` and run code. The root filesystem (about 4 MB, p
 checksum-verified) downloads on first use. Package native libraries extracted
 (`jniLibs.useLegacyPackaging = true`).
 
-In the development build, PRoot shares the app UID and permissions, writable root, home and temp files.
+In 0.6.1, PRoot shares the app UID and permissions, writable root, home and temp files.
 It mounts the workspace and exposes /dev, /proc and /sys. Network denial and group cleanup are unverified.
 `AlpineSandbox.isolated` is now false. Connect a real approver for run and start. Require stronger
 isolation before launching untrusted code. Never fall back to a system shell on a missing guarantee.

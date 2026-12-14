@@ -4,9 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-central}" in
   central)
-    version=0.6.0
+    version="${2:-0.6.1}"
     repository=https://repo.maven.apache.org/maven2
-    candidate=false
+    candidate=true
+    if [[ "$version" == "0.6.0" ]]; then candidate=false; fi
     ;;
   candidate)
     version="${2:-0.6.1-local-inspection}"
@@ -18,7 +19,7 @@ case "${1:-central}" in
     python3 tools/check-artifact-layers.py "$repository" "$version"
     ;;
   *)
-    echo "Usage: $0 central | candidate [local-version]" >&2
+    echo "Usage: $0 central [version] | candidate [local-version]" >&2
     exit 2
     ;;
 esac

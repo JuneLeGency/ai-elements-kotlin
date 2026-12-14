@@ -2,13 +2,13 @@
 
 Let a user hand off a task, keep chatting and come back to approve an action or read the result. The task has its own history and lifetime. An app can adopt the Compose controls, the execution runtime or both.
 
-**Availability.** Use the [0.6.0 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
+**Availability.** Use the [0.6.1 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
 ## Recheck access before delivery { #delivery-check }
 
-In the source build, bind the original data handle, recipient, approved endpoint and credential revision
+In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision
 at dispatch. Use a fresh revision on every regrant. Switching screens leaves that binding intact.
 For a classic backend import `dev.ai.elements.core.agent.withDeliveryCheck` from `ai-elements-core`.
 
@@ -36,23 +36,23 @@ already admitted events and remote work remain under the receiver’s control.
   `FileTaskSpend` retains the reservation for incomplete pairs. Cached tokens included in the provider’s
   input count must not be added again. Confirm actual charges on the server.
 
-Run `tools/check-published-consumer.sh 0.6.1-local-boundaries` at the repository root. The two examples
+Run `tools/check-published-consumer.sh 0.6.1 central` at the repository root. The two examples
 use synthetic data, temporary storage and local backends. The standalone site registry simulates rehydration.
 
 ## Review selected evidence { #inspection-review }
 
-The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.6.0, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.
+The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.6.1, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.
 
 - Use opaque IDs and recheck the account, conversation, purpose, original version and image support before opening B. Only the failed reading is eligible for one additional request. The host retains the valid date and exact decimal text.
 - `ToolCallContext.content` also emits a file event. In sensitive mode, keep the raw stream private, extract the model-only image from `runToolWithContent` and pass only approved summaries and usage into durable stores.
 - Use distinct `AskUser` headers and stable choice codes. Keep localized labels in the UI. Handle `InputResponse.Decline` and `Cancel` before the tool converts them to the same text. An unsure choice leaves that group open. The host uses a separate approval before writing.
 - After process loss, restore verified host facts and explicitly restart only a safe interrupted question. A fresh run and request ID invalidate stale answers. Reconcile uncertain writes externally. Never retry them automatically.
 
-Run `tools/check-inspection.sh candidate` separately for local APIs that cover spending and step persistence. The offline APK has no Internet permission. The JVM-only candidate test uses a loopback HTTP fixture.
+The 0.6.1 check includes spending and step persistence. Use `tools/check-inspection.sh candidate` for local changes. The offline APK has no Internet permission. The JVM-only candidate test uses a loopback HTTP fixture.
 
 ## Continue during a slow read { #background-reads }
 
-In the source build, enable **Settings → In-app agent → Parallel reads and checkpoints**. Then enable **Continue during slow reads** for the selected direct model. This separate grant applies only to new eligible tasks and can incur one additional model charge. A normal step-only assignment keeps its original policy. Disabling the option invalidates the grant. Scheduled work, remote agents, native search, backup routes, OAuth, Koog and custom reasoning settings stay outside this path.
+In 0.6.1, enable **Settings → In-app agent → Parallel reads and checkpoints**. Then enable **Continue during slow reads** for the selected direct model. This separate grant applies only to new eligible tasks and can incur one additional model charge. A normal step-only assignment keeps its original policy. Disabling the option invalidates the grant. Scheduled work, remote agents, native search, backup routes, OAuth, Koog and custom reasoning settings stay outside this path.
 
 After one second with a single independent read still pending, the client may ask the model for one other independent read. Both tools can run concurrently. An early answer, a repeated call, multiple calls, a proposed change or a request for approval cannot act on incomplete information. The regular request receives the actual results in call order. The provisional tool response stays out of task history and checkpoints. Stopping the task cancels both the tool and any in-flight request. A request failure stops that run.
 
@@ -66,7 +66,7 @@ The additional request counts toward the model step limit and reported usage eve
 
 ## Parallel reads and step recovery { #tool-steps }
 
-In the 0.6.1-SNAPSHOT Demo, enable **Settings → In-app agent → Parallel reads and checkpoints**. Assign a new local task to a direct model with tools. Ask it to calculate two expressions in the same step. The Demo can run two independent calculations or eligible workspace reads at a time. The model receives the results in its original order. Approval requests and writes wait for earlier work to finish.
+In the 0.6.1 Demo, enable **Settings → In-app agent → Parallel reads and checkpoints**. Assign a new local task to a direct model with tools. Ask it to calculate two expressions in the same step. The Demo can run two independent calculations or eligible workspace reads at a time. The model receives the results in its original order. Approval requests and writes wait for earlier work to finish.
 
 For a model that returns both calculations together, interrupt the connection after the calculations. Open **Run history** to check the saved read count. Confirm the restart from the task. The next request includes the saved model calls and results. **View original run** opens the earlier tools without executing them. The new model request can still incur a charge. Restoring the app alone never resends it.
 
@@ -84,7 +84,7 @@ Use `FileToolSteps` from `harness-runtime` inside the existing task backend. Sup
 
 ## Budget model requests { #task-spend }
 
-In the 0.6.1-SNAPSHOT source build, open **Settings → In-app agent → Task model budget**. Choose a direct model with tools enabled. Enter USD per million input and output tokens, including rates for any approved task backup. Set a positive reservation per request, a task ceiling and an account ceiling, in that order from smallest to largest. Open **Run history** to see the original model, token counts and cost estimate. The settings dialog also shows the account estimate and outstanding reservations.
+In 0.6.1, open **Settings → In-app agent → Task model budget**. Choose a direct model with tools enabled. Enter USD per million input and output tokens, including rates for any approved task backup. Set a positive reservation per request, a task ceiling and an account ceiling, in that order from smallest to largest. Open **Run history** to see the original model, token counts and cost estimate. The settings dialog also shows the account estimate and outstanding reservations.
 
 The Demo applies this opt-in policy to new local task assignments on this profile. Older unmetered assignments keep their original behavior. Editing or disabling a policy stops previously bound tasks at their next check. Changing credentials creates a separate ledger and requires fresh settings. The Demo excludes ordinary chat, remote agents, tool fees and native search. OAuth, Koog and custom reasoning settings are unsupported for budgeted work.
 
@@ -103,7 +103,7 @@ On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions an
 
 ## Review a past run { #run-history }
 
-In the 0.6.1-SNAPSHOT source build, open a delivered report or its notification to see the tools used in that specific run. In the Demo you can also open a task, select **Run history** and choose **View run details**. Expanding a card shows its saved arguments, result or error. The header shows timing, reported usage and recorded decisions. **Open task** takes you to the current task if you want to follow up.
+In 0.6.1, open a delivered report or its notification to see the tools used in that specific run. In the Demo you can also open a task, select **Run history** and choose **View run details**. Expanding a card shows its saved arguments, result or error. The header shows timing, reported usage and recorded decisions. **Open task** takes you to the current task if you want to follow up.
 
 For example, delegate `What is 11 + 12?` to the offline agent, wait for its report, then follow up with `What is 6 * 7?`. The earlier report still shows **23**. Opening it does not acknowledge the later result or answer a pending question.
 

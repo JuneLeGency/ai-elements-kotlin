@@ -2,7 +2,7 @@
 
 ## 能力对照
 
-最低版本按本仓库最早可核对的公开标签列出。实际验证目标为 Maven Central 0.6.0 与本地开发候选。`4bbd8d4` 指本地开发提交，不表示已发布。当前本地候选 `0.6.1-local-identity` 从 `d9b2aa6` 构建。这两个开发提交中的能力不计入 Central 0.6.0。
+主流程最低支持 Maven Central 0.6.0。0.6.1 还可独立验证请求预算、按步骤恢复和动态授权。运行 `tools/check-inspection.sh central` 验证 0.6.1，或运行 `tools/check-inspection.sh central 0.6.0` 仅验证旧版主流程。
 
 | 能力 | 模块和公开符号 | 最低版本 | 接入点与边界 |
 |---|---|---|---|
@@ -10,16 +10,16 @@
 | 按需提供图片 | `ai-elements-core` 的 `ToolCallContext.content`、`runToolWithContent` | 0.3.0 | 在私有收集器内取得 `ToolResult.content`，屏蔽文件事件与原文，仅向具备能力且获准的目标传 B |
 | 分组问答 | `ai-elements-core` 的 `AskUser`、`askUserQuestions`、`askUserSchema` 和 `ai-elements-chat` 的 `ToolApprover.input`、`InputResponse`、`ChatController.respondToInput` | 0.3.0 | 用宿主分组键和选项码，展示文字另映射。拒绝和取消必须在工具文本转换前区分 |
 | Skill | `ai-elements-core` 的 `SkillLibrary.assets`、`Skills`、`load_capability` | 0.3.0 | 安装包随附公开的巡检 Skill。记录实际加载内容的摘要，工具名单由宿主决定 |
-| 任务、预算和人工恢复 | `harness-runtime` 的 `TaskPolicy`、双参数 `selectedCapabilities`、`FileTaskStore`、`TaskRuntime.answer / decide / restart` | 0.5.0 | 本示例使用 0.6.0。运行时负责执行和安全中断，宿主另外保存已核验字段、分组、版本以及补读和写入边界 |
+| 任务、预算和人工恢复 | `harness-runtime` 的 `TaskPolicy`、双参数 `selectedCapabilities`、`FileTaskStore`、`TaskRuntime.answer / decide / restart` | 0.5.0 | 本示例默认使用 0.6.1。运行时负责执行和安全中断，宿主另外保存已核验字段、分组、版本以及补读和写入边界 |
 | 可撤回能力授权 | `harness-runtime` 的三参数 `selectedCapabilities(..., stillAuthorized)` | 0.6.0 | 在组装、读取和审批后复核宿主授权。这里的完整示例最低使用 0.6.0 |
-| 请求计费与安全步骤 | `ai-elements-core` 的 `ToolStepPolicy`、`harness-core` 的 `HistoryWindow`、`ModelRouter`、`harness-runtime` 的 `FileTaskSpend`、`FileToolSteps` | 本地 `4bbd8d4` 已有，0.6.0 尚无 | 仅在候选包测试中启用。含图片的调用不作为可恢复的纯文本步骤 |
+| 请求计费与安全步骤 | `ai-elements-core` 的 `ToolStepPolicy`、`harness-core` 的 `HistoryWindow`、`ModelRouter`、`harness-runtime` 的 `FileTaskSpend`、`FileToolSteps` | 0.6.1 | 在 0.6.1 及本地候选测试中启用。含图片的调用不作为可恢复的纯文本步骤 |
 | 业务校验与提交 | 宿主解析器、授权、原件定位、候选合并、价格与事务 | 宿主负责 | 小数保留原始文本，逐字段验证。只允许一次局部补读，确认资料和批准提交分别处理 |
 
 本次无新增库符号或私有协议。只需普通聊天时可直接复用 `AskUser` 及 `ChatController`，无需引入任务运行时。
 
 ## 最短接入路径
 
-1. 保持 0.6.0。普通聊天使用 `ai-elements-chat` 与 `ai-elements-core`。如需独立任务，再加 `io.github.junelegency.harness:harness-runtime`。完整示例的 [Gradle 配置](build.gradle.kts) 只直接声明主 BOM、运行时和 Android 界面依赖。没有修改库或要求现有聊天接入方引入任务系统。
+1. 使用 0.6.1 BOM。普通聊天使用 `ai-elements-chat` 与 `ai-elements-core`。如需独立任务，再加 `io.github.junelegency.harness:harness-runtime`。完整示例的 [Gradle 配置](build.gradle.kts) 只直接声明主 BOM、运行时和 Android 界面依赖。没有修改库或要求现有聊天接入方引入任务系统。
 2. 把现有解析器接到 [Inspection.kt](src/main/kotlin/Inspection.kt) 的 `Validator`。以证据 ID、原件版本、字段路径、错误码、是否可重读记录问题。保留十进制原文。初读使用已有结果，A 保留，B 只修正 `/reading`，C 的归属和日期分别提问。原文件名、A/B/C 标记和显示位置都不作为查询键。
 3. 在 [ReviewSession.kt](src/main/kotlin/ReviewSession.kt) 适配 `Access`、`Reader` 和提交事务。按当前身份、会话、用途、原件版本和目标图片能力解析。传给 `Reader` 的文件是瞬时单张 B，ID 已恢复为宿主 ID。示例固定一次补读、5 秒、预留 100 微美元，均为仿真参数。替换为宿主的计价与授权策略。
 4. 保留原 `AskUser` 工具。同一请求的每个 `header` 都是证据 ID 加字段路径的短摘要，`label` 是稳定选项码。题目和翻译只用于显示。用 `askUserSchema` 校验结构，用 `QuestionAdapter` 保存 `ToolApprover.input` 的类型信息。示例只允许枚举值，拒绝缺项、额外键和自定义原文。普通聊天适配见 [ReviewSessionTest.kt](src/test/kotlin/ReviewSessionTest.kt) 的 `classicChatUsesStableGroupKeysEvenWithIdenticalLabelsAndReorderedQuestions`。
@@ -42,10 +42,10 @@ adb -s <测试模拟器> shell am start -n dev.ai.elements.samples.inspection/.M
 ```sh
 adb -s <测试模拟器> install -r -t samples/published-consumer/inspection/build/outputs/apk/androidTest/debug/inspection-debug-androidTest.apk
 adb -s <测试模拟器> shell am instrument -w dev.ai.elements.samples.inspection.test/androidx.test.runner.AndroidJUnitRunner
-tools/check-inspection.sh candidate 0.6.1-local-identity
+tools/check-inspection.sh candidate 0.6.1-local-inspection
 ```
 
-候选命令使用工作区隔离仓库，缺包时才构建本地 Maven 产物。使用新的版本后缀验证新修改。它会额外编译 [InspectionCandidateTest.kt](src/candidateTest/kotlin/InspectionCandidateTest.kt)，通过本机 HTTP 回环和 Ollama 客户端验证三次真实协议请求、只传 B 一次、余额不足和撤权零上传。`FileToolSteps.bind` 安装 `ToolStepPolicy`，只对可信非敏感步骤开放检查点。`FileTaskSpend.model` 对全部模型请求逐次预留和结算。未调用商用模型。
+候选命令使用工作区隔离仓库，缺包时才构建本地 Maven 产物。使用新的版本后缀验证新修改。0.6.1 与本地候选命令都会额外编译 [InspectionCandidateTest.kt](src/candidateTest/kotlin/InspectionCandidateTest.kt)，通过本机 HTTP 回环和 Ollama 客户端验证三次真实协议请求、只传 B 一次、余额不足和撤权零上传。`FileToolSteps.bind` 安装 `ToolStepPolicy`，只对可信非敏感步骤开放检查点。`FileTaskSpend.model` 对全部模型请求逐次预留和结算。未调用商用模型。
 
 ## 中断和隐私边界
 

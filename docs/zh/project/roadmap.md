@@ -1,5 +1,9 @@
 # 项目进度
 
+## 0.6.1 · 产品接入
+
+[0.6.1 安装指南](../getting-started/installation.md)列出两个 BOM 和可选依赖。各产品可独立升级，请先核对[审批、记忆及 Shell 的变化](changelog.md)。后续继续推进用户资料和受控记忆整理。
+
 ## ✅ 执行归属与动态授权
 
 两个独立消费者复现了撤权后事件仍交付、工具结果仍写入任务的问题。另复现同一调度窗口更换执行者后可取到原回报。开发版在交付和后续直连请求前复核原授权，调度重试必须匹配原执行者。见[接入说明](../guides/personal-agent.md#delivery-check)和[责任矩阵](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md)。
