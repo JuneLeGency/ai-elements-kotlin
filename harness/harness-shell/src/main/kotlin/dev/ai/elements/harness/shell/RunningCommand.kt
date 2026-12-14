@@ -47,8 +47,8 @@ internal class RunningCommand(
                     reason.set(ShellExit.UNCONFIRMED)
                     // Process pipe close can itself block on a reader's monitor.
                     thread(isDaemon = true, name = "shell-close") {
-                        runCatching { process.inputStream.close() }
-                        runCatching { process.errorStream.close() }
+                        bestEffortCleanup { process.inputStream.close() }
+                        bestEffortCleanup { process.errorStream.close() }
                     }
                 }
                 ended = System.nanoTime()
@@ -80,7 +80,7 @@ internal class RunningCommand(
     fun stop(cause: ShellExit) {
         if (reason.compareAndSet(ShellExit.RUNNING, cause)) {
             thread(isDaemon = true, name = "shell-stop") {
-                runCatching { with(Shell) { if (process.isAlive) process.destroyTree() } }
+                bestEffortCleanup { with(Shell) { if (process.isAlive) process.destroyTree() } }
             }
         }
     }
@@ -92,4 +92,13 @@ internal class RunningCommand(
     )
 
     val unconfirmed get() = reason.get() == ShellExit.UNCONFIRMED
+}
+
+/** A cleanup request is never proof of cleanup. Only the process waiter and pipe readers attest it. */
+internal inline fun bestEffortCleanup(action: () -> Unit) {
+    try {
+        action()
+    } catch (_: Exception) {
+        // The instance is quarantined if exit or drainage cannot be confirmed.
+    }
 }

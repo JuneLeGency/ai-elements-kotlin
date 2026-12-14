@@ -152,7 +152,8 @@ class Shell(
                 val running = try {
                     RunningCommand(process, limits.bytesPerStream) { finish(it, id) }
                 } catch (error: Throwable) {
-                    runCatching { if (process.isAlive) process.destroyTree() }
+                    synchronized(this@Shell) { uncertain = true }
+                    bestEffortCleanup { if (process.isAlive) process.destroyTree() }
                     throw error
                 }
                 synchronized(this@Shell) {
@@ -288,7 +289,7 @@ class Shell(
 
         /** Best effort on Android for direct children. No process group guarantee. */
         internal fun Process.destroyTree() {
-            runCatching {
+            bestEffortCleanup {
                 val pid = javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(this)
                 ProcessBuilder("/system/bin/sh", "-c", "pkill -KILL -P $pid").start().waitFor(2, TimeUnit.SECONDS)
             }
