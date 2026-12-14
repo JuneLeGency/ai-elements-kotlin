@@ -1,7 +1,6 @@
 package dev.ai.elements.core.provider.gemini
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -21,7 +20,7 @@ import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
-import dev.ai.elements.core.provider.modelStep
+import dev.ai.elements.core.provider.ToolBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -62,41 +61,35 @@ class GeminiBackend(
     override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
         val contents = history.inlineModelContext().filter { it.hasContent }.map { it.toContent() }.toMutableList()
         val steps = ToolSteps.begin("gemini", baseUrl, model, systemPrompt, tools, approver, contents)
-        for (step in steps.start until maxSteps) {
-            val parts = modelStep(model) { streamStep(JsonArray(contents), step) }
+        steps.loop(this, model, contents, maxSteps) { input, step ->
+            val parts = streamStep(input, step)
             val calls = parts.mapNotNull { it.obj("functionCall") }
-            if (calls.isEmpty()) {
-                emit(ChatEvent.Finish)
-                return@flow
-            }
-            contents += buildJsonObject {
-                put("role", "model")
-                put("parts", JsonArray(parts))
-            }
-            val results = calls.zip(steps.run(this, calls.map { call ->
-                val id = call.str("id") ?: "call_${UUID.randomUUID()}"
-                val name = call.str("name").orEmpty()
-                ToolInvocation(id, name, call["args"]?.toString() ?: "{}")
-            }))
-            val responses = results.map { (call, result) ->
-                buildJsonObject {
-                    putJsonObject("functionResponse") {
-                        call.str("id")?.let { put("id", it) }
-                        put("name", call.str("name").orEmpty())
-                        putJsonObject("response") { put("result", result.text) }
+            ToolBatch(calls.map { call ->
+                ToolInvocation(call.str("id") ?: "call_${UUID.randomUUID()}", call.str("name").orEmpty(), call["args"]?.toString() ?: "{}")
+            }) { target, outputs ->
+                target += buildJsonObject {
+                    put("role", "model")
+                    put("parts", JsonArray(parts))
+                }
+                val results = calls.zip(outputs)
+                val responses = results.map { (call, result) ->
+                    buildJsonObject {
+                        putJsonObject("functionResponse") {
+                            call.str("id")?.let { put("id", it) }
+                            put("name", call.str("name").orEmpty())
+                            putJsonObject("response") { put("result", result.text) }
+                        }
                     }
                 }
+                // What tools returned for the model (screenshots…), after the responses.
+                val content = results.flatMap { it.second.content }
+                val extra = if (content.isEmpty()) emptyList() else ((Message("tool-content", Role.USER, content).toContent() as JsonObject)["parts"] as? JsonArray).orEmpty()
+                target += buildJsonObject {
+                    put("role", "user")
+                    put("parts", JsonArray(responses + extra))
+                }
             }
-            // What tools returned for the model (screenshots…), after the responses.
-            val content = results.flatMap { it.second.content }
-            val extra = if (content.isEmpty()) emptyList() else ((Message("tool-content", Role.USER, content).toContent() as JsonObject)["parts"] as? JsonArray).orEmpty()
-            contents += buildJsonObject {
-                put("role", "user")
-                put("parts", JsonArray(responses + extra))
-            }
-            steps.checkpoint(step, contents)
         }
-        emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)
 
     /** One model call; returns every model part it produced. */

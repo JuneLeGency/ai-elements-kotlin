@@ -4,4 +4,6 @@
     <string name="tool_steps_saved">檢查點中的讀取結果 · %1$d 筆</string>
     <string name="tool_steps_unavailable">檢查點無法使用</string>
     <string name="tool_steps_original">查看重新啟動前的執行紀錄</string>
+    <string name="cap_background_reads">慢速讀取時繼續推理</string>
+    <string name="cap_background_reads_desc">僅限 %1$s · %2$s 的新任務。單次讀取超過 1 秒時，允許額外請求模型一次，可能產生費用。只能追加獨立讀取。</string>
 </resources>

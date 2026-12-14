@@ -106,6 +106,7 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
  * unique passage, `read_memory` reads a bounded prefix, `delete_memory`
  * removes a topic file, `search_memory` finds files by terms.
  *
+ * Writes and deletes request approval through the agent loop. Direct calls to execute are trusted.
  * Writes are compare-and-swap and idempotent per tool call: replaying the same
  * call does not append twice.
  */
@@ -158,7 +159,7 @@ class Memory(
             "file" to prop("string", "Memory filename; defaults to `MEMORY.md`."),
             "old_text" to prop("string", "Exact passage to replace, which must occur once."),
         ),
-        required = listOf("content"),
+        required = listOf("content"), approval = true,
     ) { args ->
         val name = normalize(args.str("file") ?: MAIN)
         val content = args.str("content").orEmpty()
@@ -194,7 +195,7 @@ class Memory(
         "delete_memory",
         "Delete a non-main memory file that is no longer useful.\n\n`MEMORY.md` cannot be deleted; remove or correct its text with `write_memory` instead.",
         mapOf("file" to prop("string", "Memory filename to delete.")),
-        required = listOf("file"),
+        required = listOf("file"), approval = true,
     ) { args ->
         val name = normalize(args.str("file").orEmpty())
         if (name == MAIN) throw IllegalArgumentException("$MAIN is the main notebook; edit it with `write_memory` instead.")
@@ -260,8 +261,12 @@ class Memory(
         return existing.replaceFirst(oldText, content) to "updated"
     }
 
-    private fun tool(name: String, description: String, properties: Map<String, JsonObject>, required: List<String>, run: suspend (JsonObject) -> String) = object : AgentTool {
+    private fun tool(
+        name: String, description: String, properties: Map<String, JsonObject>, required: List<String>,
+        approval: Boolean = false, run: suspend (JsonObject) -> String,
+    ) = object : AgentTool {
         override val name = name
+        override val requiresApproval = approval
         override val description = description
         override val parameters = buildJsonObject {
             put("type", "object")

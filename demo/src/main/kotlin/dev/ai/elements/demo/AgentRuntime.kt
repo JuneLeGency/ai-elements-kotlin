@@ -276,6 +276,14 @@ class AgentRuntime(
             val snapshot = agents.settings.value
             buildList {
                 addAll(capabilities(serverSide = false, settings = snapshot))
+                if (snapshot.memory) {
+                    val owner = routeOwner(profile)
+                    addAll(selectedCapabilities(setOf("memory"), mapOf("memory" to { memory })) {
+                        val current = agents.settings.value
+                        current.memory && current.memoryRevision == snapshot.memoryRevision &&
+                            providers.selected == profile && routeOwner(profile) == owner
+                    })
+                }
                 if (allowSearch && profile.useTools) {
                     addAll(research.capabilities(snapshot.research))
                 }
@@ -330,11 +338,19 @@ class AgentRuntime(
         return spendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
     }
 
-    private fun stepGrant(profile: ProviderProfile, settings: CapabilitySettings): String {
+    private fun stepGrant(
+        profile: ProviderProfile, settings: CapabilitySettings, assigned: AgentTask? = null,
+    ): String {
         if (!settings.toolSteps || settings.toolStepsRevision.isEmpty() ||
             !profile.canRouteModels(settings.koogRuntime) || selectedEffort(profile) != null
         ) return ""
-        return "/steps:${routeOwner(profile)}:${settings.toolStepsRevision}"
+        val owner = routeOwner(profile)
+        val base = "/steps:$owner:${settings.toolStepsRevision}"
+        // Existing step-only assignments never inherit permission to spend an extra request.
+        if (assigned != null && "/overlap:" !in assigned.agent) return base
+        val grant = settings.backgroundReads[owner]?.takeIf { it.enabled && it.revision.isNotBlank() }
+        if (grant == null) return if (assigned == null) base else ""
+        return "$base/overlap:${grant.revision}"
     }
 
     private fun stepStore(task: AgentTask): FileToolSteps? {
@@ -623,7 +639,7 @@ class AgentRuntime(
         }
         val steps = if ("/steps:" !in task.agent) null else {
             require(option == null && worker.route.name in setOf("assistant", "researcher", "writer") &&
-                task.agent == local + stepGrant(worker.profile, snapshot) &&
+                task.agent == local + stepGrant(worker.profile, snapshot, task) &&
                 ("search" !in tools.groups || snapshot.search.route(worker.profile, snapshot.koogRuntime) != SearchMode.NATIVE)
             ) { "The original tool checkpoint grant is unavailable." }
             requireNotNull(stepStore(task))
@@ -634,7 +650,7 @@ class AgentRuntime(
     private fun stepsAuthorized(task: AgentTask, assignment: Assignment): Boolean {
         val profile = assignment.worker.profile
         val current = agents.settings.value
-        val grant = stepGrant(profile, current)
+        val grant = stepGrant(profile, current, task)
         val pinned = assignment.snapshot
         val groups = assignment.tools.groups
         return grant.isNotEmpty() && task.agent.endsWith(grant) &&
@@ -690,6 +706,7 @@ class AgentRuntime(
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
             val historyOwner = assignment.historyOwner.orEmpty()
+            val memoryOwner = if ("memory" in assignment.tools.groups) routeOwner(worker.profile) else null
             fun historyAuthorized() = historyOwner.isNotEmpty() &&
                 providers.profiles.value.any { it == worker.profile } &&
                 historyOwner == historyGrant(worker.profile, task = true)
@@ -725,8 +742,11 @@ class AgentRuntime(
                 else -> modelOf(worker.profile)
             }
             val enabled = if (native) assignment.tools.groups - "search" else assignment.tools.groups
-            val binding = assignment.steps?.bind(task, model, assignment.tools.policy().readOnlyTools) {
-                stepsAuthorized(task, assignment)
+            val binding = assignment.steps?.let { store ->
+                val reads = assignment.tools.policy().readOnlyTools
+                val granted = { stepsAuthorized(task, assignment) }
+                if ("/overlap:" in task.agent) store.bindBackground(task, model, reads, stillAuthorized = granted)
+                else store.bind(task, model, reads, stillAuthorized = granted)
             } ?: model
             val harness = AgentHarness(binding.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
@@ -736,6 +756,8 @@ class AgentRuntime(
                         "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime
                         "reading" -> current.research == snapshot.research
                         "history" -> historyAuthorized()
+                        "memory" -> current.memory && current.memoryRevision == snapshot.memoryRevision &&
+                            memoryOwner == routeOwner(worker.profile) && providers.profiles.value.any { it == worker.profile }
                         else -> true
                     }
                 }
@@ -790,7 +812,6 @@ class AgentRuntime(
             if (!serverSide) {
                 if (settings.workspaceFiles) add(fileSystem)
                 if (settings.sandboxShell) add(shell)
-                if (settings.memory) add(memory)
                 if (settings.planning) add(planning)
                 if (settings.webBrowser) add(browser)
                 if (settings.deviceTools) add(device)

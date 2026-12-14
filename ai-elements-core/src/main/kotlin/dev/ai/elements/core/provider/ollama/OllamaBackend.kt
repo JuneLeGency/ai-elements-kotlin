@@ -1,7 +1,6 @@
 package dev.ai.elements.core.provider.ollama
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -20,7 +19,7 @@ import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.openai.toOpenAi
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
-import dev.ai.elements.core.provider.modelStep
+import dev.ai.elements.core.provider.ToolBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -70,47 +69,42 @@ class OllamaBackend(
         }.toMutableList()
 
         val steps = ToolSteps.begin("ollama", baseUrl, model, systemPrompt, tools, approver, messages)
-        for (step in steps.start until maxSteps) {
-            val calls = modelStep(model) { streamStep(JsonArray(messages), step) }
-            if (calls.isEmpty()) {
-                emit(ChatEvent.Finish)
-                return@flow
-            }
-            messages += buildJsonObject {
-                put("role", "assistant")
-                put("content", "")
-                putJsonArray("tool_calls") {
-                    calls.forEach { call ->
-                        addJsonObject {
-                            put("function", buildJsonObject {
-                                put("name", call.name)
-                                put("arguments", call.arguments)
-                            })
+        steps.loop(this, model, messages, maxSteps) { input, step ->
+            val calls = streamStep(input, step)
+            ToolBatch(calls.map { call ->
+                ToolInvocation(call.id, call.name, call.arguments.toString())
+            }) { target, results ->
+                target += buildJsonObject {
+                    put("role", "assistant")
+                    put("content", "")
+                    putJsonArray("tool_calls") {
+                        calls.forEach { call ->
+                            addJsonObject {
+                                put("function", buildJsonObject {
+                                    put("name", call.name)
+                                    put("arguments", call.arguments)
+                                })
+                            }
                         }
                     }
                 }
-            }
-            val results = steps.run(this, calls.map { call ->
-                ToolInvocation(call.id, call.name, call.arguments.toString())
-            })
-            val content = calls.zip(results).flatMap { (call, result) ->
-                messages += buildJsonObject {
-                    put("role", "tool")
-                    put("tool_name", call.name)
-                    put("content", result.text)
+                val content = calls.zip(results).flatMap { (call, result) ->
+                    target += buildJsonObject {
+                        put("role", "tool")
+                        put("tool_name", call.name)
+                        put("content", result.text)
+                    }
+                    result.content
                 }
-                result.content
+                // What tools returned for the model (screenshots…) follows as a user message.
+                val images = content.mapNotNull { it.base64Data }
+                if (images.isNotEmpty()) target += buildJsonObject {
+                    put("role", "user")
+                    put("content", "")
+                    putJsonArray("images") { images.forEach { add(JsonPrimitive(it)) } }
+                }
             }
-            // What tools returned for the model (screenshots…) follows as a user message.
-            val images = content.mapNotNull { it.base64Data }
-            if (images.isNotEmpty()) messages += buildJsonObject {
-                put("role", "user")
-                put("content", "")
-                putJsonArray("images") { images.forEach { add(JsonPrimitive(it)) } }
-            }
-            steps.checkpoint(step, messages)
         }
-        emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)
 
     private suspend fun FlowCollector<ChatEvent>.streamStep(messages: JsonArray, step: Int): List<Call> {

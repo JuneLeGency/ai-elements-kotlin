@@ -1,5 +1,9 @@
 package dev.ai.elements.harness.memory
 
+import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -69,5 +73,23 @@ class MemoryTest {
         assertThrows(MemoryConflictException::class.java) { runBlocking { store.write("a.md", "two", null) } }
         store.write("a.md", "two", v1)
         assertThrows(MemoryConflictException::class.java) { runBlocking { store.write("a.md", "three", v1) } }
+    }
+
+    @Test fun mutationsWaitForApprovalAndDenialPreservesTheNotebook() = runBlocking<Unit> {
+        val (memory, directory) = memory()
+        val tools = memory.tools()
+        val events = mutableListOf<ChatEvent>()
+        val sink = FlowCollector<ChatEvent> { events += it }
+        val deny = ToolApprover { false }
+        val entry = """{"content":"Use short answers","file":"style"}"""
+        sink.runTool(tools, deny, "a", "write_memory", entry)
+        assertTrue(events.last() is ChatEvent.ToolDenied)
+        assertNull(memory.context())
+        sink.runTool(tools, ToolApprover.AlwaysApprove, "b", "write_memory", entry)
+        val reopened = Memory(FileMemoryStore(directory))
+        sink.runTool(reopened.tools(), deny, "c", "delete_memory", """{"file":"style"}""")
+        assertTrue(events.last() is ChatEvent.ToolDenied)
+        assertEquals("Use short answers\n", sink.runTool(reopened.tools(), deny, "d", "read_memory", """{"file":"style"}"""))
+        assertEquals(3, events.count { it is ChatEvent.ToolApprovalRequest })
     }
 }

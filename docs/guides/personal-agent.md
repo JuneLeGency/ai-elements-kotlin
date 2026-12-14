@@ -6,6 +6,20 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Continue during a slow read { #background-reads }
+
+In the source build, enable **Settings → In-app agent → Parallel reads and checkpoints**. Then enable **Continue during slow reads** for the selected direct model. This separate grant applies only to new eligible tasks and can incur one additional model charge. A normal step-only assignment keeps its original policy. Disabling the option invalidates the grant. Scheduled work, remote agents, native search, backup routes, OAuth, Koog and custom reasoning settings stay outside this path.
+
+After one second with a single independent read still pending, the client may ask the model for one other independent read. Both tools can run concurrently. An early answer, a repeated call, multiple calls, a proposed change or a request for approval cannot act on incomplete information. The regular request receives the actual results in call order. The provisional tool response stays out of task history and checkpoints. Stopping the task cancels both the tool and any in-flight request. A request failure stops that run.
+
+Use the following binding inside the task factory [below](#tool-steps). Bind `allowExtraRequest` to the original assignment. Check authorization again inside `grantIsCurrent`. Use `selectedCapabilities` and include each eligible tool in `TaskPolicy.readOnlyTools`. Without a task runtime, use `ToolStepPolicy(reads).withBackgroundReads()` on the direct client stream.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:background-reads"
+```
+
+The additional request counts toward the model step limit and reported usage even if its answer is discarded. When combining with [spending limits](#task-spend), pass the binding from `FileTaskSpend.model` into `bindBackground`. The runtime checks available funds for two reservations before the optional request. Each dispatch still reserves separately. Other tasks can spend funds in between. A restarted attempt cannot start a new overlap. The feature runs inside the current task lifetime and does not keep a process alive.
+
 ## Parallel reads and step recovery { #tool-steps }
 
 In the 0.6.1-SNAPSHOT Demo, enable **Settings → In-app agent → Parallel reads and checkpoints**. Assign a new local task to a direct model with tools. Ask it to calculate two expressions in the same step. The Demo can run two independent calculations or eligible workspace reads at a time. The model receives the results in its original order. Approval requests and writes wait for earlier work to finish.

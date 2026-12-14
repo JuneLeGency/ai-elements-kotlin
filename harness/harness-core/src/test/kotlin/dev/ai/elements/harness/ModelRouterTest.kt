@@ -301,20 +301,7 @@ data: {"type":"message_delta","usage":{"output_tokens":7}}""",
                 return "saved-value"
             }
         }
-        val response = mapOf(
-            ProviderKind.OLLAMA to """{"message":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":{}}}]},"done":true}""",
-            ProviderKind.OPENAI to """data: {"choices":[{"delta":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":"{}"}}]}}]}""",
-            ProviderKind.OPENAI_RESPONSES to """data: {"type":"response.output_item.done","item":{"type":"reasoning","id":"r","encrypted_content":"opaque"}}
-
-data: {"type":"response.output_item.done","item":{"id":"i","type":"function_call","call_id":"a","name":"read","arguments":"{}"}}
-
-data: {"type":"response.completed","response":{}}""",
-            ProviderKind.ANTHROPIC to """data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"read","input":{}}}
-
-data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}""",
-            ProviderKind.GEMINI to """data: {"candidates":[{"content":{"parts":[{"thoughtSignature":"opaque","functionCall":{"id":"a","name":"read","args":{}}}]}}]}""",
-        )
-        for ((kind, body) in response) {
+        for ((kind, body) in readResponses()) {
             requests.clear()
             effects = 0
             val model = router.model(profile.copy(kind = kind), { true })
@@ -333,6 +320,53 @@ data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta"
             if (kind == ProviderKind.GEMINI || kind == ProviderKind.OPENAI_RESPONSES) {
                 assertTrue(kind.name, "opaque" in requests[2].toString())
             }
+        }
+    }
+
+    private fun readResponses() = mapOf(
+        ProviderKind.OLLAMA to """{"message":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":{}}}]},"done":true}""",
+        ProviderKind.OPENAI to """data: {"choices":[{"delta":{"tool_calls":[{"id":"a","function":{"name":"read","arguments":"{}"}}]}}]}""",
+        ProviderKind.OPENAI_RESPONSES to """data: {"type":"response.output_item.done","item":{"type":"reasoning","id":"r","encrypted_content":"opaque"}}
+
+data: {"type":"response.output_item.done","item":{"id":"i","type":"function_call","call_id":"a","name":"read","arguments":"{}"}}
+
+data: {"type":"response.completed","response":{}}""",
+        ProviderKind.ANTHROPIC to """data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"read","input":{}}}
+
+data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}""",
+        ProviderKind.GEMINI to """data: {"candidates":[{"content":{"parts":[{"thoughtSignature":"opaque","functionCall":{"id":"a","name":"read","args":{}}}]}}]}""",
+    )
+
+    @Test fun backgroundReadsKeepTheNativeExchangeOnEachDirectClient() = runBlocking<Unit> {
+        for ((kind, body) in readResponses()) {
+            requests.clear()
+            val next = CompletableDeferred<Unit>()
+            fun toolFor(id: String) = object : AgentTool {
+                override val name = id
+                override val description = id
+                override val parameters = JsonObject(emptyMap())
+                override suspend fun execute(arguments: JsonObject): String {
+                    if (id == "read") withTimeout(4000) { next.await() } else next.complete(Unit)
+                    return "settled-$id"
+                }
+            }
+            val model = router.model(profile.copy(kind = kind), { true })
+            val saved = mutableListOf<ToolStepSnapshot>()
+            val policy = ToolStepPolicy(setOf("read", "other"), save = { _, row -> saved += row })
+                .withBackgroundReads(20)
+            replies += Reply(200, body + "\n\n")
+            replies += Reply(200, body.replace("\"read\"", "\"other\"").replace("\"a\"", "\"b\"")
+                .replace("\"i\"", "\"i2\"").replace("\"r\"", "\"r2\"") + "\n\n")
+            replies += Reply(200, if (kind == ProviderKind.OLLAMA) finish else "data: [DONE]\n\n")
+            val events = model.run(tools = listOf(toolFor("read"), toolFor("other"))).flowOn(policy).toList()
+            assertEquals(kind.name, 3, requests.size)
+            assertTrue(kind.name, "pending" in requests[1].toString())
+            val last = requests[2].toString()
+            assertTrue(kind.name, "settled-read" in last && "settled-other" in last && "pending" !in last)
+            assertEquals(listOf("a", "b"), saved.single().calls.keys.toList())
+            assertFalse(saved.single().items.toString().contains("pending"))
+            assertEquals(2, events.filterIsInstance<ChatEvent.ToolOutput>().count { !it.preliminary })
+            assertEquals(ChatEvent.Finish, events.last())
         }
     }
 }

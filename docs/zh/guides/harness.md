@@ -2,6 +2,20 @@
 
 `AgentHarness` 在 Android 应用里运行 Agent 循环。`ModelBinding` 连接模型，每个 `Capability` 提供工具、说明或上下文。组装得到的 `ChatBackend` 可以复用服务端聊天使用的 `ChatController` 和 Compose 组件。模型本身也可以运行在其他机器上。
 
+## 角色指令与记忆 { #role-and-memory }
+
+在直连模型配置里编辑「系统提示词」，在本机子智能体编辑页填写「指令」。例如主模型要求简短回答，编辑助手额外要求保留专有名词，后一条仅在调用编辑助手时生效。远端智能体自行管理提示词。Compose 的 `Persona` 组件展示语音活动状态。当前没有独立于模型配置、可跨提供商复用的人格档案。
+
+可选模块 `harness-memory` 支持 `MEMORY.md`、主题笔记与检索。将可信角色指令和读取到的笔记分开提供。生产应用应为每位使用者指定稳定账号标识和独立的私有目录。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:role-and-memory"
+```
+
+`LayeredMemory` 从用户、项目、会话、任务四层提取有长度限制的主笔记片段。工具只操作最具体的一层。源码版中 `write_memory` 和 `delete_memory` 请求审批，读取和搜索无需修改审批。宿主需要接入真实审批器。直接调用工具的执行方法或配置始终批准会跳过交互确认。
+
+Demo「记忆」开关控制两条独立路径。普通聊天跨直连模型配置共用一份本机笔记，切换模型可能将这些笔记发送给另一个服务。独立任务使用单独目录，用户和项目标识固定为示例值，会话与任务按 ID 隔离。已批准的任务笔记在追问时仍可用，不会自动变为全局偏好。定时任务不能写记忆。本次未迁移旧笔记，也未做自动归并或跨设备同步。
+
 ## 从一个会话开始 { #start-with-one-conversation }
 
 在仓库根目录执行 `./gradlew :samples:in-app-agent:installDebug` 安装[应用内示例](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent)。示例默认从模拟器访问开发机 11434 端口的 Ollama，需要先准备好 `qwen3:4b` 模型。使用真机时，请改成设备能访问的模型地址。如果希望直接离线运行，可以试试[个人助理示例](personal-agent.md#try-the-offline-sample)。

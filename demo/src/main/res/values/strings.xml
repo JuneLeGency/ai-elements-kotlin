@@ -195,7 +195,7 @@
     <string name="sandbox_failed">Setup failed: %1$s</string>
     <string name="sandbox_reset">Reset</string>
     <string name="cap_memory">Memory</string>
-    <string name="cap_memory_desc">A notebook the agent keeps across chats</string>
+    <string name="cap_memory_desc">Classic chats share one local notebook across model profiles. Each task writes to its own notebook. Writes and deletions request approval.</string>
     <string name="cap_planning">Planning</string>
     <string name="cap_planning_desc">Task plans shown live in the chat</string>
     <string name="cap_browser">Web browser</string>

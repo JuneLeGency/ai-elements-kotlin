@@ -193,7 +193,7 @@
     <string name="sandbox_failed">安装失败：%1$s</string>
     <string name="sandbox_reset">重置</string>
     <string name="cap_memory">记忆</string>
-    <string name="cap_memory_desc">智能体跨会话保留的笔记</string>
+    <string name="cap_memory_desc">普通聊天跨模型配置共用本机笔记。独立任务各自记事。写入和删除需要审批。</string>
     <string name="cap_planning">规划</string>
     <string name="cap_planning_desc">在对话中实时显示任务计划</string>
     <string name="cap_browser">网页浏览器</string>

@@ -80,6 +80,7 @@ import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.filesystem.FileSystem
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.memory.LayeredMemory
 import dev.ai.elements.harness.model
 import dev.ai.elements.harness.withTextOutputLimit
 import dev.ai.elements.harness.withToolLoopDetection
@@ -1291,3 +1292,34 @@ fun resumableCalculations(
     }
 }
 // --8<-- [end:tool-steps]
+
+// --8<-- [start:background-reads]
+fun taskModel(
+    steps: FileToolSteps,
+    task: dev.ai.elements.harness.runtime.AgentTask,
+    profile: ProviderProfile,
+    readKey: suspend () -> String,
+    grantIsCurrent: () -> Boolean,
+    allowExtraRequest: Boolean,
+): dev.ai.elements.harness.ModelBinding {
+    val router = ModelRouter(listOf(ModelCandidate(profile.model, supportsTools = true)))
+    val model = router.model(profile, grantIsCurrent, readKey)
+    val reads = setOf(CalculatorTool.name)
+    return if (allowExtraRequest) {
+        steps.bindBackground(task, model, reads, afterMillis = 1_000, stillAuthorized = grantIsCurrent)
+    } else {
+        steps.bind(task, model, reads, stillAuthorized = grantIsCurrent)
+    }
+}
+// --8<-- [end:background-reads]
+
+// --8<-- [start:role-and-memory]
+suspend fun assistantContext(
+    root: File, owner: String, project: String, chat: String, task: String,
+): List<dev.ai.elements.core.agent.Capability> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    listOf(
+        dev.ai.elements.core.agent.StaticCapability(instructions = "Answer briefly. Explain any uncertain claims."),
+        LayeredMemory.files(root, owner, project, chat, task, maxChars = 8_000),
+    )
+}
+// --8<-- [end:role-and-memory]

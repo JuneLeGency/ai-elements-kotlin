@@ -214,8 +214,13 @@ internal class RunBudget(
     fun permitsReads(names: Set<String>) = policy.readOnlyTools.containsAll(names)
 
     @Synchronized
+    fun canStartBackgroundRead(): Boolean =
+        maxOf(toolCalls, scheduled.size) < (policy.maxToolCalls ?: Int.MAX_VALUE) &&
+            (policy.maxTokens == null || tokens < policy.maxTokens)
+
+    @Synchronized
     fun admitBatch(calls: Map<String, String>) {
-        val remaining = (policy.maxToolCalls ?: Int.MAX_VALUE) - toolCalls
+        val remaining = (policy.maxToolCalls ?: Int.MAX_VALUE) - maxOf(toolCalls, scheduled.size)
         if (calls.size > remaining) throw RunLimit(RunFailure.TOOL_LIMIT, "Insufficient budget for tool batch.")
         for ((id, name) in calls) {
             checkTool(name, 0)

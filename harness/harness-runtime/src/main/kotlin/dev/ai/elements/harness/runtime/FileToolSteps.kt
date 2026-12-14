@@ -42,6 +42,28 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
         readTools: Set<String>,
         parallelism: Int = 2,
         stillAuthorized: () -> Boolean,
+    ): ModelBinding = bindInternal(task, model, readTools, parallelism, null, stillAuthorized)
+
+    /**
+     * Like [bind], with one optional additional billed inference while a single read is
+     * still pending. Only another independent read can start. The model sees both actual
+     * results before answering. A restored step cannot initiate another overlap.
+     */
+    fun bindBackground(
+        task: AgentTask,
+        model: ModelBinding,
+        readTools: Set<String>,
+        parallelism: Int = 2,
+        afterMillis: Long = 1_000,
+        stillAuthorized: () -> Boolean,
+    ): ModelBinding {
+        require(parallelism >= 2 && afterMillis > 0)
+        return bindInternal(task, model, readTools, parallelism, afterMillis, stillAuthorized)
+    }
+
+    private fun bindInternal(
+        task: AgentTask, model: ModelBinding, readTools: Set<String>, parallelism: Int,
+        afterMillis: Long?, stillAuthorized: () -> Boolean,
     ): ModelBinding {
         val names = readTools.toSet()
         require(parallelism > 0 && names.isNotEmpty() && names.none { it.isBlank() })
@@ -104,7 +126,14 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
                         authorize()
                     },
                 )
-                emitAll(backend.stream(history).flowOn(policy))
+                val active = if (afterMillis == null || previous != null) policy else {
+                    policy.withBackgroundReads(afterMillis) {
+                        authorize()
+                        budget.canStartBackgroundRead() &&
+                            currentCoroutineContext()[SpendHeadroom]?.permitsExtraRequest?.invoke() != false
+                    }
+                }
+                emitAll(backend.stream(history).flowOn(active))
             } }
         }
     }
@@ -150,7 +179,7 @@ class FileToolSteps(private val directory: File, private val accountId: String) 
         if (!target.exists()) return null
         val saved = Json.decodeFromString(Saved.serializer(), target.readText())
         check(saved.checksum == saved.digest() && saved.owner == accountId && saved.task == task.id && saved.conversation == task.conversationId &&
-            saved.agent == task.agent && saved.run == runId && saved.step in 1..saved.calls.size &&
+            saved.agent == task.agent && saved.run == runId && saved.step > 0 && saved.step - 1 <= saved.calls.size && saved.calls.isNotEmpty() &&
             saved.items.isNotEmpty() && saved.items.all { it is JsonObject }) { "Invalid tool checkpoint." }
         return saved
     }

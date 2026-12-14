@@ -46,6 +46,8 @@ The `personal-agent` unit test runs two conversations against a loopback model. 
 
 The `personal-agent` recovery test uses only the published runtime and its dependencies. A loopback model requests a calculation, then drops the connection. The restarted task sends the original tool exchange without executing the calculator again, even with a one-call task limit.
 
+The background-read test makes the first read wait for a second read requested by the model. It checks that only the provisional request sees the pending notice and the final request receives both real results.
+
 ## Public search and scheduling APIs
 
 The `web-search` sample compiles an existing `::SearchItem` reference, applies a host domain restriction and branches on `SearchFailure.kind`. Its unit test rejects an empty key locally. After local verification, run it with the isolated Maven repository.

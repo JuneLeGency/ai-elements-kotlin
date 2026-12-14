@@ -4,4 +4,6 @@
     <string name="tool_steps_saved">Read results in checkpoint · %1$d</string>
     <string name="tool_steps_unavailable">Checkpoint unavailable</string>
     <string name="tool_steps_original">View original run</string>
+    <string name="cap_background_reads">Continue during slow reads</string>
+    <string name="cap_background_reads_desc">New tasks on %1$s · %2$s may make one extra paid model request after a read takes 1 second. Only an independent read can start.</string>
 </resources>

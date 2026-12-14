@@ -95,13 +95,33 @@ flowchart TD
 
 ## E2 · 同一步骤内并发读取与手动恢复
 
-参考 [Pydantic AI Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) 的显式工具选择、运行期归属和取消语义，以及 [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) 的已完成快照与外部执行边界。首版选用同一个模型步骤内的结构化并发。只有模型在同一响应中给出多个调用，符合条件的相邻读取才会重叠。下一次推理前收齐结果。跨模型请求的后台执行需要另行设计结果投递、取消、额外计费和模型提前结束时的行为。
+参考 [Pydantic AI Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) 的显式工具选择、运行期归属和取消语义，以及 [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) 的已完成快照与外部执行边界。首版选用同一个模型步骤内的结构化并发。只有模型在同一响应中给出多个调用，符合条件的相邻读取才会重叠。下一次推理前收齐结果。跨模型请求的后台执行在下节单独授权。
 
 1. `ai-elements-core` 的 `ToolStepPolicy` 是可选协程上下文。五个直连客户端沿用各自的工具调用及返回格式。按宿主声明选出可并发的只读工具，审批、写入及未选中工具均构成串行边界。每个子协程继续通过原有 `runToolWithContent` 执行。事件经通道汇总，模型收到的结果顺序始终对应原调用。默认串行。未改变协议解析、`ChatEvent`、展示模型或 Maven 依赖。
 2. `harness-runtime` 的 `FileToolSteps.bind` 要求匹配的任务和轮次。授权工具必须同时进入 `TaskPolicy.readOnlyTools`。通过 `selectedCapabilities` 在单次执行前复核权限、保存副作用边界，整批调用另行预检剩余额度。禁止空标识和重复调用标识。任务取消时子协程共同退出。保留每次工具在原轮次中的真实状态，历史只读。
 3. 每次保存前，生产端等待任务存储确认终态输出，宿主丢弃事件时最多等 30 秒。侧文件在同一目录中写临时文件、同步后替换。两个存储按顺序提交。若在两次写入之间中断，只有前一个完整检查点可用于恢复。侧文件保存本次直连请求中追加的提供商原生条目，含工具参数、结果和可能的签名内容。应用必须将其置于账号独立的私有目录，随任务清理。校验和可识别意外损坏，不能防止恶意改写。
 4. 只为允许本地重启且初始历史仅包含一条任务提示的执行保存连续的纯文本读取前缀。遇到错误、拒绝、审批、附件、来源等复杂结果便停止扩展。恢复需用户显式确认，沿用新轮次 ID 和剩余总预算。校验原任务、账号、会话、派单、协议、模型、地址、指令、初始输入、工具定义和授权。模型请求按已完成步数接续，旧的工具调用不会再次计数。新请求仍需单独预留费用，未知费用继续占用。
 5. Demo 默认关闭。开启后新建的直连助手、研究员和写作者任务可并行执行最多两次计算或独立工作区读取。授权绑定配置与凭证版本，撤销后不可复活。定时任务、远端智能体、OAuth、Koog、自定义推理强度、备用路由和原生搜索暂不参与。用户可从重启后的详情跳转到原轮次。锁屏保活与多设备恢复由宿主另行验证。
+
+## E2 · 慢读取期间的模型请求
+
+在 [Pydantic AI Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) 中，正在执行的工具可以先返回启动提示，结果稍后送达。端侧沿用其显式选择、提前结束保护和共同取消语义。五个直连客户端在工具步骤中复用自己的原生请求构造逻辑，避免伪造用户发言或引入额外协议。
+
+1. `ToolStepPolicy.withBackgroundReads` 和 `FileToolSteps.bindBackground` 需主动启用。只在当前执行仍是完整只读前缀、单个独立读取超过阈值且有足够步骤时尝试一次。默认阈值一秒。已恢复执行不再追加推理。Demo 中对原有的并行读取开关和当前配置新增的额外模型请求授权分别校验，旧任务不升级，撤销后旧授权不可复用。
+2. 额外请求只使用临时输入副本，工具结果位置注明读取中。只允许模型安排一个获准且不需审批的其他读取。重复调用标识、同工具同参数、提前回答、混合调用和写入均不在该路径执行。最终输入按顺序回填已完成结果，使用原生工具输出位置。临时提示和提前回答不会进入聊天、通知或持久检查点。保留额外推理的真实用量。
+3. 可选请求也经过原授权、HTTP 客户端、费用预留及模型步骤上限。工具额度计入已排队调用。费用账本前置检查两份预留的空间，实际发出前仍逐笔原子预留。并发任务可能改变余额，服务端仍需单独设置账单上限。取消会停止工作协程和在途模型读取。外部已发生的请求无法撤回。
+4. 首批只覆盖独立文本读取，最多一次额外模型请求，生命周期跟随当前轮次。跨进程持续运行的工具、轮次结束后补交结果、复杂附件与多轮结果队列继续独立评估。
+
+## 人格与记忆现状
+
+| 能力 | 已接入 | 当前边界 |
+|---|---|---|
+| 回复风格与角色 | `ProviderProfile.systemPrompt`、`StaticCapability.instructions`、`LocalSubAgent.instructions` 与独立任务的角色指令 | 直连模型和子智能体可单独配置。远端智能体自主管理。`Persona` 仅负责语音状态展示。暂无独立人格档案。 |
+| 持久记忆 | `harness-memory` 支持主笔记、主题文件、限定长度的上下文、查找、版本冲突检查 | 写入和删除在工具循环中请求审批。特定调用方始终批准或直接调用工具会跳过交互审批。 |
+| 分层记忆 | `LayeredMemory.files` 以用户、项目、会话、任务为独立目录层级，最具体的一层可写 | Demo 的任务笔记按会话与任务隔离，用户与项目是示例常量。普通聊天跨模型配置共用另一个本机笔记本，切换服务存在外发风险。 |
+| 历史检索和执行记录 | 授权检索已完成轮次，报告与通知可回看原轮次 | 不会自动晋升为长期偏好，也不自动合并旧笔记。 |
+
+后续先为个人资料和记忆明确所有者、读取范围、派单权限以及用户可见的查看、修改、撤回与清理入口。旧笔记归属需要用户确认，禁止将其静默复制给新账号或新提供商。持久记忆保持资料属性，角色和执行权限由宿主提供。
 
 ## 未来扩展的判断标准
 
@@ -117,7 +137,7 @@ flowchart TD
 | B | [Subagents](https://pydantic.dev/docs/ai/harness/subagents/)、[Permissions](https://pydantic.dev/docs/ai/harness/permissions/) | 已有 delegate_task、任务策略与审批。普通委托持续返回子任务结果，独立委托按 taskId 和 runId 接续。撤销期间不能继续执行。 |
 | C | [WebFetch](https://pydantic.dev/docs/ai/capabilities/web-fetch/)、[Citations](https://pydantic.dev/docs/ai/core-concepts/citations/) | 分开完成资料定位、原文阅读和本地证据检索。工具只接收查询词或 URL。中立来源可用于任何后端，不能把候选来源声称为已定位的句子引用。 |
 | D | [原生能力协商](https://pydantic.dev/docs/ai/capabilities/overview/#provider-adaptive-tools)、[Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/) | 首版为 OpenAI Responses。开发分支支持同一配置内的模型筛选与受控回退。模型绑定保持兼容，协商按实际模型与限制执行。禁止丢弃域名约束、重复计费或将敏感内容自动送至新端点。 |
-| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。开发分支提供按账号与任务累计的直连模型预算。开发分支已接入同一步骤内的并发读取和显式恢复，跨模型请求的后台结果回传继续独立验收。 |
+| E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。开发分支提供按账号与任务累计的直连模型预算。支持同一步骤并发和显式恢复，可另行授权一次跨请求读取。 |
 | F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 待完成。可选图像、文档与语音模块独立注册，复用 FilePart，宿主控制文件访问、费用与保留期限。 |
 
 ### 连接页兼容约束

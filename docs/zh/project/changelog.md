@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `FileToolSteps.bindBackground` 和 `ToolStepPolicy.withBackgroundReads` 支持慢读取期间额外推理一次。Demo 按配置单独授权，可能增加费用。仅接受不同的独立读取，忽略提前回答、重复调用和修改请求。
+- `Memory` 和 `LayeredMemory` 的写入与删除现在会在智能体循环中请求审批，Demo 在等待结束后复核权限。旧笔记保持原位。
 - 可选启用 `FileToolSteps`，并发运行同一模型步骤中的独立读取。手动重启时可接续上一个完整保存的只读步骤。应用内客户端也可单独使用 `ToolStepPolicy`。审批和写入操作仍串行处理。
 - `harness-runtime` 新增 `FileTaskSpend`，按账号和任务预留模型费用。`ai-elements-core` 的 `ModelRequestObserver` 在工具执行前汇总上报用量。Demo 可选配置单价并按原轮次查看估算，未确认的请求保留预留额。
 - 新增 `ModelRouter`，在同一配置内按能力选模型。明确授权且首个请求被拒绝时最多切换一次。Demo 单独授权新任务。`ProviderProfile.createModelBackend` 支持为直连模型指定 HTTP 客户端。

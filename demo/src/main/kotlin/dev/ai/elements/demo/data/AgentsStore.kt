@@ -35,6 +35,10 @@ data class RemoteAgentDef(
     val description: String = "",
 )
 
+/** Per-profile consent for an extra billed model request, including a revocation generation. */
+@Serializable
+data class BackgroundReadGrant(val enabled: Boolean, val revision: String)
+
 /** What the chat agent may use besides its provider: skills, MCP servers (see McpServerStore), agents. */
 @Serializable
 data class CapabilitySettings(
@@ -45,6 +49,7 @@ data class CapabilitySettings(
     val workspaceFiles: Boolean = true,
     val sandboxShell: Boolean = true,
     val memory: Boolean = true,
+    val memoryRevision: String = "",
     val planning: Boolean = true,
     val webBrowser: Boolean = true,
     val search: SearchSettings = SearchSettings(),
@@ -59,6 +64,7 @@ data class CapabilitySettings(
     val remoteAgents: List<RemoteAgentDef> = DefaultRemoteAgents,
     val toolSteps: Boolean = false,
     val toolStepsRevision: String = "",
+    val backgroundReads: Map<String, BackgroundReadGrant> = emptyMap(),
     val limitHistory: Boolean = false,
     val historySearch: Boolean = false,
     val taskHistorySearch: Boolean = false,
@@ -103,6 +109,9 @@ class AgentsStore(context: Context) {
             },
             fallback = if (previous.fallback == proposed.fallback) previous.fallback
                 else proposed.fallback.copy(revision = UUID.randomUUID().toString()),
+            backgroundReads = if (proposed.toolSteps) proposed.backgroundReads else emptyMap(),
+            memoryRevision = if (proposed.memory == previous.memory) previous.memoryRevision
+                else UUID.randomUUID().toString(),
             toolStepsRevision = if (proposed.toolSteps == previous.toolSteps) previous.toolStepsRevision
                 else UUID.randomUUID().toString(),
             historyRevision = if (proposed.historySearch == previous.historySearch) previous.historyRevision
@@ -141,6 +150,15 @@ class AgentsStore(context: Context) {
 
     suspend fun saveFallback(expected: ModelFallback, next: ModelFallback): Boolean =
         savePolicy { if (it.fallback == expected) it.copy(fallback = next) else null }
+
+    suspend fun saveBackgroundReads(expected: CapabilitySettings, owner: String, enabled: Boolean): Boolean =
+        savePolicy { current ->
+            if (!current.toolSteps || current.toolStepsRevision != expected.toolStepsRevision ||
+                current.backgroundReads[owner] != expected.backgroundReads[owner]
+            ) null else current.copy(
+                backgroundReads = current.backgroundReads + (owner to BackgroundReadGrant(enabled, UUID.randomUUID().toString())),
+            )
+        }
 
     suspend fun saveToolSteps(expected: CapabilitySettings, enabled: Boolean): Boolean =
         savePolicy {

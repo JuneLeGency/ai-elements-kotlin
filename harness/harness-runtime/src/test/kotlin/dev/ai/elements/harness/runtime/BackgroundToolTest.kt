@@ -18,6 +18,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -83,6 +84,7 @@ class BackgroundToolTest {
 
     private fun CoroutineScope.runtime(
         file: FileToolSteps = steps, parallelism: Int = 2, maxCalls: Int = 10, spend: FileTaskSpend? = null,
+        background: Boolean = false, reservation: String = "0.5",
     ): TaskRuntime {
         val profile = ProviderProfile("local", "Local", ProviderKind.OLLAMA, "http://127.0.0.1:${server.address.port}", "model")
         val router = ModelRouter(listOf(ModelCandidate("model", supportsTools = true)))
@@ -90,10 +92,11 @@ class BackgroundToolTest {
             TaskPolicy(readOnlyTools = read, allowLocalRestart = true, maxTaskToolCalls = maxCalls)
         }) { task, approver ->
             val model = spend?.model(
-                task, router, profile, SpendLimits(BigDecimal.ONE, BigDecimal.ONE, BigDecimal("0.5")),
+                task, router, profile, SpendLimits(BigDecimal.ONE, BigDecimal.ONE, BigDecimal(reservation)),
                 mapOf("model" to ModelPrice(BigDecimal.ONE, BigDecimal.ONE)), stillAuthorized = { true },
             ) ?: router.model(profile, { true })
-            val binding = file.bind(task, model, read, parallelism, stillAuthorized = { authorized })
+            val binding = if (background) file.bindBackground(task, model, read, parallelism, afterMillis = 30) { authorized }
+                else file.bind(task, model, read, parallelism, stillAuthorized = { authorized })
             AgentHarness(binding, capabilities = {
                 selectedCapabilities(setOf("local"), mapOf("local" to {
                     StaticCapability(tools = listOf(tool("read"), tool("write")))
@@ -306,5 +309,134 @@ class BackgroundToolTest {
         assertEquals(2, spend.entries(id).size)
         assertEquals(2, requests.size)
         assertEquals(2, calls.size)
+    }
+
+    private fun nextRead() = batch("read").replace("c0", "c1").replace("\"i\":0", "\"i\":1")
+
+    @Test fun modelCanStartAnIndependentReadWhileFirstIsPendingAndResumeWithBothRealResults() = runBlocking<Unit> {
+        val next = CompletableDeferred<Unit>()
+        perform = { key ->
+            if (key == "read-0") withTimeout(3000) { next.await() } else next.complete(Unit)
+        }
+        response = { when (it) {
+            1 -> batch("read")
+            2 -> nextRead()
+            3 -> null
+            else -> done
+        } }
+        val tasks = runtime(background = true)
+        val id = tasks.submit("thread", "worker", "check")
+        val first = tasks.waitForTask()
+        assertEquals(AgentTaskStatus.FAILED, first.status)
+        assertEquals(listOf("read-0", "read-1"), calls)
+        assertTrue(outputs(1).single().contains("pending"))
+        assertEquals(calls, outputs(2))
+        assertEquals(2, steps.completedCalls(first, first.runId))
+        val parts = first.runSnapshot(first.runId)!!.messages.single().parts.filterIsInstance<ToolPart>()
+        assertEquals(calls, parts.map { it.output })
+        assertFalse(first.messages.toString().contains("pending"))
+        val resumed = runtime(background = true)
+        resumed.restore()
+        assertTrue(resumed.restart(id, first.runId))
+        assertEquals(AgentTaskStatus.COMPLETED, resumed.waitForTask().status)
+        assertEquals(requests[2], requests[3])
+        assertEquals(2, calls.size)
+    }
+
+    @Test fun noEarlyAnswerWriteOrDuplicateMayEnterTheHistory() = runBlocking<Unit> {
+        for (early in listOf(done.replace("\"content\":\"done\"", "\"content\":\"premature\""), batch("write").replace("c0", "c1"),
+            batch("read").replace("c0", "c1"), batch("read", "read"))) {
+            requests.clear()
+            calls.clear()
+            val release = CompletableDeferred<Unit>()
+            perform = { withTimeout(3_000) { release.await() } }
+            response = {
+                when (it) {
+                    1 -> batch("read")
+                    2 -> { release.complete(Unit); early }
+                    else -> done
+                }
+            }
+            val tasks = runtime(background = true)
+            val id = tasks.submit("thread", "worker", "check")
+            val run = tasks.tasks.value.single { it.id == id }.runId
+            val result = withTimeout(5_000) { requireNotNull(tasks.await(id, run)) }
+            assertEquals(AgentTaskStatus.COMPLETED, result.status)
+            assertEquals("done", result.messages.last().text)
+            assertEquals(listOf("read-0"), calls)
+            assertEquals(listOf("read-0"), outputs(2))
+            assertFalse(result.messages.toString().contains("premature"))
+            assertEquals(1, steps.completedCalls(result, run))
+            assertEquals(3, requests.size)
+        }
+    }
+
+    @Test fun noExtraRequestForAnExhaustedToolAllowance() = runBlocking<Unit> {
+        response = { if (it == 1) batch("read") else done }
+        val tasks = runtime(background = true, maxCalls = 1)
+        perform = { delay(120) }
+        tasks.submit("thread", "worker", "test")
+        assertEquals(AgentTaskStatus.COMPLETED, tasks.waitForTask().status)
+        assertEquals(2, requests.size)
+        assertEquals(listOf("read-0"), outputs(1))
+    }
+
+    private fun String.metered() = replace("\"done\":true", "\"done\":true,\"prompt_eval_count\":2,\"eval_count\":1")
+
+    @Test fun theLastAffordableReservationIsKeptForTheFinalAnswer() = runBlocking<Unit> {
+        val spend = FileTaskSpend(dir.root.resolve("ledger"), "account")
+        response = { if (it == 1) batch("read").metered() else done.metered() }
+        perform = { delay(140) }
+        val tasks = runtime(spend = spend, background = true)
+        val id = tasks.submit("thread", "worker", "test")
+        assertEquals(AgentTaskStatus.COMPLETED, tasks.waitForTask().status)
+        assertEquals(listOf("read-0"), outputs(1))
+        assertEquals(2, spend.entries(id).size)
+        assertEquals(2, requests.size)
+    }
+
+    @Test fun everyOverlappingModelRequestIsChargedIncludingAnEarlyAnswer() = runBlocking<Unit> {
+        val spend = FileTaskSpend(dir.root.resolve("ledger"), "account")
+        val release = CompletableDeferred<Unit>()
+        response = { when (it) {
+            1 -> batch("read").metered()
+            2 -> { release.complete(Unit); done.metered() }
+            else -> done.metered()
+        } }
+        perform = { withTimeout(3000) { release.await() } }
+        val tasks = runtime(spend = spend, background = true, reservation = "0.2")
+        val id = tasks.submit("thread", "worker", "test")
+        val result = tasks.waitForTask()
+        assertEquals(AgentTaskStatus.COMPLETED, result.status)
+        assertEquals(9L, result.attempts.single().tokens)
+        assertEquals(3, requests.size)
+        assertEquals(3, spend.entries(id).size)
+    }
+
+    @Test fun cancelDuringTheNextModelRequestStopsTheReadAndTheSocket() = runBlocking<Unit> {
+        val reading = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        response = {
+            if (it == 1) batch("read") else {
+                reading.complete(Unit)
+                release.await(5, TimeUnit.SECONDS)
+                done
+            }
+        }
+        perform = { try { awaitCancellation() } finally { stopped.complete(Unit) } }
+        try {
+            val tasks = runtime(background = true)
+            val id = tasks.submit("thread", "worker", "test")
+            val run = tasks.tasks.value.single().runId
+            withTimeout(3000) { reading.await() }
+            assertTrue(tasks.cancel(id, run))
+            withTimeout(2000) { stopped.await() }
+            assertEquals(AgentTaskStatus.CANCELLED, tasks.waitForTask().status)
+            assertEquals(0, steps.completedCalls(tasks.tasks.value.single(), run))
+            assertEquals(2, requests.size)
+        } finally {
+            release.countDown()
+        }
     }
 }

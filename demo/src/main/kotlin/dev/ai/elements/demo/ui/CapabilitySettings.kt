@@ -64,6 +64,7 @@ import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.HISTORY_MESSAGE_LIMIT
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.RemoteAgentDef
+import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.demo.data.SubAgentDef
 import dev.ai.elements.ui.chat.Agent
 import dev.ai.elements.ui.chat.AgentToolSpec
@@ -129,6 +130,29 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 scope.launch {
                     val saved = withContext(NonCancellable) { viewModel.agents.saveToolSteps(expected, enabled) }
                     if (!saved) Toast.makeText(context, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        if (settings.toolSteps) item {
+            val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
+            val selected by viewModel.providers.selectedId.collectAsStateWithLifecycle()
+            val profile = profiles.firstOrNull { it.id == selected } ?: return@item
+            val owner = viewModel.runtime.routeOwner(profile)
+            val enabled = settings.backgroundReads[owner]?.enabled == true
+            if (enabled || profile.canRouteModels(settings.koogRuntime) && viewModel.runtime.selectedEffort(profile) == null) {
+                CapabilitySwitch(
+                    DemoIcons.Hub, R.string.cap_background_reads,
+                    stringResource(R.string.cap_background_reads_desc, profile.name, profile.model),
+                    enabled, "cap-background-reads",
+                ) { allow ->
+                    val expected = settings
+                    scope.launch {
+                        val saved = withContext(NonCancellable) {
+                            viewModel.providers.selected == profile && viewModel.runtime.routeOwner(profile) == owner &&
+                                viewModel.agents.saveBackgroundReads(expected, owner, allow)
+                        }
+                        if (!saved) Toast.makeText(context, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

@@ -1,7 +1,6 @@
 package dev.ai.elements.core.provider.openai
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -21,7 +20,7 @@ import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
-import dev.ai.elements.core.provider.modelStep
+import dev.ai.elements.core.provider.ToolBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -89,34 +88,29 @@ class OpenAiResponsesBackend(
         val search = policy?.start()
         val input = history.inlineModelContext().filter { it.hasContent }.map { it.toInputItem() }.toMutableList()
         val steps = ToolSteps.begin("responses", baseUrl, model, instructions, tools, approver, input, enabled = search == null && effort == null)
-        for (step in steps.start until maxSteps) {
-            val output = modelStep(model) { streamStep(JsonArray(input), effort, search) }
+        steps.loop(this, model, input, maxSteps) { request, _ ->
+            val output = streamStep(request, effort, search)
             val calls = output.filter { it.str("type") == "function_call" }
-            if (calls.isEmpty()) {
-                emit(ChatEvent.Finish)
-                return@flow
-            }
-            // Echo reasoning + function_call items back, then the tool outputs.
-            input += output.filter {
-                it.str("type") in setOf("reasoning", "function_call") ||
-                    (search != null && it.str("type") == "web_search_call")
-            }
-            val results = steps.run(this, calls.map { call ->
+            ToolBatch(calls.map { call ->
                 ToolInvocation(call.str("call_id").orEmpty(), call.str("name").orEmpty(), call.str("arguments").orEmpty())
-            })
-            val content = calls.zip(results).flatMap { (call, result) ->
-                input += buildJsonObject {
-                    put("type", "function_call_output")
-                    put("call_id", call.str("call_id").orEmpty())
-                    put("output", result.text)
+            }) { target, results ->
+                // Echo reasoning + function_call items back, then the tool outputs.
+                target += output.filter {
+                    it.str("type") in setOf("reasoning", "function_call") ||
+                        (search != null && it.str("type") == "web_search_call")
                 }
-                result.content
+                val content = calls.zip(results).flatMap { (call, result) ->
+                    target += buildJsonObject {
+                        put("type", "function_call_output")
+                        put("call_id", call.str("call_id").orEmpty())
+                        put("output", result.text)
+                    }
+                    result.content
+                }
+                // What tools returned for the model (screenshots…) follows as a user message.
+                if (content.isNotEmpty()) target += Message("tool-content", Role.USER, content).toInputItem()
             }
-            // What tools returned for the model (screenshots…) follows as a user message.
-            if (content.isNotEmpty()) input += Message("tool-content", Role.USER, content).toInputItem()
-            steps.checkpoint(step, input)
         }
-        emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)
 
     /** One model call; returns the completed output items. */

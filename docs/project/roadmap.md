@@ -8,6 +8,18 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ E2 · Background reads across requests
+
+[Continue during slow reads](../guides/personal-agent.md#background-reads) requires a separate per-profile grant. One additional model request may start a second independent read. Early answers, writes and duplicates are ignored. Real results are delivered together and saved in call order. Cancellation stops the worker and pending HTTP request.
+
+- 428 offline JVM tests passed, including five provider formats, billing for a discarded answer, limited balances, cancellation and recovery without repeated reads. API and lint passed. All 4,785 JVM declarations from 0.6.0 remain available.
+- Nine local checks passed with Ollama 0.15.2 and `qwen3:4b`, including an actual model request starting while the calculator was blocked. Chat Completions exceeded 120 seconds in the first run and passed on its own with the same prompt and timeout. Another 55 environment-specific tests were skipped. Gemini used replay. No paid endpoint was called.
+- The isolated `0.6.1-local-background` build verified 27 POMs, two BOMs and 36 classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. A standalone app made the first read wait for the model to start a second read. The final request had both real results and no pending notice.
+- All 27 Android tests passed on an API 36 emulator. An initial emulator graphics failure interrupted the suite. A clean software-rendered emulator completed it.
+- The [role and memory audit](../guides/harness.md#role-and-memory) verified profile instructions, the scope of child instructions, approved task notes after reopening, isolation from another task in the same conversation and revocation during approval. The agent loop now requests approval for memory writes and deletes. Classic chats still share an app-local notebook across direct model profiles. No data was migrated.
+
+Next, address account-scoped memory grants, user-controlled assignment of existing notes and a reusable assistant profile. Keep delivery across turns separate from the current request overlap.
+
 ## ✅ E2 · Parallel reads and tool step checkpoints
 
 [Parallel reads and step recovery](../guides/personal-agent.md#tool-steps) are opt-in. Consecutive independent reads can overlap within one model step. A manually restarted task can use the saved provider exchange from a completed read prefix. Tool events stay with their original run.
@@ -16,8 +28,6 @@ The December upstream parity work includes device-tested question cards and stru
 - 11 fault and lifecycle tests cover parallel completion order, interrupted storage, account and checksum mismatches, cancellation, missing permissions, approval barriers, repeated IDs, budget refusal and reuse of the previous model spend hold. A saved in-flight task image required explicit restart before dispatch.
 - 23 Android tests passed on an API 36 emulator. The Demo saved two calculations, encountered a simulated 503 and resumed with zero new tool calls. The new run links back to the original tool history. The focused test passed again on the final APK.
 - API, lint and all three layering checks passed. The 4,785 JVM declarations from 0.6.0 remain available. The isolated `0.6.1-local-steps` build verified 27 library POMs, both BOMs and 36 classpaths. All ten apps passed Debug, Release and lint, including six R8 builds. An independent consumer resumed after a dropped connection within a one-call tool budget.
-
-Next, handle work that outlives a model request, including result delivery, cancellation and additional inference costs.
 
 ## ✅ E2 · Task model spend
 
@@ -342,6 +352,9 @@ Public launch (2026-10-09): ✅ keep the existing repository and GitHub Pages pr
 | Artifact split: `ai-elements-chat` (models + controller) under both `ai-elements-core` and `ai-elements-ui` | ✅ UI runtime classpath has no OkHttp / AG-UI / JSON Patch; all modules build, lint clean, ElementsTest 14/14, demo E2E 11/11 |
 
 ## Decisions log
+
+- Follow [Pydantic AI Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) for independent work, cancellation and refusing early final answers. Android uses the existing five direct client loops. While a slow read is running, allow one additional billed request with a provisional tool response. Keep only independent read calls. Publish and checkpoint actual native results only. The Python run queue is unavailable to this Kotlin client.
+- The persona audit found that memory mutations lacked the approval flag. Cover approval, denial, role instructions and memory boundaries after the background loop change. Keep legacy notebooks in place pending a user-controlled migration.
 
 - [Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/) and [Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/) guide this stage. The Python run queue is unavailable inside the Kotlin client. Use structured coroutines to overlap adjacent independent reads in one provider step. Join before the next model request so each API receives its own tool responses in request order. Preserve settled native tool exchanges in app-private storage on explicitly restartable runs. No synthetic user prompts, provider retries or detached host jobs.
 

@@ -1,7 +1,6 @@
 package dev.ai.elements.core.provider.anthropic
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -21,7 +20,7 @@ import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
-import dev.ai.elements.core.provider.modelStep
+import dev.ai.elements.core.provider.ToolBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -76,38 +75,34 @@ class AnthropicBackend(
         }.toMutableList<JsonElement>()
 
         val steps = ToolSteps.begin("anthropic", baseUrl, model, systemPrompt, tools, approver, messages)
-        for (step in steps.start until maxSteps) {
-            val blocks = modelStep(model) { streamStep(JsonArray(messages)) }
+        steps.loop(this, model, messages, maxSteps) { input, _ ->
+            val blocks = streamStep(input)
             val toolUses = blocks.filter { it.type == "tool_use" }
-            if (toolUses.isEmpty()) {
-                emit(ChatEvent.Finish)
-                return@flow
-            }
-            messages += buildJsonObject {
-                put("role", "assistant")
-                put("content", buildJsonArray { blocks.forEach { add(it.toContent()) } })
-            }
-            val results = toolUses.zip(steps.run(this, toolUses.map { block ->
-                ToolInvocation(block.id, block.name, block.text.toString())
-            }))
-            val content = results.flatMap { it.second.content }
-            messages += buildJsonObject {
-                put("role", "user")
-                put("content", buildJsonArray {
-                    results.forEach { (block, output) ->
-                        addJsonObject {
-                            put("type", "tool_result")
-                            put("tool_use_id", block.id)
-                            put("content", output.text)
+            ToolBatch(toolUses.map { call ->
+                ToolInvocation(call.id, call.name, call.text.toString())
+            }) { target, outputs ->
+                target += buildJsonObject {
+                    put("role", "assistant")
+                    put("content", buildJsonArray { blocks.forEach { add(it.toContent()) } })
+                }
+                val results = toolUses.zip(outputs)
+                val content = results.flatMap { it.second.content }
+                target += buildJsonObject {
+                    put("role", "user")
+                    put("content", buildJsonArray {
+                        results.forEach { (block, output) ->
+                            addJsonObject {
+                                put("type", "tool_result")
+                                put("tool_use_id", block.id)
+                                put("content", output.text)
+                            }
                         }
-                    }
-                    // What tools returned for the model (screenshots…), after the results.
-                    if (content.isNotEmpty()) (Message("tool-content", Role.USER, content).anthropicContent() as? JsonArray)?.forEach { add(it) }
-                })
+                        // What tools returned for the model (screenshots…), after the results.
+                        if (content.isNotEmpty()) (Message("tool-content", Role.USER, content).anthropicContent() as? JsonArray)?.forEach { add(it) }
+                    })
+                }
             }
-            steps.checkpoint(step, messages)
         }
-        emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)
 
     private suspend fun FlowCollector<ChatEvent>.streamStep(messages: JsonArray): List<Block> {

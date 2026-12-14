@@ -2,6 +2,20 @@
 
 `AgentHarness` runs the agent loop in your Android app. A `ModelBinding` connects it to a model, and each `Capability` contributes tools, guidance or context. The result is a `ChatBackend` that works with the same `ChatController` and Compose elements as a server-backed chat. The model can run on another machine.
 
+## Role instructions and memory { #role-and-memory }
+
+A direct model profile has a **System prompt**. Give a local sub-agent its own **Instructions** in the Demo agent editor. For example, set the profile to give short answers and ask an editor sub-agent to preserve proper names. Only the editor receives the latter instruction. An external agent controls its own prompts. The `Persona` Compose component displays voice activity. There is no standalone personality profile shared across providers.
+
+The optional `harness-memory` artifact supports `MEMORY.md`, topic files and search. Supply trusted role instructions separately from retrieved notes. Use a stable account ID and private directory per owner in production.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:role-and-memory"
+```
+
+`LayeredMemory` reads bounded main-notebook excerpts from user, project, conversation and task scopes. Its tools access the most specific notebook. In the source build, `write_memory` and `delete_memory` request approval. Read and search operations stay available without a mutation prompt. Use a real approver. Direct tool execution and an always-approve host bypass interactive confirmation.
+
+The Demo’s **Memory** switch controls two separate paths. Classic chats share one app-local notebook across direct model profiles. Changing models can therefore send those notes to another service. Independent tasks use a separate directory, fixed Demo user and workspace IDs, and distinct conversation and task IDs. Approved task notes persist across follow-ups. They do not automatically become shared preferences. Scheduled tasks cannot write memory. No existing notes are migrated, automatically merged or synchronized across devices.
+
 ## Start with one conversation
 
 Install the [in-app sample](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/in-app-agent) with `./gradlew :samples:in-app-agent:installDebug`. Its emulator configuration expects Ollama on the development machine at port 11434 with `qwen3:4b` available. On a physical device, use a model endpoint reachable from that device. For a key-free, server-free exercise, try the [offline personal agent](personal-agent.md#try-the-offline-sample).

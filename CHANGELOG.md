@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Opt into one additional billed inference during a slow read with `FileToolSteps.bindBackground` or `ToolStepPolicy.withBackgroundReads`. The Demo requires separate per-profile consent. Only a different independent read may run. Early answers, duplicate calls and proposed changes are discarded.
+- `Memory` and `LayeredMemory` now request approval for writes and deletes in the agent loop. The Demo rechecks access after the wait. Existing notes stay in place.
 - `FileToolSteps` lets task hosts run independent reads concurrently within one direct model step. An explicit restart can continue from the last fully saved read step on a matching profile. `ToolStepPolicy` is also available to in-app clients without the task runtime. Approval and write tools remain sequential.
 - `FileTaskSpend` in `harness-runtime` reserves model spend against task and account limits. `ModelRequestObserver` in `ai-elements-core` tracks reported usage before tools run. The Demo offers opt-in prices and per-run estimates. Uncertain usage retains the reservation.
 - `ModelRouter` selects compatible models on one direct profile. An optional, bounded switch requires a first-request rejection. The Demo pins separate grants for new tasks. `ProviderProfile.createModelBackend` accepts a host HTTP client for direct model calls.

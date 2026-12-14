@@ -4,4 +4,6 @@
     <string name="tool_steps_saved">チェックポイントの読み取り結果 · %1$d 件</string>
     <string name="tool_steps_unavailable">チェックポイントを利用できません</string>
     <string name="tool_steps_original">再開前の実行履歴を見る</string>
+    <string name="cap_background_reads">読み取り中も推論を続ける</string>
+    <string name="cap_background_reads_desc">%1$s · %2$s の新規タスクのみ。読み取りが 1 秒を超えるとモデルを追加で 1 回呼び出す場合があり、料金が発生します。独立した読み取りのみ追加できます。</string>
 </resources>

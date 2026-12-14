@@ -11,6 +11,8 @@ import dev.ai.elements.harness.ToolSearch
 import java.io.File
 import java.math.BigDecimal
 import java.util.UUID
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,6 +25,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** A hint for optional inference. Every real request still needs an atomic reservation. */
+internal class SpendHeadroom(val permitsExtraRequest: suspend () -> Boolean) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<SpendHeadroom>
+}
 
 /** Host-supplied USD per million input and output tokens. Only explicit zero rates are free. */
 class ModelPrice(val inputPerMillion: BigDecimal, val outputPerMillion: BigDecimal) {
@@ -122,7 +129,10 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                     complete
                 }
                 val backend = routed.backend(tools, instructions, approver)
-                emitAll(backend.stream(history).flowOn(observer))
+                val headroom = SpendHeadroom {
+                    transaction { rows -> available(task.id, limits, rows) >= limits.requestUsd + limits.requestUsd }
+                }
+                emitAll(backend.stream(history).flowOn(observer + headroom))
             } }
         }
     }
@@ -134,19 +144,23 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
             check(rejected in rows && rejected.model != model && rejected.estimate == null)
         }
         val remaining = if (rejected == null) rows else rows - rejected
-        var account = limits.accountUsd
-        var balance = limits.taskUsd
-        for (item in remaining) {
-            account -= item.amount()
-            if (item.task == task.id) balance -= item.amount()
-        }
-        if (minOf(account, balance) < limits.requestUsd) {
+        if (available(task.id, limits, remaining) < limits.requestUsd) {
             if (rejected != null) save(remaining)
             stop("Model spend limit reached.")
         }
         val row = Charge(UUID.randomUUID().toString(), task.id, task.runId, model, limits.requestUsd.toPlainString())
         save(remaining + row)
         row
+    }
+
+    private fun available(taskId: String, limits: SpendLimits, rows: List<Charge>): BigDecimal {
+        var account = limits.accountUsd
+        var balance = limits.taskUsd
+        for (item in rows) {
+            account -= item.amount()
+            if (item.task == taskId) balance -= item.amount()
+        }
+        return minOf(account, balance)
     }
 
     private suspend fun settle(row: Charge, price: ModelPrice, input: Long, output: Long) {

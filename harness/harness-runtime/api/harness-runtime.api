@@ -93,6 +93,8 @@ public final class dev/ai/elements/harness/runtime/FileToolSteps {
 	public fun <init> (Ljava/io/File;Ljava/lang/String;)V
 	public final fun bind (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;ILkotlin/jvm/functions/Function0;)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun bind$default (Ldev/ai/elements/harness/runtime/FileToolSteps;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;ILkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+	public final fun bindBackground (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;IJLkotlin/jvm/functions/Function0;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun bindBackground$default (Ldev/ai/elements/harness/runtime/FileToolSteps;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;IJLkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
 	public final fun clear (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun completedCalls (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

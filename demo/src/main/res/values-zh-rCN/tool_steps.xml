@@ -4,4 +4,6 @@
     <string name="tool_steps_saved">检查点中的读取结果 · %1$d 条</string>
     <string name="tool_steps_unavailable">检查点不可用</string>
     <string name="tool_steps_original">查看重启前的执行记录</string>
+    <string name="cap_background_reads">慢读取时继续推理</string>
+    <string name="cap_background_reads_desc">仅限 %1$s · %2$s 的新任务。单次读取超过 1 秒时，允许额外请求模型一次，可能产生费用。只能追加独立读取。</string>
 </resources>

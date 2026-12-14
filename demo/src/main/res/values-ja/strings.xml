@@ -193,7 +193,7 @@
     <string name="sandbox_failed">セットアップに失敗：%1$s</string>
     <string name="sandbox_reset">リセット</string>
     <string name="cap_memory">メモリー</string>
-    <string name="cap_memory_desc">チャットをまたいで残るノート</string>
+    <string name="cap_memory_desc">通常のチャットはモデル設定間で端末のノートを共有します。各タスクは専用ノートを使います。書き込みと削除には承認が必要です。</string>
     <string name="cap_planning">計画</string>
     <string name="cap_planning_desc">タスク計画をチャットにライブ表示</string>
     <string name="cap_browser">ウェブブラウザー</string>

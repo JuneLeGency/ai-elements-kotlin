@@ -1,7 +1,6 @@
 package dev.ai.elements.core.provider.openai
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
@@ -21,7 +20,7 @@ import dev.ai.elements.core.model.images
 import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
-import dev.ai.elements.core.provider.modelStep
+import dev.ai.elements.core.provider.ToolBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -77,47 +76,42 @@ class OpenAiChatBackend(
         }.toMutableList()
 
         val steps = ToolSteps.begin("openai-chat", baseUrl, model, systemPrompt, tools, approver, messages)
-        for (step in steps.start until maxSteps) {
-            val calls = modelStep(model) { streamStep(JsonArray(messages), step) }
-            if (calls.isEmpty()) {
-                emit(ChatEvent.Finish)
-                return@flow
-            }
-            messages += buildJsonObject {
-                put("role", "assistant")
-                put("content", "")
-                putJsonArray("tool_calls") {
-                    calls.forEach { call ->
-                        addJsonObject {
-                            put("id", call.id)
-                            put("type", "function")
-                            putJsonObject("function") {
-                                put("name", call.name)
-                                put("arguments", call.args.toString().ifBlank { "{}" })
+        steps.loop(this, model, messages, maxSteps) { input, step ->
+            val calls = streamStep(input, step)
+            ToolBatch(calls.map { call ->
+                ToolInvocation(call.id, call.name, call.args.toString())
+            }) { target, results ->
+                target += buildJsonObject {
+                    put("role", "assistant")
+                    put("content", "")
+                    putJsonArray("tool_calls") {
+                        calls.forEach { call ->
+                            addJsonObject {
+                                put("id", call.id)
+                                put("type", "function")
+                                putJsonObject("function") {
+                                    put("name", call.name)
+                                    put("arguments", call.args.toString().ifBlank { "{}" })
+                                }
                             }
                         }
                     }
                 }
-            }
-            val results = steps.run(this, calls.map { call ->
-                ToolInvocation(call.id, call.name, call.args.toString())
-            })
-            val content = calls.zip(results).flatMap { (call, result) ->
-                messages += buildJsonObject {
-                    put("role", "tool")
-                    put("tool_call_id", call.id)
-                    put("content", result.text)
+                val content = calls.zip(results).flatMap { (call, result) ->
+                    target += buildJsonObject {
+                        put("role", "tool")
+                        put("tool_call_id", call.id)
+                        put("content", result.text)
+                    }
+                    result.content
                 }
-                result.content
+                // What tools returned for the model (screenshots…) follows as a user message.
+                if (content.isNotEmpty()) target += buildJsonObject {
+                    put("role", "user")
+                    put("content", Message("tool-content", Role.USER, content).openAiContent())
+                }
             }
-            // What tools returned for the model (screenshots…) follows as a user message.
-            if (content.isNotEmpty()) messages += buildJsonObject {
-                put("role", "user")
-                put("content", Message("tool-content", Role.USER, content).openAiContent())
-            }
-            steps.checkpoint(step, messages)
         }
-        emit(ChatEvent.Error("Agent stopped after $maxSteps steps"))
     }.flowOn(Dispatchers.IO)
 
     /** One model call; returns the tool calls it requested (empty = final answer). */

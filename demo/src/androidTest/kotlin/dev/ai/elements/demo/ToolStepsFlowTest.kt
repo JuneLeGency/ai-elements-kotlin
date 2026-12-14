@@ -102,4 +102,46 @@ class ToolStepsFlowTest {
             }
         }
     }
+
+    @Test fun extraRequestConsentIsSeparateAndCannotUpgradeQueuedWork() = runBlocking<Unit> {
+        val profile = ProviderProfile("overlap-test", "Local", ProviderKind.OLLAMA, "http://127.0.0.1:1", "primary")
+        val app = resetDemoApp(profile)
+        app.leanAgent()
+        val runtime = app.runtime
+        val owner = runtime.routeOwner(profile)
+        try {
+            assertTrue(app.agents.saveToolSteps(app.agents.settings.value, true))
+            val previous = app.agents.settings.value
+            val original = runtime.taskAgent
+            ActivityScenario.launch(MainActivity::class.java).use {
+                tap("capabilities-button")
+                tap("capabilities-manage")
+                val page = "settings-${SettingsPage.DEVICE}"
+                compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(page))
+                tap(page)
+                compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag("cap-background-reads"))
+                tap("cap-background-reads")
+                compose.waitUntil(10_000) { runtime.taskAgent != original }
+            }
+            val grant = runtime.taskAgent
+            val state = AgentsStore(app).settings.value
+            assertTrue(state.backgroundReads.getValue(owner).enabled)
+            assertFalse(app.agents.saveBackgroundReads(previous, owner, true))
+            val pending = dev.ai.elements.harness.runtime.AgentTask("t", "chat", "run", grant, "check", 1)
+            assertTrue(runCatching { runtime.taskPolicy(pending.copy(agent = original)) }.isSuccess)
+            assertTrue(runCatching { runtime.taskPolicy(pending) }.isSuccess)
+            assertTrue(app.agents.saveBackgroundReads(state, owner, false))
+            assertEquals(original, runtime.taskAgent)
+            assertTrue(runCatching { runtime.taskPolicy(pending) }.isFailure)
+            assertTrue(app.agents.saveBackgroundReads(app.agents.settings.value, owner, true))
+            assertNotEquals(grant, runtime.taskAgent)
+            assertTrue(runCatching { runtime.taskPolicy(pending) }.isFailure)
+            app.providers.setApiKey(profile.id, UUID.randomUUID().toString())
+            assertFalse(runtime.taskAgent.contains("/overlap:"))
+            assertTrue(runCatching { runtime.taskPolicy(pending) }.isFailure)
+        } finally {
+            app.agents.update { it.copy(toolSteps = false) }
+            app.providers.remove(profile.id)
+        }
+    }
 }
