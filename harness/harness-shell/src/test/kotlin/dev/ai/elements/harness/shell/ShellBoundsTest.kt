@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -179,5 +180,22 @@ class ShellBoundsTest {
         assertFalse(child.isAlive)
         assertEquals("fresh", instance.capture("printf fresh").requireCompleteOutput())
         instance.close()
+    }
+
+    @Test fun stopReleasesPipesHeldByAnActualChildBeforeReusingTheSlot() = runBlocking<Unit> {
+        val limited = Shell(host, ShellLimits(bytesPerStream = 128, maxProcesses = 1))
+        try {
+            // Keep the parent waiting even on shells that normally exec the final command.
+            val id = limited.startCommand("sleep 20 & echo ready; wait").substringAfter("ID: ")
+            withTimeout(5000) {
+                while (limited.inspectCommand(id)?.stdout?.text != "ready\n") yield()
+            }
+            val stopped = withTimeout(5000) { limited.stopCommand(id) }
+            assertTrue(stopped, "[stopped]" in stopped)
+            assertFalse(stopped, "unconfirmed" in stopped)
+            assertEquals("new", limited.capture("printf new").requireCompleteOutput())
+        } finally {
+            limited.close()
+        }
     }
 }

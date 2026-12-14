@@ -4,6 +4,8 @@
 
 [0.6.1 安装指南](../getting-started/installation.md)列出两个 BOM 和可选依赖。各产品可独立升级，请先核对[审批、记忆及 Shell 的变化](changelog.md)。后续继续推进用户资料和受控记忆整理。
 
+0.6.1 发布检查发现 Linux 父进程退出后子进程仍持有管道，新增父进程等待子进程的回归用例。修复后在隔离的 Ubuntu 与 Temurin 21 环境连续三次通过全部 15 个 Shell 测试。整组进程回收仍未验证。
+
 ## ✅ 执行归属与动态授权
 
 两个独立消费者复现了撤权后事件仍交付、工具结果仍写入任务的问题。另复现同一调度窗口更换执行者后可取到原回报。开发版在交付和后续直连请求前复核原授权，调度重试必须匹配原执行者。见[接入说明](../guides/personal-agent.md#delivery-check)和[责任矩阵](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md)。

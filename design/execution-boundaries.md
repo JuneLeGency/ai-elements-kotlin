@@ -66,6 +66,10 @@
 | Alpine + PRoot | `isolated` 改为 false，默认运行和启动都需批准。根文件系统、HOME、包缓存与临时路径可写，挂载工作区及 /dev、/proc、/sys。即使工作区分开也可能共享其他可写路径。仅凭 `--kill-on-exit` 或用户同意都不能推导安全隔离。宿主直接调用绕过审批。 |
 | 结构化执行 | [BoundScriptTest](../harness/harness-shell/src/test/kotlin/dev/ai/elements/harness/shell/BoundScriptTest.kt) 为测试原型。固定解释器和参数列表，脚本与输入流分离，数据经 stdin 提供，无正文进入 argv。临时目录一次一份，finally 清理。只读输入描述符不能防止同 UID 重新打开文件。无法验证必需能力就拒绝，绝不切换执行环境。禁止用于不可信脚本，生产适配器仍需平台证明。 |
 
+### 0.6.1 发布前 Linux 复测
+
+首次 GitHub 校验的 Ubuntu 运行器上，父进程已退出，子进程仍继承管道，原来的前台超时和后台停止用例均失败。隔离的 Ubuntu 24.04 与 Temurin 21 容器复现了两项失败，新增强制父进程等待子进程的测试也在修复前失败。支持 [Process.descendants](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Process.html#descendants()) 的宿主先请求停止快照中的后代，再收尾父进程。Android 仍使用原来的尽力清理路径。修复后容器连续三轮各 15 项通过，保留原时限和清理未确认状态。该快照不能涵盖新生或已脱离的进程。
+
 ## 通知和外部交付
 
 站点示例直接测试 `ScheduledRoute` 和合成收件箱。示例应用清单声明独立调度 worker 所需的通知权限，未请求或授予系统权限。Demo 的个人任务通知只含状态。独立 `ScheduledAgentWorker` 的无路由模式保留原有行为，会保存并可能通知标题、结果或错误文字。路由模式也会更新调度历史。敏感工作应走绑定路由，只返回可保存的摘要，另由宿主检查通知目标与锁屏策略。实际厂商推送、第三方导出和系统锁屏未作验证。

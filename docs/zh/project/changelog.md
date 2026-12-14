@@ -16,6 +16,7 @@
 ### 库和 Demo 更新
 
 - `ChatBackend.withDeliveryCheck` 在交付前复核宿主授权。直连路由、可撤销任务能力组和工具步骤存储覆盖迟到的工具更新、附件与后续请求。同一调度触发不能被其他执行者复用。新增文档和定时巡检两个独立消费者，验证撤权与恢复。
+- 在宿主 JVM 上，Shell 先请求停止快照中可见的后代进程，再终止父进程。仍需检查直接进程退出与管道排空。Android 沿用尽力清理直接子进程的路径。
 - `harness-shell` 读取时限制双流保留量、活动进程与已结束记录，可用 `Shell.capture` 核对输出完整性。`close` 后不能重新启动。PRoot 共享应用权限，默认请求执行审批。
 - 新增独立巡检应用，验证多附件的单项复核、分组人工确认和显式中断恢复。主流程可用 Maven Central 0.6.0，另以本地候选验证模型检查点与费用。不新增库 API。
 - `harness-core` 新增 `AgentIdentity`、`AgentHarness.backendWithIdentity` 和 `LocalSubAgent.withIdentity`，不增加依赖。Demo 在本机保存版本，按普通聊天、新助理任务、子智能体和任务角色分别应用。已派任务保留原版本。解除绑定或删除档案会使相应任务的人格引用失效。

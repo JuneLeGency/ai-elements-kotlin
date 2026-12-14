@@ -12,6 +12,8 @@ The December upstream parity work includes device-tested question cards and stru
 
 The [0.6.1 installation guide](../getting-started/installation.md) covers the two BOMs and optional dependencies. Existing apps can adopt the changes independently. Review [approval, memory and Shell changes](changelog.md) before upgrading. New profile and automatic memory management work remains on the roadmap.
 
+The 0.6.1 release checks exposed inherited pipes on Linux after the shell process exited. A new parent-wait fixture reproduced the issue. All 15 Shell tests passed three times in an isolated Ubuntu container with Temurin 21 after the fix. Complete process group disposal remains unverified.
+
 ## ✅ Execution ownership and revocation
 
 Two separate consumers reproduced late event delivery and persisted tool output after revocation. A third regression confirmed that a replacement worker could retrieve the original scheduled result. The source build checks the original grant before delivery and new direct model requests. Occurrence retries must match the original worker. See the [integration guide](../guides/personal-agent.md#delivery-check) and [responsibility matrix](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/execution-boundaries.md).

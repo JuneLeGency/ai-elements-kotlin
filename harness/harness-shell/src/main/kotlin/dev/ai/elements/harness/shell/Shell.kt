@@ -291,13 +291,29 @@ class Shell(
         private fun prop(type: String, description: String) = buildJsonObject { put("type", type); put("description", description) }
         private fun JsonObject.s(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
-        /** Best effort on Android for direct children. No process group guarantee. */
+        /**
+         * Stop pipe holders before the parent exits. The JDK returns only a snapshot
+         * (Process.descendants), so the waiter must still verify exit and both EOFs.
+         * Android's Process API lacks ProcessHandle and uses a direct-child fallback.
+         */
         internal fun Process.destroyTree() {
             bestEffortCleanup {
-                val pid = javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(this)
-                ProcessBuilder("/system/bin/sh", "-c", "pkill -KILL -P $pid").start().waitFor(2, TimeUnit.SECONDS)
+                val descendants = try {
+                    Process::class.java.getMethod("descendants")
+                } catch (_: NoSuchMethodException) {
+                    null
+                }
+                if (descendants != null) {
+                    val stop = Class.forName("java.lang.ProcessHandle").getMethod("destroyForcibly")
+                    (descendants.invoke(this) as java.util.stream.Stream<*>).use { children ->
+                        children.forEach { child -> bestEffortCleanup { stop.invoke(child) } }
+                    }
+                } else if (isAlive) {
+                    val pid = javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(this)
+                    ProcessBuilder("/system/bin/sh", "-c", "pkill -KILL -P $pid").start().waitFor(2, TimeUnit.SECONDS)
+                }
             }
-            destroyForcibly()
+            if (isAlive) destroyForcibly()
         }
     }
 }
