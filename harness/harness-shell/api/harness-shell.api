@@ -10,6 +10,11 @@ public final class dev/ai/elements/harness/shell/Shell : dev/ai/elements/core/ag
 	public static final field Companion Ldev/ai/elements/harness/shell/Shell$Companion;
 	public fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;DIZ)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;DIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;Ldev/ai/elements/harness/shell/ShellLimits;DIZ)V
+	public synthetic fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;Ldev/ai/elements/harness/shell/ShellLimits;DIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun awaitCommand (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun capture (Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun capture$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun checkCommand (Ljava/lang/String;)Ljava/lang/String;
 	public final fun close ()V
 	public fun context (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -17,6 +22,7 @@ public final class dev/ai/elements/harness/shell/Shell : dev/ai/elements/core/ag
 	public final fun getDefaultTimeoutSeconds ()D
 	public fun getInstructions ()Ljava/lang/String;
 	public final fun getMaxOutputChars ()I
+	public final fun inspectCommand (Ljava/lang/String;)Ldev/ai/elements/harness/shell/ShellResult;
 	public final fun runCommand (Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun runCommand$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun startCommand (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -27,6 +33,45 @@ public final class dev/ai/elements/harness/shell/Shell : dev/ai/elements/core/ag
 public final class dev/ai/elements/harness/shell/Shell$Companion {
 	public final fun screen (Ljava/lang/String;)Ljava/lang/String;
 	public final fun truncateTail (Ljava/lang/String;I)Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/shell/ShellExit : java/lang/Enum {
+	public static final field EXITED Ldev/ai/elements/harness/shell/ShellExit;
+	public static final field RUNNING Ldev/ai/elements/harness/shell/ShellExit;
+	public static final field STOPPED Ldev/ai/elements/harness/shell/ShellExit;
+	public static final field TIMED_OUT Ldev/ai/elements/harness/shell/ShellExit;
+	public static final field UNCONFIRMED Ldev/ai/elements/harness/shell/ShellExit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/shell/ShellExit;
+	public static fun values ()[Ldev/ai/elements/harness/shell/ShellExit;
+}
+
+public final class dev/ai/elements/harness/shell/ShellLimits {
+	public fun <init> ()V
+	public fun <init> (III)V
+	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBytesPerStream ()I
+	public final fun getMaxProcesses ()I
+	public final fun getRetainedBackground ()I
+}
+
+public final class dev/ai/elements/harness/shell/ShellOutput {
+	public final fun getDroppedBytes ()J
+	public final fun getHighWaterBytes ()I
+	public final fun getRetainedBytes ()I
+	public final fun getText ()Ljava/lang/String;
+	public final fun getTruncated ()Z
+	public final fun getValidUtf8 ()Z
+}
+
+public final class dev/ai/elements/harness/shell/ShellResult {
+	public final fun getElapsedMillis ()J
+	public final fun getExitCode ()Ljava/lang/Integer;
+	public final fun getReason ()Ldev/ai/elements/harness/shell/ShellExit;
+	public final fun getStderr ()Ldev/ai/elements/harness/shell/ShellOutput;
+	public final fun getStdout ()Ldev/ai/elements/harness/shell/ShellOutput;
+	public final fun getStreamsDrained ()Z
+	public final fun requireCompleteOutput ()Ljava/lang/String;
 }
 
 public abstract interface class dev/ai/elements/harness/shell/ShellRuntime {

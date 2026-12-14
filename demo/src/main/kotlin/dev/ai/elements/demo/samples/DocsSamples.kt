@@ -100,6 +100,8 @@ import dev.ai.elements.harness.search.restrictDomains
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.harness.sandbox.AlpineSandbox
 import dev.ai.elements.harness.shell.Shell
+import dev.ai.elements.harness.shell.ShellRuntime
+import dev.ai.elements.harness.shell.ShellLimits
 import dev.ai.elements.mcpapps.McpAppActions
 import dev.ai.elements.mcpapps.McpAppsHost
 import dev.ai.elements.ui.chat.AiElementsRenderers
@@ -1362,3 +1364,14 @@ fun assistantWithIdentity(
     return harness.backendWithIdentity(primary, approver)
 }
 // --8<-- [end:assistant-identity]
+
+// --8<-- [start:bounded-shell]
+suspend fun readTrustedVersion(runtime: ShellRuntime): String {
+    val shell = Shell(runtime, ShellLimits(bytesPerStream = 64 * 1024, maxProcesses = 2))
+    return try {
+        shell.capture("printf '1.0'").requireCompleteOutput()
+    } finally {
+        shell.close()
+    }
+}
+// --8<-- [end:bounded-shell]

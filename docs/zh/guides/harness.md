@@ -280,6 +280,18 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 
 `AlpineSandbox` 用 PRoot 运行 Alpine Linux，工作区位于 `/workspace`，可用 `apk add` 安装包并运行代码。约 4 MB 的 root filesystem 固定版本、校验 checksum，首次使用时下载。应用需解压原生库（`jniLibs.useLegacyPackaging = true`）。
 
+开发版中 `AlpineSandbox.isolated` 改为 false。PRoot 共用应用 UID、权限、可写根目录、HOME 与临时文件，并挂载工作区以及 /dev、/proc、/sys。禁网和整组回收均未验证。请给运行和启动工具接入真实审批器。运行不可信代码前必须验证所需隔离，条件缺失时拒绝，禁止回退到系统 Shell。
+
+### 有界命令输出
+
+前后台命令均并发排空两个管道。旧构造方式默认每流按每个展示字符四字节保留，最多四条活动命令和八条已结束的后台记录。通过 `ShellLimits` 单独设置。展示保留原标签与尾部。宿主已批准的计算可取原始结果，遇到无效 UTF-8、管道未读完、截断或非零退出时拒绝使用。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:bounded-shell"
+```
+
+直接调用不经过交互审批。每流可查 `retainedBytes`、`droppedBytes`、`highWaterBytes`。可按后台 ID 用 `inspectCommand` 查看或用 `awaitCommand` 等待，记录会被淘汰或移除。超时从启动后计算。`close` 请求停止并永久关闭实例。`UNCONFIRMED` 会禁止再次启动。正常退出也只涵盖直接进程和已观察的管道。宿主应丢弃受影响的工作区，并负责平台级进程治理与内存限制。
+
 ## 定时运行 { #scheduled-runs }
 
 `harness-scheduler` 提供 WorkManager 调度和三个计划工具，Android 最低版本为 API 26。只接入定时能力的应用可在 `Application` 实现 `ScheduledAgentHost`，由 Worker 调用 `runHeadless` 并发送结果通知。这个模块只依赖核心 Harness 和 WorkManager。

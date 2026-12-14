@@ -304,6 +304,28 @@ install packages with `apk add` and run code. The root filesystem (about 4 MB, p
 checksum-verified) downloads on first use. Package native libraries extracted
 (`jniLibs.useLegacyPackaging = true`).
 
+In the development build, PRoot shares the app UID and permissions, writable root, home and temp files.
+It mounts the workspace and exposes /dev, /proc and /sys. Network denial and group cleanup are unverified.
+`AlpineSandbox.isolated` is now false. Connect a real approver for run and start. Require stronger
+isolation before launching untrusted code. Never fall back to a system shell on a missing guarantee.
+
+### Bounded shell output
+
+Both foreground and background commands drain both pipes concurrently. The original constructor keeps
+four bytes per display character per stream, four active commands and eight completed background records.
+Set `ShellLimits` independently. The display keeps its labels and tail. For a host-approved calculation,
+use raw output and reject invalid UTF-8, missing EOF, truncation and nonzero exit.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:bounded-shell"
+```
+
+Direct calls bypass interactive approval. Inspect `retainedBytes`, `droppedBytes` and `highWaterBytes` on each
+stream. `inspectCommand` polls and `awaitCommand` waits for a background ID until eviction or removal.
+The timeout starts after launch. `close` requests stop and permanently closes the instance.
+`UNCONFIRMED` blocks further launches. Even clean exit only covers the direct process and observed pipes.
+Discard affected workspaces. The host owns platform-specific termination and memory limits.
+
 ## Scheduled runs
 
 `harness-scheduler` provides the three schedule tools and WorkManager execution on API 26 and

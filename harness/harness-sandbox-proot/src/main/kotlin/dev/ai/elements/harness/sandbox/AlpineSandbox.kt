@@ -50,7 +50,8 @@ data class RootfsImage(val name: String, val url: String, val sha256: String) {
  * (bundled, built from upstream termux/proot) runs an Alpine Linux root
  * filesystem as an unprivileged user-space "container". The agent gets a real
  * `/bin/sh`, BusyBox and `apk`, so it can install Python, git, compilers…
- * without root and without touching the rest of the app.
+ * without root. Commands share the app UID and permissions. Path translation does not
+ * enforce read-only mounts, network denial or complete process cleanup.
  *
  * The root filesystem is downloaded (pinned, checksum-verified) on first use
  * into app storage; [state] reports progress. [workspace] is mounted at
@@ -83,7 +84,7 @@ class AlpineSandbox(
     private val proot get() = File(nativeDir, "libproot.so")
 
     override val description get() = "an ${image?.name ?: "Alpine Linux"} sandbox (BusyBox, `apk add` to install packages; working directory /workspace)"
-    override val isolated = true
+    override val isolated = false
 
     override suspend fun prepare() = lock.withLock {
         if (installedMarker().isFile) return@withLock
