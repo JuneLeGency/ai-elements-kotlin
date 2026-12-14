@@ -252,7 +252,11 @@ class Shell(
             result.stderr.text.takeIf { it.isNotEmpty() }?.let { "[stderr]\n${screen(it)}" },
         ).joinToString("\n").ifEmpty { empty }
         val cut = if (result.stdout.truncated || result.stderr.truncated) "[... output truncated]\n" else ""
-        val warning = if (result.reason == ShellExit.UNCONFIRMED) "\n[cleanup or output unconfirmed]" else ""
+        val warning = when {
+            result.reason == ShellExit.UNCONFIRMED -> "\n[cleanup or output unconfirmed]"
+            result.reason == ShellExit.STOPPED && !result.streamsDrained -> "\n[output incomplete]"
+            else -> ""
+        }
         return truncateTail(cut + output + status + warning, maxOutputChars)
     }
 
@@ -293,7 +297,7 @@ class Shell(
 
         /**
          * Stop pipe holders before the parent exits. The JDK returns only a snapshot
-         * (Process.descendants), so the waiter must still verify exit and both EOFs.
+         * (Process.descendants), so the waiter must still verify exit and both reader completions.
          * Android's Process API lacks ProcessHandle and uses a direct-child fallback.
          */
         internal fun Process.destroyTree() {

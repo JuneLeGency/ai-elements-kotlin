@@ -2,7 +2,9 @@ package dev.ai.elements.harness.shell
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -196,6 +198,44 @@ class ShellBoundsTest {
             assertEquals("new", limited.capture("printf new").requireCompleteOutput())
         } finally {
             limited.close()
+        }
+    }
+
+    @Test fun pipeClosedByTimeoutEndsTheReaderWithoutClaimingEof() = runBlocking<Unit> {
+        verifyInterruptedRead(InterruptedIOException())
+        verifyInterruptedRead(IOException("Stream closed"))
+    }
+
+    private suspend fun verifyInterruptedRead(failure: IOException) {
+        val stopped = CountDownLatch(1)
+        val runtime = object : ShellRuntime by host {
+            override fun start(command: String) = object : Process() {
+                override fun getOutputStream() = ByteArrayOutputStream()
+                override fun getInputStream() = object : InputStream() {
+                    override fun read(): Int {
+                        stopped.await()
+                        throw failure
+                    }
+                }
+                override fun getErrorStream() = ByteArrayInputStream(byteArrayOf())
+                override fun waitFor(): Int { stopped.await(); return 143 }
+                override fun exitValue(): Int {
+                    if (stopped.count > 0) throw IllegalThreadStateException()
+                    return 143
+                }
+                override fun destroy() = stopped.countDown()
+            }
+        }
+        val instance = Shell(runtime)
+        try {
+            val result = withTimeout(4000) { instance.capture("fixture", 0.1) }
+            assertEquals(ShellExit.TIMED_OUT, result.reason)
+            assertEquals(143, result.exitCode)
+            assertFalse(result.streamsDrained)
+            assertThrows(IllegalStateException::class.java) { result.requireCompleteOutput() }
+        } finally {
+            instance.close()
+            stopped.countDown()
         }
     }
 }

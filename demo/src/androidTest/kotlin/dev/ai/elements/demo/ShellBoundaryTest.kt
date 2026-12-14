@@ -32,8 +32,9 @@ class ShellBoundaryTest {
                 }
             }
             val timeout = shell.capture("exec sleep 15", timeoutSeconds = 0.5)
-            assertEquals(ShellExit.TIMED_OUT, timeout.reason)
+            assertEquals("code=${timeout.exitCode}, eof=${timeout.streamsDrained}, ms=${timeout.elapsedMillis}", ShellExit.TIMED_OUT, timeout.reason)
             assertNotNull(timeout.exitCode)
+            assertTrue(runCatching { timeout.requireCompleteOutput() }.isFailure)
             assertEquals("ok", shell.capture("printf ok").requireCompleteOutput())
         } finally {
             shell.close()
