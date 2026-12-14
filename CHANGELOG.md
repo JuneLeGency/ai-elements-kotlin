@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- New independent inspection sample for grouped human review, selective attachment reads and explicit restart. The main path works against Maven Central 0.6.0. Extra local checks cover provider checkpoints and cost limits. No new library API is required.
 - `AgentIdentity`, `AgentHarness.backendWithIdentity` and `LocalSubAgent.withIdentity` in `harness-core` apply host-selected instructions without adding any dependency. The Demo saves revisions locally and binds them separately to chat, new tasks and each child or task role. Existing assignments keep their original version. Detaching a role or deleting the profile invalidates affected pins.
 - The source Demo isolates notebook contents by connection, endpoint, model and credential generation. Use **Memory center** to manage notes, pause access and optionally share the main note with newly assigned assistant tasks. Legacy chat notes remain local until explicitly copied. Older tasks do not acquire new memory grants.
 - `FileMemoryStore.scoped` opens a single layer. `MemoryStore.copyReviewedNote` rejects partial or stale previews and never overwrites an existing destination.

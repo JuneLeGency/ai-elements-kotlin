@@ -6,6 +6,17 @@
 
 0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
+## 多附件巡检与人工核验 { #inspection-review }
+
+[独立巡检应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection)使用 Maven Central 0.6.0、三张合成仪表图和离线模型替身。从仓库根目录运行 `tools/check-inspection.sh central`。附带的 Android 测试会加载随包 Skill，验证页面重建时可以重新绑定有效请求。
+
+- 宿主分配不透明 ID，打开 B 前重新核对账号、会话、用途、原件版本和模型图片能力。只补读一次失败字段，保留有效日期和十进制原文。
+- `ToolCallContext.content` 同时产生文件事件。敏感模式应在私有收集器里提取 `runToolWithContent` 的瞬时图片，只向持久化层转发获准的摘要和用量。
+- `AskUser` 使用不同的分组键和稳定选项码，译文只用于界面。在工具合并拒绝与取消之前区分 `InputResponse.Decline` 和 `Cancel`。选择「暂不确定」保留该组，写入另行审批。
+- 进程中断后从宿主存档读取已核验字段，只允许显式重启安全的未决问题。使用新的轮次和请求 ID，拒绝旧答复。提交结果不明时必须先核对原事务，不自动重试。
+
+另用 `tools/check-inspection.sh candidate` 验证开发分支的费用和步骤存储。离线 APK 没有网络权限，候选包的 JVM 测试只使用本机 HTTP 回环。
+
 ## 慢读取时继续推理 { #background-reads }
 
 在源码版 Demo 中，先打开「设置 → 本机智能体 → 并行读取与步骤恢复」，再为当前直连模型打开「慢读取时继续推理」。这项独立授权仅用于符合条件的新任务，可能增加一次模型费用。仅启用并行读取的旧任务不会获得新权限。关闭会让原授权失效。定时任务、远端智能体、原生搜索、备用路由、OAuth、Koog 和自定义推理强度不参与。

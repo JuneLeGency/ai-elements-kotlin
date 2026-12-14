@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Selective attachment review and grouped human input
+
+The [inspection sample](../guides/personal-agent.md#inspection-review) uses public APIs and synthetic data only. Maven Central 0.6.0 passed 13 JVM tests. `0.6.1-local-identity` passed three additional loopback tests for single-image delivery, non-sensitive checkpoints, spending and revocation. Both builds passed Debug, Release, lint, resolved classpaths and API 36 emulator interaction.
+
+Activity recreation preserved the live question. A separate process-stop test on the Central build retained B, the resolved device group and the one-read counter. Manual restart asked only for the missing date. Denying the separate write approval prevented submission. The offline APK has no Internet permission. Real OCR, downstream data and encrypted business transactions remain outside this sample. No new library interface was needed.
+
 ## ✅ Personal Agent · Assistant identity and 0.6.1 assessment
 
 [Assistant identities](../guides/harness.md#assistant-identity) separate authoring, revision selection and recipient binding. The root run and each local child receive only their selected instructions. Existing assignments pin the original version. See the [0.6.1 candidate scope](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/release-0.6.1.md) for upgrade notes and release gates.

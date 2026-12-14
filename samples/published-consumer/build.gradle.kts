@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
 }
 
 subprojects {
@@ -17,6 +18,7 @@ subprojects {
         "pure-client" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core")
         "in-app-agent" -> setOf("ai-elements-chat", "ai-elements-ui", "ai-elements-core", "harness-core", "harness-filesystem", "harness-planning")
         "web-fetch" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-web-fetch")
+        "inspection" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-runtime")
         "identity" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core")
         "memory" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-memory")
         "knowledge" -> setOf("ai-elements-chat", "ai-elements-core", "harness-core", "harness-knowledge")

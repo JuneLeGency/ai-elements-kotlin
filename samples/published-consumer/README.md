@@ -25,6 +25,7 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `web-fetch` | HTTPS reading with jsoup. No UI, scheduler or task runtime. |
 | `knowledge` | App-selected documents without jsoup, network permissions, UI or task runtime. |
 | `web-search` | Search with an app model or direct provider, no Compose, runtime or scheduler, minSdk 26 |
+| [`inspection`](inspection/README.md) | Standalone inspection workflow with three synthetic photos, selective review, grouped questions and recovery. Run `tools/check-inspection.sh central` for 0.6.0. |
 | `identity` | Reuse a versioned assistant identity with two model bindings on minSdk 24. No Compose, memory, scheduler or task runtime. |
 | `memory` | Account-scoped notebooks and reviewed imports without Compose, task runtime or scheduler |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |

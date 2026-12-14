@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- 新增独立巡检应用，验证多附件的单项复核、分组人工确认和显式中断恢复。主流程可用 Maven Central 0.6.0，另以本地候选验证模型检查点与费用。不新增库 API。
 - `harness-core` 新增 `AgentIdentity`、`AgentHarness.backendWithIdentity` 和 `LocalSubAgent.withIdentity`，不增加依赖。Demo 在本机保存版本，按普通聊天、新助理任务、子智能体和任务角色分别应用。已派任务保留原版本。解除绑定或删除档案会使相应任务的人格引用失效。
 - 源码版 Demo 按连接、端点、模型和凭证版本隔离记忆。在「记忆中心」管理笔记、暂停授权或允许新助理任务只读主笔记。旧版聊天笔记保留在本机，只有用户确认后才复制，旧任务不会获得新增权限。
 - `FileMemoryStore.scoped` 可单独打开一层笔记。`MemoryStore.copyReviewedNote` 拒绝过期及不完整的预览，目标同名时不覆盖。

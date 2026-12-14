@@ -6,6 +6,17 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Review selected evidence { #inspection-review }
+
+The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.6.0, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.
+
+- Use opaque IDs and recheck the account, conversation, purpose, original version and image support before opening B. Only the failed reading is eligible for one additional request. The host retains the valid date and exact decimal text.
+- `ToolCallContext.content` also emits a file event. In sensitive mode, keep the raw stream private, extract the model-only image from `runToolWithContent` and pass only approved summaries and usage into durable stores.
+- Use distinct `AskUser` headers and stable choice codes. Keep localized labels in the UI. Handle `InputResponse.Decline` and `Cancel` before the tool converts them to the same text. An unsure choice leaves that group open. The host uses a separate approval before writing.
+- After process loss, restore verified host facts and explicitly restart only a safe interrupted question. A fresh run and request ID invalidate stale answers. Reconcile uncertain writes externally. Never retry them automatically.
+
+Run `tools/check-inspection.sh candidate` separately for local APIs that cover spending and step persistence. The offline APK has no Internet permission. The JVM-only candidate test uses a loopback HTTP fixture.
+
 ## Continue during a slow read { #background-reads }
 
 In the source build, enable **Settings → In-app agent → Parallel reads and checkpoints**. Then enable **Continue during slow reads** for the selected direct model. This separate grant applies only to new eligible tasks and can incur one additional model charge. A normal step-only assignment keeps its original policy. Disabling the option invalidates the grant. Scheduled work, remote agents, native search, backup routes, OAuth, Koog and custom reasoning settings stay outside this path.

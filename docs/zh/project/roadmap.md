@@ -1,5 +1,11 @@
 # 项目进度
 
+## ✅ 多附件核验与分组人工确认
+
+[巡检示例](../guides/personal-agent.md#inspection-review)只使用公开 API 和合成数据。Central 0.6.0 主流程通过 13 个 JVM 用例。`0.6.1-local-identity` 另通过 3 个本地回环测试，核对模型实际收到的单张 PNG、非敏感检查点、支出预留与撤权。两个版本都通过 Debug、Release、lint、实际依赖与 API 36 模拟器交互验证。
+
+页面重建保留原请求。另在临时模拟器中停止并重启 Central 版示例进程。已核验的 B、已确认的设备组及补读次数保持不变，手动恢复后只询问日期。随后拒绝独立的写入审批，没有提交。示例应用没有网络权限。真实 OCR、业务提示词、下游数据和生产加密事务均未接入。无需新增库接口。
+
 ## ✅ Personal Agent · 人格档案与 0.6.1 评估
 
 [助理人格](../guides/harness.md#assistant-identity)将档案编辑、应用版本和接收方绑定分开。主助理与每个子智能体独立选择指令。已派任务固定原版本。升级提示与发布前检查见 [0.6.1 候选说明](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/release-0.6.1.md)。

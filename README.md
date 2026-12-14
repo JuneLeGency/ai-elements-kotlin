@@ -37,6 +37,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
+The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.6.0. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
+
 [Assistant identities](docs/guides/harness.md#assistant-identity) in the source build let you apply one versioned style to different direct models and roles. Existing tasks keep their assigned version. Identity changes do not copy notes, register tools or bypass approval.
 
 In the source build, [Memory center](docs/guides/harness.md#memory-center) isolates notebooks by connection, model and credential generation. Review old notes before copying them and choose whether new assistant tasks may read the main note. The independent `memory` sample uses only `harness-memory` and its dependencies.
