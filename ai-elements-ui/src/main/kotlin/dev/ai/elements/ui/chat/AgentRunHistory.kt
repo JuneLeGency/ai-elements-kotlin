@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,7 +28,9 @@ import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.R
+import dev.ai.elements.ui.theme.AiElementSlot
 import dev.ai.elements.ui.theme.AiSpacing
+import dev.ai.elements.ui.theme.LocalAiElementStyle
 
 /**
  * Read-only, local inspection of one terminal run. Supply a view with a single assistant
@@ -39,19 +43,51 @@ fun AgentRunHistory(
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
 ) {
-    val reply = run.messages.singleOrNull()?.takeIf { !run.isActive && it.role == Role.ASSISTANT }
-    if (reply == null) {
+    RunContent(run, modifier, header, allowProgress = false)
+}
+
+/**
+ * Observe a single run without granting control of it. Supply an empty message list while
+ * queued or waiting for an attributable reply, then the current assistant message only.
+ * A terminal run uses the same presentation as [AgentRunHistory]. The host owns access,
+ * redaction and any separate navigation to the live approval surface.
+ */
+@Composable
+fun AgentRunProgress(
+    run: AgentTaskView,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    RunContent(run, modifier, header, allowProgress = true)
+}
+
+@Composable
+private fun RunContent(
+    run: AgentTaskView,
+    modifier: Modifier,
+    header: (@Composable () -> Unit)?,
+    allowProgress: Boolean,
+) {
+    val live = allowProgress && run.isActive
+    val reply = run.messages.singleOrNull()?.takeIf { it.role == Role.ASSISTANT }
+    if ((!allowProgress && run.isActive) || (reply == null && !(live && run.messages.isEmpty()))) {
         Text(stringResource(R.string.ai_run_unavailable), modifier.padding(AiSpacing.l))
         return
     }
     key(run.conversationId, run.id, run.runId) {
-        val rows = remember(reply) { buildList { addParts(reply, 0) } }
+        val rows = remember(reply) { buildList { if (reply != null) addParts(reply, 0) } }
+        val list = rememberLazyListState()
+        val follow = if (live) Modifier.nestedScroll(rememberStickToBottomState(list).connection) else Modifier
         LazyColumn(
-            modifier = modifier.fillMaxSize().testTag("agent-run-history"),
+            state = list,
+            modifier = modifier.fillMaxSize().then(follow).testTag(if (live) "agent-run-progress" else "agent-run-history"),
             contentPadding = PaddingValues(AiSpacing.l),
             verticalArrangement = Arrangement.spacedBy(AiSpacing.m),
         ) {
-            item { Text(run.goal, style = MaterialTheme.typography.titleMedium) }
+            item {
+                Text(run.goal, style = MaterialTheme.typography.titleMedium)
+                if (live) TaskStatusLine(run, LocalAiElementStyle.current[AiElementSlot.Task])
+            }
             if (header != null) item { header() }
             itemsIndexed(rows) { index, row ->
                 val inset = Modifier.fillMaxWidth().padding(start = (row.depth.coerceAtMost(3) * 12).dp)
@@ -59,11 +95,11 @@ fun AgentRunHistory(
                     is ToolPart -> {
                         // A saved approval cannot be answered. Do not inherit a live decision
                         // callback from the surrounding conversation, even for a nested call.
-                        val settled = if (part.isStreaming || part.preliminary) part.copy(
+                        val settled = if (!live && (part.isStreaming || part.preliminary)) part.copy(
                             state = ToolState.OUTPUT_ERROR, preliminary = false,
                             errorText = stringResource(R.string.ai_task_interrupted),
                         ) else part
-                        ToolCall(settled, inset, onApproval = null, onDecision = null)
+                        InspectTool(settled, inset)
                     }
                     is TextPart -> Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
                     is FilePart -> {

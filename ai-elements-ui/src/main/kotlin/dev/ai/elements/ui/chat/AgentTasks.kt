@@ -244,7 +244,7 @@ private fun Modifier.taskGlyph(style: AiSurfaceStyle?, tint: Color): Modifier =
     if (style?.decorated == true) background(tint.copy(alpha = 0.10f), style.shape).padding(6.dp) else this
 
 @Composable
-private fun TaskStatusLine(task: AgentTaskView, style: AiSurfaceStyle?) {
+internal fun TaskStatusLine(task: AgentTaskView, style: AiSurfaceStyle?) {
     val (label, icon) = when (task.status) {
         AgentTaskStatus.QUEUED -> R.string.ai_task_queued to AiIcons.Schedule
         AgentTaskStatus.RUNNING -> R.string.ai_tool_running to AiIcons.PlayCircle

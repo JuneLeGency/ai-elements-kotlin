@@ -50,6 +50,8 @@ import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.selectedCapabilities
+import dev.ai.elements.harness.runtime.runProgress
+import dev.ai.elements.ui.chat.AgentRunProgress
 import dev.ai.elements.ui.chat.AgentInbox
 import dev.ai.elements.ui.chat.AgentTaskDetail
 import dev.ai.elements.ui.chat.AgentTaskList
@@ -144,16 +146,28 @@ private fun AssistantScreen(assistant: Assistant) {
     val error by assistant.runtime.storageError.collectAsState()
     var page by rememberSaveable { mutableStateOf(Page.CHAT) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val task = tasks.find { it.id == selected }
-    val back = { if (selected != null) selected = null else page = Page.CHAT }
+    val task = tasks.singleOrNull { it.id == selected && it.conversationId == "home" }
+    var inspecting by rememberSaveable(selected) { mutableStateOf<String?>(null) }
+    val back = {
+        when {
+            inspecting != null -> inspecting = null
+            selected != null -> selected = null
+            else -> page = Page.CHAT
+        }
+    }
     BackHandler(selected != null || page != Page.CHAT, back)
     val pages = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         if (error != null) TextButton(assistant::reload) { Text("Retry task storage") }
         else assistant.notice?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }
         if (selected != null || page != Page.CHAT) TextButton(back) { Text("Back") }
-        if (task != null) {
-            TaskScreen(assistant, task)
+        val runId = inspecting
+        if (runId != null) {
+            // This offline sample uses synthetic data. Apply host redaction for real content.
+            val progress = task?.runProgress(runId)
+            if (progress == null) Text("Run details unavailable") else AgentRunProgress(progress)
+        } else if (task != null) {
+            TaskScreen(assistant, task) { inspecting = it }
         } else pages.SaveableStateProvider(page.name) {
             val views = tasks.map { it.asView() }
             when (page) {
@@ -200,7 +214,7 @@ private fun FirstRun(assistant: Assistant) {
 }
 
 @Composable
-private fun TaskScreen(assistant: Assistant, task: AgentTask) {
+private fun TaskScreen(assistant: Assistant, task: AgentTask, inspect: (String) -> Unit) {
     val id = task.id
     val run = task.runId
     LaunchedEffect(id, run, task.unread) {
@@ -208,7 +222,7 @@ private fun TaskScreen(assistant: Assistant, task: AgentTask) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Attempt ${task.attempts.size}", Modifier.weight(1f))
+            TextButton({ inspect(run) }, Modifier.weight(1f)) { Text("View run ${task.attempts.size}") }
             if (task.isActive) TextButton({ assistant.act { cancel(id, run) } }) { Text("Stop task") }
         }
         AgentTaskDetail(

@@ -9,6 +9,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runCurrent
@@ -107,11 +108,17 @@ class RunSnapshotTest {
         val waiting = store.data.single()
         assertEquals(AgentTaskStatus.WAITING_APPROVAL, waiting.status)
         assertNull(waiting.runSnapshot(waiting.runId))
+        val observed = requireNotNull(waiting.runProgress(waiting.runId))
+        assertTrue(observed.needsAttention)
+        assertNull(observed.approvalId)
+        assertNull(observed.input)
+        assertEquals(ToolState.APPROVAL_REQUESTED, observed.messages.single().parts.filterIsInstance<ToolPart>().single().state)
         assertTrue(runtime.cancel(id, waiting.runId))
         val recovered = TaskRuntime(this, Store(listOf(waiting))) { _, _ -> error("must not replay") }
         recovered.restore()
         for (task in listOf(store.data.single(), recovered.tasks.value.single())) {
             val view = requireNotNull(task.runSnapshot(waiting.runId))
+            assertEquals(view, task.runProgress(waiting.runId))
             assertFalse(view.needsAttention)
             assertNull(view.approvalId)
             assertNull(view.input)
@@ -138,5 +145,67 @@ class RunSnapshotTest {
         val recovered = TaskRuntime(this, Store(listOf(running))) { _, _ -> error("no replay") }
         recovered.restore()
         assertNull(recovered.tasks.value.single().runSnapshot("run"))
+    }
+
+    @Test fun progressIsPinnedDuringStreamingAndAutomaticFollowUp() = runTest {
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        var calls = 0
+        val runtime = TaskRuntime(this, Store()) { _, _ ->
+            ChatBackend { history -> flow {
+                calls++
+                val query = history.last().text
+                emit(ChatEvent.ToolInputAvailable("same", "read", "{}"))
+                emit(ChatEvent.ToolOutput("same", "pending-$query", preliminary = true))
+                if (query == "first") first.await() else second.await()
+                emit(ChatEvent.ToolOutput("same", "done-$query"))
+                emit(ChatEvent.TextDelta("answer", "answer-$query"))
+            } }
+        }
+        val id = runtime.submit("owner", "worker", "first")
+        fun task() = runtime.tasks.value.single()
+        val original = task().runId
+        runCurrent()
+        assertTrue(runtime.followUp(id, original, "next"))
+        val live = requireNotNull(task().runProgress(original))
+        assertNull(task().runSnapshot(original))
+        assertTrue(live.followUps.isEmpty())
+        val tool = live.messages.single().parts.filterIsInstance<ToolPart>().single()
+        assertTrue(tool.preliminary)
+        assertEquals("pending-first", tool.output)
+        first.complete(Unit)
+        runCurrent()
+        assertNotEquals(original, task().runId)
+        val old = requireNotNull(task().runProgress(original))
+        assertEquals(task().runSnapshot(original), old)
+        assertEquals("answer-first", old.messages.single().text)
+        val next = requireNotNull(task().runProgress(task().runId))
+        assertEquals("next", next.goal)
+        assertFalse("first" in next.messages.toString())
+        assertTrue("pending-next" in next.messages.toString())
+        second.complete(Unit)
+        runCurrent()
+        assertEquals(old, task().runProgress(original))
+        assertEquals(2, calls)
+    }
+
+    @Test fun unprovenRepliesNeverBecomeLiveHistory() {
+        val user = Message("user", Role.USER, listOf(TextPart("q", "question")))
+        val reply = Message("answer", Role.ASSISTANT, listOf(TextPart("a", "private")))
+        val attempt = TaskAttempt("active", AgentTaskStatus.RUNNING, 5, startedAt = 7)
+        val task = AgentTask("id", "owner", "active", "agent", "goal", 1, attempt.status,
+            messages = listOf(user, reply), attempts = listOf(attempt))
+        val queued = task.copy(status = AgentTaskStatus.QUEUED,
+            attempts = listOf(attempt.copy(status = AgentTaskStatus.QUEUED, startedAt = null)))
+        assertTrue(queued.runProgress("active")!!.messages.isEmpty())
+        assertTrue(task.copy(messages = listOf(user)).runProgress("active")!!.messages.isEmpty())
+        val checkpoint = reply.copy(metadata = JsonObject(mapOf("receipt" to kotlinx.serialization.json.JsonPrimitive("remote"))))
+        assertTrue(task.copy(messages = listOf(user, checkpoint)).runProgress("active")!!.messages.isEmpty())
+        assertNull(task.runProgress("other"))
+        assertNull(task.copy(attempts = listOf(attempt, attempt)).runProgress("active"))
+        val old = TaskAttempt("old", AgentTaskStatus.COMPLETED, 1, reportMessageId = reply.id)
+        assertNull(task.copy(attempts = listOf(old, attempt)).runProgress("active"))
+        assertNull(task.copy(messages = listOf(reply, user, reply)).runProgress("active"))
+        assertNull(task.copy(attempts = emptyList()).runProgress("active"))
     }
 }

@@ -85,6 +85,24 @@ fun ToolCall(
     onApproval: ((Boolean) -> Unit)? = null,
     onDecision: ((ToolDecision) -> Unit)? = LocalToolDecision.current?.let { cb -> { decision -> cb(part.id, decision) } },
 ) {
+    ToolCallContent(part, modifier, onApproval, onDecision, inspect = false)
+}
+
+/** Never mount the editable approval form or inherit a decision from the parent composition. */
+@Composable
+internal fun InspectTool(part: ToolPart, modifier: Modifier) {
+    ToolCallContent(part, modifier, null, null, inspect = true)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ToolCallContent(
+    part: ToolPart,
+    modifier: Modifier,
+    onApproval: ((Boolean) -> Unit)?,
+    onDecision: ((ToolDecision) -> Unit)?,
+    inspect: Boolean,
+) {
     val decide = onDecision ?: onApproval?.let { cb -> { decision: ToolDecision -> cb(decision.approved) } }
     var open by rememberSaveable(part.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -137,7 +155,7 @@ fun ToolCall(
                     )
                 }
             }
-            if (part.state == ToolState.APPROVAL_REQUESTED) {
+            if (!inspect && part.state == ToolState.APPROVAL_REQUESTED) {
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
                 ConfirmationContent(
                     title = stringResource(R.string.ai_allow_tool, part.displayName),

@@ -41,7 +41,7 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
-The [user profile example](identity/src/main/kotlin/UserPreferences.kt) needs a local 0.6.2-SNAPSHOT or newer build. Use `tools/check-published-consumer.sh 0.6.2-local-profile` to test it. The other examples use the 0.6.1 APIs. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
+The [user profile example](identity/src/main/kotlin/UserPreferences.kt) needs a local 0.6.2-SNAPSHOT or newer build. Use `tools/check-published-consumer.sh 0.6.2-local-profile` to test it. The `personal-agent` run progress screen and consumer test also require this candidate. Use the matching release tag for 0.6.1. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
 
 For read-only task review, `ui-only` opens a local tool card from an app-owned `AgentTaskView`. The `personal-agent` example resolves a specific task and run through `priorRun` in `Grants.kt`.
 

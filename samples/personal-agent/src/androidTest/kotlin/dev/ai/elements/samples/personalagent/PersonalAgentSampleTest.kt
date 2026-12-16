@@ -69,6 +69,11 @@ class PersonalAgentSampleTest {
 
                 compose.onNodeWithText("Inbox (1)").performClick()
                 compose.onNodeWithTag("agent-task-${first.id}").performClick()
+                compose.onNodeWithText("View run 1").performClick()
+                compose.onNodeWithTag("agent-run-progress").assertExists()
+                compose.onNodeWithTag("deny", useUnmergedTree = true).assertDoesNotExist()
+                assertEquals(first.approvalId, task()?.approvalId)
+                compose.onNodeWithText("Back").performClick()
                 val next = "What is 6 * 7?"
                 type(next)
                 compose.onNodeWithText("Queue").performClick()
@@ -89,6 +94,11 @@ class PersonalAgentSampleTest {
                 assertEquals(before, notes.getString("latest", null))
                 assertEquals(conversation, assistant.chat.state.value.messages)
                 assertFalse(assistant.chat.state.value.isBusy)
+                compose.onNodeWithText("View run 2").performClick()
+                compose.onNodeWithTag("agent-run-history").assertExists()
+                compose.onNodeWithTag("tool-calculate").assertExists()
+                compose.onNodeWithTag("tool-save_note").assertDoesNotExist()
+                compose.onNodeWithText("Back").performClick()
                 compose.onNodeWithText("Back").performClick()
                 compose.onNodeWithTag("agent-inbox").assertExists()
                 compose.onNodeWithTag("agent-task-${first.id}").assertDoesNotExist()

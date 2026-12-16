@@ -22,6 +22,8 @@ import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.ui.chat.AgentRunHistory
+import dev.ai.elements.ui.chat.AgentRunProgress
+import androidx.compose.runtime.mutableStateOf
 import dev.ai.elements.ui.chat.FileLoader
 import dev.ai.elements.ui.chat.LocalFileLoader
 import dev.ai.elements.ui.chat.LocalToolDecision
@@ -109,5 +111,46 @@ class AgentRunHistoryTest {
             }
         }
         compose.onNodeWithText("must not be shown").assertDoesNotExist()
+    }
+
+    @Test fun activeRowsShowProgressWithoutMountingApprovalControlsOrRemoteViews() {
+        var decisions = 0
+        var loads = 0
+        val view = mutableStateOf(base.copy(status = AgentTaskStatus.QUEUED))
+        compose.setContent {
+            AiElementsTheme {
+                CompositionLocalProvider(
+                    LocalFileLoader provides FileLoader { loads++; null },
+                    LocalToolDecision provides { _, _ -> decisions++ },
+                ) { AgentRunProgress(view.value) }
+            }
+        }
+        compose.onNodeWithText("Review").assertExists()
+        val partial = ToolPart("read", "lookup", ToolState.INPUT_AVAILABLE, "{}", "reading file\nhalfway", preliminary = true)
+        val reply = Message("answer", Role.ASSISTANT, listOf(
+            partial, ToolPart("approval", "save", ToolState.APPROVAL_REQUESTED, "{}"),
+            FilePart("file", "image/png", "https://example.org/private", "reference.png"),
+            ReasoningPart("thought", "hidden reasoning"), DataPart("app", "form", JsonPrimitive("hidden form")),
+        ))
+        compose.runOnIdle {
+            view.value = base.copy(messages = listOf(reply), status = AgentTaskStatus.WAITING_APPROVAL, approvalId = "approval")
+        }
+        compose.onNodeWithTag("agent-run-progress").performScrollToNode(hasTestTag("tool-lookup"))
+        compose.onNodeWithText("halfway", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("tool-lookup").performClick()
+        compose.onNodeWithText("reading file", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("agent-run-progress").performScrollToNode(hasTestTag("tool-save"))
+        compose.onNodeWithTag("tool-save").performClick()
+        compose.onNodeWithTag("confirmation", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("approve", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("hidden reasoning").assertDoesNotExist()
+        compose.onNodeWithText("hidden form").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(0, decisions)
+            assertEquals(0, loads)
+            view.value = base.copy(messages = listOf(reply.copy(parts = listOf(TextPart("t", "done")))))
+        }
+        compose.onNodeWithTag("agent-run-history").assertExists()
+        compose.onNodeWithText("done").assertExists()
     }
 }

@@ -10,11 +10,9 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.finishStreaming
 import dev.ai.elements.core.chat.reduce
-import dev.ai.elements.core.model.CitationSpan
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
-import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.ToolLoopException
@@ -457,10 +455,6 @@ class TaskRuntime(
     }
 
     // Local source annotations alone cannot authorize a remote status poll or prevent a local stop.
-    private fun Message.hasReceiptMetadata() = metadata?.keys?.any {
-        it != SourceDetails.METADATA_KEY && it != CitationSpan.METADATA_KEY
-    } == true
-
     private fun mayReconnect(task: AgentTask): Boolean {
         val last = task.messages.lastOrNull() ?: return false
         return last.role == Role.ASSISTANT && last.hasReceiptMetadata() &&

@@ -144,6 +144,7 @@ public final class dev/ai/elements/harness/runtime/RunMetrics {
 }
 
 public final class dev/ai/elements/harness/runtime/RunSnapshotKt {
+	public static final fun runProgress (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
 	public static final fun runSnapshot (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
 }
 
