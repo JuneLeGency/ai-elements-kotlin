@@ -70,6 +70,9 @@ import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.demo.data.canRouteModels
+import dev.ai.elements.demo.data.isDirectModel
+import dev.ai.elements.demo.data.UserProfileStore
+import dev.ai.elements.harness.UserProfile
 import dev.ai.elements.harness.ModelAttempt
 import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.ModelCandidate
@@ -153,6 +156,7 @@ class AgentRuntime(
     private val device = DeviceTools(context, PermissionBroker)
     private val speech = Speech(context)
     val scheduler = Scheduler(context)
+    internal val userProfiles = UserProfileStore(context)
     internal val identities = IdentityBindings(context, providers)
     internal val notebooks = PersonalMemory(context.filesDir, providers, agents)
 
@@ -197,6 +201,38 @@ class AgentRuntime(
     internal fun routeOwner(profile: ProviderProfile): String =
         routeKey("${profile.taskKey()}:${providers.credentialRevision(profile.id)}")
 
+    // Display names, personality instructions and tool switches are not recipient identities.
+    internal fun userOwner(profile: ProviderProfile, revision: String = providers.credentialRevision(profile.id)): String {
+        val target = profile.copy(name = "", systemPrompt = "", useTools = true, builtIn = false)
+        return routeKey("${target.taskKey()}:$revision")
+    }
+
+    internal fun profileAllowed(profile: ProviderProfile, settings: CapabilitySettings, task: Boolean) =
+        profile.isDirectModel(settings.koogRuntime) && fallback(profile, settings, task) == null
+
+    private class UserGrant(
+        val owner: String, val credentialRevision: String, val token: String, val profile: UserProfile,
+    )
+
+    private fun userGrant(profile: ProviderProfile, settings: CapabilitySettings, task: Boolean): UserGrant? {
+        if (!profileAllowed(profile, settings, task)) return null
+        val revision = providers.credentialRevision(profile.id)
+        val owner = userOwner(profile, revision)
+        val record = userProfiles.state.value?.records?.get(owner) ?: return null
+        val token = (if (task) record.taskRevision else record.chatRevision) ?: return null
+        return UserGrant(owner, revision, token, requireNotNull(record.confirmed(task)))
+    }
+
+    private fun validUser(profile: ProviderProfile, grant: UserGrant, task: Boolean): Boolean {
+        if (!profileAllowed(profile, agents.settings.value, task)) return false
+        if (task) {
+            if (providers.profiles.value.none { it == profile }) return false
+        } else if (providers.selected != profile) return false
+        if (providers.credentialRevision(profile.id) != grant.credentialRevision) return false
+        val record = userProfiles.state.value?.records?.get(grant.owner) ?: return false
+        return grant.token == if (task) record.taskRevision else record.chatRevision
+    }
+
     private val lastAttempt = MutableStateFlow<Pair<String, ModelAttempt>?>(null)
     internal val lastModelAttempt = lastAttempt.asStateFlow()
 
@@ -237,11 +273,15 @@ class AgentRuntime(
     private fun classicModel(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
         foreground: Boolean = false, allowMemory: Boolean = false, identity: IdentitySelection? = null,
+        user: UserGrant? = null,
     ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
             val path = if (allowSearch) snapshot.search.route(profile, snapshot.koogRuntime) else SearchMode.DISABLED
             val option = if (foreground && recall == null && !snapshot.historySearch) fallback(profile, snapshot, task = false) else null
+            if (user != null) check(option == null && validUser(profile, user, task = false)) {
+                "User profile access changed. Start a new turn."
+            }
             val memoryGrant = if (allowMemory && option == null) notebooks.binding(profile, snapshot) else null
             val model = when {
                 path == SearchMode.NATIVE -> nativeSearchModel(profile, snapshot, task = false)
@@ -278,11 +318,13 @@ class AgentRuntime(
 
     private fun classicBackend(
         profile: ProviderProfile, approver: ToolApprover, allowSearch: Boolean, recall: ConversationSearch? = null,
-        allowFallback: Boolean = false, allowMemory: Boolean = true, allowIdentity: Boolean = true,
+        allowFallback: Boolean = false, allowMemory: Boolean = true, allowIdentity: Boolean = true, allowUserProfile: Boolean = true,
     ) = deferredBackend {
         val root = if (allowIdentity) identities.selected(profile, identities.chat) else null
-        AgentHarness(
-            model = classicModel(profile, allowSearch, recall, foreground = allowFallback, allowMemory = allowMemory, identity = root),
+        val user = if (allowUserProfile) userGrant(profile, agents.settings.value, task = false) else null
+        val harness = AgentHarness(
+            model = classicModel(profile, allowSearch, recall, foreground = allowFallback,
+                allowMemory = allowMemory, identity = root, user = user),
             capabilities = {
                 val snapshot = agents.settings.value
                 buildList {
@@ -305,7 +347,11 @@ class AgentRuntime(
                 }
             },
             remoteSubAgents = ::remoteAgents,
-        ).forRecipient(root, approver)
+        )
+        if (user == null) harness.forRecipient(root, approver)
+        else harness.backendWithUserProfile(user.profile, approver, root?.bound?.identity) {
+            validUser(profile, user, task = false)
+        }
     }
 
     internal fun historyGrant(profile: ProviderProfile, task: Boolean): String? {
@@ -398,7 +444,10 @@ class AgentRuntime(
         val notes = if (role == "assistant" && route == null) {
             notebooks.taskGrant(profile, snapshot, allowMain = true)
         } else privateNotes
-        return assigned + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + notes + spend + steps
+        val user = if (role == "assistant" && recipient == identities.assistant && route == null) {
+            userGrant(profile, snapshot, task = true)?.let { "/user:${it.token}" }.orEmpty()
+        } else ""
+        return assigned + search + reading + history + route?.let { "/route:${it.revision}" }.orEmpty() + notes + user + spend + steps
     }
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
@@ -623,13 +672,14 @@ class AgentRuntime(
     private class Assignment(
         val worker: Worker, val tools: TaskToolProfile, val snapshot: CapabilitySettings,
         val historyOwner: String?, val fallback: ModelFallback?, val spend: TaskSpendSettings?,
-        val steps: FileToolSteps?, val memoryGrant: String?, val identity: IdentitySelection?,
+        val steps: FileToolSteps?, val memoryGrant: String?, val identity: IdentitySelection?, val user: UserGrant?,
     )
 
     /** Unversioned targets keep their original, empty research grants. */
     private fun localAssignment(task: AgentTask): Assignment {
         val local = task.agent.removePrefix("scheduled:").substringBefore("/steps:")
-        val withMemory = local.substringBefore("/spend:")
+        val withUser = local.substringBefore("/spend:")
+        val withMemory = withUser.substringBefore("/user:")
         val target = withMemory.substringBefore("/memory:")
         val route = target.substringAfter("/route:", "").ifEmpty { null }
         val assignment = target.substringBefore("/route:")
@@ -643,6 +693,15 @@ class AgentRuntime(
             identities.pinned(worker.profile, worker.recipient, recipient.substringAfter("/identity:"))
         }
         val snapshot = agents.settings.value
+        val user = if ("/user:" !in task.agent) null else {
+            val pinned = userGrant(worker.profile, snapshot, task = true)
+            require(pinned != null && worker.recipient == identities.assistant && route == null &&
+                !task.agent.startsWith("scheduled:") && withUser == withMemory + "/user:" + pinned.token &&
+                task.agent.lastIndexOf("/user:") == withMemory.length) {
+                "The original user profile grant is unavailable. Submit a new task."
+            }
+            pinned
+        }
         val grant = base.substringAfter("/search:", "").ifEmpty { null }
         if (grant != null && !task.agent.startsWith("scheduled:")) {
             require(grant == snapshot.search.assignedGrant(worker.profile, snapshot.koogRuntime)) {
@@ -677,7 +736,7 @@ class AgentRuntime(
             val profile = worker.profile
             val saved = snapshot.spending[profile.id]
             require(saved != null && saved.revision.isNotBlank() && saved.owner == routeOwner(profile) &&
-                local == withMemory + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
+                local == withUser + spendGrant(profile, snapshot) && profile.canRouteModels(snapshot.koogRuntime) &&
                 selectedEffort(profile) == null && (option == null || option.model == saved.backup) &&
                 ("search" !in tools.groups || snapshot.search.route(profile, snapshot.koogRuntime) != SearchMode.NATIVE)
             ) { "Review the task model budget and submit a new task." }
@@ -690,7 +749,7 @@ class AgentRuntime(
             ) { "The original tool checkpoint grant is unavailable." }
             requireNotNull(stepStore(task))
         }
-        return Assignment(worker, tools, snapshot, history, option, spend, steps, memoryGrant, identity)
+        return Assignment(worker, tools, snapshot, history, option, spend, steps, memoryGrant, identity, user)
     }
 
     private fun stepsAuthorized(task: AgentTask, assignment: Assignment): Boolean {
@@ -700,6 +759,7 @@ class AgentRuntime(
         val pinned = assignment.snapshot
         val groups = assignment.tools.groups
         return grant.isNotEmpty() && task.agent.endsWith(grant) &&
+            (assignment.user == null || validUser(profile, assignment.user, task = true)) &&
             providers.profiles.value.any { it == profile } &&
             ("builtin" !in groups || current.builtinTools) &&
             ("files" !in groups || current.workspaceFiles) &&
@@ -725,6 +785,7 @@ class AgentRuntime(
                     (assignment.steps == null || stepsAuthorized(task, assignment)) &&
                     (assignment.memoryGrant == null || notebooks.valid(profile, assignment.memoryGrant)) &&
                     (assignment.identity == null || identities.valid(profile, assignment.identity)) &&
+                    (assignment.user == null || validUser(profile, assignment.user, task = true)) &&
                     current.search == assignment.snapshot.search && current.research == assignment.snapshot.research &&
                     (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner)
             },
@@ -799,6 +860,7 @@ class AgentRuntime(
             val harness = AgentHarness(binding.withConfiguredHistory(worker.profile, snapshot), capabilities = {
                 selectedCapabilities(enabled, groups) { group ->
                     if (assignment.steps != null && !stepsAuthorized(task, assignment)) return@selectedCapabilities false
+                    if (assignment.user != null && !validUser(worker.profile, assignment.user, task = true)) return@selectedCapabilities false
                     if (memoryGrant != null && !notebooks.valid(worker.profile, memoryGrant)) return@selectedCapabilities false
                     val current = agents.settings.value
                     when (group) {
@@ -811,7 +873,12 @@ class AgentRuntime(
             })
             try {
                 val identity = assignment.identity
-                val backend = harness.forRecipient(identity, decisions).withTaskLoopDetection()
+                val user = assignment.user
+                val bound = if (user == null) harness.forRecipient(identity, decisions)
+                    else harness.backendWithUserProfile(user.profile, decisions, identity?.bound?.identity) {
+                        validUser(worker.profile, user, task = true)
+                    }
+                val backend = bound.withTaskLoopDetection()
                 // Spend installs its own per-request observer and rechecks the grant in the router.
                 val guarded = if (assignment.spend != null || memoryGrant == null && identity == null) backend else
                     backend.guardModelRequests {
@@ -828,7 +895,7 @@ class AgentRuntime(
     /** The backend of the chat's next turn. */
     fun backend(
         approver: ToolApprover, allowSearch: Boolean = true, allowFallback: Boolean = true, allowMemory: Boolean = true,
-        allowIdentity: Boolean = true,
+        allowIdentity: Boolean = true, allowUserProfile: Boolean = true,
     ): ChatBackend {
         val profile = providers.selected
         return when {
@@ -837,7 +904,7 @@ class AgentRuntime(
             profile.kind == ProviderKind.ACP -> AcpBackend(acpAgent(profile.baseUrl), approver)
             profile.kind.serverSideAgent -> deviceToolsOnly(profile).backend(approver)
             else -> classicBackend(profile, approver, allowSearch, allowFallback = allowFallback,
-                allowMemory = allowMemory, allowIdentity = allowIdentity)
+                allowMemory = allowMemory, allowIdentity = allowIdentity, allowUserProfile = allowUserProfile)
         }
     }
 

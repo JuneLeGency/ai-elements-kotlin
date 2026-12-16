@@ -60,6 +60,7 @@ import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.genui.jsx.jsxCodeBlocks
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.AgentIdentity
+import dev.ai.elements.harness.UserProfile
 import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.FileTaskSpend
@@ -1387,3 +1388,18 @@ fun protectTurn(
     currentRevision() == issuedRevision && mayDeliver()
 }
 // --8<-- [end:delivery-check]
+
+// --8<-- [start:user-profile]
+fun personalizedChat(
+    agent: AgentHarness,
+    approver: ToolApprover,
+    confirmedName: String,
+    grantedRevision: String,
+    currentRevisionForRecipient: () -> String?,
+): ChatBackend {
+    val visible = UserProfile(preferredName = confirmedName)
+    return agent.backendWithUserProfile(visible, approver) {
+        grantedRevision.isNotBlank() && currentRevisionForRecipient() == grantedRevision
+    }
+}
+// --8<-- [end:user-profile]

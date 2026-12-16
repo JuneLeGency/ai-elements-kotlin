@@ -39,6 +39,8 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 
 The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.6.1. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
 
+The [source build](docs/guides/harness.md#user-profile) adds user-confirmed profile fields for regular chat and new assistant tasks in `harness-core`. See the [standalone example](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt). This needs 0.6.2-SNAPSHOT.
+
 [Assistant identities](docs/guides/harness.md#assistant-identity) in 0.6.1 let you apply one versioned style to different direct models and roles. Existing tasks keep their assigned version. Identity changes do not copy notes, register tools or bypass approval.
 
 In the Demo, [Memory center](docs/guides/harness.md#memory-center) isolates notebooks by connection, model and credential generation. Review old notes before copying them and choose whether new assistant tasks may read the main note. The independent `memory` sample uses only `harness-memory` and its dependencies.

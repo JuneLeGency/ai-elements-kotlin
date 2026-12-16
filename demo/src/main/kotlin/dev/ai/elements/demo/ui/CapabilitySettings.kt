@@ -120,6 +120,7 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
             ) { on -> setHistory(tasks = true, enabled = on) }
         }
         item { IdentitySettingsRow(viewModel, settings) }
+        item { UserProfileSettingsRow(viewModel, settings) }
         item { ModelFallbackRow(viewModel, settings) }
         item { TaskSpendRow(viewModel, settings) }
         item {

@@ -1,0 +1,19 @@
+<resources>
+    <string name="user_profile_title">使用者資料</string>
+    <string name="user_profile_summary">逐項選擇助理可用的個人資訊</string>
+    <string name="user_profile_direct">選擇直連模型後，可管理該連線的資料。</string>
+    <string name="user_profile_hint">只填寫願意儲存的資訊。未勾選的資料僅存本機，確認後依所選範圍傳給目前模型。清空欄位可刪除。修改可能中止舊任務，已傳送的內容和歷史記錄可能保留。</string>
+    <string name="user_profile_paused">Koog 或已設定備用模型的路徑暫停傳送。取消勾選可撤回授權。</string>
+    <string name="user_profile_name">希望如何稱呼你</string>
+    <string name="user_profile_language">回覆語言</string>
+    <string name="user_profile_habits">日常習慣</string>
+    <string name="user_profile_preferences">長期偏好</string>
+    <string name="user_profile_private">僅限本機</string>
+    <string name="user_profile_chat">一般聊天</string>
+    <string name="user_profile_tasks">新助理任務</string>
+    <string name="user_profile_source">本人填寫 · 上次儲存 %1$s</string>
+    <string name="user_profile_error">資料無法使用或已變更，請重新開啟核對。</string>
+    <string name="user_profile_confirm">確認並儲存</string>
+    <string name="user_profile_erase">清除所有連線的使用者資料</string>
+    <string name="user_profile_warning">刪除所有使用者資料並撤回授權？舊憑證下的資料也會刪除。會保留已有對話和報告。</string>
+</resources>

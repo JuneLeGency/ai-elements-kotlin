@@ -14,8 +14,10 @@ data class ModelFallback(
     val revision: String = "",
 )
 
-internal fun ProviderProfile.canRouteModels(koog: Boolean): Boolean {
-    if (koog || oauth != null || !useTools || model.isBlank() || kind.serverSideAgent || kind == ProviderKind.MOCK) return false
+internal fun ProviderProfile.canRouteModels(koog: Boolean) = useTools && isDirectModel(koog)
+
+internal fun ProviderProfile.isDirectModel(koog: Boolean): Boolean {
+    if (koog || oauth != null || model.isBlank() || kind.serverSideAgent || kind == ProviderKind.MOCK) return false
     val url = baseUrl.toHttpUrlOrNull() ?: return false
     return url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null
 }

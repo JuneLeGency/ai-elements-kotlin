@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ User profile
+
+[User profile in the source build](../guides/harness.md#user-profile) keeps names, languages, habits and preferences local by default. Confirm individual fields for chat and new assistant tasks separately. Affected tasks cannot switch to a new revision after an edit or revocation. Reviewed memory candidates and provenance remain open.
+
+2026-12-17 · Local 0.6.2-SNAPSHOT. All 4,986 declarations of 0.6.1 remain intact. Only `harness-core` adds API. Verified 27 libraries, two BOMs and 56 classpaths. The 15 standalone apps passed Debug, Release and lint. All 31 consumer tests passed, including a profile with no identity, runtime or UI. The targeted Android run passed 24 cases. The full Android 15 Demo suite passed 120 of 141 with 21 conditional skips and no failures. All five user profile tests ran. Loopback requests verified field selection and revocation. Qwen3 4B served synthetic name and identity tests locally. No cloud credentials were used.
+
 ## ✅ 0.6.1 · Product integration
 
 [Released 0.6.1](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1) on 2026-12-15 Shanghai time. Verified 29 POMs from Maven Central, 15 independent apps in Debug and Release with lint, 56 resolved classpaths and 33 consumer tests. Android 15 covered ten modules with 190 passes and 26 skips. The publishing workflow timed out waiting for Central. The original deployment completed. The GitHub APK was built separately from the same tag and verified by downloading it again. Its signing key differs from the 0.6.0 GitHub APK and prevents an in-place update.

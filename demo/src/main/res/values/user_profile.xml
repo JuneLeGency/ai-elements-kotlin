@@ -1,0 +1,19 @@
+<resources>
+    <string name="user_profile_title">User profile</string>
+    <string name="user_profile_summary">Review what the assistant may know about you</string>
+    <string name="user_profile_direct">Select a direct model to manage its profile.</string>
+    <string name="user_profile_hint">Enter only details you want to save. Unchecked fields stay on this device. Confirm to share with the selected model. Clear a field to delete it. Changes can stop earlier tasks. Sent data and history may remain.</string>
+    <string name="user_profile_paused">Sharing is paused for Koog and routes with a backup model. Turn off sharing to revoke access.</string>
+    <string name="user_profile_name">What to call you</string>
+    <string name="user_profile_language">Reply language</string>
+    <string name="user_profile_habits">Habits</string>
+    <string name="user_profile_preferences">Long-term preferences</string>
+    <string name="user_profile_private">Only on this device</string>
+    <string name="user_profile_chat">Regular chat</string>
+    <string name="user_profile_tasks">New assistant tasks</string>
+    <string name="user_profile_source">Entered by you · Saved %1$s</string>
+    <string name="user_profile_error">Profile unavailable or changed. Reopen and review.</string>
+    <string name="user_profile_confirm">Confirm and save</string>
+    <string name="user_profile_erase">Erase profiles for all connections</string>
+    <string name="user_profile_warning">Delete all saved user details and revoke access across connections? This also removes profiles for old credentials. Existing chats and reports are kept.</string>
+</resources>

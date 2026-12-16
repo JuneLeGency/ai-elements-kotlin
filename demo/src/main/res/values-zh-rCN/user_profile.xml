@@ -1,0 +1,19 @@
+<resources>
+    <string name="user_profile_title">用户资料</string>
+    <string name="user_profile_summary">逐项选择助理可以使用的个人信息</string>
+    <string name="user_profile_direct">选择直连模型后，可管理该连接的资料。</string>
+    <string name="user_profile_hint">只填写愿意保存的信息。未勾选的资料仅存本机，确认后按所选范围发给当前模型。清空字段可删除。修改可能中止旧任务，已发送内容和历史记录可能保留。</string>
+    <string name="user_profile_paused">Koog 或已配置备用模型的路径暂停发送。取消勾选可撤回授权。</string>
+    <string name="user_profile_name">希望如何称呼你</string>
+    <string name="user_profile_language">回复语言</string>
+    <string name="user_profile_habits">日常习惯</string>
+    <string name="user_profile_preferences">长期偏好</string>
+    <string name="user_profile_private">仅本机</string>
+    <string name="user_profile_chat">普通聊天</string>
+    <string name="user_profile_tasks">新助理任务</string>
+    <string name="user_profile_source">本人填写 · 上次保存 %1$s</string>
+    <string name="user_profile_error">资料不可用或发生变化，请重新打开核对。</string>
+    <string name="user_profile_confirm">确认并保存</string>
+    <string name="user_profile_erase">清除所有连接的用户资料</string>
+    <string name="user_profile_warning">删除所有用户资料并撤回授权？旧凭证下的资料也会删除。不会清除已有对话和报告。</string>
+</resources>

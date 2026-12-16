@@ -39,6 +39,8 @@
 
 [三附件巡检示例](samples/published-consumer/inspection/README.md)可直接使用 Maven Central 0.6.1。执行 `tools/check-inspection.sh central` 验证单项补读、分组问答、独立写入审批与中断恢复。
 
+源码开发版 0.6.2-SNAPSHOT 新增[用户资料](docs/zh/guides/harness.md#user-profile)。称呼、语言、习惯和偏好可逐项授权给普通聊天和新助理任务。[独立示例](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt)只依赖 `harness-core`。
+
 0.6.1 新增[助理人格](docs/zh/guides/harness.md#assistant-identity)。同一份档案可按直连模型与角色分别应用。已派任务保留原版本，切换人格不会复制笔记、注册工具或跳过审批。
 
 Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模型和凭证版本隔离笔记。旧笔记预览后由用户确认复制，新助理任务读取主笔记需要单独授权。独立示例 `memory` 仅引入 `harness-memory` 及其传递依赖。

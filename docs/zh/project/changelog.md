@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core` 新增 `UserProfile` 和 `AgentHarness.backendWithUserProfile`。Demo 按字段分别授权普通聊天与新助理任务。更正或撤回共享字段会使受影响的旧授权失效。默认不导入、不外发。
+
 ## 0.6.1
 
 配置助理人格、核对笔记、委托后台任务，完成后可打开早先的报告查看当时的工具调用。纯 UI 和经典 Agent 仍能独立升级。

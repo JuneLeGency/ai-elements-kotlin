@@ -2,6 +2,21 @@
 
 `AgentHarness` runs the agent loop in your Android app. A `ModelBinding` connects it to a model, and each `Capability` contributes tools, guidance or context. The result is a `ChatBackend` that works with the same `ChatController` and Compose elements as a server-backed chat. The model can run on another machine.
 
+## User profile { #user-profile }
+
+The **0.6.2-SNAPSHOT** source build adds `UserProfile` and `AgentHarness.backendWithUserProfile` in `harness-core`. Import them from `dev.ai.elements.harness`. A classic host needs no Compose, task runtime or memory module. Pass only the confirmed subset for this destination. The optional assistant identity, tools, approvals and budgets remain independent.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:user-profile"
+```
+
+In the Demo, select a direct model and open **Settings → In-app agent → User profile**. Enter a preferred name or reply language (80 characters each), habits or long-term preferences (512 each). Use one line per field. Saving with no boxes checked keeps that field local. Choose regular chat and new assistant tasks separately. Each saved item shows its source and last update.
+
+- Changes invalidate the affected audience’s earlier grant. A task keeps an opaque reference. If its grant is lost, submit a new task. Existing tasks without a grant never inherit a profile. Editing chat-only fields leaves the task grant intact.
+- The Demo separates connections, endpoints, models and credential generations. It omits profile data from automatic routing prompts, child and role agents, schedules, remote agents, OAuth, Koog and routes with a fallback. A separately authorized assistant task can still receive its own subset.
+- Uncheck a destination to revoke it. Empty a field to delete it. Erasing all profiles also removes data left under old connections. This only controls future use. Recipients may repeat information in messages, tool arguments and history. Protect these independently. The Demo uses app-private local preferences without additional encryption. Do not store secrets.
+- Check the original revision on each call. Revocation stops the guarded loop. Protect side effects in the host transaction, and authorize every destination of a custom model binding. The root profile is never automatically added to a local child’s instructions.
+
 ## Assistant identity { #assistant-identity }
 
 In the 0.6.1 Demo, select a direct model and open **Settings → In-app agent → Assistant identity**. Create a profile with a name and optional role, personality, communication style, values and response boundaries. The name is limited to 80 characters and the other fields to 4,096 characters combined. Keep secrets and private notes out of this text.

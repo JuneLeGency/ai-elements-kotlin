@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `UserProfile` and `AgentHarness.backendWithUserProfile` support user-confirmed preferences for a root recipient. The Demo stores fields locally and authorizes chat and new assistant tasks separately. Editing a shared field or revoking it invalidates affected grants. No user data is imported automatically.
+
 ## 0.6.1
 
 Configure an assistant identity, review its notebook and delegate work. Open an earlier report to inspect the tools used in that run. Existing UI-only and in-app agent integrations can upgrade independently.

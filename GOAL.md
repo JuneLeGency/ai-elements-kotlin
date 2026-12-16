@@ -137,7 +137,7 @@ Personal Agent 是本轮独立主线。沿用前三轮 A–F 的派单、等待�
 | | `ai-elements-scheduler` | 独立 Android 后台检查、执行记录和设置入口 | AndroidX WorkManager |
 | | `ai-elements-scheduler-bom` | 对齐独立调度、Agent 调度和运行时桥接 | 仅版本约束 |
 | | `ai-elements-bom` | 统一两组全部版本 | 仅版本约束 |
-| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider，`ModelRouter` 支持同一配置内受控回退，`AgentIdentity` 提供独立人格指令 | ai-elements-core |
+| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider，`ModelRouter` 支持同一配置内受控回退，`AgentIdentity` 提供独立人格指令，`UserProfile` 提供用户确认的接收方专属资料 | ai-elements-core |
 | | `harness-runtime` | 任务调度、路由、执行预算、持久化、审批和交付回执 | harness-core |
 | | `harness-filesystem` | 工作区 + SAF 挂载目录；`read_file` `write_file` `edit_file` `list_directory` `search_files` `find_files` `create_directory` `file_info` | harness-core |
 | | `harness-shell` | `run_command` `start_command` `check_command` `stop_command`；可插拔 `ShellRuntime` | harness-core |
@@ -242,7 +242,7 @@ dev.ai.elements.core
 以[第四轮 PLAN](design/harness-plan.md)的阶段与[路线图](docs/project/roadmap.md)的验收证据定位当前工作。第 4 节 W1–W6 是持续有效的质量要求。阶段发布与总目标完成分开判断。
 
 1. 已发布的 0.6.0 覆盖 A 外部搜索、B 异步授权、C 研究流程、D1 Responses、E1 预算与 E2 首项文本限额。以用户配置服务、检索、批准阅读、核对本地资料、后台回报和追问为验收路径。无凭证的云端联调与真实设备覆盖单列。
-2. E2 开发分支已实现重复调用检测、按需工具发现、按整轮裁剪的模型历史窗口、授权范围内的历史检索和 Personal Agent 的逐轮只读执行历史。同一配置内的模型路由与受控回退已通过本地验收。直连模型已支持按账号、任务和轮次估算费用，请求前预留并核查累计上限。首批后台工具支持同一步骤内并发读取和从完整只读步骤手动恢复。已可单独授权慢读取期间追加一次模型请求，复用原任务的费用与取消边界。已完成记忆归属隔离、用户确认导入旧版聊天笔记和记忆中心首版。已接入独立人格档案、显式角色绑定和派单版本固定。[执行边界首版](design/execution-boundaries.md)已实现 Shell 双流有界保留、动态授权复核和调度重试归属检查。用量缺失和平台隔离按证据单列。下一项继续有来源、可更正和撤销的用户资料及受控的自动整理。继续补齐记忆来源、撤回与任务级清理。跨轮次后台工具投递继续保留。工具单独计费及厂商账单核对继续保留。单轮内部压缩与摘要生成保留为独立工作项。按 [Personal Agent 验收表](design/personal-agent-plan.md)回归异步任务及恢复，补充双实体设备和厂商保活覆盖。
+2. E2 开发分支已实现重复调用检测、按需工具发现、按整轮裁剪的模型历史窗口、授权范围内的历史检索和 Personal Agent 的逐轮只读执行历史。同一配置内的模型路由与受控回退已通过本地验收。直连模型已支持按账号、任务和轮次估算费用，请求前预留并核查累计上限。首批后台工具支持同一步骤内并发读取和从完整只读步骤手动恢复。已可单独授权慢读取期间追加一次模型请求，复用原任务的费用与取消边界。已完成记忆归属隔离、用户确认导入旧版聊天笔记和记忆中心首版。已接入独立人格档案、显式角色绑定和派单版本固定。[执行边界首版](design/execution-boundaries.md)已实现 Shell 双流有界保留、动态授权复核和调度重试归属检查。用量缺失和平台隔离按证据单列。用户资料首版支持本人填写、按字段选择聊天和任务可见范围、更正、撤回及清除。下一项为有来源、需核对的记忆整理候选，禁止自动恢复已撤销的资料。继续补齐记忆来源、撤回与任务级清理。跨轮次后台工具投递继续保留。工具单独计费及厂商账单核对继续保留。单轮内部压缩与摘要生成保留为独立工作项。按 [Personal Agent 验收表](design/personal-agent-plan.md)回归异步任务及恢复，补充双实体设备和厂商保活覆盖。
 3. F 按实际场景逐个引入图像、语音、文档和检索基础设施，优先利用现有协议。每个可选模块都必须单独集成和验证。
 4. 模型原生搜索整体后移。保留 D1 已有的可选适配。暂缓 OpenAI 托管实测及 D2 的 Gemini、Anthropic 内置搜索扩展，不作为 0.6.0 或 E2 的发布前置条件。恢复时继续遵守多后端兼容、显式审批、目的地约束与调用预算。
 5. 0.6.1 已发布到 Maven Central 和 GitHub，见[发布验证与升级边界](design/release-0.6.1.md)。每个里程碑都要复查第 0 节独立接入、公开 API、Maven 依赖、协议、故障路径、示例和文档。发布流程见[发布指南](docs/develop/releasing.md)。发版前核对版本、标签、发布记录与凭证边界。

@@ -1,0 +1,19 @@
+<resources>
+    <string name="user_profile_title">ユーザープロフィール</string>
+    <string name="user_profile_summary">アシスタントが使える情報を項目ごとに選択</string>
+    <string name="user_profile_direct">直接接続するモデルを選ぶと管理できます。</string>
+    <string name="user_profile_hint">保存してよい内容だけを入力してください。未選択の項目は端末内のみに保存されます。確認後、選択した範囲で現在のモデルに送信します。空欄にすると削除できます。変更で既存タスクが停止する場合があります。送信済みの内容と履歴は残る場合があります。</string>
+    <string name="user_profile_paused">Koog と代替モデルのある経路では送信を一時停止します。チェックを外すと許可を取り消せます。</string>
+    <string name="user_profile_name">希望する呼び名</string>
+    <string name="user_profile_language">返信言語</string>
+    <string name="user_profile_habits">普段の習慣</string>
+    <string name="user_profile_preferences">長期的な好み</string>
+    <string name="user_profile_private">端末内のみ</string>
+    <string name="user_profile_chat">通常のチャット</string>
+    <string name="user_profile_tasks">新規アシスタントタスク</string>
+    <string name="user_profile_source">本人が入力 · 前回の保存 %1$s</string>
+    <string name="user_profile_error">利用できないか変更されています。開き直して確認してください。</string>
+    <string name="user_profile_confirm">確認して保存</string>
+    <string name="user_profile_erase">全接続のプロフィールを消去</string>
+    <string name="user_profile_warning">保存した情報をすべて削除し許可を取り消しますか？以前の認証情報に紐づく内容も削除されます。会話とレポートは残ります。</string>
+</resources>

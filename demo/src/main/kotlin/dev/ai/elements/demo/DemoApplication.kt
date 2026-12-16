@@ -84,7 +84,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
         }
     }
 
-    override fun scheduledBackend(approver: ToolApprover): ChatBackend = runtime.backend(approver, allowSearch = false, allowFallback = false, allowMemory = false, allowIdentity = false)
+    override fun scheduledBackend(approver: ToolApprover): ChatBackend = runtime.backend(approver, allowSearch = false, allowFallback = false, allowMemory = false, allowIdentity = false, allowUserProfile = false)
 
     override fun scheduledRoute(task: ScheduledTask): ScheduledRoute? {
         runtime.scheduler.destination(task.id)?.let { return ScheduledRoute(tasks, it.conversationId, it.agent) }
