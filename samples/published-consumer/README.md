@@ -28,7 +28,7 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | [`inspection`](inspection/README.md) | Standalone inspection workflow with three synthetic photos, selective review, grouped questions and recovery. Run `tools/check-inspection.sh central` for 0.6.1, or `tools/check-inspection.sh central 0.6.0` for the basic flow. |
 | [`documents`](documents/src/main/kotlin/DocumentAssistant.kt) | Two projects, one model. Revoke access during a read and inspect loopback requests, events and observations. No task runtime or UI. |
 | [`sites`](sites/src/main/kotlin/SiteHost.kt) | Bind a scheduled inspection to the original site, share admission capacity, reopen the task store and reject orphaned assignments. No Shell or UI. |
-| `identity` | Reuse a versioned assistant identity with two model bindings on minSdk 24. No Compose, memory, scheduler or task runtime. |
+| `identity` | Use a versioned assistant identity or separately authorize a confirmed greeting on minSdk 24. No Compose, memory, scheduler or task runtime. |
 | `memory` | Account-scoped notebooks and reviewed imports without Compose, task runtime or scheduler |
 | `personal-agent` | Offline chat and independent task execution with the public runtime AAR, minSdk 26 |
 | `background-work` | Plain WorkManager app using only the scheduler BOM and standalone AAR, minSdk 26 |
@@ -41,7 +41,7 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
-These examples use the 0.6.1 APIs. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
+The [user profile example](identity/src/main/kotlin/UserPreferences.kt) needs a local 0.6.2-SNAPSHOT or newer build. Use `tools/check-published-consumer.sh 0.6.2-local-profile` to test it. The other examples use the 0.6.1 APIs. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
 
 For read-only task review, `ui-only` opens a local tool card from an app-owned `AgentTaskView`. The `personal-agent` example resolves a specific task and run through `priorRun` in `Grants.kt`.
 

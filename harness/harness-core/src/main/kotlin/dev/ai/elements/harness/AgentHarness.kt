@@ -6,8 +6,10 @@ import dev.ai.elements.core.agent.SubAgent
 import dev.ai.elements.core.agent.SubAgents
 import dev.ai.elements.core.agent.collectTools
 import dev.ai.elements.core.agent.composeInstructions
+import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.auth.TokenSource
 import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.deferredBackend
@@ -18,6 +20,8 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.protocol.agui.AgUiEventLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 
 /**
  * How to reach a model: builds the backend of one agent run from its tools
@@ -95,6 +99,48 @@ class AgentHarness(
      */
     fun backendWithIdentity(identity: AgentIdentity, approver: ToolApprover): ChatBackend =
         deferredBackend { run(model, identity.instructions, approver, depth = 1) }
+
+    /**
+     * Supply a confirmed [profile] to the root only, independently of the assistant [identity].
+     * Bind one approved destination. Use a new backend after corrections. [stillAuthorized]
+     * checks the original recipient and revision, must be fast and thread-safe, and may only
+     * stop delivery. Custom transports and downstream forwarding require host enforcement.
+     */
+    fun backendWithUserProfile(
+        profile: UserProfile,
+        approver: ToolApprover,
+        identity: AgentIdentity? = null,
+        stillAuthorized: () -> Boolean,
+    ): ChatBackend {
+        fun verify(): Boolean {
+            val authorized = try {
+                stillAuthorized()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (!authorized) throw ProfileRevoked()
+            return true
+        }
+        val recipient = ModelBinding { tools, instructions, decisions ->
+            // Capability factories and context reads may suspend after initial admission.
+            verify()
+            model.backend(tools, instructions, decisions)
+        }
+        val bound = deferredBackend {
+            val guidance = listOfNotNull(identity?.instructions, profile.context).joinToString("\n\n")
+            run(recipient, guidance, approver, depth = 1)
+        }.withDeliveryCheck(::verify)
+        return ChatBackend { history ->
+            bound.stream(history).catch {
+                if (it is ProfileRevoked) throw ChatBackendException("User profile access changed. Start a new turn.")
+                throw it
+            }
+        }
+    }
+
+    private class ProfileRevoked : CancellationException()
 
     private suspend fun run(model: ModelBinding, ownInstructions: String, approver: ToolApprover, depth: Int): ChatBackend {
         val all = capabilities() + listOfNotNull(if (depth < maxDepth) subAgents(depth) else null)

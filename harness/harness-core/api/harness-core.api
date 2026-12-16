@@ -3,6 +3,8 @@ public final class dev/ai/elements/harness/AgentHarness {
 	public synthetic fun <init> (Ldev/ai/elements/harness/ModelBinding;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun backend (Ldev/ai/elements/core/chat/ToolApprover;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun backendWithIdentity (Ldev/ai/elements/harness/AgentIdentity;Ldev/ai/elements/core/chat/ToolApprover;)Ldev/ai/elements/core/chat/ChatBackend;
+	public final fun backendWithUserProfile (Ldev/ai/elements/harness/UserProfile;Ldev/ai/elements/core/chat/ToolApprover;Ldev/ai/elements/harness/AgentIdentity;Lkotlin/jvm/functions/Function0;)Ldev/ai/elements/core/chat/ChatBackend;
+	public static synthetic fun backendWithUserProfile$default (Ldev/ai/elements/harness/AgentHarness;Ldev/ai/elements/harness/UserProfile;Ldev/ai/elements/core/chat/ToolApprover;Ldev/ai/elements/harness/AgentIdentity;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/ai/elements/core/chat/ChatBackend;
 }
 
 public final class dev/ai/elements/harness/AgentHarnessKt {
@@ -172,5 +174,15 @@ public final class dev/ai/elements/harness/ToolSearch : dev/ai/elements/core/age
 }
 
 public final class dev/ai/elements/harness/ToolSearch$Companion {
+}
+
+public final class dev/ai/elements/harness/UserProfile {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHabits ()Ljava/lang/String;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getPreferences ()Ljava/lang/String;
+	public final fun getPreferredName ()Ljava/lang/String;
 }
 
