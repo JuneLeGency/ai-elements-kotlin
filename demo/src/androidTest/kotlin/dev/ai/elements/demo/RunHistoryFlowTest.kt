@@ -9,14 +9,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.harness.runtime.AgentTask
 import java.util.UUID
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
@@ -133,6 +137,71 @@ class RunHistoryFlowTest {
             }
         } finally {
             runBlocking { app.clean(owner, first.id) }
+            app.personalAutomation.configure(original)
+        }
+    }
+
+    @Test fun classicBackgroundRunCanBeInspectedInEitherModeAndStaysOnItsOriginalAttempt() {
+        val app = resetDemoApp(mock)
+        app.leanAgent()
+        val original = app.personalAutomation.policy.value
+        app.personalAutomation.configure(DeliveryPreferences())
+        app.settings.setExecutionMode(ExecutionMode.BACKGROUND)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var vm: ChatViewModel
+                scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                val owner = vm.conversationId.value
+                fun current() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+                // Keep pumping Compose frames while the detail page commits its read receipt.
+                fun <T> action(block: suspend () -> T): T {
+                    val result = vm.viewModelScope.async { block() }
+                    compose.waitUntil(15000) { result.isCompleted }
+                    return runBlocking { result.await() }
+                }
+                try {
+                    compose.submitTaskText("Copy progress to clipboard")
+                    compose.waitUntil(30_000) { current()?.status == AgentTaskStatus.WAITING_APPROVAL }
+                    val task = requireNotNull(current())
+                    val run = task.runId
+                    assertFalse(app.settings.personalMode.value)
+                    tap("chat-run-$run")
+                    compose.onNodeWithTag("agent-run-progress").performScrollToNode(hasTestTag("tool-copy_to_clipboard"))
+                    tap("tool-copy_to_clipboard")
+                    for (tag in listOf("approve", "deny", "confirmation", "personal-task-stop", "task-followup")) {
+                        compose.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+                    }
+                    assertEquals(task.approvalId, current()?.approvalId)
+                    tap("close-tasks")
+                    tap("chat-mode")
+                    tap("mode-personal")
+                    tap("chat-run-$run")
+                    tap("open-live-task")
+                    compose.waitUntilAtLeastOneExists(hasTestTag("agent-task-detail"), 10000)
+                    tap("task-history")
+                    tap("open-attempt-$run")
+                    compose.onNodeWithTag("agent-run-progress").assertExists()
+                    assertTrue(action {
+                        app.tasks.decide(task.id, run, requireNotNull(task.approvalId), ToolDecision(false))
+                    })
+                    compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 30000)
+                    compose.onNodeWithTag("run-detail-$run").assertExists()
+                    assertEquals(AgentTaskStatus.COMPLETED, current()?.status)
+                    compose.waitUntil(10000) { current()?.unread == false }
+                    assertTrue(action { app.tasks.followUp(task.id, run, "Copy follow-up to clipboard") })
+                    compose.waitUntil(30000) { current()?.status == AgentTaskStatus.WAITING_APPROVAL }
+                    assertNotEquals(run, current()?.runId)
+                    compose.onNodeWithTag("run-detail-$run").assertExists()
+                    compose.onNodeWithTag("approve", useUnmergedTree = true).assertDoesNotExist()
+                    assertTrue(vm.chatState.value.messages.isEmpty())
+                    tap("close-tasks")
+                } finally {
+                    current()?.let { action { app.clean(owner, it.id) } }
+                }
+            }
+        } finally {
+            app.settings.setExecutionMode(ExecutionMode.INLINE)
+            app.settings.setPersonalMode(false)
             app.personalAutomation.configure(original)
         }
     }

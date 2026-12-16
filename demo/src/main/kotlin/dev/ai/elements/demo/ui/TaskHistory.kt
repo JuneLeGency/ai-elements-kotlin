@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,6 +36,7 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.Role
@@ -44,6 +50,31 @@ import dev.ai.elements.ui.chat.ConversationReport
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
+
+/** The same run ID lets the delivered report replace its in-progress entry. */
+internal fun progressRows(
+    runs: List<AgentTaskView>, onOpen: (String, String) -> Unit,
+): List<ConversationReport> = runs.map { run ->
+    ConversationReport(run.runId, run.createdAt) {
+        Surface(
+            onClick = { onOpen(run.id, run.runId) },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().testTag("chat-run-${run.runId}"),
+        ) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(DemoIcons.Schedule, null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(statusLabel(run.status)), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(stringResource(R.string.route_progress), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
 
 /** The task ledger stores the full trace. Only delivered summaries become local timeline rows. */
 internal fun reportsFor(
@@ -92,12 +123,10 @@ internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: 
                         AttemptSummary(attempt, spend)
                         TaskIdentitySummary(viewModel, task)
                         ToolCheckpointSummary(viewModel, task, attempt.runId)
-                        if (!attempt.status.isActive) {
-                            TextButton(
-                                onClick = { onOpen(attempt.runId) },
-                                modifier = Modifier.testTag("open-attempt-${attempt.runId}"),
-                            ) { Text(stringResource(R.string.route_open_run)) }
-                        }
+                        TextButton(
+                            onClick = { onOpen(attempt.runId) },
+                            modifier = Modifier.testTag("open-attempt-${attempt.runId}"),
+                        ) { Text(stringResource(if (attempt.status.isActive) R.string.route_progress else R.string.route_open_run)) }
                     }
                 }
             }

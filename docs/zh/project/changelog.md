@@ -2,6 +2,7 @@
 
 ## 开发中
 
+- 经典对话和个人助理均可查看后台任务执行过程。`AgentTask.runProgress` 和独立的 `AgentRunProgress` 组件固定所选执行轮次，结束或追问时不会切换到新一轮。审批与追加仍在当前任务处理，保留原有终态回看 API。
 - `harness-core` 新增 `UserProfile` 和 `AgentHarness.backendWithUserProfile`。Demo 按字段分别授权普通聊天与新助理任务。更正或撤回共享字段会使受影响的旧授权失效。默认不导入、不外发。
 
 ## 0.6.1

@@ -10,6 +10,7 @@ import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskAttempt
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,5 +49,19 @@ class HistoryDisplayTest {
         assertNull(panel.resolve(listOf(task.copy(id = "other"))))
         assertNull(panel.resolve(listOf(task, task)))
         assertNull(panel.resolve(emptyList()))
+    }
+
+    @Test fun activeShortcutsRespectConversationDeliveryAndInlineOwnership() {
+        val attempt = TaskAttempt("live", AgentTaskStatus.RUNNING, 5, startedAt = 7)
+        val task = AgentTask("id", "mine", "live", "private-grant", "token=private-goal", 1,
+            attempt.status, attempts = listOf(attempt), approvalId = "private-id", followUps = listOf("private-next"))
+        val policy = DeliveryPreferences()
+        val active = listOf(task, task.copy(conversationId = "elsewhere"),
+            task.copy(inlinePending = true), task.copy(reportedInline = true), task.copy(status = AgentTaskStatus.COMPLETED))
+        val view = policy.backgroundRuns("mine", active).single()
+        assertEquals("live", view.runId)
+        assertEquals(5L, view.createdAt)
+        assertFalse("private" in view.toString())
+        assertTrue(policy.copy(channels = emptySet()).backgroundRuns("mine", active).isEmpty())
     }
 }

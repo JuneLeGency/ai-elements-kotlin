@@ -29,4 +29,6 @@
     <string name="route_open_run">この実行の詳細を見る</string>
     <string name="route_run_detail">実行の詳細 · 読み取り専用</string>
     <string name="route_open_task">タスクを開く</string>
+    <string name="route_progress">実行状況を見る</string>
+    <string name="route_respond">タスクで回答</string>
 </resources>

@@ -29,4 +29,6 @@
     <string name="route_open_run">View run details</string>
     <string name="route_run_detail">Run details · Read only</string>
     <string name="route_open_task">Open task</string>
+    <string name="route_progress">View progress</string>
+    <string name="route_respond">Respond in task</string>
 </resources>

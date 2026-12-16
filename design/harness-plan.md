@@ -6,6 +6,8 @@
 
 总目标正式纳入 Identity、User Profile、Memory、Memory Center 与 Memory Consolidation 五项。按[个人上下文验收顺序](personal-agent-plan.md#personal-context)先做记忆归属、旧笔记选择和本地管理，再做人格及用户资料，最后接入有预算和撤回机制的自动整理。保持原有 A–F 全部范围。
 
+2026-12-17 经典与个人模式的[后台执行过程](personal-agent-plan.md#run-progress)。执行方式与界面入口独立选择，已委派的等待可转入后台。运行时提供指定轮次，UI 只读展示，宿主负责授权、脱敏、导航与审批。保持原有终态 API 和独立 Maven 接入。
+
 2026-12-17 User Profile 首版。[用户资料边界](harness-architecture.md#user-profile)使用直连主助理独享的确认字段。普通聊天和新任务分别授权。撤销或更正使受影响的旧引用失效。验证首次保存、重启、重新授权、凭证轮换、审批、备用模型和独立使用。后续继续记忆整理候选、来源与遗忘策略。
 
 2026-12-15 [0.6.1](release-0.6.1.md) 已发布。主分支与标签同为 `c97c277`。从 Maven Central 核对 27 个库、两个 BOM、15 个独立消费应用和 56 组类路径，另核验公开 APK 与双语站点。本次发布完成 E2 的阶段验收，继续用户资料、可撤销记忆及后续 A–F。

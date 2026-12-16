@@ -98,7 +98,9 @@ import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
-import dev.ai.elements.demo.data.ExecutionMode
+import dev.ai.elements.demo.backgroundRuns
+import dev.ai.elements.demo.ChatRouting
+import dev.ai.elements.demo.SendTarget
 import dev.ai.elements.demo.data.imageAttachment
 import dev.ai.elements.ui.chat.AgentComputerLayout
 import dev.ai.elements.ui.chat.AgentComputerPanel
@@ -334,10 +336,10 @@ private fun ChatPane(
     val deliveries by viewModel.automation.reports.collectAsStateWithLifecycle()
     val conversationId by viewModel.conversationId.collectAsStateWithLifecycle()
     val currentTasks = tasks.filter { it.conversationId == conversationId }
-    val reports = remember(conversationId, currentTasks, deliveries) {
-        reportsFor(conversationId, currentTasks, deliveries) { taskId, runId ->
-            viewModel.openRun(conversationId, taskId, runId)
-        }
+    val reports = remember(conversationId, currentTasks, deliveries, policy) {
+        val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
+        progressRows(policy.backgroundRuns(conversationId, currentTasks), open) +
+            reportsFor(conversationId, currentTasks, deliveries, open)
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
@@ -377,15 +379,17 @@ private fun ChatPane(
 
     val selectedDevice by viewModel.runtime.selectedDevice.collectAsStateWithLifecycle()
     val canDelegate = selectedDevice != null || viewModel.runtime.canDelegate
-    val background = execution == ExecutionMode.BACKGROUND && canDelegate && attachments.isEmpty()
-    fun submit(text: String, asTask: Boolean = background) {
+    val canDetach = conversationId in waiting
+    val routing = ChatRouting(personal, execution, canDelegate, attachments.isEmpty(), canDetach)
+    val background = routing.primary == SendTarget.TASK
+    fun submit(text: String, target: SendTarget = routing.primary) {
         if (submittingTask == text) return
-        if ((personal || execution == ExecutionMode.AUTO) && attachments.isEmpty() && viewModel.routeCommand(text)) {
+        if (routing.acceptCommands && viewModel.routeCommand(text)) {
             input = ""
             return
         }
         maybeAskForNotifications()
-        if (asTask) {
+        if (target == SendTarget.TASK) {
             if (submittingTask != null || text.isBlank()) return
             // Consume this draft before either Send or the keyboard can submit it a second time.
             val fromComposer = input == text
@@ -481,17 +485,17 @@ private fun ChatPane(
                     onSendNow = { viewModel.sendQueuedNow(it.id) },
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
-                if (personal || execution != ExecutionMode.INLINE || conversationId in waiting) {
+                if (routing.showTaskControls) {
                     PersonalTaskActions(
                         viewModel = viewModel,
                         tasks = tasks,
                         currentTasks = currentTasks,
                         canDelegate = canDelegate,
-                        canSubmit = submittingTask == null && input.isNotBlank() && attachments.isEmpty(),
+                        canSubmit = submittingTask == null && input.isNotBlank() && routing.alternative != null,
                         background = background,
-                        canDetach = conversationId in waiting,
+                        canDetach = canDetach,
                         showReport = !WindowInsets.isImeVisible && !compactHeight,
-                        onSubmit = { submit(input, asTask = !background) },
+                        onSubmit = { routing.alternative?.let { submit(input, it) } },
                     )
                 }
                 PromptInput(

@@ -124,7 +124,11 @@ class PersonalTasksTest {
                 compose.submitTaskText("wait: long report")
                 tap("detach-task")
                 compose.waitUntil(10_000) { !vm.chatState.value.isBusy }
-                assertTrue(app.tasks.tasks.value.any { it.conversationId == parent && it.goal == "long report" && it.isActive })
+                val active = app.tasks.tasks.value.single { it.conversationId == parent && it.goal == "long report" && it.isActive }
+                tap("chat-run-${active.runId}")
+                compose.onNodeWithTag("agent-run-progress").assertExists()
+                compose.onNodeWithTag("task-followup").assertDoesNotExist()
+                tap("close-tasks")
                 compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
                     !vm.chatState.value.isBusy && vm.chatState.value.messages.count { it.role == Role.ASSISTANT } == 2

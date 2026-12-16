@@ -77,6 +77,13 @@ flowchart TD
 - 报告和通知按原轮次路由。新轮次的未读、审批和输入请求独立，只有进入实时任务后才能响应。只读组件只使用展示模型，不执行自定义工具视图、不下载远程文件。宿主在展示前处理敏感字段，单独负责存档保留、清理和附件权限。
 - 本阶段复用已保存的工具卡片及截图。完整原始输出、独立大文件存储、逐工具耗时与费用仍需单独设计和验收。
 
+## E2 · 同一轮的实时过程与历史
+
+1. 宿主的 `ChatRouting` 区分界面入口和执行选择，发送时按后端能力与附件判断是否可委派。预览使用现有 `ConversationReport` 扩展点，只绑定本会话且允许聊天投递的独立执行。仍在前台等待的任务不生成重复卡片。查看操作不写入模型消息。
+2. `TaskRuntime.tasks` 是执行状态来源。`runProgress` 只投影选定的本地轮次或可归属的历史回复。活动状态无正文时显示状态。未确认的远端回执不作为本地回复展示。终态复用已有的 `runSnapshot`，不新增持久化字段、传输事件或另一本日志。
+3. `AgentRunProgress` 仅依赖中立视图。活动轮次可提供中间输出，完成后展示保存下来的结果。原始参数、输出和内嵌文件的查看授权由宿主控制。Demo 复用历史脱敏策略，隐藏敏感字段和推理，不渲染审批表单。完整的审批与追问仍由实时任务页持有。
+4. 使用任务、会话和轮次三项标识固定导航。查看旧轮次不会把新轮次标记为已读。跨轮次后台工具回传和持久事件审计另行设计。
+
 ## E2 · 先筛选模型，再判断是否能切换
 
 参考 [Pydantic AI Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/)、[Vercel AI Gateway 的提供商限制与排序](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options)、[AWS 对重试层次和次数的建议](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_limit_retries.html) 和 [RFC 9110 section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)。分开处理宿主授权、模型兼容性和故障证据。首版限定同一配置的直接模型客户端。宿主确认候选名单，模型不能指定备用地址或凭证。

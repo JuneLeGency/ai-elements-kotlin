@@ -50,7 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.demo.forHistoryDisplay
-import dev.ai.elements.ui.chat.AgentRunHistory
+import dev.ai.elements.ui.chat.AgentRunProgress
+import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.R
@@ -311,10 +312,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
 @Composable
 private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, runId: String, back: () -> Unit) {
     val attempt = task?.attempts?.singleOrNull { it.runId == runId }
-    val recorded = task?.runSnapshot(runId)
+    val recorded = task?.runProgress(runId)
     val spend = if (task != null) taskSpend(viewModel, task) else emptyList()
     val snapshot = remember(recorded) { recorded?.forHistoryDisplay() }
-    if (task != null && task.runId == runId && task.unread && snapshot != null) {
+    if (task != null && task.runId == runId && task.unread && snapshot != null && !snapshot.isActive) {
         LaunchedEffect(task.id, runId) { viewModel.taskAction { viewModel.taskRuntime.markRead(task.id, runId) } }
     }
     Row(Modifier.fillMaxWidth().testTag("run-detail-$runId").padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -325,7 +326,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         }
     }
     if (snapshot != null && attempt != null) {
-        AgentRunHistory(snapshot, Modifier.weight(1f)) {
+        AgentRunProgress(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend)
                 TaskIdentitySummary(viewModel, task)
@@ -351,9 +352,12 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
             ) { Text(stringResource(R.string.tool_steps_original)) }
         }
         TextButton(
-            onClick = { viewModel.openTasks(task.id) },
+            onClick = {
+                if (attempt.status.isActive) viewModel.openRun(task.conversationId, task.id, runId, allowLive = true)
+                else viewModel.openTasks(task.id)
+            },
             modifier = Modifier.align(Alignment.End).testTag("open-live-task"),
-        ) { Text(stringResource(R.string.route_open_task)) }
+        ) { Text(stringResource(if (attempt.status.needsAttention) R.string.route_respond else R.string.route_open_task)) }
     }
 }
 

@@ -63,6 +63,7 @@ import dev.ai.elements.harness.AgentIdentity
 import dev.ai.elements.harness.UserProfile
 import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.TaskPolicy
@@ -1403,3 +1404,19 @@ fun personalizedChat(
     }
 }
 // --8<-- [end:user-profile]
+
+// --8<-- [start:run-progress]
+@Composable
+fun InspectTaskRun(
+    ownedTasks: List<dev.ai.elements.harness.runtime.AgentTask>,
+    conversationId: String,
+    taskId: String,
+    selectedRunId: String,
+    redact: (AgentTaskView) -> AgentTaskView,
+) {
+    val task = ownedTasks.singleOrNull { it.conversationId == conversationId && it.id == taskId }
+    val run = task?.runProgress(selectedRunId)
+    if (run == null) Text("Run details unavailable")
+    else AgentRunProgress(redact(run))
+}
+// --8<-- [end:run-progress]

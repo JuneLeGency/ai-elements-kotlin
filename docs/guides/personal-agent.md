@@ -101,6 +101,28 @@ Use `harness-runtime` alone for execution. Give each account a dedicated app-pri
 
 On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions and Responses APIs reported both counts. Its Anthropic-compatible route reported zero input tokens, so the budgeted task stopped with its hold intact. This observation applies to that local endpoint.
 
+## Inspect a background run { #run-progress }
+
+In the **0.6.2-SNAPSHOT** source build, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.
+
+| Choice | Behavior |
+|---|---|
+| Send in chat | The normal conversation handles the turn. Personal assistant also offers **Run as task** for eligible text. |
+| Run in background | Sending text creates an independent task when the selected backend supports it. Attachments stay in chat. |
+| Let the agent choose | An eligible message reaches the router. If it is waiting on a delegated task, **Continue in background** releases the wait without starting another request. |
+
+With chat delivery enabled, tap **View progress** in the original conversation. You can also use **Task center → task → Run history** in either mode. Expand a tool for its available input, intermediate output, result or error. Use **Respond in task** for a pending action. The read-only page follows the selected run as it finishes. A follow-up gets a new run ID and cannot replace that page.
+
+For a host integration, collect `TaskRuntime.tasks` for the authorized owner. Capture all three IDs on click and keep them stable while the page is open. Feed each update to the following code.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:run-progress"
+```
+
+- `harness-runtime` supplies `AgentTask.runProgress`. A queued attempt or mutable remote checkpoint can show status without reply content. An absent or ambiguous link must never fall back to the latest answer. `runSnapshot` remains terminal-only.
+- `ai-elements-ui` can render `AgentRunProgress` directly from your own `AgentTaskView`. Supply zero or one assistant message for a live run. No runtime, model or network dependency is needed. Redact before display. No approval controls, hidden reasoning, interactive views or remote file loads appear here.
+- The view reflects the latest received state. Intermediate outputs may be replaced and are not a durable event log. An ordinary inline stream cannot be retroactively moved into a new task without replaying work.
+
 ## Review a past run { #run-history }
 
 In 0.6.1, open a delivered report or its notification to see the tools used in that specific run. In the Demo you can also open a task, select **Run history** and choose **View run details**. Expanding a card shows its saved arguments, result or error. The header shows timing, reported usage and recorded decisions. **Open task** takes you to the current task if you want to follow up.

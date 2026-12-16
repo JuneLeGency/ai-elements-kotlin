@@ -33,7 +33,6 @@ import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.auth.SignInController
 import dev.ai.elements.demo.data.Conversation
 import dev.ai.elements.demo.data.ConversationRepository
-import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.genui.a2ui.send
 import dev.ai.elements.mcpapps.McpAppModelContext
 import dev.ai.elements.harness.runtime.TaskAction
@@ -76,10 +75,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ConversationRepository(app)
     internal val taskRuntime = demo.tasks
     internal val automation get() = demo.personalAutomation
-    // Stream token-level changes into the detail page only. Inline cards need a settled result.
+    // Keep token-level updates in the detail page. The timeline only needs the current prompt and status.
     internal val taskSummaries = taskRuntime.tasks.map { tasks ->
         tasks.map { task ->
-            if (task.isActive) task.copy(messages = emptyList(), followUps = emptyList()) else task
+            if (task.isActive) {
+                val prompt = task.messages.lastOrNull { it.role == Role.USER }?.text
+                task.copy(goal = prompt?.takeIf { it.isNotBlank() } ?: task.goal, messages = emptyList(), followUps = emptyList())
+            } else task
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -214,11 +216,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun chatBackend(approver: ToolApprover) = ChatBackend { history ->
         val owner = conversationId.value
         val profile = providers.selected
-        val auto = settings.executionMode.value == ExecutionMode.AUTO && runtime.canDelegate &&
-            history.lastOrNull()?.parts?.all { it is TextPart } == true
+        val target = settings.executionMode.value.target(
+            runtime.canDelegate, textOnly = history.lastOrNull()?.parts?.all { it is TextPart } == true,
+        )
         val grant = runtime.historyGrant(profile, task = false)
         when {
-            auto -> runtime.frontDesk(owner, approver).stream(history)
+            target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver).stream(history)
             grant == null -> runtime.backend(approver).stream(history)
             else -> flow {
                 val owners = historyOwners

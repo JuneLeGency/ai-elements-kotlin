@@ -29,4 +29,6 @@
     <string name="route_open_run">查看本輪詳情</string>
     <string name="route_run_detail">執行詳情 · 唯讀</string>
     <string name="route_open_task">開啟任務</string>
+    <string name="route_progress">查看執行過程</string>
+    <string name="route_respond">前往任務處理</string>
 </resources>

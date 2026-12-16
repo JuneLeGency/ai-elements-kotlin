@@ -1,6 +1,8 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.chat.AgentTaskView
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.SourcePart
@@ -12,6 +14,18 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/** Task shortcuts belong to the originating timeline only. Keep streamed payloads out of list rows. */
+internal fun DeliveryPreferences.backgroundRuns(conversationId: String, tasks: List<AgentTask>): List<AgentTaskView> {
+    if (DeliveryChannel.CHAT !in channels) return emptyList()
+    return tasks.mapNotNull { task ->
+        if (task.conversationId != conversationId || !task.isActive || task.inlinePending || task.reportedInline) {
+            return@mapNotNull null
+        }
+        val attempt = task.attempts.lastOrNull()?.takeIf { it.runId == task.runId } ?: return@mapNotNull null
+        AgentTaskView(task.id, conversationId, task.runId, maskText(task.goal), attempt.queuedAt, task.status)
+    }
+}
 
 // Presentation only. Never use this projection for replay, authorization or model context.
 internal fun AgentTaskView.forHistoryDisplay() = copy(

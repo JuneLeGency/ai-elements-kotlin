@@ -53,6 +53,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
 
+**开发版 0.6.2-SNAPSHOT**　经典对话和个人助理都能[点开后台执行过程](docs/zh/guides/personal-agent.md#run-progress)。可展开工具卡查看进度，结束后仍停留在同一轮的只读记录。
+
 **任务历史**　追问后仍可点开[原轮次报告](docs/zh/guides/personal-agent.md#run-history)，回看当时的工具调用、结果和内嵌截图。
 
 **工具与上下文** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按授权检索历史](docs/zh/guides/harness.md#conversation-search)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。
