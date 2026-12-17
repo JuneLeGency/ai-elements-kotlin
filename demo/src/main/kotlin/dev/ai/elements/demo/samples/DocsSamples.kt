@@ -1420,3 +1420,18 @@ fun InspectTaskRun(
     else AgentRunProgress(redact(run))
 }
 // --8<-- [end:run-progress]
+
+// --8<-- [start:human-feedback]
+fun parentWithHumanFeedback(
+    router: dev.ai.elements.harness.runtime.TaskRouter,
+    chatId: String,
+    main: ChatBackend,
+    mayShare: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+): ChatBackend = router.withHumanFeedback(chatId, main, mayShare)
+
+fun watchHumanFeedback(
+    router: dev.ai.elements.harness.runtime.TaskRouter,
+    chatId: String,
+    mayShare: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+) = router.humanFeedback(chatId, mayShare)
+// --8<-- [end:human-feedback]

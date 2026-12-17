@@ -384,8 +384,14 @@ class TaskRuntime(
     private suspend fun <T> resolve(
         task: AgentTask, id: String, outcome: String, mayAct: Boolean, pending: CompletableDeferred<T>, value: T,
     ): Boolean {
-        save(replace(task.decision(id, outcome, mayAct)))
-        if (pending.complete(value)) return true
+        // Persist first, but never publish a provisional approval to the parent.
+        // The waiter clears its handle under the same lock before it can act.
+        val next = replace(task.decision(id, outcome, mayAct))
+        persist(next)
+        if (pending.complete(value)) {
+            snapshots.value = next
+            return true
+        }
         // A timeout may win while the approval checkpoint is on disk. The absent receiver
         // cannot act, so the recorded decision must not claim consent or fence future stops.
         checkpoint(replace(task.decision(id, "EXPIRED", mayAct = false)))
@@ -717,13 +723,17 @@ class TaskRuntime(
     }
 
     private suspend fun save(next: List<AgentTask>) {
+        persist(next)
+        snapshots.value = next
+    }
+
+    private suspend fun persist(next: List<AgentTask>) {
         try {
             store.save(next)
         } catch (e: Exception) {
             storeFailure.value = e.description()
             throw e
         }
-        snapshots.value = next
         storeFailure.value = null
     }
 

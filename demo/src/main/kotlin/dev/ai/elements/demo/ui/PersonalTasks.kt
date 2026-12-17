@@ -167,7 +167,9 @@ internal fun PersonalTaskActions(
     ) {
         val report = currentTasks.lastOrNull { it.needsAttention }
         if (showReport && report != null) {
-            AgentTaskCard(report.asView(), onOpen = { viewModel.openTasks(report.id) })
+            AgentTaskCard(report.asView(), onOpen = {
+                viewModel.openRun(report.conversationId, report.id, report.runId, allowLive = true)
+            })
         }
         Row(
             Modifier.fillMaxWidth(),

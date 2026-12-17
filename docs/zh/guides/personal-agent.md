@@ -196,6 +196,20 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 要解释任务指令，把返回 `TaskIntent` 的分类器传给 `route`，由应用决定是否执行。收到 `CLARIFY` 时，展示当前会话内的 `choices`。用户确认时再次核对来源会话，使用会话、任务、运行三个 ID 调用 `TaskRouter.followUp` 或 `cancel`。审批交给用户处理。实现见[指令解析](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt)和[宿主逻辑](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt)。
 
+## 人工处理与主 Agent 回传 { #human-feedback }
+
+0.6.2-SNAPSHOT 中，宿主可实时观察人工交互，按授权选择主模型能看到的内容。派单时即创建独立任务。Demo 在直连自动路由中最多等待两秒，遇到审批、提问或用户选择转后台时提前结束等待。只有原任务等待用户作答。
+
+- 在原会话订阅 `TaskRouter.humanFeedback`。快照包含任务与轮次标识、当前状态、决定次数和最近一次决定。相同状态去重，慢订阅者可能看不到全部中间变化。权限变化时取消或重建订阅。
+- 普通聊天用 `withHumanFeedback`，只在下一次用户消息的副本里加入交互状态。`withTaskContext` 已包含这些状态，另有目标和最近结果摘要。两种包装方式选一种，均先用宿主条件过滤，再取最多八项。
+- Demo 的直连主会话按原会话、连接、凭证代次和聊天投递偏好过滤。等待处理的卡片可点「前往任务处理」。查看过程仍为只读。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:human-feedback"
+```
+
+决定不能给其他操作授权。调用 `decide` 或 `answer` 时，必须核对任务、轮次和请求。只有原等待者收到答复或修改后的参数。过期答复不能唤醒任务。这些接口不会自行发起新的模型推理。需要额外推理时由宿主明确授权并计入预算。
+
 ## 每次运行只汇报一次 { #deliver-one-report-per-run }
 
 `waitMillis` 为零时，调用方收到派单回执。正数表示主会话可以等待一段时间，直接使用及时返回的结果。`inlinePending` 为真时暂缓交付终态，`reportedInline` 为真时跳过重复汇报。使用 `withTaskContext` 后，如果主会话回复失败、取消或未输出有效内容，任务结果仍可通过后台渠道送达。

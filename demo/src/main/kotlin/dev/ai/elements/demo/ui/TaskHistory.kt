@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskAttempt
+import dev.ai.elements.harness.runtime.TaskHumanFeedback
 import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
@@ -53,8 +54,12 @@ import kotlinx.coroutines.launch
 
 /** The same run ID lets the delivered report replace its in-progress entry. */
 internal fun progressRows(
-    runs: List<AgentTaskView>, onOpen: (String, String) -> Unit,
+    runs: List<AgentTaskView>,
+    feedback: List<TaskHumanFeedback>,
+    onOpen: (String, String) -> Unit,
+    respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
+    val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
     ConversationReport(run.runId, run.createdAt) {
         Surface(
             onClick = { onOpen(run.id, run.runId) },
@@ -67,10 +72,20 @@ internal fun progressRows(
                 Icon(DemoIcons.Schedule, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(statusLabel(run.status)), style = MaterialTheme.typography.bodySmall)
+                    val decision = receipt?.lastDecision?.takeUnless { run.needsAttention }
+                    val status = stringResource(statusLabel(run.status))
+                    Text(if (decision == null) status else stringResource(decisionLabel(decision)) + " · " + status,
+                        style = MaterialTheme.typography.bodySmall)
                 }
-                Text(stringResource(R.string.route_progress), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                if (run.needsAttention) {
+                    TextButton(
+                        onClick = { respond(run.id, run.runId) },
+                        modifier = Modifier.testTag("respond-run-${run.runId}"),
+                    ) { Text(stringResource(R.string.route_respond)) }
+                } else {
+                    Text(stringResource(R.string.route_progress), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
@@ -212,6 +227,7 @@ private fun decisionLabel(outcome: String) = when (outcome) {
     "INPUT_ACCEPTED" -> R.string.route_answered
     "INPUT_DECLINED" -> R.string.route_declined
     "INPUT_CANCELLED" -> R.string.route_dismissed
+    "EXPIRED" -> R.string.route_expired
     else -> R.string.route_recorded
 }
 

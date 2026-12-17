@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Human feedback to the main agent
+
+[Interaction receipts](../guides/personal-agent.md#human-feedback) separate task dispatch, foreground waiting and human decisions. The main conversation can observe changes immediately. The next model turn can receive a status-only summary. The original task owns all approvals and input.
+
+On 2026-12-17, Android 15 loopback tests inspected actual requests for manual and automatic delegation, denial, credential rotation and revoked chat delivery. The Demo suite had 121 passes and 23 skips. The root JVM suite had 470 passes and 67 skips. API and layering checks passed across 27 published libraries and 56 resolved consumer classpaths.
+
 ## ✅ Live background run inspection
 
 The [run progress view](../guides/personal-agent.md#run-progress) follows one attempt through execution and completion. Both chat modes support the same routing choices. The timeline contains only status and a masked task summary. Inspecting a run cannot approve a tool or issue another model request. Existing terminal history, task control and provider adapters remain separate.

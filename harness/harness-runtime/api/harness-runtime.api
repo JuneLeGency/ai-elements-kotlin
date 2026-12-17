@@ -313,6 +313,25 @@ public final class dev/ai/elements/harness/runtime/TaskHistoryKt {
 	public static final fun historyTurns (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ljava/util/List;
 }
 
+public final class dev/ai/elements/harness/runtime/TaskHumanFeedback {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/AgentTaskStatus;ILjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/core/chat/AgentTaskStatus;
+	public final fun component4 ()I
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/AgentTaskStatus;ILjava/lang/String;)Ldev/ai/elements/harness/runtime/TaskHumanFeedback;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/TaskHumanFeedback;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/AgentTaskStatus;ILjava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/TaskHumanFeedback;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDecisionCount ()I
+	public final fun getLastDecision ()Ljava/lang/String;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getStatus ()Ldev/ai/elements/core/chat/AgentTaskStatus;
+	public final fun getTaskId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskIntent {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/runtime/TaskAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -398,9 +417,11 @@ public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public static synthetic fun dispatch$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun followUp (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getWaitingConversations ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun humanFeedback (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
 	public final fun resolveTarget (Ljava/lang/String;Ljava/lang/String;)Ldev/ai/elements/harness/runtime/AgentTask;
 	public final fun route (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun route$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun withHumanFeedback (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withTaskContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withTaskContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 }

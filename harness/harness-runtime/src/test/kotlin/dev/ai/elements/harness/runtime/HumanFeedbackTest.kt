@@ -1,0 +1,178 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.*
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HumanFeedbackTest {
+    private class Store : TaskStore {
+        var saved = emptyList<AgentTask>()
+        override suspend fun load() = saved
+        override suspend fun save(tasks: List<AgentTask>) { saved = tasks }
+    }
+
+    private val prompt = Message("u", Role.USER, listOf(TextPart("p", "status?")))
+    private suspend fun context(router: TaskRouter, full: Boolean = false, allow: Boolean = true): String {
+        var observed = ""
+        val main = ChatBackend { messages ->
+            val part = messages.single().parts.filterIsInstance<DataPart>().singleOrNull()
+            if (part != null) {
+                assertEquals(DataPart.MODEL_CONTEXT, part.name)
+                observed = part.data.toString()
+            }
+            flowOf(ChatEvent.Finish)
+        }
+        val bound = if (full) router.withTaskContext("parent", main) { allow }
+            else router.withHumanFeedback("parent", main) { allow }
+        bound.stream(listOf(prompt)).toList()
+        assertEquals(1, prompt.parts.size)
+        return observed
+    }
+
+    @Test fun humanAnswersWakeOnlyTheMatchingRunAndTheParentSeesReceipts() = runTest {
+        val store = Store()
+        val finish = CompletableDeferred<Unit>()
+        var requests = 0
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow {
+                requests++
+                val answer = approver.input(InputRequest("private-id", "private question"))
+                assertEquals(InputResponse.Accept(buildJsonObject { put("value", "private answer") }), answer)
+                assertFalse(approver.decide("private-call").approved)
+                finish.await()
+                emit(ChatEvent.TextDelta("answer", "private result"))
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val views = mutableListOf<List<TaskHumanFeedback>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            router.humanFeedback("parent") { it.agent == "worker" }.toList(views)
+        }
+        val pending = async { router.dispatch("parent", "worker", "private goal", 30_000) }
+        runCurrent()
+        assertTrue(pending.isCompleted)
+        val task = pending.await()
+        assertEquals(AgentTaskStatus.WAITING_INPUT, views.last().single().status)
+        assertTrue("WAITING_INPUT" in context(router))
+        assertTrue("private" !in context(router))
+        val response = InputResponse.Accept(buildJsonObject { put("value", "private answer") })
+        assertFalse(runtime.answer(task.id, "stale", "private-id", response))
+        assertFalse(runtime.answer(task.id, task.runId, "wrong", response))
+        assertTrue(runtime.answer(task.id, task.runId, "private-id", response))
+        assertFalse(runtime.answer(task.id, task.runId, "private-id", response))
+        runCurrent()
+        val next = views.last().single()
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, next.status)
+        assertEquals("INPUT_ACCEPTED", next.lastDecision)
+        assertEquals(1, next.decisionCount)
+        assertTrue("INPUT_ACCEPTED" in context(router, full = true))
+        assertTrue(runtime.decide(task.id, task.runId, "private-call", ToolDecision(false, "private reason")))
+        runCurrent()
+        assertEquals("DENIED", views.last().single().lastDecision)
+        assertEquals(2, views.last().single().decisionCount)
+        assertTrue("private" !in views.toString())
+        assertTrue("DENIED" in context(router))
+        assertEquals("", context(router, allow = false))
+        finish.complete(Unit)
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, views.last().single().status)
+        val reopened = TaskRuntime(this, store) { _, _ -> error("no replay") }
+        reopened.restore()
+        val result = context(TaskRouter(reopened))
+        assertTrue("DENIED" in result && "private" !in result && task.runId in result)
+        assertEquals(1, requests)
+    }
+
+    @Test fun expiryDuringCommitNeverAnnouncesAProvisionalApproval() = runTest {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (tasks.single().attempts.last().decisions.lastOrNull()?.outcome == "APPROVED") delay(200)
+            }
+        }
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow {
+                assertNull(withTimeoutOrNull(50) { approver.approve("change") })
+                emit(ChatEvent.TextDelta("a", "expired"))
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val views = mutableListOf<List<TaskHumanFeedback>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            router.humanFeedback("parent") { true }.toList(views)
+        }
+        val task = router.dispatch("parent", "worker", "test", 2000)
+        assertFalse(runtime.decide(task.id, task.runId, "change", ToolDecision(true)))
+        runCurrent()
+        assertTrue(views.flatten().none { it.lastDecision == "APPROVED" })
+        assertEquals("EXPIRED", views.last().single().lastDecision)
+    }
+
+    @Test fun latestTurnDoesNotBorrowPreviousConsentOrAnotherConversation() = runTest {
+        val runtime = TaskRuntime(this, Store()) { _, approver ->
+            ChatBackend { messages -> flow {
+                if (messages.size == 1) approver.approve("same")
+                emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val first = router.dispatch("parent", "worker", "one", 2000)
+        assertTrue(runtime.decide(first.id, first.runId, "same", ToolDecision(true)))
+        runCurrent()
+        assertTrue("APPROVED" in context(router))
+        assertTrue(runtime.followUp(first.id, first.runId, "next"))
+        runCurrent()
+        val other = router.dispatch("other", "worker", "other", 2000)
+        assertEquals("", context(router))
+        assertFalse("APPROVED" in context(router, full = true))
+        assertTrue(runtime.cancel(other.id, other.runId))
+    }
+
+    @Test fun aWaitingTaskSurvivesTheBoardLimitAndUnknownOutcomesStayLocal() {
+        val tasks = (0..12).map { index ->
+            val status = if (index == 0) AgentTaskStatus.WAITING_INPUT else AgentTaskStatus.RUNNING
+            val attempt = TaskAttempt("run-$index", status, 1, decisions = listOf(
+                TaskDecisionRecord("private-request", if (index == 11) "private-unexpected" else "INPUT_DECLINED", index.toLong())
+            ))
+            AgentTask("task-$index", "parent", attempt.runId, "private-agent", "private-goal", 1, status,
+                attempts = listOf(attempt))
+        }
+        val history = tasks.withBoard("parent", listOf(prompt), include = { it.id != "task-12" }, humanOnly = true)
+        val value = (history.single().parts.last() as DataPart).data.jsonObject.getValue("value").jsonPrimitive.content
+        val rows = Json.parseToJsonElement(value).jsonArray
+        assertEquals(8, rows.size)
+        assertEquals("task-0", rows[0].jsonObject.getValue("taskId").jsonPrimitive.content)
+        assertEquals("task-11", rows[1].jsonObject.getValue("taskId").jsonPrimitive.content)
+        assertFalse("lastDecision" in rows[1].jsonObject)
+        assertFalse("task-12" in value || "private" in value)
+        assertEquals("INPUT_DECLINED", rows[2].jsonObject.getValue("lastDecision").jsonPrimitive.content)
+    }
+}

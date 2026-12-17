@@ -7,6 +7,13 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.harness.runtime.runSnapshot
 import kotlinx.coroutines.flow.first
@@ -43,10 +50,23 @@ class RunProgressConsumerTest {
         assertEquals("save", progress.messages.single().parts.filterIsInstance<ToolPart>().single().name)
         assertNull(progress.approvalId)
         assertNull(pending.runSnapshot(run))
-        assertTrue(runtime.decide(id, run, "call", ToolDecision(false)))
+        val router = TaskRouter(runtime)
+        val updates = router.humanFeedback("home") { it.agent == "helper" }
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, updates.first().single().status)
+        assertTrue(runtime.decide(id, run, "call", ToolDecision(false, "private reason")))
         val end = withTimeout(5000) { requireNotNull(runtime.await(id, run)) }
         assertEquals("unchanged", end.runProgress(run)!!.messages.single().text)
         assertEquals(end.runSnapshot(run), FileTaskStore(file).load().single().runProgress(run))
+        assertEquals("DENIED", updates.first().single().lastDecision)
+        val original = Message("q", Role.USER, listOf(TextPart("p", "progress?")))
+        val parent = ChatBackend { history ->
+            val summary = history.single().parts.filterIsInstance<DataPart>().single().data.toString()
+            assertTrue("DENIED" in summary && run in summary)
+            assertTrue("private reason" !in summary && "unchanged" !in summary)
+            flowOf(ChatEvent.Finish)
+        }
+        router.withHumanFeedback("home", parent) { it.id == id }.stream(listOf(original)).toList()
+        assertEquals(1, original.parts.size)
         assertEquals(1, requests)
     }
 }

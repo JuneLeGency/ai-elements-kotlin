@@ -212,6 +212,20 @@ Keep the router instance. Call `detach(conversationId)` when the user sends a ne
 
 To interpret commands, pass a classifier returning `TaskIntent` to `route`. The app decides whether to act. For `CLARIFY`, show `choices` from that chat. When the user confirms, recheck the parent chat and pass all three IDs to `TaskRouter.followUp` or `cancel`. The [command parser](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt) and [host](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt) show how to keep approvals in the human interaction path.
 
+## Human decisions and the main agent { #human-feedback }
+
+In 0.6.2-SNAPSHOT the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.
+
+- Collect `TaskRouter.humanFeedback` in the original parent scope. Each snapshot includes task and run IDs, status, decision count and the last decision. Identical snapshots are suppressed. A slow collector can miss intermediate changes. Cancel or rebind on access changes.
+- Use `withHumanFeedback` for ordinary chat. It adds only interaction state to a temporary copy of the next user turn. `withTaskContext` already includes that state plus goals and the latest result summary. Use one wrapper per parent. Both paths apply the host filter before selecting up to eight tasks.
+- Direct chat delivery in the Demo checks the original conversation, connection, credential generation and chat delivery policy. Pending work has a **Respond in task** shortcut. Inspecting progress stays read-only.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:human-feedback"
+```
+
+A decision never grants another action. Match task, run and request before calling `decide` or `answer`. Only the original waiter receives the answer or edited arguments. An expired response cannot resume the task. These wrappers never start a new model request on their own. If the parent needs a separate inference, authorize and budget it in the host.
+
 ## Deliver one report per run
 
 A zero `waitMillis` returns an acceptance receipt. A positive wait lets the parent use a quick answer directly. Defer terminal delivery during `inlinePending` and suppress a duplicate when `reportedInline` is true. With `withTaskContext`, a failed, cancelled or empty parent response releases the result for background delivery.

@@ -31,4 +31,5 @@
     <string name="route_open_task">Open task</string>
     <string name="route_progress">View progress</string>
     <string name="route_respond">Respond in task</string>
+    <string name="route_expired">Request expired</string>
 </resources>

@@ -31,4 +31,5 @@
     <string name="route_open_task">打开任务</string>
     <string name="route_progress">查看执行过程</string>
     <string name="route_respond">前往任务处理</string>
+    <string name="route_expired">请求已过期</string>
 </resources>

@@ -423,9 +423,12 @@ class AgentRuntime(
 
     private fun String.withTaskGrants(
         role: String, profile: ProviderProfile, recipient: IdentityTarget = identities.assistant,
+        parent: ProviderProfile? = null,
     ): String {
         val selection = identities.selected(profile, recipient)
-        val assigned = this + selection?.let { "/identity:${it.bound.token}" }.orEmpty()
+        val origin = parent?.takeIf { it.isDirectModel(agents.settings.value.koogRuntime) }
+            ?.let { "/parent:${routeOwner(it)}" }.orEmpty()
+        val assigned = this + selection?.let { "/identity:${it.bound.token}" }.orEmpty() + origin
         val snapshot = agents.settings.value
         val spend = spendGrant(profile, snapshot)
         val privateNotes = notebooks.taskGrant(profile, snapshot, allowMain = false)
@@ -452,6 +455,24 @@ class AgentRuntime(
     private val chosenDevice = MutableStateFlow<String?>(null)
     val selectedDevice = chosenDevice.asStateFlow()
     val taskAgent: String get() = chosenDevice.value ?: providers.selected.let { it.taskKey().withTaskGrants("assistant", it) }
+
+    /** Bind only actual chat dispatches. Scheduled and standalone tasks never acquire a parent implicitly. */
+    internal fun chatTaskAgent(): String = chosenDevice.value ?: providers.selected.let {
+        it.taskKey().withTaskGrants("assistant", it, parent = it)
+    }
+
+    private fun AgentTask.parentKey() = agent.substringAfter("/parent:", "").substringBefore('/')
+
+    internal fun withHumanFeedback(
+        conversationId: String, profile: ProviderProfile, backend: ChatBackend,
+    ): ChatBackend {
+        if (!profileAllowed(profile, agents.settings.value, task = false)) return backend
+        val parent = routeOwner(profile)
+        return router.withHumanFeedback(conversationId, backend) { task ->
+            task.parentKey() == parent && providers.selected == profile && routeOwner(profile) == parent &&
+                profileAllowed(profile, agents.settings.value, task = false) && sharedWithChat(task)
+        }
+    }
 
     /** Target changes affect future assignments. A missing pinned device must fail visibly. */
     internal fun selectDevice(key: String?): Boolean {
@@ -605,7 +626,12 @@ class AgentRuntime(
         val origin = profile.taskKey()
         fun sameProvider(task: AgentTask): Boolean {
             val key = task.agent.removePrefix("scheduled:").substringBefore('/')
-            return key == origin && sharedWithChat(task)
+            val parent = task.parentKey()
+            if (key != origin || !sharedWithChat(task)) return false
+            if (parent.isNotEmpty()) return providers.selected == profile && parent == routeOwner(profile)
+            // Older records have no verifiable link to the current credential generation.
+            return profile.kind == ProviderKind.MOCK ||
+                (!task.needsAttention && task.attempts.lastOrNull()?.decisions.isNullOrEmpty())
         }
         if (profile.kind == ProviderKind.MOCK) {
             val inline = backend(approver)
@@ -628,7 +654,10 @@ class AgentRuntime(
         val pinned = chosenDevice.value
         val desk = AgentHarness(modelOf(profile).withConfiguredHistory(profile, agents.settings.value), capabilities = {
             val routes = if (pinned == null) {
-                workers(profile).map { it.route.copy(key = it.route.key.withTaskGrants(it.route.name, it.profile, it.recipient)) } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
+                workers(profile).map { worker ->
+                    val key = worker.route.key.withTaskGrants(worker.route.name, worker.profile, worker.recipient, parent = profile)
+                    worker.route.copy(key = key)
+                } + agents.settings.value.remoteAgents.filter { it.enabled }.map { it.route() }
             } else {
                 listOf(requireNotNull(agents.settings.value.remoteAgents.find { it.enabled && it.route().key == pinned }) {
                     "The selected task endpoint is unavailable."
@@ -686,7 +715,7 @@ class AgentRuntime(
         val key = assignment.substringBefore("/history:")
         val history = assignment.substringAfter("/history:", "").ifEmpty { null }
         val base = key.substringBefore("/reading:")
-        val recipient = base.substringBefore("/search:")
+        val recipient = base.substringBefore("/search:").substringBefore("/parent:")
         val worker = workerFor(recipient.substringBefore("/identity:"))
         val identity = if ("/identity:" !in task.agent) null else {
             require(!task.agent.startsWith("scheduled:") && "/identity:" in recipient) { "Invalid task identity." }

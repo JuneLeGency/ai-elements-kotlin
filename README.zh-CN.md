@@ -53,6 +53,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
 
+**人工回传 · 0.6.2-SNAPSHOT**　主会话可[实时观察待处理事项和决定](docs/zh/guides/personal-agent.md#human-feedback)。原任务接收用户回答，主模型下一回合可只接收状态回执。
+
 **开发版 0.6.2-SNAPSHOT**　经典对话和个人助理都能[点开后台执行过程](docs/zh/guides/personal-agent.md#run-progress)。可展开工具卡查看进度，结束后仍停留在同一轮的只读记录。
 
 **任务历史**　追问后仍可点开[原轮次报告](docs/zh/guides/personal-agent.md#run-history)，回看当时的工具调用、结果和内嵌截图。

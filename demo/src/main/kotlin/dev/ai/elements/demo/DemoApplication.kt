@@ -49,11 +49,8 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             this, providers, mcpServers, agents, skills,
             appTools = listOf(ClipboardTool(this)), taskRuntime = { tasks },
             sharedWithChat = { task ->
-                if (task.isActive) {
-                    dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in personalAutomation.policy.value.channels
-                } else {
-                    personalAutomation.reports.value.any { it.taskId == task.id && it.runId == task.runId }
-                }
+                dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in personalAutomation.policy.value.channels &&
+                    (task.isActive || personalAutomation.reports.value.any { it.taskId == task.id && it.runId == task.runId })
             },
         )
     }

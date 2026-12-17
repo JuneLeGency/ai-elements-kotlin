@@ -180,7 +180,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Capture the destination before suspending, even if the user opens another chat. */
     internal fun delegate(text: String, onComplete: (Boolean) -> Unit) {
         val parent = conversationId.value
-        val agent = runtime.taskAgent
+        val agent = runtime.chatTaskAgent()
         viewModelScope.launch {
             onComplete(taskAction {
                 taskRuntime.submit(parent, agent, text.trim())
@@ -222,7 +222,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val grant = runtime.historyGrant(profile, task = false)
         when {
             target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver).stream(history)
-            grant == null -> runtime.backend(approver).stream(history)
+            grant == null -> runtime.withHumanFeedback(owner, profile, runtime.backend(approver)).stream(history)
             else -> flow {
                 val owners = historyOwners
                 fun allowed() = conversationId.value == owner && providers.selected == profile &&
@@ -231,7 +231,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     history.searchableTurns(scope, owners)
                 }
                 var failed = false
-                runtime.historyBackend(profile, approver, recall).stream(history).collect { event ->
+                val bound = runtime.historyBackend(profile, approver, recall)
+                runtime.withHumanFeedback(owner, profile, bound).stream(history).collect { event ->
                     if (event is ChatEvent.Error) failed = true
                     emit(event)
                 }

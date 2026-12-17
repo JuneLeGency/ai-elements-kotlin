@@ -6,6 +6,8 @@
 
 总目标正式纳入 Identity、User Profile、Memory、Memory Center 与 Memory Consolidation 五项。按[个人上下文验收顺序](personal-agent-plan.md#personal-context)先做记忆归属、旧笔记选择和本地管理，再做人格及用户资料，最后接入有预算和撤回机制的自动整理。保持原有 A–F 全部范围。
 
+2026-12-17 [人工回传](human-feedback.md)对照 Mika 前台和 nanoMuse 等待、队列机制。优先验证人工挂起提前交接、拒绝与回答的回传、凭证轮换、过期和无重放。主 Agent 的接收方式与原任务的执行权限分离。
+
 2026-12-17 经典与个人模式的[后台执行过程](personal-agent-plan.md#run-progress)。执行方式与界面入口独立选择，已委派的等待可转入后台。运行时提供指定轮次，UI 只读展示，宿主负责授权、脱敏、导航与审批。保持原有终态 API 和独立 Maven 接入。
 
 2026-12-17 User Profile 首版。[用户资料边界](harness-architecture.md#user-profile)使用直连主助理独享的确认字段。普通聊天和新任务分别授权。撤销或更正使受影响的旧引用失效。验证首次保存、重启、重新授权、凭证轮换、审批、备用模型和独立使用。后续继续记忆整理候选、来源与遗忘策略。
