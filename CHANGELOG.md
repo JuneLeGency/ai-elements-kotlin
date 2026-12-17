@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Update to ACP Kotlin 0.36.0. Display child session references in tool results and keep SDK setup markers out of replayed messages.
+
 - Optional `TaskWakeups` delivers batched, budgeted status summaries with durable claims. The Demo requires explicit consent and respects quiet hours.
 
 - `TaskRouter.humanFeedback` exposes live human-interaction state. `withHumanFeedback` adds only decision receipts and current status to the next parent turn. The full task board also includes them. The Demo binds feedback to the original destination. Expired approvals no longer appear provisionally accepted to observers.

@@ -293,7 +293,7 @@ class AcpBackend(
         /** [Message.metadata] key holding `{sessionId}`. */
         const val METADATA_KEY = "acp"
 
-        /** Tool call content as text: text blocks, unified diffs, terminal references. */
+        /** Session references are display-only. Only the client session owns the active conversation. */
         internal fun render(content: List<ToolCallContent>): String = content.joinToString("\n\n") { item ->
             when (item) {
                 is ToolCallContent.Content -> when (val block = item.content) {
@@ -303,6 +303,7 @@ class AcpBackend(
                 }
                 is ToolCallContent.Diff -> unifiedDiff(item.path, item.oldText, item.newText)
                 is ToolCallContent.Terminal -> "terminal ${item.terminalId}"
+                is ToolCallContent.Session -> "session ${item.sessionId.value}"
             }
         }.trim()
 

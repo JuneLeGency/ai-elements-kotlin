@@ -8,6 +8,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Main branch integration
+
+On 2026-12-18, main integrated the personal agent work and five dependency updates. ACP 0.36 replay accepts session updates and displays child session references. API checks, unit tests, lint and Demo debug builds passed. Local stdio and WebSocket tests covered approvals across conversation turns.
+
 ## ✅ Opt-in proactive updates
 
 [TaskWakeups](../guides/personal-agent.md#task-wakeups) groups status counts by conversation and charges one request to the leading task, subject to consent and budget. The Demo uses WorkManager and respects quiet hours. System notifications and user decisions remain independent.

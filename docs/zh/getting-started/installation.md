@@ -123,7 +123,7 @@ dependencies {
 
 ## 环境要求
 
-- 经过消费工程验证的基线为 JDK 21、Gradle 9.8.0、AGP 9.5.3、Kotlin 2.5.0、`compileSdk` 37.2 和 Java 17 字节码。更旧的消费端工具链尚未认证。`ai-elements-a2a` 需要 [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring)。
+- 经过消费工程验证的基线为 JDK 21、Gradle 9.9.4、AGP 9.5.3、Kotlin 2.5.0、`compileSdk` 37.2 和 Java 17 字节码。更旧的消费端工具链尚未认证。`ai-elements-a2a` 需要 [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring)。
 - 使用 Compose 和 Material 3 1.5（Expressive）。本库使用 AGP 9.5.3、Kotlin 2.5.0 和 Compose 1.13.1 构建。
 - `harness-sandbox-proot` 从原生库目录运行 PRoot，因此必须解压原生库：`android { packaging { jniLibs.useLegacyPackaging = true } }`。
 

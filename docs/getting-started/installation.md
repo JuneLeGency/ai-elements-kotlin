@@ -123,7 +123,7 @@ Add `harness-scheduler-runtime` to share the task center with WorkManager jobs a
 
 ## Requirements
 
-- The tested consumer baseline is JDK 21, Gradle 9.8.0, AGP 9.5.3 and Kotlin 2.5.0,
+- The tested consumer baseline is JDK 21, Gradle 9.9.4, AGP 9.5.3 and Kotlin 2.5.0,
   `compileSdk` 37.2 and Java 17 bytecode. Older consumer toolchains have not been certified. `ai-elements-a2a` needs
   [core library desugaring](https://developer.android.com/studio/write/java8-support#library-desugaring).
 - Compose with Material 3 1.5 (Expressive). The libraries are built with AGP 9.5.3, Kotlin 2.5.0 and

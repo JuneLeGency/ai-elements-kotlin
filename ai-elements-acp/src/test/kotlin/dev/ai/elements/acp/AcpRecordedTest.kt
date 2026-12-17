@@ -1,5 +1,7 @@
 package dev.ai.elements.acp
 
+import com.agentclientprotocol.model.SessionId
+import com.agentclientprotocol.model.ToolCallContent
 import com.agentclientprotocol.rpc.JsonRpcMessage
 import com.agentclientprotocol.rpc.JsonRpcNotification
 import com.agentclientprotocol.rpc.JsonRpcRequest
@@ -44,6 +46,11 @@ import java.util.concurrent.Executors
  * Kotlin SDK client under [AcpBackend].
  */
 class AcpRecordedTest {
+    @Test fun sessionContentIsRenderedAsAReference() {
+        val reference = ToolCallContent.Session(SessionId("child-42"))
+        assertEquals("session child-42", AcpBackend.render(listOf(reference)))
+    }
+
 
     @Test fun plan_becomesThePlanPartAndAToolCall() = runBlocking {
         val (events, _) = replay("plan")

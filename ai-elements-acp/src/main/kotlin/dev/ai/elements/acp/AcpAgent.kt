@@ -6,6 +6,7 @@ import com.agentclientprotocol.client.ClientInfo
 import com.agentclientprotocol.client.ClientSession
 import com.agentclientprotocol.common.ClientSessionOperations
 import com.agentclientprotocol.common.SessionCreationParameters
+import com.agentclientprotocol.common.SessionEvent
 import com.agentclientprotocol.model.ClientCapabilities
 import com.agentclientprotocol.model.FileSystemCapability
 import com.agentclientprotocol.model.Implementation
@@ -170,7 +171,10 @@ class AcpAgent(
 
             // Updates outside a prompt turn: `session/load` replaying the session. Resuming a
             // conversation ignores them (it already holds them); [transcript] collects them.
-            override suspend fun notify(notification: SessionUpdate, _meta: JsonElement?) = onUpdate(notification)
+            override suspend fun notify(event: SessionEvent) {
+                // SDK setup markers carry no transcript content.
+                if (event is SessionEvent.Update) onUpdate(event.update)
+            }
 
             override suspend fun fsReadTextFile(path: String, line: UInt?, limit: UInt?, _meta: JsonElement?): ReadTextFileResponse =
                 ReadTextFileResponse(requireNotNull(files) { "No file system" }.read(path, line?.toInt(), limit?.toInt()))
