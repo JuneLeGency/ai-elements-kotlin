@@ -6,6 +6,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskWakeups
+import kotlinx.coroutines.flow.flowOf
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import kotlinx.coroutines.flow.first
@@ -31,7 +37,16 @@ class TaskProcessTest {
         val runtime = app.tasks
         runBlocking {
             withTimeout(60_000) {
+                val state = app.filesDir.resolve("process-brief-test.json")
+                val completed = AgentTask("brief", "owner", "run", "agent", "goal", 1,
+                    AgentTaskStatus.COMPLETED, finishedAt = 2)
+                val wake = TaskWakeups(state, { listOf(completed) }, { true }) { _, _ ->
+                    check(phase == "prepare") { "Replayed a paid request after process loss" }
+                    ModelBinding { _, _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "done")) } }
+                }
                 if (phase == "prepare") {
+                    wake.forget(completed.id)
+                    assertTrue(wake.runNext(6000) { true })
                     resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
                     val owner = UUID.randomUUID().toString()
                     val id = runtime.submit(owner, app.runtime.localTaskAgent, "Copy a draft to my clipboard")
@@ -43,6 +58,9 @@ class TaskProcessTest {
                         .putString("approval", pending.approvalId).putInt("pid", android.os.Process.myPid()).commit())
                 } else {
                     assertNotEquals(probe.getInt("pid", -1), android.os.Process.myPid())
+                    assertFalse(wake.runNext(7000) { true })
+                    assertEquals("done", wake.reports().single().text)
+                    wake.forget(completed.id)
                     val id = requireNotNull(probe.getString("id", null))
                     val run = requireNotNull(probe.getString("run", null))
                     val approval = requireNotNull(probe.getString("approval", null))

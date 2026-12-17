@@ -33,4 +33,7 @@
     <string name="automation_low">使用电池，电量不超过 20%</string>
     <string name="automation_delete_blocked">请先移除此对话关联的触发条件和定时任务。</string>
     <string name="automation_check">重新检查电源</string>
+    <string name="automation_briefs">允许当前模型主动汇报</string>
+    <string name="automation_briefs_hint">需直连模型和任务预算。新派单可发送状态和数量，每批最多额外调用一次模型，计入优先级最高的任务。遵守静默时段。</string>
+    <string name="automation_brief_title">助理汇报</string>
 </resources>

@@ -83,6 +83,15 @@ private fun AutomationSettings(viewModel: ChatViewModel, close: () -> Unit) {
                         automation.configure(policy.copy(channels = next))
                     }
                 }
+                val owner = app.runtime.wakeOwner()
+                if (DeliveryChannel.CHAT in policy.channels && (owner != null || policy.briefConsent != null)) {
+                    Option(stringResource(R.string.automation_briefs), policy.briefConsent != null, "delivery-briefs") {
+                        val active = if (it) app.runtime.wakeOwner() else null
+                        automation.configure(policy.copy(briefOwner = active,
+                            briefConsent = active?.let { java.util.UUID.randomUUID().toString() }))
+                    }
+                }
+                if (DeliveryChannel.CHAT in policy.channels) Text(stringResource(R.string.automation_briefs_hint))
                 if (policy.channels.isEmpty()) Text(stringResource(R.string.automation_silent))
                 Option(stringResource(R.string.automation_quiet), policy.quiet, "delivery-quiet") {
                     automation.configure(policy.copy(quiet = it))

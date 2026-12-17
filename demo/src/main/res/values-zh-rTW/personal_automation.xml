@@ -33,4 +33,7 @@
     <string name="automation_low">使用電池且電量不超過 20%</string>
     <string name="automation_delete_blocked">請先移除此對話的觸發條件和排程任務。</string>
     <string name="automation_check">重新檢查電源</string>
+    <string name="automation_briefs">允許目前模型主動回報</string>
+    <string name="automation_briefs_hint">需直連模型和任務預算。新任務可傳送狀態和數量，每批最多額外呼叫一次模型，計入優先順序最高的任務。遵守靜默時段。</string>
+    <string name="automation_brief_title">助理回報</string>
 </resources>

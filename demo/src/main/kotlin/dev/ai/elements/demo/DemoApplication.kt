@@ -48,6 +48,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
         AgentRuntime(
             this, providers, mcpServers, agents, skills,
             appTools = listOf(ClipboardTool(this)), taskRuntime = { tasks },
+            wakeConsent = { owner -> personalAutomation.policy.value.consentFor(owner) },
             sharedWithChat = { task ->
                 dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in personalAutomation.policy.value.channels &&
                     (task.isActive || personalAutomation.reports.value.any { it.taskId == task.id && it.runId == task.runId })

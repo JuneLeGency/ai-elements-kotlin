@@ -6,6 +6,8 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.runtime.TaskWakeups
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.core.model.DataPart
@@ -53,8 +55,18 @@ class RunProgressConsumerTest {
         val router = TaskRouter(runtime)
         val updates = router.humanFeedback("home") { it.agent == "helper" }
         assertEquals(AgentTaskStatus.WAITING_APPROVAL, updates.first().single().status)
+        val wake = TaskWakeups(directory.root.resolve("briefs.json"), { runtime.tasks.value }, { it.id == id }) { _, _ ->
+            ModelBinding { tools, _, _ ->
+                assertTrue(tools.isEmpty())
+                ChatBackend { flowOf(ChatEvent.TextDelta("a", "Review the request")) }
+            }
+        }
+        assertTrue(wake.runNext(1) { true })
+        assertEquals(run, wake.reports().single().runId)
+        assertFalse(wake.runNext(2) { true })
         assertTrue(runtime.decide(id, run, "call", ToolDecision(false, "private reason")))
         val end = withTimeout(5000) { requireNotNull(runtime.await(id, run)) }
+        assertTrue(wake.reports().isEmpty())
         assertEquals("unchanged", end.runProgress(run)!!.messages.single().text)
         assertEquals(end.runSnapshot(run), FileTaskStore(file).load().single().runProgress(run))
         assertEquals("DENIED", updates.first().single().lastDecision)

@@ -45,6 +45,7 @@ import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskReport
+import dev.ai.elements.harness.runtime.TaskBrief
 import dev.ai.elements.ui.R as UiR
 import dev.ai.elements.ui.chat.AgentReport
 import dev.ai.elements.ui.chat.ConversationReport
@@ -280,5 +281,21 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
                 }, modifier = Modifier.testTag("confirm-task-recovery")) { Text(stringResource(action)) }
             },
         )
+    }
+}
+
+internal fun briefRows(
+    briefs: List<TaskBrief>,
+    open: (String, String) -> Unit,
+) = briefs.map { note ->
+    ConversationReport("brief-${note.runId}", note.at) {
+        Surface(onClick = { open(note.taskId, note.runId) }, shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth().testTag("brief-${note.runId}")) {
+            Column(Modifier.padding(12.dp)) {
+                Text(stringResource(R.string.automation_brief_title), style = MaterialTheme.typography.labelMedium)
+                Text(note.text)
+            }
+        }
     }
 }

@@ -33,4 +33,7 @@
     <string name="automation_low">Unplugged at 20% or below</string>
     <string name="automation_delete_blocked">Remove the conditions and schedules for this chat before deleting it.</string>
     <string name="automation_check">Check power again</string>
+    <string name="automation_briefs">Proactive chat updates for this model</string>
+    <string name="automation_briefs_hint">Requires a direct model and a task budget. New chat assignments can send status counts for one paid summary per batch. The highest priority task pays. Quiet hours apply.</string>
+    <string name="automation_brief_title">Assistant update</string>
 </resources>

@@ -339,12 +339,15 @@ private fun ChatPane(
     val feedback by remember(viewModel, conversationId) {
         viewModel.runtime.router.humanFeedback(conversationId) { it.isActive && !it.inlinePending }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback) {
+    val briefs by viewModel.automation.briefs.collectAsStateWithLifecycle()
+    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback, briefs) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         progressRows(policy.backgroundRuns(conversationId, currentTasks), feedback, open, respond = { taskId, runId ->
             viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
-            reportsFor(conversationId, currentTasks, deliveries, open)
+            reportsFor(conversationId, currentTasks, deliveries, open) +
+            briefRows(briefs.filter { note -> note.conversationId == conversationId &&
+                currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()

@@ -133,11 +133,45 @@ class TaskSpendTest {
             assertTrue(runCatching { FileTaskSpend(file, "another").entries(id) }.isFailure)
             val restored = runtime(server.address.port)
             restored.restore()
+            val wake = TaskWakeups(dir.root.resolve("wake"), { restored.tasks.value }, { true }) { task, valid ->
+                val profile = ProviderProfile("local", "Fixture", ProviderKind.OLLAMA,
+                    "http://127.0.0.1:${server.address.port}", "primary")
+                ledger.model(task, ModelRouter(listOf(ModelCandidate("primary"))), profile, limits, prices, valid)
+            }
+            assertTrue(wake.runNext(Long.MAX_VALUE) { true })
+            assertTrue(wake.reports().isEmpty())
+            assertNull(wake.nextAt())
+            assertEquals(1, requests.get())
             assertTrue(restored.followUp(id, first.runId, "again"))
             assertEquals("POLICY", restored.waitFor(id).attempts.last().failure)
             assertEquals(1, requests.get())
             file.writeText(file.readText().replace("0.00000600", "-1"))
             assertTrue("A damaged entry must never add credit", runCatching { ledger.entries(id) }.isFailure)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test fun attentionBriefCannotTakeTheLastRequestFromTheWorker() = runBlocking<Unit> {
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            requests.incrementAndGet()
+            exchange.close()
+        }
+        server.start()
+        try {
+            val task = AgentTask("id", "chat", "run", "agent", "goal", 0,
+                AgentTaskStatus.WAITING_APPROVAL, approvalId = "one")
+            val wake = TaskWakeups(dir.root.resolve("wake"), { listOf(task) }, { true }) { lead, valid ->
+                val profile = ProviderProfile("local", "Fixture", ProviderKind.OLLAMA,
+                    "http://127.0.0.1:${server.address.port}", "primary")
+                ledger.model(lead, ModelRouter(listOf(ModelCandidate("primary"))), profile, limits, prices, valid)
+            }
+            assertTrue(wake.runNext(1) { true })
+            assertEquals(0, requests.get())
+            assertTrue(ledger.entries().isEmpty())
+            assertTrue(wake.reports().isEmpty())
         } finally {
             server.stop(0)
         }

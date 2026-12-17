@@ -33,4 +33,7 @@
     <string name="automation_low">バッテリー駆動中で残量 20% 以下</string>
     <string name="automation_delete_blocked">チャットを削除する前に、関連する条件とスケジュールを削除してください。</string>
     <string name="automation_check">電源状態を再確認</string>
+    <string name="automation_briefs">このモデルの自動報告</string>
+    <string name="automation_briefs_hint">直接接続とタスク予算が必要です。新規タスクの状態別件数を送り、まとめて最大1回モデルを呼び出します。最優先タスクの予算を使用し、静音時間を守ります。</string>
+    <string name="automation_brief_title">アシスタントからの報告</string>
 </resources>

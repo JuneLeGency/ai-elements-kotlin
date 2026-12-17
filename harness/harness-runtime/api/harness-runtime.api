@@ -235,6 +235,14 @@ public final class dev/ai/elements/harness/runtime/TaskAttempt$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/harness/runtime/TaskBrief {
+	public final fun getAt ()J
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskDecisionRecord {
 	public static final field Companion Ldev/ai/elements/harness/runtime/TaskDecisionRecord$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;J)V
@@ -466,5 +474,13 @@ public final class dev/ai/elements/harness/runtime/TaskSpendEntry {
 public abstract interface class dev/ai/elements/harness/runtime/TaskStore {
 	public abstract fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun save (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskWakeups {
+	public fun <init> (Ljava/io/File;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public final fun forget (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun nextAt (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reports (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun runNext (JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

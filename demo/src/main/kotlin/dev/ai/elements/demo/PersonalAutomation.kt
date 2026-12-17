@@ -15,6 +15,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskBrief
+import dev.ai.elements.harness.runtime.TaskWakeups
 import dev.ai.elements.harness.runtime.reportSources
 import dev.ai.elements.harness.runtime.reportSourceDetails
 import dev.ai.elements.core.model.SourceDetails
@@ -51,11 +53,16 @@ internal data class DeliveryPreferences(
     val quiet: Boolean = false,
     val startHour: Int = 22,
     val endHour: Int = 8,
+    val briefOwner: String? = null,
+    val briefConsent: String? = null,
     @Transient val excludedInbox: Set<String> = emptySet(),
 ) {
     init {
         require(startHour in 0..23 && endHour in 0..23 && startHour != endHour)
     }
+
+    fun consentFor(owner: String): String? =
+        briefConsent?.takeIf { it.isNotBlank() && owner == briefOwner && DeliveryChannel.CHAT in channels }
 
     fun forDisplay(tasks: List<AgentTask>): List<AgentTask> = tasks.map { task ->
         if (task.unread && (DeliveryChannel.INBOX !in channels || task.runId in excludedInbox)) {
@@ -119,6 +126,44 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     val reports = history.asStateFlow()
     private val reportGate = Mutex()
     private var historyLoaded = false
+    private val notes = MutableStateFlow<List<TaskBrief>>(emptyList())
+    val briefs = notes.asStateFlow()
+    private val wakeups by lazy {
+        TaskWakeups(
+            app.filesDir.resolve("personal-briefs.json"), { app.tasks.tasks.value },
+            allowed = { task ->
+                val config = policy.value
+                val bound = preferences.getStringSet("route:${task.id}:${task.runId}", null).orEmpty()
+                config.briefConsent != null && DeliveryChannel.CHAT.name in bound &&
+                    (!task.needsAttention || DeliveryChannel.REQUIRE_ATTENTION in config.channels &&
+                        DeliveryChannel.REQUIRE_ATTENTION.name in bound) && app.runtime.mayWake(task)
+            },
+            model = app.runtime::briefModel,
+        )
+    }
+
+    suspend fun refreshBriefs(): Long? {
+        if (policy.value.briefConsent == null) {
+            notes.value = emptyList()
+            return null
+        }
+        val consent = policy.value.briefConsent
+        val restored = wakeups.reports()
+        notes.value = if (policy.value.briefConsent == consent) restored else emptyList()
+        val due = wakeups.nextAt() ?: return null
+        return maxOf(1L, due, policy.value.quietUntil(ZonedDateTime.now()))
+    }
+
+    suspend fun generateBriefs() {
+        fun canWake(): Boolean {
+            val config = policy.value
+            return config.briefConsent != null && config.quietUntil(ZonedDateTime.now()) == 0L
+        }
+        repeat(4) {
+            if (!canWake() || !wakeups.runNext(System.currentTimeMillis(), ::canWake)) return
+        }
+    }
+
     val alerts by lazy { app.newTaskAlertDelivery() }
     private val problem = MutableStateFlow(false)
     val failed = problem.asStateFlow()
@@ -133,6 +178,8 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         try {
             gate.withLock { refresh() }
             reportGate.withLock { loadHistory() }
+            // Restored tasks may arrive before their chat receipts.
+            if (policy.value.briefConsent != null) app.retryTaskAlerts()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -175,7 +222,10 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         }
     }
 
-    fun configure(next: DeliveryPreferences) {
+    fun configure(request: DeliveryPreferences) {
+        val next = if (DeliveryChannel.CHAT in request.channels) request else
+            request.copy(briefOwner = null, briefConsent = null)
+        if (next.briefConsent != delivery.value.briefConsent) notes.value = emptyList()
         preferences.edit().putString("delivery", json.encodeToString(next)).apply()
         delivery.update { next.copy(excludedInbox = it.excludedInbox) }
     }
@@ -225,6 +275,8 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     }
 
     suspend fun forget(taskId: String) = reportGate.withLock {
+        wakeups.forget(taskId)
+        notes.update { list -> list.filterNot { it.taskId == taskId } }
         loadHistory()
         val retained = history.value.filterNot { it.taskId == taskId }
         if (retained.size != history.value.size) saveHistory(retained)
@@ -365,7 +417,12 @@ class AlertDeliveryWorker(context: Context, params: WorkerParameters) : Coroutin
             val deadline = inputData.getLong(PersonalAutomation.ALERT_DEADLINE, -1L)
             // KEEP cannot enqueue a replacement of this same work while it is running.
             // A clock rollback can make a real wake-up early in local civil time.
-            val next = app.personalAutomation.alerts.reconcile()
+            val automation = app.personalAutomation
+            var next = automation.alerts.reconcile()
+            if (automation.policy.value.briefConsent != null && next != null && next <= System.currentTimeMillis()) {
+                automation.generateBriefs()
+                next = automation.alerts.reconcile()
+            }
             val retryPending = next == null && app.personalAutomation.alerts.pending.value > 0
             if (next == deadline || retryPending && runAttemptCount < 2) Result.retry() else Result.success()
         } catch (e: CancellationException) {

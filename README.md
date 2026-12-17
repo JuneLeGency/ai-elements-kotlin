@@ -53,6 +53,8 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
 
+**Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.6.2-SNAPSHOT.
+
 **Human feedback in 0.6.2-SNAPSHOT** · [Observe pending questions and decisions](docs/guides/personal-agent.md#human-feedback) from the parent conversation. The original task receives the answer. The next model turn can receive a status-only receipt.
 
 **Live run details in 0.6.2-SNAPSHOT** · [Inspect a background task](docs/guides/personal-agent.md#run-progress) from either chat mode. The read-only view stays on the chosen attempt when it finishes or a follow-up starts.

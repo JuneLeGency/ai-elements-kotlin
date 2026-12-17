@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Optional `TaskWakeups` delivers batched, budgeted status summaries with durable claims. The Demo requires explicit consent and respects quiet hours.
+
 - `TaskRouter.humanFeedback` exposes live human-interaction state. `withHumanFeedback` adds only decision receipts and current status to the next parent turn. The full task board also includes them. The Demo binds feedback to the original destination. Expired approvals no longer appear provisionally accepted to observers.
 - Inspect a background run from either Demo chat mode. `AgentTask.runProgress` and the independent `AgentRunProgress` element keep the selected attempt visible across completion and follow-ups. Approvals and steering stay in the live task. Existing terminal-only history APIs remain available.
 - `UserProfile` and `AgentHarness.backendWithUserProfile` support user-confirmed preferences for a root recipient. The Demo stores fields locally and authorizes chat and new assistant tasks separately. Editing a shared field or revoking it invalidates affected grants. No user data is imported automatically.

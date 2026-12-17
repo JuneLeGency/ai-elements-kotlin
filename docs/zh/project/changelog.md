@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 新增可选的 `TaskWakeups`，按优先级合并汇报并持久化去重，Demo 要求单独授权、任务预算和静默时段检查。
+
 - `TaskRouter.humanFeedback` 提供实时人工交互状态，`withHumanFeedback` 可在主模型下一回合仅附加状态和决定回执，完整任务板也会带上这些信息。Demo 按原接收方绑定回传。过期审批不会向订阅者短暂显示为批准。
 - 经典对话和个人助理均可查看后台任务执行过程。`AgentTask.runProgress` 和独立的 `AgentRunProgress` 组件固定所选执行轮次，结束或追问时不会切换到新一轮。审批与追加仍在当前任务处理，保留原有终态回看 API。
 - `harness-core` 新增 `UserProfile` 和 `AgentHarness.backendWithUserProfile`。Demo 按字段分别授权普通聊天与新助理任务。更正或撤回共享字段会使受影响的旧授权失效。默认不导入、不外发。

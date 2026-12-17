@@ -196,6 +196,18 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 要解释任务指令，把返回 `TaskIntent` 的分类器传给 `route`，由应用决定是否执行。收到 `CLARIFY` 时，展示当前会话内的 `choices`。用户确认时再次核对来源会话，使用会话、任务、运行三个 ID 调用 `TaskRouter.followUp` 或 `cancel`。审批交给用户处理。实现见[指令解析](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt)和[宿主逻辑](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt)。
 
+## 主动汇报 { #task-wakeups }
+
+0.6.2-SNAPSHOT 新增可选的 `TaskWakeups`。Demo 中选择无备用路由的直连模型，先配置[任务预算](#task-spend)，在自动化设置开启聊天投递和“允许当前模型主动汇报”。只覆盖授权后派给同一配置的新任务。人工请求还需开启人工提醒。关闭聊天投递会撤销授权。
+
+每个私有文件只创建一个实例。恢复任务和投递回执后，以及任务或设置变化时，用 `nextAt()` 和静默结束时间中较晚的时间调度，空值表示无需调度。用 `reports()` 读取当前有效简报，删除任务时调用 `forget(taskId)`。宿主通过 `maySend` 复核会话、接收方、凭证、投递与预算版本。将 `meteredModel` 收到的校验函数交给 `FileTaskSpend.model` 的 `stillAuthorized`，仅绑定原主模型。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-wakeups"
+```
+
+待人工处理优先，其次失败与中断，成功留出五秒合并。同会话最多八个状态合并成一条只读简报。模型只接收固定指令和状态计数，每批至多一次额外请求，计入首项的任务及账号预算。等待人工时还须留出至少一次续跑的预算余量。在调用前持久化去重记录。额度不足、调用失败或崩溃导致结果不明时不自动重发。原报告和审批入口始终独立。
+
 ## 人工处理与主 Agent 回传 { #human-feedback }
 
 0.6.2-SNAPSHOT 中，宿主可实时观察人工交互，按授权选择主模型能看到的内容。派单时即创建独立任务。Demo 在直连自动路由中最多等待两秒，遇到审批、提问或用户选择转后台时提前结束等待。只有原任务等待用户作答。

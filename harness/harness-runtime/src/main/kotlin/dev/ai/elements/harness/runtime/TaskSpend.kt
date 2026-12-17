@@ -111,7 +111,9 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                     if (attempt.outcome == ModelAttemptOutcome.REJECTED) rejected = first
                     onAttempt(attempt)
                 }, toolSearch = toolSearch)
+                val brief = currentCoroutineContext()[BriefRequest]
                 val observer = ModelRequestObserver { name ->
+                    if (brief != null && !brief.claim()) stop("A task update allows one model request.")
                     val previous = rejected
                     rejected = null
                     val price = rates[name] ?: run {
@@ -121,7 +123,7 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                         }
                         stop("No price for the selected model.")
                     }
-                    val row = reserve(task, name, limits, previous)
+                    val row = reserve(task, name, limits, previous, brief != null && task.needsAttention)
                     if (first == null) first = row
                     val complete: suspend (Long, Long) -> Unit = { input, output ->
                         settle(row, price, input, output)
@@ -138,13 +140,15 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
     }
 
     private suspend fun reserve(
-        task: AgentTask, model: String, limits: SpendLimits, rejected: Charge?,
+        task: AgentTask, model: String, limits: SpendLimits, rejected: Charge?, preserveContinuation: Boolean,
     ): Charge = transaction { rows ->
         if (rejected != null) {
             check(rejected in rows && rejected.model != model && rejected.estimate == null)
         }
         val remaining = if (rejected == null) rows else rows - rejected
-        if (available(task.id, limits, remaining) < limits.requestUsd) {
+        // Never use the last affordable request to describe a task still awaiting its user.
+        val required = if (preserveContinuation) limits.requestUsd + limits.requestUsd else limits.requestUsd
+        if (available(task.id, limits, remaining) < required) {
             if (rejected != null) save(remaining)
             stop("Model spend limit reached.")
         }

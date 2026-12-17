@@ -108,6 +108,7 @@ class AgentRuntime(
     private val appTools: List<AgentTool>,
     taskRuntime: () -> TaskRuntime,
     private val sharedWithChat: (AgentTask) -> Boolean,
+    private val wakeConsent: (String) -> String? = { null },
 ) {
     // The OpenAI model list reports IDs; supported levels come from the provider's model card:
     // https://developers.openai.com/api/docs/models/gpt-5.2
@@ -427,7 +428,11 @@ class AgentRuntime(
     ): String {
         val selection = identities.selected(profile, recipient)
         val origin = parent?.takeIf { it.isDirectModel(agents.settings.value.koogRuntime) }
-            ?.let { "/parent:${routeOwner(it)}" }.orEmpty()
+            ?.let {
+                val owner = routeOwner(it)
+                val grant = if (profile == it && wakeOwner() == owner) wakeConsent(owner) else null
+                "/parent:$owner" + grant?.let { token -> "/wake:$token" }.orEmpty()
+            }.orEmpty()
         val assigned = this + selection?.let { "/identity:${it.bound.token}" }.orEmpty() + origin
         val snapshot = agents.settings.value
         val spend = spendGrant(profile, snapshot)
@@ -462,6 +467,41 @@ class AgentRuntime(
     }
 
     private fun AgentTask.parentKey() = agent.substringAfter("/parent:", "").substringBefore('/')
+
+    internal fun wakeOwner(): String? {
+        val profile = providers.selected
+        val settings = agents.settings.value
+        val spend = settings.spending[profile.id] ?: return null
+        return routeOwner(profile).takeIf {
+            spend.owner == it && spend.revision.isNotBlank() && profile.canRouteModels(settings.koogRuntime) &&
+                profileAllowed(profile, settings, false) && fallback(profile, settings, true) == null &&
+                selectedEffort(profile) == null
+        }
+    }
+
+    internal fun mayWake(task: AgentTask): Boolean {
+        if ("/wake:" !in task.agent) return false
+        val owner = wakeOwner() ?: return false
+        val profile = providers.selected
+        val token = wakeConsent(owner) ?: return false
+        val grant = spendGrant(profile, agents.settings.value)
+        return task.parentKey() == owner && task.agent.substringBefore('/') == profile.taskKey() &&
+            task.agent.substringAfter("/wake:").substringBefore('/') == token && grant.isNotEmpty() &&
+            task.agent.substringBefore("/steps:").endsWith(grant) && sharedWithChat(task)
+    }
+
+    internal fun briefModel(task: AgentTask, valid: () -> Boolean): ModelBinding {
+        val profile = providers.selected
+        val spend = agents.settings.value.spending.getValue(profile.id)
+        check(valid() && mayWake(task) && spend.owner == routeOwner(profile))
+        return spendLedger(spendAccount(profile)).model(
+            task, modelRouter(profile, null), profile.copy(systemPrompt = ""), spend.limits(), spend.rates(profile.model),
+            stillAuthorized = {
+                providers.selected == profile && agents.settings.value.spending[profile.id] == spend && valid()
+            },
+            apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+        )
+    }
 
     internal fun withHumanFeedback(
         conversationId: String, profile: ProviderProfile, backend: ChatBackend,

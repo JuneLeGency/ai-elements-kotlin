@@ -8,6 +8,12 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ✅ Opt-in proactive updates
+
+[TaskWakeups](../guides/personal-agent.md#task-wakeups) groups status counts by conversation and charges one request to the leading task, subject to consent and budget. The Demo uses WorkManager and respects quiet hours. System notifications and user decisions remain independent.
+
+On 2026-12-17, 474 root JVM tests passed and 67 were skipped. Android 15 testing covered 23 task scenarios plus a separate two-phase force-stop and recovery test. The loopback server verified a single extra request without a new user message. A restored brief required no further inference.
+
 ## ✅ Human feedback to the main agent
 
 [Interaction receipts](../guides/personal-agent.md#human-feedback) separate task dispatch, foreground waiting and human decisions. The main conversation can observe changes immediately. The next model turn can receive a status-only summary. The original task owns all approvals and input.

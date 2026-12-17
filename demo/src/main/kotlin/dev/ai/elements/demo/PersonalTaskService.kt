@@ -121,7 +121,7 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
         cancel = { manager.cancel(it, 0) },
         post = { task, retry, key -> deliverAlert(task, retry, key, notifications, manager) },
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
-        bind = personalAutomation::bindResult,
+        bind = personalAutomation::bindResult, briefDeadline = personalAutomation::refreshBriefs,
     )
 }
 
@@ -136,6 +136,7 @@ internal class TaskAlertDelivery(
     private val forget: suspend (String) -> Unit,
     private val wake: suspend (Long) -> Unit,
     private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel> = { _, requested -> requested },
+    private val briefDeadline: suspend () -> Long? = { null },
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) {
     private val lock = Mutex()
@@ -232,8 +233,18 @@ internal class TaskAlertDelivery(
         }
         if (crossedIntoQuietHours > 0) outbox.rescheduleAlerts(crossedIntoQuietHours)
         outstanding.value = left.size
-        val deadline = crossedIntoQuietHours.takeIf { it > 0 }
+        val alertDeadline = crossedIntoQuietHours.takeIf { it > 0 }
             ?: left.filter { it.notBeforeMs > millis }.minOfOrNull { it.notBeforeMs }
+        // An unreadable optional model ledger must not strand a pending system alert.
+        val brief = try {
+            briefDeadline()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            outstanding.value = -1
+            null
+        }
+        val deadline = listOfNotNull(alertDeadline, brief).minOrNull()
         if (deadline != null && deadline != scheduledWake) wake(deadline)
         scheduledWake = deadline
         previous = current

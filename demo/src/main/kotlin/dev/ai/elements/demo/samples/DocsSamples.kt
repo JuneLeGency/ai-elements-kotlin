@@ -1435,3 +1435,20 @@ fun watchHumanFeedback(
     mayShare: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
 ) = router.humanFeedback(chatId, mayShare)
 // --8<-- [end:human-feedback]
+
+// --8<-- [start:task-wakeups]
+fun taskWakeups(
+    file: java.io.File,
+    runtime: dev.ai.elements.harness.runtime.TaskRuntime,
+    maySend: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+    meteredModel: (dev.ai.elements.harness.runtime.AgentTask, () -> Boolean) -> dev.ai.elements.harness.ModelBinding,
+) = dev.ai.elements.harness.runtime.TaskWakeups(file, { runtime.tasks.value }, maySend, meteredModel)
+
+suspend fun onWake(
+    owner: dev.ai.elements.harness.runtime.TaskWakeups,
+    outsideQuietHours: () -> Boolean,
+): Long? {
+    owner.runNext(System.currentTimeMillis(), outsideQuietHours)
+    return owner.nextAt()
+}
+// --8<-- [end:task-wakeups]

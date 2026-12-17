@@ -212,6 +212,18 @@ Keep the router instance. Call `detach(conversationId)` when the user sends a ne
 
 To interpret commands, pass a classifier returning `TaskIntent` to `route`. The app decides whether to act. For `CLARIFY`, show `choices` from that chat. When the user confirms, recheck the parent chat and pass all three IDs to `TaskRouter.followUp` or `cancel`. The [command parser](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt) and [host](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt) show how to keep approvals in the human interaction path.
 
+## Proactive updates { #task-wakeups }
+
+0.6.2-SNAPSHOT adds optional `TaskWakeups`. In the Demo, select a direct model without fallback, set a [task budget](#task-spend), then enable chat delivery and proactive updates under Automation. Only new chat assignments to that profile qualify. Pending questions and approvals also require attention alerts. Turning off chat delivery revokes consent.
+
+Use one owner per private file. After restoring tasks and receipts, and whenever tasks or preferences change, schedule the later of `nextAt()` and the end of quiet hours. A null deadline means no work. Read current notes with `reports()` and call `forget(taskId)` on deletion. Check the conversation, recipient, credentials, delivery and budget generation in `maySend`. Pass the guard from `meteredModel` to `FileTaskSpend.model` as `stillAuthorized` with only the original primary model.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:task-wakeups"
+```
+
+Human requests take priority over failures and interruptions. Successes wait five seconds for batching. Up to eight events in one conversation share one read-only update. The model gets fixed instructions and status counts. The leading task and its account pay for at most one additional request. For a waiting task the ledger checks for one additional request worth of headroom for continuation. A durable claim precedes inference. Budget refusal, failure or uncertain outcomes after a crash do not trigger retries. Original reports and decision controls remain independent.
+
 ## Human decisions and the main agent { #human-feedback }
 
 In 0.6.2-SNAPSHOT the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.
