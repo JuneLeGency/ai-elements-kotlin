@@ -5,19 +5,19 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "a2a-sdk[http-server]>=1.4.0",
+    "a2a-sdk[http-server]>=1.4.1",
     "ag-ui-protocol>=1.0.0",
-    "fastapi>=0.141.1",
+    "fastapi>=0.167.0",
     "httpx>=0.28.1",
-    "openai>=3.13.0",
-    "pydantic-ai>=2.78.0",
-    "pydantic-ai-harness[acp,skills]>=0.78.0",
-    "uvicorn[standard]>=0.54.0",
+    "openai>=3.66.0",
+    "pydantic-ai>=2.80.0",
+    "pydantic-ai-harness[acp,skills]>=0.80.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
-    "a2ui-core>=0.8.0",
+    "a2ui-core>=0.9.0",
 ]
 
 # The lock file records where packages come from: pin the public index so it stays portable
