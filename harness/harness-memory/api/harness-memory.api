@@ -1,3 +1,32 @@
+public final class dev/ai/elements/harness/memory/ConsolidationReport {
+	public fun <init> (IIIIIIIIIZ)V
+	public final fun component1 ()I
+	public final fun component10 ()Z
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public final fun copy (IIIIIIIIIZ)Ldev/ai/elements/harness/memory/ConsolidationReport;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/memory/ConsolidationReport;IIIIIIIIIZILjava/lang/Object;)Ldev/ai/elements/harness/memory/ConsolidationReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClaimedTurns ()I
+	public final fun getConflicts ()I
+	public final fun getDroppedUngrounded ()I
+	public final fun getDuplicates ()I
+	public final fun getEligibleTurns ()I
+	public final fun getFailedTurns ()I
+	public final fun getQueued ()I
+	public final fun getSkippedTurns ()I
+	public final fun getStoppedByBudget ()Z
+	public final fun getSuppressed ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/memory/FileMemoryLedgerStore : dev/ai/elements/harness/memory/MemoryLedgerStore {
 	public static final field Companion Ldev/ai/elements/harness/memory/FileMemoryLedgerStore$Companion;
 	public static final field FILENAME Ljava/lang/String;
@@ -139,6 +168,18 @@ public final class dev/ai/elements/harness/memory/MemoryConflictException : java
 	public fun <init> (Ljava/lang/String;)V
 }
 
+public final class dev/ai/elements/harness/memory/MemoryConsolidator {
+	public static final field Companion Ldev/ai/elements/harness/memory/MemoryConsolidator$Companion;
+	public static final field DEFAULT_TTL_MS J
+	public fun <init> (Ldev/ai/elements/harness/memory/MemoryReview;Ldev/ai/elements/harness/memory/MemoryStore;Ljava/lang/Long;IIIIJI)V
+	public synthetic fun <init> (Ldev/ai/elements/harness/memory/MemoryReview;Ldev/ai/elements/harness/memory/MemoryStore;Ljava/lang/Long;IIIIJIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun consolidate (Ldev/ai/elements/harness/HistoryScope;Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun consolidate$default (Ldev/ai/elements/harness/memory/MemoryConsolidator;Ldev/ai/elements/harness/HistoryScope;Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/memory/MemoryConsolidator$Companion {
+}
+
 public final class dev/ai/elements/harness/memory/MemoryDecision : java/lang/Enum {
 	public static final field ACCEPTED Ldev/ai/elements/harness/memory/MemoryDecision;
 	public static final field FORGOTTEN Ldev/ai/elements/harness/memory/MemoryDecision;
@@ -204,8 +245,11 @@ public final class dev/ai/elements/harness/memory/MemoryReview {
 	public static final field ABSENT_VERSION Ljava/lang/String;
 	public static final field Companion Ldev/ai/elements/harness/memory/MemoryReview$Companion;
 	public static final field MAX_TEXT_CHARS I
+	public static final field MAX_TURN_KEY_CHARS I
 	public fun <init> (Ldev/ai/elements/harness/memory/MemoryStore;Ldev/ai/elements/harness/memory/MemoryLedgerStore;IIII)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/memory/MemoryStore;Ldev/ai/elements/harness/memory/MemoryLedgerStore;IIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun claimTurn (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun claimTurn$default (Ldev/ai/elements/harness/memory/MemoryReview;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun confirm (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun forget (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -213,6 +257,8 @@ public final class dev/ai/elements/harness/memory/MemoryReview {
 	public final fun propose (Ldev/ai/elements/harness/memory/MemoryCandidate;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun propose$default (Ldev/ai/elements/harness/memory/MemoryReview;Ldev/ai/elements/harness/memory/MemoryCandidate;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun pruneExpired (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun recordCandidates (Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun recordCandidates$default (Ldev/ai/elements/harness/memory/MemoryReview;Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun reject (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun reject$default (Ldev/ai/elements/harness/memory/MemoryReview;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun scan (Ldev/ai/elements/harness/HistoryScope;Ljava/util/List;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

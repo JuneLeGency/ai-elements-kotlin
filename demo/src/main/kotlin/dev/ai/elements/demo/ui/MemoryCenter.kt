@@ -84,6 +84,12 @@ internal fun MemoryCenterRow(vm: ChatViewModel, settings: CapabilitySettings) {
 
 private enum class NoteTab { CURRENT, SUGGESTIONS, LEGACY }
 
+private sealed interface ExtractStatus {
+    data object Empty : ExtractStatus
+    data class Budget(val queued: Int) : ExtractStatus
+    data class Done(val queued: Int, val skipped: Int, val dropped: Int) : ExtractStatus
+}
+
 private class Draft(val note: MemoryFile?, val legacy: Boolean, val name: String = note?.name ?: Memory.MAIN)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -102,6 +108,7 @@ private fun MemoryCenter(
     var error by remember { mutableStateOf<Int?>(null) }
     var names by remember { mutableStateOf(emptyList<String>()) }
     var ledger by remember { mutableStateOf<MemoryLedger?>(null) }
+    var extractStatus by remember { mutableStateOf<ExtractStatus?>(null) }
     var refresh by remember { mutableStateOf(0) }
     fun perform(action: suspend () -> Unit) {
         if (busy) return
@@ -131,7 +138,7 @@ private fun MemoryCenter(
             error = null
         }
     }
-    LaunchedEffect(tab, query, refresh) {
+    LaunchedEffect(tab, refresh) {
         try {
             ledger = notebooks.reviewState(owner)
         } catch (e: CancellationException) {
@@ -139,6 +146,8 @@ private fun MemoryCenter(
         } catch (_: Exception) {
             if (tab == NoteTab.SUGGESTIONS) error = R.string.notebook_failure
         }
+    }
+    LaunchedEffect(tab, query, refresh) {
         if (tab == NoteTab.SUGGESTIONS) return@LaunchedEffect
         names = emptyList()
         if (query.isNotBlank()) delay(180)
@@ -220,6 +229,53 @@ private fun MemoryCenter(
                             }), style = MaterialTheme.typography.bodyMedium)
                         }
                         if (tab == NoteTab.SUGGESTIONS) {
+                            val canExtract = vm.runtime.canExtractMemory(profile, settings)
+                            if (canExtract) item {
+                                Button(
+                                    onClick = {
+                                        extractStatus = null
+                                        perform {
+                                            val turns = vm.memoryTurns(profile)
+                                            if (turns.isEmpty()) {
+                                                extractStatus = ExtractStatus.Empty
+                                            } else {
+                                                val report = vm.runtime.consolidateMemory(
+                                                    profile = profile,
+                                                    owner = owner,
+                                                    conversationId = vm.conversationId.value,
+                                                    turns = turns,
+                                                )
+                                                extractStatus = if (report.stoppedByBudget) {
+                                                    ExtractStatus.Budget(report.queued)
+                                                } else {
+                                                    ExtractStatus.Done(report.queued, report.skippedTurns, report.droppedUngrounded)
+                                                }
+                                                refresh++
+                                            }
+                                        }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.testTag("notes-extract"),
+                                ) {
+                                    Text(stringResource(R.string.notebook_extract))
+                                }
+                            } else if (settings.memory && profile.useTools && access.enabled) item {
+                                Text(stringResource(R.string.notebook_extract_needs_budget),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            extractStatus?.let { status ->
+                                item {
+                                    val text = when (status) {
+                                        ExtractStatus.Empty -> stringResource(R.string.notebook_extract_empty)
+                                        is ExtractStatus.Budget -> stringResource(R.string.notebook_extract_budget, status.queued)
+                                        is ExtractStatus.Done -> stringResource(R.string.notebook_extract_result, status.queued, status.skipped, status.dropped)
+                                    }
+                                    Text(text, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.testTag("notes-extract-status"))
+                                }
+                            }
                             val currentLedger = ledger
                             val pending = currentLedger?.pending.orEmpty()
                             if (pending.isEmpty()) item {

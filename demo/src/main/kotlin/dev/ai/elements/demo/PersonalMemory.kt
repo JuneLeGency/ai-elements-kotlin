@@ -7,12 +7,17 @@ import dev.ai.elements.core.config.ProviderStore
 import dev.ai.elements.demo.data.AgentsStore
 import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.NotebookAccess
+import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.HistoryTurn
+import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.memory.ConsolidationReport
 import dev.ai.elements.harness.memory.FileMemoryLedgerStore
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.LayeredMemory
 import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.memory.MemoryAuditEntry
 import dev.ai.elements.harness.memory.MemoryCandidate
+import dev.ai.elements.harness.memory.MemoryConsolidator
 import dev.ai.elements.harness.memory.MemoryFile
 import dev.ai.elements.harness.memory.MemoryLedger
 import dev.ai.elements.harness.memory.MemoryReview
@@ -182,6 +187,29 @@ internal class PersonalMemory(
         now: Long = System.currentTimeMillis(),
     ): MemoryAuditEntry = withContext(Dispatchers.IO) {
         review(owner).reject(candidateId, expectedRevision, now) { stillOwned(owner) }
+    }
+
+    suspend fun consolidate(
+        owner: String,
+        scope: HistoryScope,
+        turns: List<HistoryTurn>,
+        now: Long,
+        stillAuthorized: () -> Boolean,
+        canAfford: suspend () -> Boolean,
+        modelForTurn: (String, () -> Boolean) -> ModelBinding,
+        isBudgetStop: (Throwable) -> Boolean,
+    ): ConsolidationReport = withContext(Dispatchers.IO) {
+        val store = current(owner)
+        val reviewer = MemoryReview(store, FileMemoryLedgerStore.scoped(accounts, owner))
+        MemoryConsolidator(reviewer, store).consolidate(
+            scope = scope,
+            turns = turns,
+            now = now,
+            stillAuthorized = stillAuthorized,
+            modelForTurn = modelForTurn,
+            canAfford = canAfford,
+            isBudgetStop = isBudgetStop,
+        )
     }
 
     suspend fun importReviewed(owner: String, note: MemoryFile, name: String) = withContext(Dispatchers.IO) {

@@ -37,4 +37,9 @@
     <string name="notebook_decision_accepted">承認済み</string>
     <string name="notebook_decision_rejected">却下済み</string>
     <string name="notebook_decision_forgotten">忘却済み</string>
+    <string name="notebook_extract">この会話から抽出</string>
+    <string name="notebook_extract_needs_budget">会話から提案を抽出するには、先にこの接続の費用上限を設定してください。</string>
+    <string name="notebook_extract_empty">この会話にはこの接続の完了済みターンがありません。</string>
+    <string name="notebook_extract_result">追加 %1$d · スキップ %2$d · 除外 %3$d</string>
+    <string name="notebook_extract_budget">費用上限で停止しました。追加 %1$d（未処理ターンは保持されます）。</string>
 </resources>

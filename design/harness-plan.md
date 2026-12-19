@@ -4,7 +4,7 @@
 
 ## 当前优先级
 
-已完成可追溯、需本人确认的记忆整理候选与遗忘账本（`MemoryReview`、`FileMemoryLedgerStore` 及 Demo「整理建议」页签），通过 `harness-memory` 单测、15 个独立消费应用校验及小米 12 Pro 真机 `MemoryCenterFlowTest` 5/5 回归。下一项继续推进接入 `TaskSpend` 预算的受控自动提取、跨轮次后台工具投递及长任务治理。[PhoneUse 分层参考](realtime-interaction.md)不占用 F 的实施顺序。通用能力用无设备的宿主验证，避免提前引入实时传输、设备依赖或新的 Maven 构件。
+已完成可追溯、需本人确认的记忆整理候选、遗忘账本及受控预算提取（`MemoryReview`、`MemoryConsolidator`、`FileTaskSpend.singleRequest` / `canAfford` / `isLimit` 及 Demo「整理建议 / 从当前会话提取」），通过单测、15 个独立消费应用校验及小米 12 Pro 真机 `MemoryCenterFlowTest` 6/6 回归。下一项继续推进跨轮次后台工具投递及长任务治理。[PhoneUse 分层参考](realtime-interaction.md)不占用 F 的实施顺序。通用能力用无设备的宿主验证，避免提前引入实时传输、设备依赖或新的 Maven 构件。
 
 ## 总范围与进度
 

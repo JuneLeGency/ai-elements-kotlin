@@ -8,7 +8,13 @@
 
 `harness-memory` 新增 [`MemoryReview`](../guides/harness.md#memory-review) 与 `FileMemoryLedgerStore.scoped`，将带 `MemorySource` 来源的新增、更新、移除建议单独入队，不直接修改笔记。每条建议必须按当前账本版本显式 `confirm` 或 `reject`，并复核实时授权。已拒绝建议、已确认移除和手动删除的内容仅保存 SHA-256 `(file, 归一化文本)` 指纹，防止旧轮次自动复活且不保留已删原文。`MemoryReview.scan` 仅处理精确 `HistoryScope` 下已完成的轮次，并按轮次原子提交已处理标记与候选。
 
-2026-12-19 · 本地 `0.6.2-local-memory-review`。仅在 `harness-memory` 纯新增 API（+202 行、无删除、无新增依赖）。`harness-memory` 单测 20 项通过（1 项在线跳过），`demo` 单测 17 项和 lint 通过，`apiCheck` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 5 项全部通过（新增评审用例 7.45s，其余 4 项 12.22s）。中英双语文档 47 对页面校验通过。接入 `TaskSpend` 预算与调度的自动 LLM 提取留作后续独立工作项。
+2026-12-19 · 本地 `0.6.2-local-memory-review`。仅在 `harness-memory` 纯新增 API（+202 行、无删除、无新增依赖）。`harness-memory` 单测 20 项通过（1 项在线跳过），`demo` 单测 17 项和 lint 通过，`apiCheck` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 5 项全部通过（新增评审用例 7.45s，其余 4 项 12.22s）。中英双语文档 47 对页面校验通过。
+
+## ✅ 受控预算的记忆整理提取
+
+`harness-memory` 新增 [`MemoryConsolidator`](../guides/harness.md#memory-review)，在零工具与拒绝审批模式下提取有来源的候选。认领前检查 `canAfford`，调用模型**之前**提交 `MemoryReview.claimTurn`（崩溃或远端结果未知时不会重复计费），丢弃摘录未出现在原轮次中的幻觉候选，同时快照 `baseVersion` 与 `expiresAt`。`harness-runtime` 新增 `FileTaskSpend.canAfford`、`singleRequest` 与 `isLimit`，使单次辅助请求共享同一账户费用账本且不耦合两个模块。Demo「记忆中心 → 整理建议」提供需配置费用上限才可触发的「从当前会话提取」。
+
+2026-12-19 · 本地 `0.6.2-local-consolidation`。`harness-memory` 与 `harness-runtime` API 基线均为纯新增、零新增依赖。`harness-memory` 单测 24 项通过（1 项在线跳过），`harness-runtime` 117 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck` 与 `lintDebug` 通过（修复 `MemoryCenter.kt` 两处 `LocalContextGetResourceValueCall` 并将账本加载与搜索防抖 `LaunchedEffect` 拆分）。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 6 项全部通过（含新增回环用例 `budgetedExtractionChargesSpendLedgerDropsHallucinationsAndSkipsClaimedTurns` `0.365s`），lint 修复后最终 APK 复测 2/2 通过（`12.86s`）。跨轮次后台工具投递留作后续工作项。
 
 ## ✅ 主干整合
 

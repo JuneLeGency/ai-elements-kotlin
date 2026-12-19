@@ -76,11 +76,19 @@ public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/E
 }
 
 public final class dev/ai/elements/harness/runtime/FileTaskSpend {
+	public static final field Companion Ldev/ai/elements/harness/runtime/FileTaskSpend$Companion;
 	public fun <init> (Ljava/io/File;Ljava/lang/String;)V
+	public final fun canAfford (Ljava/lang/String;Ldev/ai/elements/harness/runtime/SpendLimits;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun entries (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun entries$default (Ldev/ai/elements/harness/runtime/FileTaskSpend;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun model (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun model$default (Ldev/ai/elements/harness/runtime/FileTaskSpend;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+	public final fun singleRequest (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun singleRequest$default (Ldev/ai/elements/harness/runtime/FileTaskSpend;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Ldev/ai/elements/harness/runtime/SpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public final class dev/ai/elements/harness/runtime/FileTaskSpend$Companion {
+	public final fun isLimit (Ljava/lang/Throwable;)Z
 }
 
 public final class dev/ai/elements/harness/runtime/FileTaskStore : dev/ai/elements/harness/runtime/TaskStore {

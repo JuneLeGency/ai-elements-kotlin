@@ -37,4 +37,9 @@
     <string name="notebook_decision_accepted">Accepted</string>
     <string name="notebook_decision_rejected">Rejected</string>
     <string name="notebook_decision_forgotten">Forgotten</string>
+    <string name="notebook_extract">Extract from this chat</string>
+    <string name="notebook_extract_needs_budget">Set model spend limits for this connection to extract suggestions from chat.</string>
+    <string name="notebook_extract_empty">No completed turns from this connection in the current chat.</string>
+    <string name="notebook_extract_result">Queued %1$d · skipped %2$d · dropped %3$d</string>
+    <string name="notebook_extract_budget">Stopped by spend limit. Queued %1$d; unprocessed turns stay eligible.</string>
 </resources>

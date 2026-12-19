@@ -341,11 +341,7 @@ class MemoryReview(
                 scope.taskId != turn.scope.taskId
             ) continue
             if (turn.user.hasIncompleteWork() || turn.assistant.hasIncompleteWork()) continue
-            val turnKey = listOfNotNull(
-                turn.scope.conversationId,
-                turn.scope.taskId,
-                turn.assistant.id,
-            ).joinToString(":") { it.replace("%", "%25").replace(":", "%3A") }
+            val turnKey = turn.memoryTurnKey()
             if (!seenInBatch.add(turnKey) || turnKey in ledger.processedTurns) continue
 
             val extracted = extract(turn)
@@ -361,6 +357,56 @@ class MemoryReview(
             updated = updated.copy(processedTurns = nextProcessed)
             val newRevision = ledgerStore.write(updated, ledger.revision)
             ledger = updated.copy(revision = newRevision)
+        }
+        outcomes
+    }
+
+    /**
+     * Atomically record [turnKey] before invoking an external or billed extractor.
+     * Returns `false` if the turn was already claimed. A committed claim survives
+     * crashes and cancellation so an unknown remote billing outcome is never retried.
+     */
+    suspend fun claimTurn(
+        turnKey: String,
+        stillAuthorized: () -> Boolean = { true },
+    ): Boolean = mutex.withLock {
+        require(turnKey.isNotBlank() && turnKey.length <= MAX_TURN_KEY_CHARS) {
+            "turnKey must be 1..$MAX_TURN_KEY_CHARS characters."
+        }
+        authorize(stillAuthorized)
+        val ledger = ledgerStore.read()
+        if (turnKey in ledger.processedTurns) return@withLock false
+        val nextProcessed = boundSet(ledger.processedTurns + turnKey, maxProcessedTurns)
+        authorize(stillAuthorized)
+        ledgerStore.write(ledger.copy(processedTurns = nextProcessed), ledger.revision)
+        true
+    }
+
+    /**
+     * Evaluate and queue candidates from an already-claimed turn in one atomic ledger write.
+     * Does not modify [store].
+     */
+    suspend fun recordCandidates(
+        candidates: List<MemoryCandidate>,
+        now: Long,
+        stillAuthorized: () -> Boolean = { true },
+    ): List<ProposalOutcome> = mutex.withLock {
+        require(now > 0) { "now must be positive." }
+        authorize(stillAuthorized)
+        if (candidates.isEmpty()) return@withLock emptyList()
+        val ledger = ledgerStore.read()
+        val outcomes = mutableListOf<ProposalOutcome>()
+        var updated = ledger
+        var changed = false
+        for (candidate in candidates) {
+            val (outcome, after) = evaluateAndQueue(updated, candidate, now)
+            outcomes += outcome
+            if (outcome.status == ProposalStatus.QUEUED) changed = true
+            updated = after
+        }
+        if (changed) {
+            authorize(stillAuthorized)
+            ledgerStore.write(updated, ledger.revision)
         }
         outcomes
     }
@@ -644,6 +690,7 @@ class MemoryReview(
 
     companion object {
         const val MAX_TEXT_CHARS = 4_000
+        const val MAX_TURN_KEY_CHARS = 512
 
         /** Sentinel for [MemoryCandidate.baseVersion] requiring the target file not to exist yet. */
         const val ABSENT_VERSION = "__absent__"
@@ -695,7 +742,13 @@ class MemoryReview(
     }
 }
 
-private fun Message.hasIncompleteWork(): Boolean = parts.any { part ->
+internal fun HistoryTurn.memoryTurnKey(): String = listOfNotNull(
+    scope.conversationId,
+    scope.taskId,
+    assistant.id,
+).joinToString(":") { it.replace("%", "%25").replace(":", "%3A") }
+
+internal fun Message.hasIncompleteWork(): Boolean = parts.any { part ->
     part.isStreaming || part is ToolPart && (
         part.preliminary ||
             part.state == ToolState.INPUT_STREAMING ||

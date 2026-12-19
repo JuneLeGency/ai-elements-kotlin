@@ -37,4 +37,9 @@
     <string name="notebook_decision_accepted">已确认</string>
     <string name="notebook_decision_rejected">已拒绝</string>
     <string name="notebook_decision_forgotten">已遗忘</string>
+    <string name="notebook_extract">从当前会话提取</string>
+    <string name="notebook_extract_needs_budget">请先为当前连接设置模型费用上限，再从会话提取建议。</string>
+    <string name="notebook_extract_empty">当前会话没有属于该连接的已完成轮次。</string>
+    <string name="notebook_extract_result">已入队 %1$d · 跳过 %2$d · 丢弃 %3$d</string>
+    <string name="notebook_extract_budget">达到费用上限已停止。已入队 %1$d，未处理轮次保持待提取。</string>
 </resources>

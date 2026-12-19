@@ -15,6 +15,7 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
@@ -211,7 +212,49 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val conversationId: StateFlow<String> = _conversationId.asStateFlow()
 
     private var historyOwners = emptyMap<String, String>()
+    private var memoryTurnOwners = emptyMap<String, String>()
     private val chat = ChatController(backend = ::chatBackend, scope = viewModelScope)
+
+    internal fun memoryTurns(profile: ProviderProfile): List<dev.ai.elements.harness.HistoryTurn> {
+        val conversation = conversationId.value
+        val owner = runtime.notebooks.owner(profile)
+        val historyGrant = runtime.historyGrant(profile, task = false)
+        val scope = HistoryScope(owner, conversation)
+        val messages = controller.state.value.messages
+        return buildList {
+            for (i in 1 until messages.size) {
+                val user = messages[i - 1]
+                val reply = messages[i]
+                if (user.role != Role.USER || reply.role != Role.ASSISTANT) continue
+                val ownedByNotebook = memoryTurnOwners[reply.id] == "$owner:$conversation:${user.id}"
+                val ownedByHistory = historyGrant != null && historyOwners[reply.id] == "$historyGrant:$conversation:${user.id}"
+                if (ownedByNotebook || ownedByHistory) add(dev.ai.elements.harness.HistoryTurn(scope, user, reply))
+            }
+        }
+    }
+
+    private fun recordTurnOwner(
+        owner: String,
+        profile: ProviderProfile,
+        history: List<Message>,
+        memoryGrant: String?,
+        historyGrant: String?,
+        failed: Boolean,
+    ) {
+        val reply = controller.state.value.messages.lastOrNull()
+        val request = history.lastOrNull()
+        if (failed || conversationId.value != owner || providers.selected != profile ||
+            request?.role != Role.USER || reply?.role != Role.ASSISTANT ||
+            controller.state.value.messages.getOrNull(history.lastIndex)?.id != request.id
+        ) return
+        if (historyGrant != null && runtime.historyGrant(profile, task = false) == historyGrant) {
+            historyOwners = historyOwners + (reply.id to "$historyGrant:$owner:${request.id}")
+        }
+        if (memoryGrant != null && runtime.notebooks.valid(profile, memoryGrant)) {
+            val notebookOwner = memoryGrant.substringBefore(':')
+            memoryTurnOwners = memoryTurnOwners + (reply.id to "$notebookOwner:$owner:${request.id}")
+        }
+    }
 
     private fun chatBackend(approver: ToolApprover) = ChatBackend { history ->
         val owner = conversationId.value
@@ -220,9 +263,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             runtime.canDelegate, textOnly = history.lastOrNull()?.parts?.all { it is TextPart } == true,
         )
         val grant = runtime.historyGrant(profile, task = false)
+        val memoryGrant = runtime.notebooks.binding(profile, agents.settings.value)
         when {
             target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver).stream(history)
-            grant == null -> runtime.withHumanFeedback(owner, profile, runtime.backend(approver)).stream(history)
+            grant == null -> flow {
+                var failed = false
+                runtime.withHumanFeedback(owner, profile, runtime.backend(approver)).stream(history).collect { event ->
+                    if (event is ChatEvent.Error) failed = true
+                    emit(event)
+                }
+                recordTurnOwner(owner, profile, history, memoryGrant, historyGrant = null, failed = failed)
+            }
             else -> flow {
                 val owners = historyOwners
                 fun allowed() = conversationId.value == owner && providers.selected == profile &&
@@ -238,13 +289,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 // The controller publishes the active reply before the upstream flow completes.
                 // Keep ownership outside Message.metadata so no protocol can forward it.
-                val reply = controller.state.value.messages.lastOrNull()
-                val request = history.lastOrNull()
-                if (!failed && allowed() && request?.role == Role.USER && reply?.role == Role.ASSISTANT &&
-                    controller.state.value.messages.getOrNull(history.lastIndex)?.id == request.id
-                ) {
-                    historyOwners = historyOwners + (reply.id to "$grant:$owner:${request.id}")
-                }
+                recordTurnOwner(owner, profile, history, memoryGrant, historyGrant = grant, failed = failed)
             }
         }
     }
@@ -334,6 +379,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         synchronized(appContext) { appContext.clear() }
         runtime.newSession()
         historyOwners = emptyMap()
+        memoryTurnOwners = emptyMap()
         chat.load(emptyList())
         _conversationId.value = newId()
     }
@@ -347,6 +393,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _conversationId.value = id
         runtime.newSession()
         historyOwners = conversation.historyOwners
+        memoryTurnOwners = emptyMap()
         chat.load(conversation.messages)
     }
 

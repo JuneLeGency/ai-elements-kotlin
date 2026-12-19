@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-memory` adds `MemoryConsolidator`, `ConsolidationReport`, `MemoryReview.claimTurn`, and `MemoryReview.recordCandidates` for zero-tool, source-grounded suggestion extraction that pre-claims turns before billing and drops ungrounded excerpts. `harness-runtime` adds `FileTaskSpend.canAfford`, `FileTaskSpend.singleRequest`, and `FileTaskSpend.isLimit` so auxiliary single-request jobs share the same account spend ledger. The Demo **Memory center → Suggestions** adds an opt-in **Extract from this chat** action gated by configured spend limits.
+
 - `harness-memory` adds `MemoryReview`, `FileMemoryLedgerStore`, `MemoryCandidate`, and `MemorySource` for reviewable consolidation suggestions with traceable provenance, conflict/duplicate/expiry checks, completed-turn deduplication, and hash-only rejection/forgetting tombstones. The Demo **Memory center** adds a **Suggestions** tab to confirm or reject each suggestion, records forgotten fingerprints on manual delete, and clears scoped task ledgers during task cleanup.
 
 - Update to ACP Kotlin 0.36.0. Display child session references in tool results and keep SDK setup markers out of replayed messages.

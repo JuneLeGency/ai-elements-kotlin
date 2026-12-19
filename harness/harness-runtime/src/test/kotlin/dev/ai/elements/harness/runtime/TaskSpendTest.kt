@@ -306,4 +306,58 @@ class TaskSpendTest {
             server.stop(0)
         }
     }
+
+    @Test fun singleRequestSharesAccountLedgerBlocksSecondRequestAndChecksAffordability() = runBlocking<Unit> {
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                it.requestBody.readBytes()
+                val n = requests.incrementAndGet()
+                val reply = if (n == 2) {
+                    """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"noop","arguments":{}}}]},"done":true,"prompt_eval_count":2,"eval_count":1}"""
+                } else {
+                    """{"message":{"role":"assistant","content":"[]"},"done":true,"prompt_eval_count":2,"eval_count":1}"""
+                }
+                it.responseHeaders.add("Content-Type", "application/x-ndjson")
+                it.sendResponseHeaders(200, reply.length.toLong())
+                it.responseBody.write(reply.encodeToByteArray())
+            }
+        }
+        server.start()
+        try {
+            val profile = ProviderProfile("local", "Fixture", ProviderKind.OLLAMA, "http://127.0.0.1:${server.address.port}", "primary")
+            val router = ModelRouter(listOf(ModelCandidate("primary", supportsTools = true)))
+            val tight = SpendLimits(BigDecimal("0.001"), BigDecimal("0.001"), BigDecimal("0.0006"))
+            assertTrue(ledger.canAfford("consolidation", tight))
+
+            val msg = dev.ai.elements.core.model.Message("u1", dev.ai.elements.core.model.Role.USER, listOf(dev.ai.elements.core.model.TextPart("p1", "hi")))
+            val binding = ledger.singleRequest("consolidation", "run-1", router, profile, tight, prices, stillAuthorized = { true })
+            val events = mutableListOf<dev.ai.elements.core.chat.ChatEvent>()
+            binding.backend(emptyList(), "sys", dev.ai.elements.core.chat.ToolApprover { false }).stream(listOf(msg)).collect { events += it }
+            assertTrue(events.any { it is dev.ai.elements.core.chat.ChatEvent.TextDelta })
+            assertEquals(1, requests.get())
+            assertEquals(0, BigDecimal("0.000006").compareTo(ledger.entries("consolidation").single().estimatedUsd))
+
+            // Attempting a second tool-step request inside a singleRequest call fails closed before hitting the server.
+            val noop = object : AgentTool {
+                override val name = "noop"
+                override val description = "Noop"
+                override val parameters = JsonObject(emptyMap())
+                override suspend fun execute(arguments: JsonObject) = "ok"
+            }
+            val second = ledger.singleRequest("consolidation", "run-2", router, profile, tight, prices, stillAuthorized = { true })
+            val failed = runCatching {
+                second.backend(listOf(noop), "sys", dev.ai.elements.core.chat.ToolApprover { false }).stream(listOf(msg)).collect { }
+            }
+            assertTrue(failed.exceptionOrNull() is RunLimit)
+            assertEquals(2, requests.get())
+
+            // Exhausting the account via a tiny remaining ceiling reports canAfford == false.
+            val exhausted = SpendLimits(BigDecimal("0.0005"), BigDecimal("0.0005"), BigDecimal("0.0005"))
+            assertFalse(ledger.canAfford("other-scope", exhausted))
+        } finally {
+            server.stop(0)
+        }
+    }
 }

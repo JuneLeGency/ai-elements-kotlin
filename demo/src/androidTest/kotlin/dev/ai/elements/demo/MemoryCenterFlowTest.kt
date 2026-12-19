@@ -19,7 +19,13 @@ import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.demo.data.AgentsStore
 import dev.ai.elements.demo.data.SubAgentDef
+import dev.ai.elements.demo.data.TaskSpendSettings
 import dev.ai.elements.demo.ui.SettingsPage
+import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.HistoryTurn
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
 import dev.ai.elements.harness.memory.MemoryAction
@@ -320,6 +326,80 @@ class MemoryCenterFlowTest {
         } finally {
             app.providers.remove(profile.id)
             app.providers.remove(other.id)
+        }
+    }
+
+    @Test fun budgetedExtractionChargesSpendLedgerDropsHallucinationsAndSkipsClaimedTurns() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 15_000
+            val profile = profile(server.localPort)
+            val app = app(profile)
+            val runtime = app.runtime
+            val owner = runtime.notebooks.owner(profile)
+            val routeOwner = runtime.routeOwner(profile)
+            val spend = TaskSpendSettings(
+                owner = routeOwner,
+                input = "2.00",
+                output = "4.00",
+                request = "0.001",
+                task = "0.0015",
+                account = "0.0015",
+            )
+            app.agents.update { it.copy(spending = mapOf(profile.id to spend)) }
+            val conv = "conv-${UUID.randomUUID()}"
+            val scope = HistoryScope(owner, conv)
+            val turn1 = HistoryTurn(
+                scope = scope,
+                user = Message("u1", Role.USER, listOf(TextPart("pu1", "I prefer oat milk in coffee."))),
+                assistant = Message("a1", Role.ASSISTANT, listOf(TextPart("pa1", "Noted."))),
+            )
+            val turn2 = HistoryTurn(
+                scope = scope,
+                user = Message("u2", Role.USER, listOf(TextPart("pu2", "I work in Berlin."))),
+                assistant = Message("a2", Role.ASSISTANT, listOf(TextPart("pa2", "Got it."))),
+            )
+            try {
+                val now = System.currentTimeMillis()
+                assertTrue(runtime.canExtractMemory(profile, app.agents.settings.value))
+                val extractionJson = """[{\"file\":\"MEMORY.md\",\"action\":\"ADD\",\"proposedText\":\"- Prefers oat milk\",\"excerpt\":\"prefer oat milk\"},{\"file\":\"MEMORY.md\",\"action\":\"ADD\",\"proposedText\":\"- Lives on Mars\",\"excerpt\":\"lives on Mars\"}]"""
+                val reply = """{"message":{"role":"assistant","content":"$extractionJson"},"done":true,"prompt_eval_count":10,"eval_count":5}"""
+                val reqAsync = async(Dispatchers.IO) { server.ollamaReply(200, reply) }
+                val report = runtime.consolidateMemory(profile, owner, conv, listOf(turn1), now = now)
+                val req = reqAsync.await()
+                assertFalse("tools" in req)
+                assertEquals(1, report.queued)
+                assertEquals(1, report.droppedUngrounded)
+                assertEquals(0, report.failedTurns)
+                assertFalse(report.stoppedByBudget)
+                assertTrue(runtime.notebooks.list(owner, false).isEmpty())
+
+                // Real FileTaskSpend ledger recorded the exact metered extraction request.
+                val charges = runtime.accountSpend(profile)
+                assertEquals(1, charges.size)
+                assertEquals("memory:$owner", charges.single().taskId)
+                assertEquals(0, java.math.BigDecimal("0.000040").compareTo(charges.single().estimatedUsd))
+
+                // Re-running skips the claimed turn and makes zero network requests.
+                val repeat = runtime.consolidateMemory(profile, owner, conv, listOf(turn1), now = now + 10)
+                assertEquals(1, repeat.skippedTurns)
+                assertEquals(0, repeat.claimedTurns)
+
+                // Exhausted budget stops BEFORE claiming turn2.
+                val tiny = spend.copy(request = "0.001", task = "0.001", account = "0.001")
+                app.agents.update { it.copy(spending = mapOf(profile.id to tiny)) }
+                val blocked = runtime.consolidateMemory(profile, owner, conv, listOf(turn2), now = now + 20)
+                assertTrue(blocked.stoppedByBudget)
+                assertEquals(0, blocked.claimedTurns)
+                assertFalse(runtime.notebooks.reviewState(owner).processedTurns.any { it.endsWith(":a2") })
+
+                // Confirming the queued suggestion writes it into MEMORY.md.
+                val state = runtime.notebooks.reviewState(owner)
+                val cand = state.pending.single()
+                runtime.notebooks.confirmCandidate(owner, cand.id, state.revision, now = now + 30)
+                assertEquals("- Prefers oat milk\n", runtime.notebooks.read(owner, Memory.MAIN, false).content)
+            } finally {
+                app.providers.remove(profile.id)
+            }
         }
     }
 }

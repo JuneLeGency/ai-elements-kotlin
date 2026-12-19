@@ -60,6 +60,8 @@ import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
+import dev.ai.elements.harness.HistoryTurn
+import dev.ai.elements.harness.memory.ConsolidationReport
 import dev.ai.elements.harness.runtime.historyTurns
 import dev.ai.elements.harness.LocalSubAgent
 import dev.ai.elements.harness.withIdentity
@@ -391,6 +393,73 @@ class AgentRuntime(
         fun owned() = providers.profiles.value.any { spendAccount(it) == account }
         if (account.isEmpty() || !owned()) return emptyList()
         return spendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
+    }
+
+    internal fun canExtractMemory(profile: ProviderProfile, settings: CapabilitySettings): Boolean {
+        if (!settings.memory || !profile.useTools || !profile.canRouteModels(settings.koogRuntime)) return false
+        val owner = notebooks.owner(profile)
+        val access = settings.notebooks[owner] ?: dev.ai.elements.demo.data.NotebookAccess()
+        if (!access.enabled) return false
+        val spend = settings.spending[profile.id] ?: return false
+        return spend.owner == routeOwner(profile) &&
+            runCatching { spend.limits(); spend.rates(profile.model) }.isSuccess
+    }
+
+    internal suspend fun consolidateMemory(
+        profile: ProviderProfile,
+        owner: String,
+        conversationId: String,
+        turns: List<HistoryTurn>,
+        now: Long = System.currentTimeMillis(),
+    ): ConsolidationReport = withContext(Dispatchers.IO) {
+        val snapshot = agents.settings.value
+        val spend = checkNotNull(snapshot.spending[profile.id]) { "Configure model spend limits first." }
+        val expectedRouteOwner = routeOwner(profile)
+        check(spend.owner == expectedRouteOwner && canExtractMemory(profile, snapshot)) {
+            "Memory extraction is not authorized for this profile."
+        }
+        val memoryGrant = checkNotNull(notebooks.binding(profile, snapshot))
+        check(memoryGrant.substringBefore(':') == owner) { "The notebook owner changed." }
+        val limits = spend.limits()
+        val rates = spend.rates(profile.model)
+        val account = spendAccount(profile)
+        val ledger = spendLedger(account)
+        val scopeId = "memory:$owner"
+        val spendRevision = spend.revision
+        val router = dev.ai.elements.harness.ModelRouter(listOf(dev.ai.elements.harness.ModelCandidate(profile.model)))
+
+        fun allowed(): Boolean {
+            val current = agents.settings.value
+            val currentSpend = current.spending[profile.id] ?: return false
+            return providers.selected == profile &&
+                notebooks.owner(profile) == owner &&
+                notebooks.valid(profile, memoryGrant) &&
+                currentSpend.owner == expectedRouteOwner &&
+                currentSpend.revision == spendRevision &&
+                spendAccount(profile) == account
+        }
+
+        notebooks.consolidate(
+            owner = owner,
+            scope = HistoryScope(owner, conversationId),
+            turns = turns,
+            now = now,
+            stillAuthorized = ::allowed,
+            canAfford = { ledger.canAfford(scopeId, limits) },
+            modelForTurn = { turnKey, guard ->
+                ledger.singleRequest(
+                    scopeId = scopeId,
+                    runId = turnKey,
+                    router = router,
+                    profile = profile,
+                    limits = limits,
+                    prices = rates,
+                    stillAuthorized = guard,
+                    apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+                )
+            },
+            isBudgetStop = { FileTaskSpend.isLimit(it) },
+        )
     }
 
     private fun stepGrant(

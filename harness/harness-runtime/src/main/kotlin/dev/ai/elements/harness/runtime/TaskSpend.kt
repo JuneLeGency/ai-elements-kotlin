@@ -80,6 +80,12 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
         rows.filter { taskId == null || it.task == taskId }.map { it.entry() }
     }
 
+    /** Return whether the account and [scopeId] limits currently cover one reservation of [limits.requestUsd]. */
+    suspend fun canAfford(scopeId: String, limits: SpendLimits): Boolean {
+        require(scopeId.isNotBlank())
+        return read { rows -> available(scopeId, limits, rows) >= limits.requestUsd }
+    }
+
     /**
      * Build inside [TaskRuntime]'s backend factory for this exact [task]. Only direct routed
      * model requests are metered. Price by exact candidate ID within the approved profile.
@@ -96,12 +102,79 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
         apiKey: suspend () -> String = { "" },
         onAttempt: (ModelAttempt) -> Unit = {},
         toolSearch: ToolSearch? = null,
+    ): ModelBinding = metered(
+        scopeId = task.id,
+        runId = task.runId,
+        router = router,
+        profile = profile,
+        limits = limits,
+        prices = prices,
+        stillAuthorized = stillAuthorized,
+        apiKey = apiKey,
+        onAttempt = onAttempt,
+        toolSearch = toolSearch,
+        singleShot = false,
+        requireRunBudget = true,
+        preserveContinuation = task.needsAttention,
+    )
+
+    /**
+     * Meter a single auxiliary model request (such as memory consolidation) against the same
+     * account ledger and limits, without requiring a [TaskRuntime] run. Permits at most one
+     * model request per stream collection (no tool continuation or fallback retry) and keeps
+     * the reservation on unconfirmed usage.
+     */
+    fun singleRequest(
+        scopeId: String,
+        runId: String,
+        router: ModelRouter,
+        profile: ProviderProfile,
+        limits: SpendLimits,
+        prices: Map<String, ModelPrice>,
+        stillAuthorized: () -> Boolean,
+        apiKey: suspend () -> String = { "" },
+        onAttempt: (ModelAttempt) -> Unit = {},
+    ): ModelBinding {
+        require(scopeId.isNotBlank() && runId.isNotBlank())
+        return metered(
+            scopeId = scopeId,
+            runId = runId,
+            router = router,
+            profile = profile,
+            limits = limits,
+            prices = prices,
+            stillAuthorized = stillAuthorized,
+            apiKey = apiKey,
+            onAttempt = onAttempt,
+            toolSearch = null,
+            singleShot = true,
+            requireRunBudget = false,
+            preserveContinuation = false,
+        )
+    }
+
+    private fun metered(
+        scopeId: String,
+        runId: String,
+        router: ModelRouter,
+        profile: ProviderProfile,
+        limits: SpendLimits,
+        prices: Map<String, ModelPrice>,
+        stillAuthorized: () -> Boolean,
+        apiKey: suspend () -> String,
+        onAttempt: (ModelAttempt) -> Unit,
+        toolSearch: ToolSearch?,
+        singleShot: Boolean,
+        requireRunBudget: Boolean,
+        preserveContinuation: Boolean,
     ): ModelBinding {
         val rates = prices.toMap()
         return ModelBinding { tools, instructions, approver ->
             ChatBackend { history -> flow {
-                val run = currentCoroutineContext()[RunBudget]
-                if (run?.taskId != task.id || run.runId != task.runId) stop("Model budget belongs to another run.")
+                if (requireRunBudget) {
+                    val run = currentCoroutineContext()[RunBudget]
+                    if (run?.taskId != scopeId || run.runId != runId) stop("Model budget belongs to another run.")
+                }
 
                 // An HTTP status alone proves nothing about billing. Transfer the first hold
                 // only if the router actually starts its authorized alternate after rejection.
@@ -112,7 +185,9 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                     onAttempt(attempt)
                 }, toolSearch = toolSearch)
                 val brief = currentCoroutineContext()[BriefRequest]
+                val oneShot = if (singleShot) BriefRequest() else null
                 val observer = ModelRequestObserver { name ->
+                    if (oneShot != null && !oneShot.claim()) stop("A single-request call allows one model request.")
                     if (brief != null && !brief.claim()) stop("A task update allows one model request.")
                     val previous = rejected
                     rejected = null
@@ -123,7 +198,7 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                         }
                         stop("No price for the selected model.")
                     }
-                    val row = reserve(task, name, limits, previous, brief != null && task.needsAttention)
+                    val row = reserve(scopeId, runId, name, limits, previous, brief != null && preserveContinuation)
                     if (first == null) first = row
                     val complete: suspend (Long, Long) -> Unit = { input, output ->
                         settle(row, price, input, output)
@@ -132,7 +207,7 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
                 }
                 val backend = routed.backend(tools, instructions, approver)
                 val headroom = SpendHeadroom {
-                    transaction { rows -> available(task.id, limits, rows) >= limits.requestUsd + limits.requestUsd }
+                    transaction { rows -> available(scopeId, limits, rows) >= limits.requestUsd + limits.requestUsd }
                 }
                 emitAll(backend.stream(history).flowOn(observer + headroom))
             } }
@@ -140,7 +215,7 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
     }
 
     private suspend fun reserve(
-        task: AgentTask, model: String, limits: SpendLimits, rejected: Charge?, preserveContinuation: Boolean,
+        taskId: String, runId: String, model: String, limits: SpendLimits, rejected: Charge?, preserveContinuation: Boolean,
     ): Charge = transaction { rows ->
         if (rejected != null) {
             check(rejected in rows && rejected.model != model && rejected.estimate == null)
@@ -148,11 +223,11 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
         val remaining = if (rejected == null) rows else rows - rejected
         // Never use the last affordable request to describe a task still awaiting its user.
         val required = if (preserveContinuation) limits.requestUsd + limits.requestUsd else limits.requestUsd
-        if (available(task.id, limits, remaining) < required) {
+        if (available(taskId, limits, remaining) < required) {
             if (rejected != null) save(remaining)
             stop("Model spend limit reached.")
         }
-        val row = Charge(UUID.randomUUID().toString(), task.id, task.runId, model, limits.requestUsd.toPlainString())
+        val row = Charge(UUID.randomUUID().toString(), taskId, runId, model, limits.requestUsd.toPlainString())
         save(remaining + row)
         row
     }
@@ -227,8 +302,11 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
         }
     }
 
-    private companion object {
-        val lock = Mutex()
-        fun stop(message: String): Nothing = throw RunLimit(RunFailure.POLICY, message)
+    companion object {
+        private val lock = Mutex()
+        private fun stop(message: String): Nothing = throw RunLimit(RunFailure.POLICY, message)
+
+        /** Return whether [error] was raised by a spend-limit, missing-price, or ledger policy stop. */
+        fun isLimit(error: Throwable): Boolean = error is RunLimit
     }
 }
