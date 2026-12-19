@@ -12,6 +12,12 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Dual-device physical A2A handoff
+
+Verified cross-device A2A task handoff, offline receipt retention, cancellation, and post-handoff verification using the isolated `dev.ai.elements.a2a.test` package (`tools/check-a2a-handoff.py`) against the local reference A2A server (`AGENT_MODEL=demo`, `127.0.0.1:8788`). No Demo data was reset and no stray `adb reverse` entries remain.
+
+2026-12-19 · Xiaomi 12 Pro (`96752a7f`, `2201122C`, Android 15) ↔ Xiaomi Pad 6S Pro (`c2c41d5a`, `24018RPACC`, Android 16). Both directions passed all 7 phases (`begin` ×2, `offline`, `answer`, `cancel`, `verify`, `verifyCancel`): phone → tablet in `17s`, tablet → phone in `12s`. Vendor keep-alive soak testing and live cloud provider verification (including Ubuntu `llm-qwen4-basalt` once the orchestrator token is supplied or the model service is started) remain open.
+
 ## ✅ Stage F image generation, document parsing, and OCR
 
 To keep zero new Maven artifacts, dependencies, and library manifest permissions, Stage F places image generation in `harness-core` (`GeneratedImage`, `ImageGenerationProvider`, `OpenAiImageGeneration` over `/images/generations`) and document parsing/OCR in `harness-knowledge` (`DocumentInput`, `ParsedDocument`, `DocumentParser`, `OcrProvider`, `TextDocumentParser`, `OpenAiVisionOcr` over zero-tool `/chat/completions`). Both reuse `ProviderEndpoint` and `ProviderHttp` with HTTPS enforcement (loopback HTTP opt-in only), bounded payloads, strict UTF-8/NUL-byte validation, and sanitized errors. `ParsedDocument.toKnowledgeDocument(url)` feeds directly into `LocalKnowledge`, `VectorKnowledge`, and `KnowledgeSearch`. Artifact storage remains owned by the host application.

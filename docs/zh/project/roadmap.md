@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 双实体设备 A2A 交接验收
+
+使用隔离的 `dev.ai.elements.a2a.test` 测试包（`tools/check-a2a-handoff.py`）连接本地参考 A2A 服务（`AGENT_MODEL=demo`，`127.0.0.1:8788`），在两台实体设备间双向验证了 A2A 任务交接、离线回执保留、取消及交接后核验。未重置任何 Demo 数据，结束后已确认双端均无残留 `adb reverse` 规则。
+
+2026-12-19 · 小米 12 Pro（`96752a7f`，`2201122C`，Android 15）↔ 小米平板 6S Pro（`c2c41d5a`，`24018RPACC`，Android 16）。双向均通过全部 7 个阶段（`begin` ×2、`offline`、`answer`、`cancel`、`verify`、`verifyCancel`）：手机 → 平板 `17s`，平板 → 手机 `12s`。厂商保活长跑以及真实模型联调（含 Ubuntu `llm-qwen4-basalt`，需提供控制面令牌或先启动该模型服务）仍待后续验证。
+
 ## ✅ 阶段 F 图像生成、文档解析与 OCR
 
 为保持零新增 Maven 构件、零新增依赖及零库级清单权限，阶段 F 将图像生成放入 `harness-core`（`GeneratedImage`、`ImageGenerationProvider`、`OpenAiImageGeneration`，对接 `/images/generations`），将文档解析与 OCR 放入 `harness-knowledge`（`DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser`、`OpenAiVisionOcr`，对接零工具 `/chat/completions`）。两者均复用 `ProviderEndpoint` 和 `ProviderHttp`，保留 HTTPS 约束（仅回环地址可选明文 HTTP）、有界响应、严格 UTF-8/空字节校验与错误脱敏。`ParsedDocument.toKnowledgeDocument(url)` 可直接写入 `LocalKnowledge`、`VectorKnowledge` 或 `KnowledgeSearch`，生成物存储由宿主应用负责。
