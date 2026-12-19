@@ -3,6 +3,8 @@ package dev.ai.elements.demo.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -48,8 +50,13 @@ import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.NotebookAccess
 import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.memory.MemoryAction
+import dev.ai.elements.harness.memory.MemoryAuditEntry
+import dev.ai.elements.harness.memory.MemoryCandidate
 import dev.ai.elements.harness.memory.MemoryConflictException
+import dev.ai.elements.harness.memory.MemoryDecision
 import dev.ai.elements.harness.memory.MemoryFile
+import dev.ai.elements.harness.memory.MemoryLedger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,8 +82,11 @@ internal fun MemoryCenterRow(vm: ChatViewModel, settings: CapabilitySettings) {
     }
 }
 
+private enum class NoteTab { CURRENT, SUGGESTIONS, LEGACY }
+
 private class Draft(val note: MemoryFile?, val legacy: Boolean, val name: String = note?.name ?: Memory.MAIN)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MemoryCenter(
     vm: ChatViewModel, settings: CapabilitySettings, profile: ProviderProfile,
@@ -85,12 +95,13 @@ private fun MemoryCenter(
     val notebooks = vm.runtime.notebooks
     val access = settings.notebooks[owner] ?: NotebookAccess()
     val scope = rememberCoroutineScope()
-    var legacy by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(NoteTab.CURRENT) }
     var query by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf<Draft?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var names by remember { mutableStateOf(emptyList<String>()) }
+    var ledger by remember { mutableStateOf<MemoryLedger?>(null) }
     var refresh by remember { mutableStateOf(0) }
     fun perform(action: suspend () -> Unit) {
         if (busy) return
@@ -120,11 +131,19 @@ private fun MemoryCenter(
             error = null
         }
     }
-    LaunchedEffect(legacy, query, refresh) {
+    LaunchedEffect(tab, query, refresh) {
+        try {
+            ledger = notebooks.reviewState(owner)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            if (tab == NoteTab.SUGGESTIONS) error = R.string.notebook_failure
+        }
+        if (tab == NoteTab.SUGGESTIONS) return@LaunchedEffect
         names = emptyList()
         if (query.isNotBlank()) delay(180)
         try {
-            names = notebooks.list(owner, legacy, query)
+            names = notebooks.list(owner, tab == NoteTab.LEGACY, query)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -157,7 +176,7 @@ private fun MemoryCenter(
                                 delete -> notebooks.delete(owner, requireNotNull(note))
                                 else -> notebooks.save(owner, name, text, note?.version)
                             }
-                            legacy = false
+                            tab = NoteTab.CURRENT
                             draft = null
                             query = ""
                             refresh++
@@ -179,41 +198,90 @@ private fun MemoryCenter(
                             }
                         } else item { Text(stringResource(R.string.notebook_paused)) }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FilterChip(!legacy, { legacy = false; query = ""; error = null },
+                            val pendingCount = ledger?.pending?.size ?: 0
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                FilterChip(tab == NoteTab.CURRENT, { tab = NoteTab.CURRENT; query = ""; error = null },
                                     label = { Text(stringResource(R.string.notebook_current)) },
                                     enabled = !busy, modifier = Modifier.testTag("notes-current"))
-                                FilterChip(legacy, { legacy = true; query = ""; error = null },
+                                FilterChip(tab == NoteTab.SUGGESTIONS, { tab = NoteTab.SUGGESTIONS; query = ""; error = null },
+                                    label = {
+                                        Text(if (pendingCount > 0) stringResource(R.string.notebook_suggestions_count, pendingCount)
+                                        else stringResource(R.string.notebook_suggestions))
+                                    },
+                                    enabled = !busy, modifier = Modifier.testTag("notes-suggestions"))
+                                FilterChip(tab == NoteTab.LEGACY, { tab = NoteTab.LEGACY; query = ""; error = null },
                                     label = { Text(stringResource(R.string.notebook_legacy)) },
                                     enabled = !busy, modifier = Modifier.testTag("notes-legacy"))
                             }
-                            Text(stringResource(if (legacy) R.string.notebook_old_hint else R.string.notebook_hint),
-                                style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(when (tab) {
+                                NoteTab.LEGACY -> R.string.notebook_old_hint
+                                NoteTab.SUGGESTIONS -> R.string.notebook_suggestions_hint
+                                NoteTab.CURRENT -> R.string.notebook_hint
+                            }), style = MaterialTheme.typography.bodyMedium)
                         }
-                        item {
-                            OutlinedTextField(query, { query = it }, singleLine = true,
-                                label = { Text(stringResource(R.string.notebook_search)) },
-                                leadingIcon = { Icon(DemoIcons.Search, null) }, enabled = !busy,
-                                modifier = Modifier.fillMaxWidth().testTag("notes-search"))
-                        }
-                        if (!legacy) item {
-                            TextButton(onClick = { draft = Draft(null, false, if (Memory.MAIN in names) "" else Memory.MAIN) }, enabled = !busy, modifier = Modifier.testTag("notes-new")) {
-                                Icon(DemoIcons.Add, null)
-                                Text(stringResource(R.string.notebook_new))
+                        if (tab == NoteTab.SUGGESTIONS) {
+                            val currentLedger = ledger
+                            val pending = currentLedger?.pending.orEmpty()
+                            if (pending.isEmpty()) item {
+                                Text(stringResource(R.string.notebook_suggestions_empty), style = MaterialTheme.typography.bodySmall)
                             }
-                        }
-                        if (names.isEmpty()) item {
-                            Text(stringResource(R.string.notebook_empty), style = MaterialTheme.typography.bodySmall)
-                        }
-                        items(names, key = { it }) { name ->
-                            Surface(
-                                onClick = { perform { draft = Draft(notebooks.read(owner, name, legacy), legacy) } },
-                                enabled = !busy,
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.fillMaxWidth().testTag("note-$name"),
-                            ) {
-                                Text(name, Modifier.padding(14.dp), style = MaterialTheme.typography.titleSmall)
+                            items(pending, key = { "cand-${it.id}" }) { candidate ->
+                                CandidateCard(
+                                    candidate = candidate,
+                                    busy = busy,
+                                    onConfirm = {
+                                        perform {
+                                            val rev = requireNotNull(currentLedger).revision
+                                            notebooks.confirmCandidate(owner, candidate.id, rev)
+                                            refresh++
+                                        }
+                                    },
+                                    onReject = {
+                                        perform {
+                                            val rev = requireNotNull(currentLedger).revision
+                                            notebooks.rejectCandidate(owner, candidate.id, rev)
+                                            refresh++
+                                        }
+                                    },
+                                )
+                            }
+                            val recent = currentLedger?.audit.orEmpty().asReversed().take(5)
+                            if (recent.isNotEmpty()) {
+                                item {
+                                    Text(stringResource(R.string.notebook_audit_title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(top = 8.dp))
+                                }
+                                items(recent, key = { "audit-${it.id}-${it.decidedAt}" }) { entry ->
+                                    AuditRow(entry)
+                                }
+                            }
+                        } else {
+                            item {
+                                OutlinedTextField(query, { query = it }, singleLine = true,
+                                    label = { Text(stringResource(R.string.notebook_search)) },
+                                    leadingIcon = { Icon(DemoIcons.Search, null) }, enabled = !busy,
+                                    modifier = Modifier.fillMaxWidth().testTag("notes-search"))
+                            }
+                            if (tab == NoteTab.CURRENT) item {
+                                TextButton(onClick = { draft = Draft(null, false, if (Memory.MAIN in names) "" else Memory.MAIN) }, enabled = !busy, modifier = Modifier.testTag("notes-new")) {
+                                    Icon(DemoIcons.Add, null)
+                                    Text(stringResource(R.string.notebook_new))
+                                }
+                            }
+                            if (names.isEmpty()) item {
+                                Text(stringResource(R.string.notebook_empty), style = MaterialTheme.typography.bodySmall)
+                            }
+                            items(names, key = { it }) { name ->
+                                Surface(
+                                    onClick = { perform { draft = Draft(notebooks.read(owner, name, tab == NoteTab.LEGACY), tab == NoteTab.LEGACY) } },
+                                    enabled = !busy,
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth().testTag("note-$name"),
+                                ) {
+                                    Text(name, Modifier.padding(14.dp), style = MaterialTheme.typography.titleSmall)
+                                }
                             }
                         }
                     }
@@ -272,4 +340,55 @@ private fun NoteEditor(page: Draft, busy: Boolean, commit: (String, String, Bool
         },
         dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+private fun CandidateCard(
+    candidate: MemoryCandidate,
+    busy: Boolean,
+    onConfirm: () -> Unit,
+    onReject: () -> Unit,
+) {
+    val actionLabel = stringResource(when (candidate.action) {
+        MemoryAction.ADD -> R.string.notebook_action_add
+        MemoryAction.UPDATE -> R.string.notebook_action_update
+        MemoryAction.REMOVE -> R.string.notebook_action_remove
+    })
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().testTag("candidate-${candidate.id}"),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${candidate.normalizedFile} · $actionLabel", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.notebook_source_label, candidate.source.excerpt),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            candidate.previousText?.let {
+                Text(stringResource(R.string.notebook_before_label, it), style = MaterialTheme.typography.bodySmall)
+            }
+            candidate.proposedText?.let {
+                Text(stringResource(R.string.notebook_after_label, it), style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onReject, enabled = !busy, modifier = Modifier.testTag("candidate-reject-${candidate.id}")) {
+                    Text(stringResource(R.string.notebook_reject_action))
+                }
+                Button(onClick = onConfirm, enabled = !busy, modifier = Modifier.testTag("candidate-confirm-${candidate.id}")) {
+                    Text(stringResource(R.string.notebook_confirm_action))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuditRow(entry: MemoryAuditEntry) {
+    val decisionLabel = stringResource(when (entry.decision) {
+        MemoryDecision.ACCEPTED -> R.string.notebook_decision_accepted
+        MemoryDecision.REJECTED -> R.string.notebook_decision_rejected
+        MemoryDecision.FORGOTTEN -> R.string.notebook_decision_forgotten
+    })
+    Text("${entry.file} · $decisionLabel",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

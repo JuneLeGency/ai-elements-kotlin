@@ -21,4 +21,20 @@
     <string name="notebook_conflict">内容が変更されたか、同名のノートがあります。開き直すか別の名前にしてください。</string>
     <string name="notebook_failure">操作を完了できません。接続を確認して開き直してください。</string>
     <string name="notebook_format">英数字、ハイフン、アンダースコアを使用してください。例 preferences.md</string>
+    <string name="notebook_suggestions">整理の提案</string>
+    <string name="notebook_suggestions_count">整理の提案 (%1$d)</string>
+    <string name="notebook_suggestions_hint">各提案は確認するまで反映されません。却下・削除した内容は自動的に復元されません。</string>
+    <string name="notebook_suggestions_empty">確認待ちの提案はありません</string>
+    <string name="notebook_action_add">追加</string>
+    <string name="notebook_action_update">更新</string>
+    <string name="notebook_action_remove">削除</string>
+    <string name="notebook_source_label">出典: %1$s</string>
+    <string name="notebook_before_label">現在: %1$s</string>
+    <string name="notebook_after_label">提案: %1$s</string>
+    <string name="notebook_confirm_action">確認</string>
+    <string name="notebook_reject_action">却下</string>
+    <string name="notebook_audit_title">最近の判断</string>
+    <string name="notebook_decision_accepted">承認済み</string>
+    <string name="notebook_decision_rejected">却下済み</string>
+    <string name="notebook_decision_forgotten">忘却済み</string>
 </resources>

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-memory` adds `MemoryReview`, `FileMemoryLedgerStore`, `MemoryCandidate`, and `MemorySource` for reviewable consolidation suggestions with traceable provenance, conflict/duplicate/expiry checks, completed-turn deduplication, and hash-only rejection/forgetting tombstones. The Demo **Memory center** adds a **Suggestions** tab to confirm or reject each suggestion, records forgotten fingerprints on manual delete, and clears scoped task ledgers during task cleanup.
+
 - Update to ACP Kotlin 0.36.0. Display child session references in tool results and keep SDK setup markers out of replayed messages.
 
 - Optional `TaskWakeups` delivers batched, budgeted status summaries with durable claims. The Demo requires explicit consent and respects quiet hours.

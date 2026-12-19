@@ -62,7 +62,20 @@ Use `harness-memory` alone. Choose the directory and account in your host and re
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:reviewed-memory"
 ```
 
-`FileMemoryStore.scoped` uses the same paths as `LayeredMemory.files`. A copy requires an untruncated preview matching the source version and content. The destination is created only if absent. On conflict reload and review. Keep notebook storage outside the model workspace. Standalone assistant identity, automatic consolidation and cross-device synchronization are separate work.
+`FileMemoryStore.scoped` uses the same paths as `LayeredMemory.files`. A copy requires an untruncated preview matching the source version and content. The destination is created only if absent. On conflict reload and review. Keep notebook storage outside the model workspace. Standalone assistant identity and cross-device synchronization are separate work.
+
+### Memory review suggestions { #memory-review }
+
+In the source build, `MemoryReview` and `FileMemoryLedgerStore.scoped` queue proposed `ADD`, `UPDATE`, and `REMOVE` changes with traceable `MemorySource` provenance (conversation, turn, optional task/run, excerpt, timestamp) without modifying the notebook. Each candidate requires an explicit `confirm` or `reject` call bound to the reviewed ledger revision and a live authorization check.
+
+- **No silent resurrection.** Rejected candidates, `REMOVE` confirmations, and manual deletions record only SHA-256 `(file, normalized text)` fingerprints in the ledger. Deleted plaintext is never retained, and future scans suppress matching suggestions.
+- **Duplicates, conflicts, and expiry.** Exact normalized duplicates, conflicting pending updates, stale `baseVersion` values, and expired candidates are rejected before mutating the notebook.
+- **Completed-turn scanning.** `MemoryReview.scan` filters to the exact `HistoryScope`, skips streaming, preliminary, and approval-pending turns, and commits processed turn keys atomically with queued candidates so a restart does not re-bill an extractor.
+- **Demo.** Open **Memory center → Suggestions** to inspect each candidate's source, current text, and proposed change, confirm or reject individually, and view recent decisions. Deleting a note records its lines as forgotten; clearing a task deletes its scoped review ledger.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:memory-review"
+```
 
 ## Start with one conversation
 

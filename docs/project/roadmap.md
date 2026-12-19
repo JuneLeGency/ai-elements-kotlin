@@ -10,7 +10,13 @@ The December upstream parity work includes device-tested question cards and stru
 
 ## Harness priorities and PhoneUse boundaries
 
-The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred. The next item is memory suggestions with traceable sources and explicit user confirmation.
+The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
+
+## ✅ Memory review suggestions and forgetting ledger
+
+[`MemoryReview`](../guides/harness.md#memory-review) and `FileMemoryLedgerStore.scoped` in `harness-memory` queue `ADD`, `UPDATE`, and `REMOVE` candidates with traceable `MemorySource` provenance without modifying the notebook. Each candidate requires an explicit `confirm` or `reject` call bound to the reviewed ledger revision and a live authorization check. Rejected candidates, `REMOVE` confirmations, and manual deletions persist only SHA-256 `(file, normalized text)` fingerprints so old turns cannot silently resurrect deleted content. `MemoryReview.scan` filters to completed turns in the exact `HistoryScope` and commits processed turn keys atomically.
+
+2026-12-19 · Local `0.6.2-local-memory-review`. Added additive API only in `harness-memory` (+202 lines, no removals, no new dependencies). `harness-memory` passed 20 unit tests (1 live skip), `demo` passed 17 unit tests and lint, and `apiCheck` plus UI `LayeringTest` passed. All 15 published consumer apps passed `checkLayers`, Debug, Release, lint and unit tests across 27 libraries and both BOMs. On a Xiaomi 12 Pro (`2201122C`), all 5 `MemoryCenterFlowTest` cases passed (`reviewSuggestionsConfirmRejectAndDeletedNotesStayForgotten` in 7.45s, remaining 4 in 12.22s). Bilingual doc parity checked 47 page pairs. Host-scheduled LLM extraction using `TaskSpend` budgets remains separate work.
 
 ## ✅ Main branch integration
 

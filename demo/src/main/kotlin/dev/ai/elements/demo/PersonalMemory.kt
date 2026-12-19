@@ -7,11 +7,17 @@ import dev.ai.elements.core.config.ProviderStore
 import dev.ai.elements.demo.data.AgentsStore
 import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.NotebookAccess
+import dev.ai.elements.harness.memory.FileMemoryLedgerStore
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.LayeredMemory
 import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.memory.MemoryAuditEntry
+import dev.ai.elements.harness.memory.MemoryCandidate
 import dev.ai.elements.harness.memory.MemoryFile
+import dev.ai.elements.harness.memory.MemoryLedger
+import dev.ai.elements.harness.memory.MemoryReview
 import dev.ai.elements.harness.memory.MemoryStore
+import dev.ai.elements.harness.memory.ProposalOutcome
 import dev.ai.elements.harness.memory.copyReviewedNote
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.selectedCapabilities
@@ -87,6 +93,7 @@ internal class PersonalMemory(
         val owner = task.agent.substringAfter("/memory:", "").substringBefore(':')
         if (owner.isNotEmpty()) {
             LayeredMemory(taskStore(task, owner)).clearLocal()
+            FileMemoryLedgerStore.scoped(tasks, owner, "workspace", task.conversationId, task.id).clear()
         } else {
             // Legacy task data is only touched on explicit conversation deletion.
             LayeredMemory.files(root.resolve("task-data/memory"), "demo", "workspace", task.conversationId, task.id).clearLocal()
@@ -125,9 +132,56 @@ internal class PersonalMemory(
         current(owner).write(Memory.normalize(name), text, version)
     }
 
+    private fun stillOwned(expectedOwner: String): Boolean {
+        val profile = providers.selected
+        return !profile.kind.serverSideAgent && owner(profile) == expectedOwner
+    }
+
+    private fun review(expectedOwner: String): MemoryReview =
+        MemoryReview(current(expectedOwner), FileMemoryLedgerStore.scoped(accounts, expectedOwner))
+
     suspend fun delete(owner: String, note: MemoryFile) = withContext(Dispatchers.IO) {
         require(!note.truncated)
-        current(owner).delete(Memory.normalize(note.name), note.version)
+        val normalized = Memory.normalize(note.name)
+        current(owner).delete(normalized, note.version)
+        val reviewer = review(owner)
+        val now = System.currentTimeMillis()
+        val entries = buildSet {
+            add(note.content.trim())
+            note.content.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach(::add)
+        }
+        entries.filter { it.isNotBlank() }.forEach { passage ->
+            reviewer.forget(normalized, passage, now) { stillOwned(owner) }
+        }
+    }
+
+    suspend fun reviewState(owner: String): MemoryLedger = withContext(Dispatchers.IO) {
+        val reviewer = review(owner)
+        reviewer.pruneExpired(System.currentTimeMillis())
+        reviewer.state()
+    }
+
+    suspend fun proposeCandidate(owner: String, candidate: MemoryCandidate, now: Long = System.currentTimeMillis()): ProposalOutcome =
+        withContext(Dispatchers.IO) {
+            review(owner).propose(candidate, now) { stillOwned(owner) }
+        }
+
+    suspend fun confirmCandidate(
+        owner: String,
+        candidateId: String,
+        expectedRevision: String,
+        now: Long = System.currentTimeMillis(),
+    ): MemoryAuditEntry = withContext(Dispatchers.IO) {
+        review(owner).confirm(candidateId, expectedRevision, now) { stillOwned(owner) }
+    }
+
+    suspend fun rejectCandidate(
+        owner: String,
+        candidateId: String,
+        expectedRevision: String,
+        now: Long = System.currentTimeMillis(),
+    ): MemoryAuditEntry = withContext(Dispatchers.IO) {
+        review(owner).reject(candidateId, expectedRevision, now) { stillOwned(owner) }
     }
 
     suspend fun importReviewed(owner: String, note: MemoryFile, name: String) = withContext(Dispatchers.IO) {

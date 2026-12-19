@@ -1348,6 +1348,40 @@ class NotebookEditor(root: File, ownerId: String) {
 }
 // --8<-- [end:reviewed-memory]
 
+// --8<-- [start:memory-review]
+suspend fun reviewMemorySuggestion(
+    root: File,
+    ownerId: String,
+    conversationId: String,
+    turnId: String,
+    excerpt: String,
+    proposed: String,
+    stillAuthorized: () -> Boolean,
+) {
+    val review = dev.ai.elements.harness.memory.MemoryReview(
+        store = FileMemoryStore.scoped(root, ownerId),
+        ledgerStore = dev.ai.elements.harness.memory.FileMemoryLedgerStore.scoped(root, ownerId),
+    )
+    val now = System.currentTimeMillis()
+    val candidate = dev.ai.elements.harness.memory.MemoryCandidate(
+        id = java.util.UUID.randomUUID().toString(),
+        file = Memory.MAIN,
+        action = dev.ai.elements.harness.memory.MemoryAction.ADD,
+        proposedText = proposed,
+        source = dev.ai.elements.harness.memory.MemorySource(
+            conversationId = conversationId,
+            turnId = turnId,
+            excerpt = excerpt,
+            recordedAt = now,
+        ),
+    )
+    review.propose(candidate, now, stillAuthorized)
+    // Present the source excerpt and diff to the user, then confirm or reject with the shown revision.
+    val revision = review.state().revision
+    review.confirm(candidate.id, revision, now, stillAuthorized)
+}
+// --8<-- [end:memory-review]
+
 // --8<-- [start:assistant-identity]
 fun assistantWithIdentity(
     model: dev.ai.elements.harness.ModelBinding,

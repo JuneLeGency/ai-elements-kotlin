@@ -21,4 +21,20 @@
     <string name="notebook_conflict">This note changed or its name is taken. Reopen it or choose another name.</string>
     <string name="notebook_failure">Could not complete this action. Check the selected connection and reopen the notebook.</string>
     <string name="notebook_format">Use English letters, digits, hyphens or underscores. For example, preferences.md.</string>
+    <string name="notebook_suggestions">Suggestions</string>
+    <string name="notebook_suggestions_count">Suggestions (%1$d)</string>
+    <string name="notebook_suggestions_hint">Each suggestion stays inactive until you confirm it. Rejected or deleted entries stay blocked from automatic re-entry.</string>
+    <string name="notebook_suggestions_empty">No pending suggestions</string>
+    <string name="notebook_action_add">Add</string>
+    <string name="notebook_action_update">Update</string>
+    <string name="notebook_action_remove">Remove</string>
+    <string name="notebook_source_label">Source: %1$s</string>
+    <string name="notebook_before_label">Current: %1$s</string>
+    <string name="notebook_after_label">Proposed: %1$s</string>
+    <string name="notebook_confirm_action">Confirm</string>
+    <string name="notebook_reject_action">Reject</string>
+    <string name="notebook_audit_title">Recent decisions</string>
+    <string name="notebook_decision_accepted">Accepted</string>
+    <string name="notebook_decision_rejected">Rejected</string>
+    <string name="notebook_decision_forgotten">Forgotten</string>
 </resources>

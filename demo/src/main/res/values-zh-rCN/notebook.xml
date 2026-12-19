@@ -21,4 +21,20 @@
     <string name="notebook_conflict">内容已变化或文件名已存在。请重新打开笔记或换个名称。</string>
     <string name="notebook_failure">操作未完成，请确认当前连接并重新打开记忆中心。</string>
     <string name="notebook_format">使用英文字母、数字、短横线或下划线，例如 preferences.md。</string>
+    <string name="notebook_suggestions">整理建议</string>
+    <string name="notebook_suggestions_count">整理建议 (%1$d)</string>
+    <string name="notebook_suggestions_hint">每条建议都需要本人确认后才会生效。已拒绝或已删除的内容不会被自动恢复。</string>
+    <string name="notebook_suggestions_empty">暂无待确认建议</string>
+    <string name="notebook_action_add">新增</string>
+    <string name="notebook_action_update">更新</string>
+    <string name="notebook_action_remove">移除</string>
+    <string name="notebook_source_label">来源：%1$s</string>
+    <string name="notebook_before_label">原内容：%1$s</string>
+    <string name="notebook_after_label">拟改动：%1$s</string>
+    <string name="notebook_confirm_action">确认</string>
+    <string name="notebook_reject_action">拒绝</string>
+    <string name="notebook_audit_title">最近处理记录</string>
+    <string name="notebook_decision_accepted">已确认</string>
+    <string name="notebook_decision_rejected">已拒绝</string>
+    <string name="notebook_decision_forgotten">已遗忘</string>
 </resources>

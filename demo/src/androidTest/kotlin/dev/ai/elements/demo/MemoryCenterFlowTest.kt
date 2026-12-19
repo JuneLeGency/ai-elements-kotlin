@@ -1,8 +1,11 @@
 package dev.ai.elements.demo
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,11 @@ import dev.ai.elements.demo.data.SubAgentDef
 import dev.ai.elements.demo.ui.SettingsPage
 import dev.ai.elements.harness.memory.FileMemoryStore
 import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.memory.MemoryAction
+import dev.ai.elements.harness.memory.MemoryCandidate
+import dev.ai.elements.harness.memory.MemoryDecision
+import dev.ai.elements.harness.memory.MemorySource
+import dev.ai.elements.harness.memory.ProposalStatus
 import dev.ai.elements.harness.runHeadless
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
@@ -237,6 +245,81 @@ class MemoryCenterFlowTest {
             } finally {
                 app.providers.remove(profile.id)
             }
+        }
+    }
+
+    @Test fun reviewSuggestionsConfirmRejectAndDeletedNotesStayForgotten() = runBlocking<Unit> {
+        val profile = profile(1)
+        val other = profile(2)
+        val app = app(profile)
+        val books = app.runtime.notebooks
+        val owner = books.owner(profile)
+        val now = System.currentTimeMillis()
+        val addOk = MemoryCandidate(
+            id = "accept-me",
+            file = Memory.MAIN,
+            action = MemoryAction.ADD,
+            proposedText = "- Prefers concise replies",
+            source = MemorySource("chat-1", "turn-1", excerpt = "Keep answers short", recordedAt = now),
+        )
+        val addNo = MemoryCandidate(
+            id = "reject-me",
+            file = Memory.MAIN,
+            action = MemoryAction.ADD,
+            proposedText = "- Dislikes reminders",
+            source = MemorySource("chat-1", "turn-2", excerpt = "Stop reminding me", recordedAt = now),
+        )
+        app.providers.upsert(other)
+        try {
+            assertEquals(ProposalStatus.QUEUED, books.proposeCandidate(owner, addOk, now).status)
+            assertEquals(ProposalStatus.QUEUED, books.proposeCandidate(owner, addNo, now).status)
+            assertTrue(books.list(owner, false).isEmpty())
+
+            ActivityScenario.launch(MainActivity::class.java).use {
+                openNotes()
+                tap("notes-suggestions")
+                compose.waitUntilAtLeastOneExists(hasTestTag("candidate-accept-me"), 10_000)
+                compose.onNodeWithTag("candidate-accept-me")
+                    .assert(hasAnyDescendant(hasText("Keep answers short", substring = true)))
+                tap("candidate-confirm-accept-me")
+                compose.waitUntil(8_000) { runBlocking { books.reviewState(owner).pending.none { it.id == "accept-me" } } }
+                tap("candidate-reject-reject-me")
+                compose.waitUntil(8_000) { runBlocking { books.reviewState(owner).pending.isEmpty() } }
+
+                assertEquals("- Prefers concise replies\n", books.read(owner, Memory.MAIN, false).content)
+                val audit = books.reviewState(owner).audit
+                assertEquals(listOf(MemoryDecision.ACCEPTED, MemoryDecision.REJECTED), audit.map { it.decision })
+
+                // Re-proposing the rejected fact from a new turn is suppressed.
+                val retryRejected = addNo.copy(
+                    id = "reject-again",
+                    source = addNo.source.copy(turnId = "turn-3"),
+                )
+                assertEquals(ProposalStatus.SUPPRESSED_REJECTED, books.proposeCandidate(owner, retryRejected, now + 10).status)
+
+                // Delete MEMORY.md via UI -> must record forgotten tombstone and prevent resurrection.
+                tap("notes-current")
+                tap("note-MEMORY.md")
+                tap("notes-delete")
+                tap("notes-confirm-delete")
+                compose.waitUntilAtLeastOneExists(hasTestTag("notes-new"), 10_000)
+                assertTrue(books.list(owner, false).isEmpty())
+
+                val retryForgotten = addOk.copy(
+                    id = "accept-again",
+                    source = addOk.source.copy(turnId = "turn-4"),
+                )
+                assertEquals(ProposalStatus.SUPPRESSED_FORGOTTEN, books.proposeCandidate(owner, retryForgotten, now + 20).status)
+            }
+
+            // Another profile never inherits pending candidates or audit entries.
+            app.providers.select(other.id)
+            val otherOwner = books.owner(other)
+            assertTrue(books.reviewState(otherOwner).pending.isEmpty())
+            assertTrue(books.reviewState(otherOwner).audit.isEmpty())
+        } finally {
+            app.providers.remove(profile.id)
+            app.providers.remove(other.id)
         }
     }
 }

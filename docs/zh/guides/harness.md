@@ -62,7 +62,20 @@ Demo 选择直连模型后，打开「设置 → 本机智能体 → 用户资�
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:reviewed-memory"
 ```
 
-`FileMemoryStore.scoped` 与 `LayeredMemory.files` 共用目录规则。复制只接受完整且版本、内容一致的预览，目标写入要求文件尚不存在。冲突时重新读取并让用户核对。不要把笔记目录挂到模型可访问的工作区。这个功能不包含自动提炼、跨设备同步或独立人格档案。
+`FileMemoryStore.scoped` 与 `LayeredMemory.files` 共用目录规则。复制只接受完整且版本、内容一致的预览，目标写入要求文件尚不存在。冲突时重新读取并让用户核对。不要把笔记目录挂到模型可访问的工作区。跨设备同步和独立人格档案另行接入。
+
+### 记忆整理建议 { #memory-review }
+
+开发版在 `harness-memory` 中提供 `MemoryReview` 与 `FileMemoryLedgerStore.scoped`。新增、更新、移除建议都带有可追溯的 `MemorySource` 来源（会话、轮次、可选任务/运行、摘录与时间），入队不会修改笔记。每条建议必须由用户按当前账本版本显式 `confirm` 或 `reject`，执行前会再次核对授权。
+
+- **防止自动复活。** 已拒绝的建议、已确认的移除以及手动删除的笔记，账本仅保存归一化后的 SHA-256 指纹，不保留已删原文，后续扫描不会再次提出同一内容。
+- **去重、冲突与过期。** 归一化重复项、冲突的待处理修改、过期的 `baseVersion` 和已到期建议会在写入前被拦截。
+- **仅扫描已完成轮次。** `MemoryReview.scan` 严格匹配 `HistoryScope`，跳过流式、临时结果和等待审批的轮次，并按轮次原子提交已处理标记与候选列表，避免重启后重复调用或重复计费。
+- **Demo。** 打开「记忆中心 → 整理建议」查看每条建议的来源、原内容与拟改动，逐条确认或拒绝，并回看最近的处理记录。删除笔记时会同步记录遗忘指纹；清理任务时会一并删除该任务作用域的评审账本。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:memory-review"
+```
 
 ## 从一个会话开始 { #start-with-one-conversation }
 

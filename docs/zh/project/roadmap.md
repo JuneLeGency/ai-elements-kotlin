@@ -2,7 +2,13 @@
 
 ## Harness 优先与 PhoneUse 边界
 
-2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。下一项为有来源、需本人确认的记忆整理候选。
+2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
+
+## ✅ 记忆整理建议与遗忘账本
+
+`harness-memory` 新增 [`MemoryReview`](../guides/harness.md#memory-review) 与 `FileMemoryLedgerStore.scoped`，将带 `MemorySource` 来源的新增、更新、移除建议单独入队，不直接修改笔记。每条建议必须按当前账本版本显式 `confirm` 或 `reject`，并复核实时授权。已拒绝建议、已确认移除和手动删除的内容仅保存 SHA-256 `(file, 归一化文本)` 指纹，防止旧轮次自动复活且不保留已删原文。`MemoryReview.scan` 仅处理精确 `HistoryScope` 下已完成的轮次，并按轮次原子提交已处理标记与候选。
+
+2026-12-19 · 本地 `0.6.2-local-memory-review`。仅在 `harness-memory` 纯新增 API（+202 行、无删除、无新增依赖）。`harness-memory` 单测 20 项通过（1 项在线跳过），`demo` 单测 17 项和 lint 通过，`apiCheck` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 5 项全部通过（新增评审用例 7.45s，其余 4 项 12.22s）。中英双语文档 47 对页面校验通过。接入 `TaskSpend` 预算与调度的自动 LLM 提取留作后续独立工作项。
 
 ## ✅ 主干整合
 

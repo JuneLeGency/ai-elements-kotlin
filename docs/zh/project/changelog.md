@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-memory` 新增 `MemoryReview`、`FileMemoryLedgerStore`、`MemoryCandidate` 和 `MemorySource`，支持带来源的记忆整理建议、去重/冲突/过期检查、已完成轮次去重，以及仅存哈希的拒绝/遗忘标记。Demo「记忆中心」新增「整理建议」页签支持逐条确认或拒绝，手动删除笔记时同步记录遗忘标记，清理任务时一并清理任务级评审账本。
+
 - 升级至 ACP Kotlin 0.36.0。工具结果显示子会话引用，回放时仅收录会话更新，跳过 SDK 初始化标记。
 
 - 新增可选的 `TaskWakeups`，按优先级合并汇报并持久化去重，Demo 要求单独授权、任务预算和静默时段检查。
