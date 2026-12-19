@@ -1,8 +1,8 @@
 # 项目进度
 
-## ⬜ 实时语音、屏幕与任务接续
+## Harness 优先与 PhoneUse 边界
 
-2026-12-19 完成 MuseDive 与 Freedive 源码对照，已列入[实施计划](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)。首项是语音定稿与键盘共用发送决策，验证前台、后台、自动委派和人工等待。屏幕共享、实时上下文、预判和原生双向音频分别验收。尚未交付。
+2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。下一项为有来源、需本人确认的记忆整理候选。
 
 ## ✅ 主干整合
 

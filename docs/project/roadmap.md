@@ -8,9 +8,9 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
-## ⬜ Live voice, screen context and background tasks
+## Harness priorities and PhoneUse boundaries
 
-The 2026-12-19 [implementation plan](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) draws on MuseDive and Freedive. First verify that final speech and typed submissions share routing across foreground replies, background work, automatic delegation and human requests. Screen sharing, live context, speculative planning and native duplex audio have separate acceptance criteria. Implementation is pending.
+The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred. The next item is memory suggestions with traceable sources and explicit user confirmation.
 
 ## ✅ Main branch integration
 
