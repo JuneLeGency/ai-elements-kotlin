@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ Ubuntu Qwen4 35B 真实多模态联调
+
+通过 `:9079` 标准租约启动 Ubuntu RTX 5090 上的 `llm-qwen4-basalt`（`qwen4-35b-a3b-nvfp4`），经 SSH 端口转发（`127.0.0.1:18189` → `8189`）运行按需启用的 [`LiveQwen4Test`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/test/kotlin/dev/ai/elements/demo/LiveQwen4Test.kt)（仅在设置 `LIVE_OPENAI_BASE_URL` 与 `LIVE_OPENAI_MODEL` 时执行，离线构建自动跳过）。测试结束后已正常释放租约并保留模型热驻留。
+
+2026-12-19 · 全部 4 项真实模型用例通过（总计 `1.902s`，0 失败）：`agentHarnessCallsKnowledgeSearchWithApprovalOverParsedDocument`（`0.258s`，`approved=1`，`sources=[https://example.com/harbor]`，准确返回 `CedarFalcon-482`）、`memoryConsolidatorExtractsGroundedSuggestionAndChargesSpendLedger`（`0.353s`，`queued=1`，`droppedUngrounded=0`，`spendEntries=1`，提取出 `"Prefers oolong tea in the morning."`）、`historySummarizerProducesCompactSummaryWithoutTools`（`0.541s`，准确概括 Kyoto / October 14 / Maya）、`openAiVisionOcrTranscribesRenderedReceiptPng`（`0.748s`，准确识别 `"ORDER 7429 | TOTAL 58 USD"` 并入库 `LocalKnowledge`）。厂商保活长跑与云端商业 API 实测仍待后续验证。
+
 ## ✅ 双实体设备 A2A 交接验收
 
 使用隔离的 `dev.ai.elements.a2a.test` 测试包（`tools/check-a2a-handoff.py`）连接本地参考 A2A 服务（`AGENT_MODEL=demo`，`127.0.0.1:8788`），在两台实体设备间双向验证了 A2A 任务交接、离线回执保留、取消及交接后核验。未重置任何 Demo 数据，结束后已确认双端均无残留 `adb reverse` 规则。

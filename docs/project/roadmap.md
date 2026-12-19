@@ -12,6 +12,12 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Live Qwen4 35B multimodal verification
+
+Ran the opt-in [`LiveQwen4Test`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/test/kotlin/dev/ai/elements/demo/LiveQwen4Test.kt) (gated on `LIVE_OPENAI_BASE_URL` and `LIVE_OPENAI_MODEL`, skipped in offline builds) against Ubuntu RTX 5090 `llm-qwen4-basalt` (`qwen4-35b-a3b-nvfp4`) over a leased `:9079` session and SSH port forward (`127.0.0.1:18189` → `8189`). The lease was released cleanly after completion.
+
+2026-12-19 · All 4 live tests passed (`1.902s` total, 0 failures): `agentHarnessCallsKnowledgeSearchWithApprovalOverParsedDocument` (`0.258s`, `approved=1`, `sources=[https://example.com/harbor]`, exact codeword `CedarFalcon-482`), `memoryConsolidatorExtractsGroundedSuggestionAndChargesSpendLedger` (`0.353s`, `queued=1`, `droppedUngrounded=0`, `spendEntries=1`, `"Prefers oolong tea in the morning."`), `historySummarizerProducesCompactSummaryWithoutTools` (`0.541s`, Kyoto / October 14 / Maya summary), and `openAiVisionOcrTranscribesRenderedReceiptPng` (`0.748s`, `"ORDER 7429 | TOTAL 58 USD"` indexed into `LocalKnowledge`). Vendor keep-alive soak testing and external cloud-provider live checks remain open.
+
 ## ✅ Dual-device physical A2A handoff
 
 Verified cross-device A2A task handoff, offline receipt retention, cancellation, and post-handoff verification using the isolated `dev.ai.elements.a2a.test` package (`tools/check-a2a-handoff.py`) against the local reference A2A server (`AGENT_MODEL=demo`, `127.0.0.1:8788`). No Demo data was reset and no stray `adb reverse` entries remain.
