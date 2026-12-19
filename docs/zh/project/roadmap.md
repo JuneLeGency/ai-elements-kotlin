@@ -20,7 +20,13 @@
 
 `harness-runtime` 新增 [`FileBackgroundToolResults`](../guides/personal-agent.md#background-tool-results)，用于持久化在原轮次结束后才完成的工具结果（`COMPLETED`、`FAILED`、`CANCELLED`）。记录按账号、会话和 `grantRevision` 隔离，限制输出/错误长度与队列容量，并按 `(conversationId, originRunId, toolCallId)` 幂等去重。`bind(...)` 将未过期的待投递结果以带 XML 转义的 `DataPart.MODEL_CONTEXT` 附加到下一轮用户消息，仅在轮次无错完成且授权有效时确认送达，并擦除磁盘原文、仅保留幂等回执。Demo 已接入直连对话并在删除会话时同步清理记录。
 
-2026-12-19 · 本地 `0.6.2-local-bg-tools`。`harness-runtime` API 纯新增、零新增依赖。`harness-runtime` 单测 120 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck`、`lintDebug` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`BackgroundToolDeliveryTest` 回环测试通过（`0.49s`），验证了会话/配置/凭证隔离、XML 转义、HTTP 500 保留、仅投递一次及清理。单轮内部压缩、工具单独计费与阶段 F 提供商留作后续工作项。
+2026-12-19 · 本地 `0.6.2-local-bg-tools`。`harness-runtime` API 纯新增、零新增依赖。`harness-runtime` 单测 120 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck`、`lintDebug` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`BackgroundToolDeliveryTest` 回环测试通过（`0.49s`），验证了会话/配置/凭证隔离、XML 转义、HTTP 500 保留、仅投递一次及清理。
+
+## ✅ 历史工具输出压缩与省略轮次摘要
+
+`harness-core` 新增 [`withHistoryCompaction`](../guides/harness.md#history-compaction)，提供仅作用于出站请求的 `ToolOutputCompaction`（保护最近、进行中、临时及待审批调用，面向 AI SDK / AG-UI 等转发完整 `ToolPart` 的后端）和 `summarizeHistoryWithModel`（零工具、仅纯文本、尖括号转义、SHA-256 `HistorySummaryCache` 复用，以及在错误、撤权、工具尝试或预算停止含 `CancellationException` 子类时自动回退为普通省略提示）。
+
+2026-12-19 · 本地 `0.6.2-local-compaction`。`harness-core` API 纯新增、零新增依赖。`harness-core` 单测 63 项通过（2 项在线跳过）且 `lintDebug` 通过。在小米 12 Pro（`2201122C`）真机上，`HistoryCompactionFlowTest` 结合 `FileTaskSpend.singleRequest` 回环验证通过（`0.29s`），覆盖零工具调用、XML 转义、缓存命中（仅记 1 笔费用）以及不改写原历史的出站压缩。工具单独计费、厂商账单核对与阶段 F 提供商留作后续工作项。
 
 ## ✅ 主干整合
 

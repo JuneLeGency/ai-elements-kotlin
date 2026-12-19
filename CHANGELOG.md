@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-core` adds `ToolOutputCompaction`, `HistorySummaryCache`, `InMemoryHistorySummaryCache`, `withHistoryCompaction`, and `summarizeHistoryWithModel` for request-only compaction of older completed tool outputs and cached, XML-escaped summaries of omitted turns that fall back cleanly on errors, revocations, or budget stops.
+
 - `harness-runtime` adds `FileBackgroundToolResults`, `BackgroundToolReceipt`, and `BackgroundToolStatus` for durable, grant-scoped cross-turn delivery of late background tool outcomes via `DataPart.MODEL_CONTEXT` with XML escaping, idempotent receipts, plaintext wiping on acknowledgement, and conversation cleanup. The Demo binds direct chats and clears stored results when deleting a conversation.
 
 - `harness-memory` adds `MemoryConsolidator`, `ConsolidationReport`, `MemoryReview.claimTurn`, and `MemoryReview.recordCandidates` for zero-tool, source-grounded suggestion extraction that pre-claims turns before billing and drops ungrounded excerpts. `harness-runtime` adds `FileTaskSpend.canAfford`, `FileTaskSpend.singleRequest`, and `FileTaskSpend.isLimit` so auxiliary single-request jobs share the same account spend ledger. The Demo **Memory center → Suggestions** adds an opt-in **Extract from this chat** action gated by configured spend limits.

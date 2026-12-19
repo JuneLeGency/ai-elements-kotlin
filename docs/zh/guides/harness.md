@@ -175,6 +175,13 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 - `HistoryWindow.tokens` 使用宿主对每条消息的非负估算值。需为指令、工具定义、多媒体开销和模型回答另留空间。裁剪本身不产生额外模型调用。
 - 只用于应用内模型绑定。先按当前账号和任务隔离历史，再应用窗口。完整记录、原始来源和任务累计预算保持不变。续接回执和空历史原样传递。单轮内容过长仍需配合工具输出限制等措施。
 
+### 压缩历史工具输出与省略轮次摘要 { #history-compaction }
+
+开发版在 `harness-core` 提供 `withHistoryCompaction`，在 `HistoryWindow` 之上组合两项仅作用于出站请求、不修改已存消息、审批、来源或附件的可选能力：
+
+- **`ToolOutputCompaction`。** 保留最近 `keepRecentOutputs` 条已完成输出以及所有进行中、临时或待审批调用，仅将更早且超出 `maxHistoricalOutputChars` 的已完成 `ToolPart.output` 压缩为保留首尾与省略标记的片段。该能力面向转发完整 `ToolPart` 历史的后端（如 AI SDK、AG-UI）；内置直连模型客户端在历史轮次中仅发送文本与图片。
+- **`summarizeHistoryWithModel`。** 使用零工具的 `ModelBinding`（如配合 `isBudgetStop = FileTaskSpend::isLimit` 的 `FileTaskSpend.singleRequest`）总结被省略轮次的纯文本。剔除工具、推理、附件和元数据，转义尖括号，通过 `HistorySummaryCache`（`InMemoryHistorySummaryCache`）按前缀 SHA-256 缓存，并以带 XML 转义的 `DataPart.MODEL_CONTEXT` 附在当前请求上。遇到错误、撤权、工具调用尝试或预算停止时自动回退为普通省略提示。
+
 ## 按需工具发现 { #tool-search }
 
 0.6.1 可用 `harness-core` 中同一个 `ToolSearch` 实例提供能力和模型绑定。参考 [Pydantic AI 的本地 search_tools](https://pydantic.dev/docs/ai/capabilities/tool-search/)，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 和 Ollama 的应用内循环。其他后端和 Koog 保留原接入方式。

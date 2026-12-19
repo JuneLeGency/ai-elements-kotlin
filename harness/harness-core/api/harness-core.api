@@ -46,6 +46,13 @@ public final class dev/ai/elements/harness/ConversationSearch : dev/ai/elements/
 public final class dev/ai/elements/harness/ConversationSearch$Companion {
 }
 
+public final class dev/ai/elements/harness/HistoryCompactionKt {
+	public static final fun summarizeHistoryWithModel (Ljava/util/List;Ldev/ai/elements/harness/ModelBinding;Lkotlin/jvm/functions/Function0;IIJLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun summarizeHistoryWithModel$default (Ljava/util/List;Ldev/ai/elements/harness/ModelBinding;Lkotlin/jvm/functions/Function0;IIJLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun withHistoryCompaction (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;Ldev/ai/elements/harness/ToolOutputCompaction;ZLdev/ai/elements/harness/HistorySummaryCache;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function4;)Ldev/ai/elements/harness/ModelBinding;
+	public static synthetic fun withHistoryCompaction$default (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;Ldev/ai/elements/harness/ToolOutputCompaction;ZLdev/ai/elements/harness/HistorySummaryCache;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function4;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
 public final class dev/ai/elements/harness/HistoryScope {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -58,6 +65,11 @@ public final class dev/ai/elements/harness/HistorySelection {
 	public final fun getExceedsLimit ()Z
 	public final fun getMessages ()Ljava/util/List;
 	public final fun getOmittedMessages ()I
+}
+
+public abstract interface class dev/ai/elements/harness/HistorySummaryCache {
+	public abstract fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun put (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/HistoryTurn {
@@ -83,6 +95,15 @@ public final class dev/ai/elements/harness/HistoryWindow$Companion {
 public final class dev/ai/elements/harness/HistoryWindowKt {
 	public static final fun withHistoryWindow (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;Z)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun withHistoryWindow$default (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;ZILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public final class dev/ai/elements/harness/InMemoryHistorySummaryCache : dev/ai/elements/harness/HistorySummaryCache {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun put (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/LocalSubAgent {
@@ -155,6 +176,15 @@ public final class dev/ai/elements/harness/ToolLoopPattern : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ToolLoopPattern;
 	public static fun values ()[Ldev/ai/elements/harness/ToolLoopPattern;
+}
+
+public final class dev/ai/elements/harness/ToolOutputCompaction {
+	public fun <init> ()V
+	public fun <init> (II)V
+	public synthetic fun <init> (IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun compact (Ljava/util/List;)Ljava/util/List;
+	public final fun getKeepRecentOutputs ()I
+	public final fun getMaxHistoricalOutputChars ()I
 }
 
 public final class dev/ai/elements/harness/ToolOutputLimitsKt {

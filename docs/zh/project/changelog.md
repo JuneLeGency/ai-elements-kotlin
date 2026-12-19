@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core` 新增 `ToolOutputCompaction`、`HistorySummaryCache`、`InMemoryHistorySummaryCache`、`withHistoryCompaction` 和 `summarizeHistoryWithModel`，支持仅针对出站请求压缩较早的已完成工具输出，以及按前缀缓存、带 XML 转义并在错误/撤权/预算停止时回退为省略提示的历史摘要。
+
 - `harness-runtime` 新增 `FileBackgroundToolResults`、`BackgroundToolReceipt` 和 `BackgroundToolStatus`，支持按账号/会话/授权版本隔离的跨轮次后台工具结果投递（经 `DataPart.MODEL_CONTEXT` 注入、XML 转义、幂等回执、确认送达后擦除原文、失败保留及会话清理）。Demo 已接入直连对话并在删除会话时同步清理记录。
 
 - `harness-memory` 新增 `MemoryConsolidator`、`ConsolidationReport`、`MemoryReview.claimTurn` 和 `MemoryReview.recordCandidates`，支持零工具、引用原文校验且调用前预认领防重复计费的受控提取。`harness-runtime` 新增 `FileTaskSpend.canAfford`、`FileTaskSpend.singleRequest` 和 `FileTaskSpend.isLimit`，让单次辅助请求共享同一账户费用账本。Demo「记忆中心 → 整理建议」新增需配置费用上限才可触发的「从当前会话提取」。

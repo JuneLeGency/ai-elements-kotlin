@@ -175,6 +175,13 @@ A turn groups consecutive user messages with all their replies. Reserve the firs
 - `HistoryWindow.tokens` uses a non-negative estimate supplied by the host for each message. Reserve space separately for instructions, tools, media overhead and the response. No additional model calls are made.
 - Apply the window only to an in-app binding, after filtering the history for the current account and task. The full transcript, original sources and cumulative task budgets stay intact. Continuation receipts and empty histories pass through. A long single turn still needs tool output limits or other controls.
 
+### Compact tool outputs and summarize omitted turns { #history-compaction }
+
+In the source build, `withHistoryCompaction` in `harness-core` pairs `HistoryWindow` with two optional, request-only steps without mutating stored messages, approvals, sources, or attachments:
+
+- **`ToolOutputCompaction`.** Shortens older completed `ToolPart.output` strings beyond `maxHistoricalOutputChars` (preserving head, tail, and a visible marker) while keeping the newest `keepRecentOutputs` completed outputs plus pending, preliminary, and approval-waiting calls intact. This applies to backends that forward full `ToolPart` history (such as AI SDK and AG-UI); the built-in direct model clients send only text and images from earlier turns.
+- **`summarizeHistoryWithModel`.** Summarizes plain text from omitted turns using a zero-tool `ModelBinding` (for example, `FileTaskSpend.singleRequest` with `isBudgetStop = FileTaskSpend::isLimit`). Strips tools, reasoning, attachments, and metadata, escapes angle brackets, caches by SHA-256 prefix key via `HistorySummaryCache` (`InMemoryHistorySummaryCache`), and attaches the result as an XML-escaped `DataPart.MODEL_CONTEXT` block. Failures, revocations, tool attempts, or budget stops fall back cleanly to the plain omission notice.
+
 ## On-demand tool discovery { #tool-search }
 
 In 0.6.1, use the same `ToolSearch` instance from `harness-core` as a capability and as the model factory. This opts into the [local search_tools approach](https://pydantic.dev/docs/ai/capabilities/tool-search/) for OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini or Ollama. Other backends and Koog retain their existing registration.
