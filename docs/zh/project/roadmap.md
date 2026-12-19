@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 个人助理示例实时模式切换
+
+更新 [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent)，在单个 `ChatController` 上接入 `TaskRouter`、`frontDesk` `AgentHarness`、**Inline** / **Background** / **Auto** `FilterChip` 切换及 `router.conversationBackend(...)`，默认保持 `INLINE` 以兼容原有流程，并在 `PersonalAgentSampleTest` 中新增 `switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean`。
+
+2026-12-19 · `:samples:personal-agent` 的 Debug、androidTest 与 `lintDebug` 通过。在只读 `Pixel_9`（API 36）模拟器上，`PersonalAgentSampleTest` 通过 2/2（`32.698s`，覆盖原审批/追加流程以及切到 `BACKGROUND` 再切回 `INLINE` 且任务不串联）。在小米 12 Pro（`2201122C`，Android 15）上已完成安装与启动，确认 **Inline** / **Background** / **Auto** 芯片无重叠；`am instrument` 后台拉起界面被 HyperOS 默认 `MIUIOP(10021): ignore` 拦截（未改动手机安全设置）。
+
 ## ✅ 标准 HTTP 重排客户端（`HttpReranker`）
 
 在 `harness-knowledge` 中新增 `HttpReranker`，基于 `ProviderEndpoint` 与 `ProviderHttp` 对接标准 `/rerank` 接口（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker）。强制 HTTPS（仅回环地址可选明文 HTTP）、校验路径语法、拦截越界/重复索引与非有限 `relevance_score`，并剥离服务端错误正文；零新增依赖、无库级 `INTERNET` 权限。同步更新 `design/harness-architecture.md` 中阶段 F 的现状条目。

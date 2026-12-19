@@ -12,6 +12,12 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Personal-agent sample live mode switching
+
+Updated [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent) to wire `TaskRouter`, `frontDesk` `AgentHarness`, `ExecutionMode` chips (**Inline** / **Background** / **Auto**), and `router.conversationBackend(...)` on a single `ChatController` while defaulting to `INLINE` to preserve the original flow. Added `switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean` to `PersonalAgentSampleTest`.
+
+2026-12-19 · `:samples:personal-agent` Debug, androidTest, and `lintDebug` passed. On a read-only `Pixel_9` (API 36) emulator, `PersonalAgentSampleTest` passed 2/2 (`32.698s`, covering both original approval/follow-up flow and switching to `BACKGROUND` then back to `INLINE` without leaking tasks or duplicating work). On Xiaomi 12 Pro (`2201122C`, Android 15), both APKs installed and launched cleanly with non-overlapping **Inline** / **Background** / **Auto** chip bounds; `am instrument` background launch is blocked by HyperOS default `MIUIOP(10021): ignore` (device security settings left untouched).
+
 ## ✅ Standard HTTP reranker (`HttpReranker`)
 
 Added `HttpReranker` to `harness-knowledge` implementing standard `/rerank` REST endpoints (Cohere v1/v2, Jina, vLLM, LiteLLM, SiliconFlow, Qwen3-Reranker) on top of `ProviderEndpoint` and `ProviderHttp`. Enforces HTTPS (loopback HTTP opt-in only), validates path syntax, rejects out-of-range/duplicate indices and non-finite `relevance_score` values, and strips server error bodies with zero new dependencies and no library `INTERNET` permission. Also updated `design/harness-architecture.md` Stage F status.

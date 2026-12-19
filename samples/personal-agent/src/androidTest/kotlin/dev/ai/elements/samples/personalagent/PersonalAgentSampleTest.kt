@@ -108,4 +108,50 @@ class PersonalAgentSampleTest {
             else Files.deleteIfExists(file)
         }
     }
+
+    @Test fun switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val file = app.filesDir.resolve("tasks.json").toPath()
+        val backup = app.filesDir.resolve("tasks-${UUID.randomUUID()}.bak").toPath()
+        if (Files.exists(file)) Files.move(file, backup)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var assistant: Assistant
+                scenario.onActivity { assistant = ViewModelProvider(it)[Assistant::class.java] }
+                fun type(text: String) {
+                    compose.onNode(hasSetTextAction()).performClick().performTextInput(text)
+                    scenario.onActivity {
+                        it.getSystemService(InputMethodManager::class.java)
+                            .hideSoftInputFromWindow(it.window.decorView.windowToken, 0)
+                    }
+                    compose.waitForIdle()
+                }
+
+                compose.onNodeWithTag("mode-background").performClick()
+                type("What is 6 * 7?")
+                compose.onNodeWithTag("send-button").performClick()
+                compose.waitUntil(20_000) {
+                    val chat = assistant.chat.state.value
+                    !chat.isBusy && chat.messages.size == 2 &&
+                        assistant.runtime.tasks.value.singleOrNull()?.status == AgentTaskStatus.COMPLETED
+                }
+                assertTrue(assistant.chat.state.value.messages.last().text.startsWith("Queued task "))
+                val queued = assistant.runtime.tasks.value.single()
+                assertEquals("42", queued.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().single().output)
+
+                compose.onNodeWithTag("mode-inline").performClick()
+                type("What is 12 * 8?")
+                compose.onNodeWithTag("send-button").performClick()
+                compose.waitUntil(20_000) {
+                    val chat = assistant.chat.state.value
+                    !chat.isBusy && chat.messages.size == 4
+                }
+                assertEquals("96", assistant.chat.state.value.messages.last().parts.filterIsInstance<ToolPart>().single().output)
+                assertEquals(1, assistant.runtime.tasks.value.size)
+            }
+        } finally {
+            if (Files.exists(backup)) Files.move(backup, file, StandardCopyOption.REPLACE_EXISTING)
+            else Files.deleteIfExists(file)
+        }
+    }
 }

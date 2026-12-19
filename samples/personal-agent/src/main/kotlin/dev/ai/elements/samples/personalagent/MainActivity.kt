@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,11 +47,16 @@ import dev.ai.elements.core.provider.mock.MockAgentBackend
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.ExecutionMode
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskAgent
 import dev.ai.elements.harness.runtime.TaskPolicy
+import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.conversationBackend
 import dev.ai.elements.harness.runtime.selectedCapabilities
 import dev.ai.elements.harness.runtime.runProgress
+import androidx.compose.ui.platform.testTag
 import dev.ai.elements.ui.chat.AgentRunProgress
 import dev.ai.elements.ui.chat.AgentInbox
 import dev.ai.elements.ui.chat.AgentTaskDetail
@@ -92,12 +98,38 @@ class Assistant(app: Application) : AndroidViewModel(app) {
         "app" to { StaticCapability(tools = BuiltinTools + SaveNote(app)) },
     )
     private val harness = AgentHarness(model, capabilities = { selectedCapabilities(groups.keys, groups) })
-    val chat = ChatController(harness::backend, viewModelScope)
     val runtime = TaskRuntime(
         scope = viewModelScope,
         store = FileTaskStore(app.filesDir.resolve("tasks.json")),
         policy = { TaskPolicy(allowLocalRestart = true, readOnlyTools = setOf("calculate")) },
     ) { _, approver -> harness.backend(approver) }
+    val router = TaskRouter(runtime)
+    private val frontDesk = AgentHarness(
+        model = model,
+        capabilities = {
+            selectedCapabilities(groups.keys, groups) +
+                router.capability("home", listOf(TaskAgent("helper", "Runs notes and calculations in the background")))
+        },
+    )
+    var mode by mutableStateOf(ExecutionMode.INLINE)
+        private set
+    val chat = ChatController(
+        backend = { approver ->
+            router.conversationBackend(
+                conversationId = "home",
+                mode = { mode },
+                inlineBackend = { harness.backend(approver) },
+                routerBackend = { frontDesk.backend(approver) },
+                backgroundAgent = "helper",
+                includeInTaskContext = { it.conversationId == "home" },
+            )
+        },
+        scope = viewModelScope,
+    )
+
+    fun selectMode(next: ExecutionMode) {
+        mode = next
+    }
 
     var notice by mutableStateOf<String?>(null)
         private set
@@ -179,6 +211,23 @@ private fun AssistantScreen(assistant: Assistant) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Offline assistant", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         TextButton({ page = Page.INBOX }) { Text("Inbox ($count)") }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            ExecutionMode.INLINE to "Inline",
+                            ExecutionMode.BACKGROUND to "Background",
+                            ExecutionMode.AUTO to "Auto",
+                        ).forEach { (option, label) ->
+                            FilterChip(
+                                selected = assistant.mode == option,
+                                onClick = { assistant.selectMode(option) },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("mode-${option.name.lowercase()}"),
+                            )
+                        }
                     }
                     BoxWithConstraints(Modifier.weight(1f)) {
                         val showExamples = maxHeight >= 420.dp && tasks.isEmpty() && chat.messages.isEmpty()
