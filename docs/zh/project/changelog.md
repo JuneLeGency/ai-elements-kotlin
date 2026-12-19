@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core` 新增 `ProviderErrorKind`、`ProviderCallFailure`、`ProviderEndpoint` 与 `ProviderHttp`，为可选能力提供商统一提供端点校验、凭据头格式、`Retry-After` 解析、脱敏错误分类及禁止重定向/自动重试的有界 JSON HTTP 传输（保留 `harness-web-search` 与 `harness-web-fetch` 原有公开契约）。`harness-knowledge` 新增 `EmbeddingProvider`、`RerankProvider`、`OpenAiEmbeddings`、`VectorKnowledge` 与 `KnowledgeProvider.withRerank`，无新增依赖且库清单不添加 `INTERNET` 权限。
+
 - `harness-runtime` 新增 `FileToolSpend`、`ToolPrice`、`ToolSpendLimits`、`ToolSpendEntry`、`ToolSpendStatus`、`UsageRecord`、`VendorCharge`、`ReconciliationReport` 与 `reconcileUsage`，支持按次工具费用预留（失败保留 `UNCONFIRMED`、拒绝 `(taskId, runId, callId)` 重放）以及跨模型与工具账本的精确十进制厂商账单对账。
 
 - `harness-core` 新增 `ToolOutputCompaction`、`HistorySummaryCache`、`InMemoryHistorySummaryCache`、`withHistoryCompaction` 和 `summarizeHistoryWithModel`，支持仅针对出站请求压缩较早的已完成工具输出，以及按前缀缓存、带 XML 转义并在错误/撤权/预算停止时回退为省略提示的历史摘要。

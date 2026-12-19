@@ -4,7 +4,7 @@
 
 ## 当前优先级
 
-已完成可追溯、需本人确认的记忆整理候选、遗忘账本及受控预算提取（`MemoryReview`、`MemoryConsolidator`、`FileTaskSpend.singleRequest` / `canAfford` / `isLimit` 及 Demo「整理建议 / 从当前会话提取」），跨轮次后台工具结果投递（`FileBackgroundToolResults`），历史工具输出压缩与省略轮次摘要（`ToolOutputCompaction`、`withHistoryCompaction`、`summarizeHistoryWithModel`），以及工具单独计费与厂商账单核对（`FileToolSpend`、`reconcileUsage`），均已通过单测、独立消费应用校验及小米 12 Pro 真机回归。下一项继续推进阶段 F 提供商（按实际场景逐个引入图像、语音、文档或检索能力）与双实体设备/厂商保活回归。[PhoneUse 分层参考](realtime-interaction.md)不占用 F 的实施顺序。通用能力用无设备的宿主验证，避免提前引入实时传输、设备依赖或新的 Maven 构件。
+已完成可追溯、需本人确认的记忆整理候选、遗忘账本及受控预算提取（`MemoryReview`、`MemoryConsolidator`、`FileTaskSpend.singleRequest` / `canAfford` / `isLimit` 及 Demo「整理建议 / 从当前会话提取」），跨轮次后台工具结果投递（`FileBackgroundToolResults`），历史工具输出压缩与省略轮次摘要（`ToolOutputCompaction`、`withHistoryCompaction`、`summarizeHistoryWithModel`），工具单独计费与厂商账单核对（`FileToolSpend`、`reconcileUsage`），以及阶段 F 首批公共提供商原语（`harness-core` 的 `ProviderSupport`）与向量检索/重排基础设施（`harness-knowledge` 的 `OpenAiEmbeddings`、`VectorKnowledge`、`withRerank`），均已通过单测、独立消费应用校验及小米 12 Pro 真机回归。下一项继续推进阶段 F 其余提供商（按实际场景逐个引入图像、语音、OCR、文档解析）与双实体设备/厂商保活回归。[PhoneUse 分层参考](realtime-interaction.md)不占用 F 的实施顺序。通用能力用无设备的宿主验证，避免提前引入实时传输、设备依赖或新的 Maven 构件。
 
 ## 总范围与进度
 

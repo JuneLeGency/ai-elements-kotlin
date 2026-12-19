@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 阶段 F 公共提供商原语与向量检索
+
+复核阶段 C、D（`SearchHttp.kt`、`PageReader.kt`、`ModelRouter.kt`）的重复实现后，将 HTTPS 端点校验、凭据头格式、兼容 API 24 的 `Retry-After` 解析、无负载错误分类及禁止重定向/自动重试的有界 JSON HTTP 传输提取至 `harness-core`（[`ProviderSupport`](../guides/harness.md#retrieval)：`ProviderErrorKind`、`ProviderCallFailure`、`ProviderEndpoint`、`ProviderHttp`）。既有的 `harness-web-search` 与 `harness-web-fetch` 保持原有公开契约（含 `Duration?` 的 `SearchFailure` 及博查/Tavily 专属错误码）以避免不必要回归。`harness-knowledge` 新增 `EmbeddingProvider`、`RerankProvider`、`OpenAiEmbeddings`（默认 4 MiB 上限、按 `index` 排序、脱敏错误、仅回环地址可选明文 HTTP）、`VectorKnowledge`（纯 Kotlin 精确余弦相似度与作用域隔离）以及 `KnowledgeProvider.withRerank`（去重并丢弃不在原授权候选池中的片段），零新增依赖且库清单不声明 `INTERNET` 权限。
+
+2026-12-19 · 本地 `0.6.2-local-stage-f-retrieval`。`harness-core` 与 `harness-knowledge` 均为纯新增 API（无删除、无新增依赖）。`harness-core` 单测 65 项通过（2 项在线跳过；`ModelRouterTest.noSwitchAfterPartialOutputOrDownstreamFailure` 偶发一次失败，单独重跑及全量复跑均未复现）且 `lintDebug` 通过；`harness-knowledge` 单测 5 项通过且 `lintDebug` 通过。在小米 12 Pro（`2201122C`）真机上，回环 `KnowledgeRetrievalFlowTest` 通过（`0.257s`），验证了 Bearer 鉴权头、乱序嵌入按 `index` 还原、重排改序与拦截注入文档、审批触发、`ToolCategory.SEARCH`、`SourcePart` 来源链接、401/500 脱敏错误及远端明文 HTTP 拦截。`samples/published-consumer/knowledge` 新增 `KnowledgeConsumerTest` 并接入 `tools/check-published-consumer.sh`。`apiCheck`、UI `LayeringTest` 及 `tools/check-published-consumer.sh 0.6.2-local-stage-f-retrieval` 已覆盖 27 个发布库、双 BOM 及全部 15 个消费应用（`checkLayers`、Debug、Release、lint 及含 `KnowledgeConsumerTest` 1/1 的单测全部通过）。其余阶段 F 媒体能力（图像生成、语音识别/合成、OCR、文档解析）及双实体设备/厂商保活验证仍待推进。
+
 ## ✅ 记忆整理建议与遗忘账本
 
 `harness-memory` 新增 [`MemoryReview`](../guides/harness.md#memory-review) 与 `FileMemoryLedgerStore.scoped`，将带 `MemorySource` 来源的新增、更新、移除建议单独入队，不直接修改笔记。每条建议必须按当前账本版本显式 `confirm` 或 `reject`，并复核实时授权。已拒绝建议、已确认移除和手动删除的内容仅保存 SHA-256 `(file, 归一化文本)` 指纹，防止旧轮次自动复活且不保留已删原文。`MemoryReview.scan` 仅处理精确 `HistoryScope` 下已完成的轮次，并按轮次原子提交已处理标记与候选。

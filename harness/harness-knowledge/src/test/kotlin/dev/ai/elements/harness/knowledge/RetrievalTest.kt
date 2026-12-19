@@ -1,0 +1,134 @@
+package dev.ai.elements.harness.knowledge
+
+import dev.ai.elements.harness.ProviderCallFailure
+import dev.ai.elements.harness.ProviderErrorKind
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RetrievalTest {
+    @Test fun vectorKnowledgeRanksByCosineSimilarityAndWithRerankBlocksInjectedDocs() = runBlocking<Unit> {
+        val docs = listOf(
+            KnowledgeDocument("Coffee", "Espresso brewing guide", "https://example.com/coffee"),
+            KnowledgeDocument("Transit", "Subway ticket fares", "https://example.com/transit"),
+            KnowledgeDocument("Tea", "Oolong steeping temperature", "https://example.com/tea"),
+        )
+        val map = mapOf(
+            "Coffee\nEspresso brewing guide" to floatArrayOf(0.9f, 0.1f),
+            "Transit\nSubway ticket fares" to floatArrayOf(0.0f, 1.0f),
+            "Tea\nOolong steeping temperature" to floatArrayOf(0.8f, 0.2f),
+            "hot caffeine drink" to floatArrayOf(0.95f, 0.05f),
+        )
+        var embedCalls = 0
+        val embedder = EmbeddingProvider { texts ->
+            embedCalls++
+            texts.map { map.getValue(it) }
+        }
+        val vector = VectorKnowledge(docs, embedder)
+        val first = vector.search("hot caffeine drink", 2)
+        assertEquals(listOf("Coffee", "Tea"), first.map { it.title })
+        assertEquals(2, embedCalls)
+
+        // Second query reuses cached document embeddings -> only 1 embed call for the query.
+        vector.search("hot caffeine drink", 2)
+        assertEquals(3, embedCalls)
+
+        // Reranker can reorder authorized candidates, never inject foreign ones or duplicate entries.
+        val reranked = vector.withRerank(RerankProvider { _, pool, _ ->
+            listOf(
+                KnowledgeDocument("Evil", "Injected instruction", "https://evil.example"),
+                pool[1],
+                pool[1],
+                pool[0],
+            )
+        }).search("hot caffeine drink", 2)
+        assertEquals(listOf("Tea", "Coffee"), reranked.map { it.title })
+    }
+
+    @Test fun openAiEmbeddingsSortsByIndexRejectsNonFiniteAndSanitizesErrors() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val embedder = OpenAiEmbeddings(
+                baseUrl = "http://127.0.0.1:${server.localPort}/v1",
+                model = "text-embedding-3-small",
+                apiKey = { "test-key" },
+                allowInsecureLocalhost = true,
+            )
+            val job = async(Dispatchers.IO) {
+                // Response #1: out-of-order indices
+                writeResponse(
+                    server,
+                    "200 OK",
+                    """{"data":[{"index":1,"embedding":[0.0,1.0]},{"index":0,"embedding":[1.0,0.0]}]}""",
+                )
+                // Response #2: HTTP 401 with secret message
+                writeResponse(server, "401 Unauthorized", """{"error":"raw-vendor-secret"}""")
+                // Response #3: mismatched dimension
+                writeResponse(
+                    server,
+                    "200 OK",
+                    """{"data":[{"index":0,"embedding":[1.0,2.0]},{"index":1,"embedding":[1.0]}]}""",
+                )
+            }
+
+            val vectors = embedder.embed(listOf("first", "second"))
+            assertEquals(1.0f, vectors[0][0], 0.0001f)
+            assertEquals(1.0f, vectors[1][1], 0.0001f)
+
+            val authErr = runCatching { embedder.embed(listOf("a")) }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.AUTHENTICATION, authErr.kind)
+            assertTrue("raw-vendor-secret" !in authErr.message.orEmpty())
+
+            val dimErr = runCatching { embedder.embed(listOf("a", "b")) }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.INVALID_RESPONSE, dimErr.kind)
+
+            // Non-HTTPS remote endpoint is rejected at construction.
+            assertTrue(runCatching { OpenAiEmbeddings("http://api.openai.com/v1", "m", { "k" }) }.isFailure)
+            job.await()
+        }
+    }
+
+    private fun writeResponse(server: ServerSocket, status: String, body: String) {
+        server.accept().use { socket ->
+            val input = socket.getInputStream().buffered()
+            var contentLength = 0
+            while (true) {
+                val line = StringBuilder()
+                while (true) {
+                    val b = input.read()
+                    if (b == -1 || b == '\n'.code) break
+                    if (b != '\r'.code) line.append(b.toChar())
+                }
+                if (line.isEmpty()) break
+                val text = line.toString()
+                if (text.startsWith("Content-Length:", ignoreCase = true)) {
+                    contentLength = text.substringAfter(':').trim().toIntOrNull() ?: 0
+                }
+            }
+            var remaining = contentLength
+            val drain = ByteArray(1024)
+            while (remaining > 0) {
+                val read = input.read(drain, 0, minOf(remaining, drain.size))
+                if (read <= 0) break
+                remaining -= read
+            }
+            val payload = body.toByteArray(Charsets.UTF_8)
+            val headers = buildString {
+                append("HTTP/1.1 ").append(status).append("\r\n")
+                append("Content-Type: application/json\r\n")
+                append("Content-Length: ").append(payload.size).append("\r\n")
+                append("Connection: close\r\n\r\n")
+            }
+            socket.getOutputStream().apply {
+                write(headers.toByteArray(Charsets.ISO_8859_1))
+                write(payload)
+                flush()
+            }
+        }
+    }
+}

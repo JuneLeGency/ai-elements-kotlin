@@ -280,6 +280,16 @@ Starting in 0.6.0, use `harness-web-fetch` or `harness-knowledge` independently.
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:research-tools"
 ```
 
+### Embeddings, vector retrieval, and reranking { #retrieval }
+
+Stage F extracts shared capability-provider HTTP, endpoint validation, credential formatting, `Retry-After` parsing, and payload-free error classification into `harness-core` (`ProviderErrorKind`, `ProviderCallFailure` with API 24-safe `retryAfterMs`, `ProviderEndpoint`, and `ProviderHttp`). Existing `harness-web-search` and `harness-web-fetch` contracts remain unchanged for compatibility, and new optional providers build on these helpers.
+
+`harness-knowledge` builds on `ProviderEndpoint` and `ProviderHttp` without adding dependencies, a vector database, or an `INTERNET` permission in the library manifest:
+
+- `EmbeddingProvider` and `OpenAiEmbeddings` call any OpenAI-compatible `/embeddings` endpoint (OpenAI, Ollama `/v1`, vLLM, LiteLLM). Remote endpoints must use HTTPS; only loopback addresses may opt into `allowInsecureLocalhost = true`. Responses are sorted by `index`, checked for finite uniform dimensions, capped at `maxResponseBytes` (4 MiB by default), and stripped of raw server bodies on failure. Hosts making remote requests declare `INTERNET` in their own manifest.
+- `VectorKnowledge` ranks an immutable, scope-bound document list with exact pure-Kotlin cosine similarity. Supply `precomputed` vectors persisted by your host, or let it lazily embed once under a mutex on the first query. Use a separate instance per access scope.
+- `KnowledgeProvider.withRerank` pulls a bounded pool of authorized candidates (`min(limit * candidateMultiplier, 20)`), calls a `RerankProvider`, deduplicates, and drops any item not in the original authorized pool so a reranker cannot inject foreign or fabricated passages.
+
 ## Sub-agents
 
 - `localSubAgents`: agents with their own instructions (and optionally another model) that the model

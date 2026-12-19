@@ -280,6 +280,16 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:research-tools"
 ```
 
+### 向量嵌入、检索与重排 { #retrieval }
+
+阶段 F 将此前分散在搜索、网页抓取与模型路由中的端点校验、凭据头格式、`Retry-After` 解析、无负载错误分类及禁止重定向/自动重试的有界 JSON HTTP 传输抽离到 `harness-core`（`ProviderErrorKind`、`ProviderCallFailure` 含兼容 API 24 的 `retryAfterMs`、`ProviderEndpoint` 与 `ProviderHttp`）。既有的 `harness-web-search` 与 `harness-web-fetch` 保持原有公开契约不变，后续新增可选提供商统一复用这组原语。
+
+`harness-knowledge` 直接复用 `ProviderEndpoint` 与 `ProviderHttp`，不新增依赖、不引入向量数据库，库清单也不声明 `INTERNET` 权限：
+
+- `EmbeddingProvider` 与 `OpenAiEmbeddings` 对接任意兼容 OpenAI 的 `/embeddings` 端点（OpenAI、Ollama `/v1`、vLLM、LiteLLM）。远端地址强制 HTTPS，仅回环地址可通过 `allowInsecureLocalhost = true` 允许明文 HTTP。客户端按 `index` 还原顺序、校验维度一致与有限浮点数、默认限制单响应 `maxResponseBytes` 为 4 MiB，并在出错时剥离服务端响应正文。发起远端请求的宿主应用需自行在清单中声明 `INTERNET`。
+- `VectorKnowledge` 在纯 Kotlin 中对不可变、按授权作用域隔离的文档集执行精确余弦相似度排序。宿主可传入持久化后的 `precomputed` 向量，或在首次查询时于互斥锁下懒嵌入一次。不同授权范围请使用独立实例。
+- `KnowledgeProvider.withRerank` 从原始 `KnowledgeProvider` 拉取有界授权候选池（`min(limit * candidateMultiplier, 20)`），经 `RerankProvider` 排序后去重，并丢弃一切不在原候选池内的条目，防止重排器注入未授权或伪造片段。
+
 ## 子 Agent
 
 - `localSubAgents` 有独立说明，可选不同模型。模型使用 `delegate_task(agent_name, task)` 委派，名单作为静态 instruction。

@@ -20,5 +20,5 @@ esac
 python3 tools/build-component-docs.py --check --export-samples samples/published-consumer/build/component-samples
 ./gradlew -p samples/published-consumer --max-workers=2 checkLayers assembleDebug assembleRelease lintDebug \
   :documents:testDebugUnitTest :sites:testDebugUnitTest :inspection:testDebugUnitTest :inspection:assembleDebugAndroidTest \
-  :in-app-agent:testDebugUnitTest :personal-agent:testDebugUnitTest :memory:testDebugUnitTest :identity:testDebugUnitTest :web-search:testDebugUnitTest :background-work:assembleDebugAndroidTest \
+  :in-app-agent:testDebugUnitTest :personal-agent:testDebugUnitTest :memory:testDebugUnitTest :knowledge:testDebugUnitTest :identity:testDebugUnitTest :web-search:testDebugUnitTest :background-work:assembleDebugAndroidTest \
   "-PlibraryVersion=$version" "-PartifactRepository=$repository"

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-core` adds `ProviderErrorKind`, `ProviderCallFailure`, `ProviderEndpoint`, and `ProviderHttp` as shared endpoint validation, credential header formatting, `Retry-After` parsing, sanitized error classification, and no-redirect/no-retry bounded JSON HTTP primitives for capability providers (keeping existing `harness-web-search` and `harness-web-fetch` contracts intact). `harness-knowledge` adds `EmbeddingProvider`, `RerankProvider`, `OpenAiEmbeddings`, `VectorKnowledge`, and `KnowledgeProvider.withRerank` with zero new dependencies and no library `INTERNET` permission.
+
 - `harness-runtime` adds `FileToolSpend`, `ToolPrice`, `ToolSpendLimits`, `ToolSpendEntry`, `ToolSpendStatus`, `UsageRecord`, `VendorCharge`, `ReconciliationReport`, and `reconcileUsage` for flat-rate per-tool fee reservations (retaining `UNCONFIRMED` holds on failures and blocking `(taskId, runId, callId)` replays) and exact decimal USD reconciliation across model and tool ledgers against vendor statements.
 
 - `harness-core` adds `ToolOutputCompaction`, `HistorySummaryCache`, `InMemoryHistorySummaryCache`, `withHistoryCompaction`, and `summarizeHistoryWithModel` for request-only compaction of older completed tool outputs and cached, XML-escaped summaries of omitted turns that fall back cleanly on errors, revocations, or budget stops.
