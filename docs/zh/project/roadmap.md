@@ -1,5 +1,9 @@
 # 项目进度
 
+## ⬜ 实时语音、屏幕与任务接续
+
+2026-12-19 完成 MuseDive 与 Freedive 源码对照，已列入[实施计划](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)。首项是语音定稿与键盘共用发送决策，验证前台、后台、自动委派和人工等待。屏幕共享、实时上下文、预判和原生双向音频分别验收。尚未交付。
+
 ## ✅ 主干整合
 
 2026-12-18 个人助理开发分支与五组依赖更新合入主干。ACP 0.36 仅将会话更新交给历史回放，子会话引用只作展示。API 检查、单元测试、lint 和 Demo 调试包构建通过，另用本地参考服务验证了 stdio 和 WebSocket 下的审批与多轮会话。

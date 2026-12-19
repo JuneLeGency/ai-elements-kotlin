@@ -8,6 +8,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## ⬜ Live voice, screen context and background tasks
+
+The 2026-12-19 [implementation plan](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) draws on MuseDive and Freedive. First verify that final speech and typed submissions share routing across foreground replies, background work, automatic delegation and human requests. Screen sharing, live context, speculative planning and native duplex audio have separate acceptance criteria. Implementation is pending.
+
 ## ✅ Main branch integration
 
 On 2026-12-18, main integrated the personal agent work and five dependency updates. ACP 0.36 replay accepts session updates and displays child session references. API checks, unit tests, lint and Demo debug builds passed. Local stdio and WebSocket tests covered approvals across conversation turns.

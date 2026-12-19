@@ -2,6 +2,10 @@
 
 基线为 v0.5.0，方向见 [GOAL](../GOAL.md) 和[架构决策](harness-architecture.md)。以用户能独立完成的流程划分里程碑。版本号、正式发布与真机长期保活各自验收。
 
+## F · 实时交互专项
+
+按[实时交互计划](realtime-interaction.md)逐项验收。语音定稿路由先在现有连接上完成。屏幕观察和实时传输可单独使用。原生音频无需开启屏幕共享或预判。公开类型和 Maven 边界由独立消费者验证后确定。
+
 ## 总范围与进度
 
 总目标正式纳入 Identity、User Profile、Memory、Memory Center 与 Memory Consolidation 五项。按[个人上下文验收顺序](personal-agent-plan.md#personal-context)先做记忆归属、旧笔记选择和本地管理，再做人格及用户资料，最后接入有预算和撤回机制的自动整理。保持原有 A–F 全部范围。
