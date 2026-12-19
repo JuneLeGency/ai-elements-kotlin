@@ -12,6 +12,15 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Coexistence routing hardening and `AUTO` background tool delivery
+
+Audited the module graph (`tools/check-artifact-layers.py`: 27 libraries, 2 Maven groups, 2 BOMs), `AgentHarness`, `TaskRouter.conversationBackend`, Demo `ChatViewModel` / `AgentRuntime`, and `FileBackgroundToolResults`. The core layering remains sound with independent adoption across UI-only, classic in-app, headless scheduler, and personal-agent hosts. Fixed two real coexistence bugs uncovered by the audit:
+
+- **`harness-runtime` (`ConversationRouting.kt`)**: Tightened `textOnly` to require that the trailing message is `Role.USER` with all `TextPart` entries (preventing silent `DataPart` loss for A2UI/MCP context payloads and avoiding accidental re-dispatch when a history ends on a non-user message), and called `detach(conversationId)` at turn start to release any lingering `waitMillis > 0` foreground waiter without stopping the background task. Documented wrapping `inlineBackend` / `routerBackend` individually when composing `FileBackgroundToolResults`.
+- **Demo (`AgentRuntime.kt`)**: Wired `withBackgroundToolResults` into `frontDesk` (`AUTO` mode, both mock and non-mock paths, without letting mock `background:` shortcuts acknowledge unread results) so background tool results produced in `INLINE` mode deliver seamlessly after switching to `AUTO`.
+
+2026-12-19 · Zero public API signature changes (`apiCheck` unchanged). `harness-runtime` passed 126 unit tests (9 environment skips, 0 failures) and `lintDebug`, including new `DataPart`, trailing-assistant, and stale-wait detachment cases in `ConversationRoutingTest`; `:demo` passed 17 unit tests (4 live skips, 0 failures) and `lintDebug`. On Xiaomi 12 Pro (`2201122C`, Android 15), `BackgroundToolDeliveryTest` passed 2/2 (`0.665s`), including the new `frontDeskAutoModeDeliversPendingInlineBackgroundToolResults` loopback test. Fresh isolated published consumer verification (`0.6.2-local-coexistence-v2`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps (`checkLayers`, Debug, Release, lint, and 37 consumer tests, 0 failures / 0 skipped). Bilingual docs checked across 47 page pairs.
+
 ## ✅ Personal-agent sample live mode switching
 
 Updated [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent) to wire `TaskRouter`, `frontDesk` `AgentHarness`, `ExecutionMode` chips (**Inline** / **Background** / **Auto**), and `router.conversationBackend(...)` on a single `ChatController` while defaulting to `INLINE` to preserve the original flow. Added `switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean` to `PersonalAgentSampleTest`.

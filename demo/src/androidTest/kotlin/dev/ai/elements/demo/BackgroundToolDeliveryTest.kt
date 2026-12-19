@@ -156,4 +156,41 @@ class BackgroundToolDeliveryTest {
             }
         }
     }
+
+    @Test fun frontDeskAutoModeDeliversPendingInlineBackgroundToolResults() = runBlocking<Unit> {
+        ServerSocket(0, 2, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 15_000
+            val a = profile(server.localPort)
+            val app = resetDemoApp(a).also { it.leanAgent() }
+            val runtime = app.runtime
+            val grant = runtime.routeOwner(a)
+            val conv = "conv-auto-${UUID.randomUUID()}"
+            val store = runtime.backgroundToolResults(a)
+            try {
+                store.record(
+                    conversationId = conv,
+                    grantRevision = grant,
+                    originRunId = "run-inline",
+                    toolCallId = "tc-auto-1",
+                    toolName = "slow_lookup",
+                    status = BackgroundToolStatus.COMPLETED,
+                    output = "bg-auto-handoff-ready",
+                    finishedAt = System.currentTimeMillis(),
+                    stillAuthorized = { true },
+                )
+                val request = async(Dispatchers.IO) { server.ollamaReply(200, answer) }
+                withTimeout(10_000) {
+                    runtime.frontDesk(conv, ToolApprover { false })
+                        .stream(listOf(Message("u1", Role.USER, listOf(TextPart("p1", "summarize status")))))
+                        .collect { }
+                }
+                val body = request.await().allContent()
+                assertTrue("Expected AUTO frontDesk to receive inline background tool result: $body", "bg-auto-handoff-ready" in body)
+                assertTrue(store.pending(conv, grant, now = System.currentTimeMillis() + 10, stillAuthorized = { true }).isEmpty())
+            } finally {
+                runtime.clearBackgroundToolResults(conv)
+                app.providers.remove(a.id)
+            }
+        }
+    }
 }

@@ -782,7 +782,7 @@ class AgentRuntime(
                 (!task.needsAttention && task.attempts.lastOrNull()?.decisions.isNullOrEmpty())
         }
         if (profile.kind == ProviderKind.MOCK) {
-            val inline = backend(approver)
+            val inline = withBackgroundToolResults(conversationId, profile, backend(approver))
             return router.withTaskContext(conversationId, ChatBackend { history ->
                 val text = history.lastOrNull()?.text.orEmpty().trim()
                 val prefix = listOf("background:", "后台：", "wait:", "等待：").firstOrNull { text.startsWith(it, true) }
@@ -827,7 +827,7 @@ class AgentRuntime(
                 providers.selected == profile && identities.valid(profile, identity)
             }
         }
-        return router.withTaskContext(conversationId, dispatch, ::sameProvider)
+        return router.withTaskContext(conversationId, withBackgroundToolResults(conversationId, profile, dispatch), ::sameProvider)
     }
 
     private fun workerFor(key: String): Worker {

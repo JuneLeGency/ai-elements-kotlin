@@ -4,6 +4,15 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 共存路由加固与 `AUTO` 模式后台工具投递
+
+复核模块依赖图（`tools/check-artifact-layers.py`：27 个库、2 个 Maven 组、2 个 BOM）、`AgentHarness`、`TaskRouter.conversationBackend`、Demo 的 `ChatViewModel` / `AgentRuntime` 与 `FileBackgroundToolResults`。整体分层保持健康，纯 UI、传统应用内 Agent、无界面调度和个人助理均可独立接入。本次修复了审计发现的两处真实共存切换缺陷：
+
+- **`harness-runtime`（`ConversationRouting.kt`）**：将 `textOnly` 收紧为要求尾部消息为 `Role.USER` 且全部片段均为 `TextPart`（防止 `BACKGROUND` 模式静默丢弃 A2UI / MCP 的 `DataPart`，或尾部为非用户消息时误重派旧请求），并在新轮次开始时自动 `detach(conversationId)` 释放残留的 `waitMillis > 0` 前台等待（不影响后台任务）；同步在 KDoc 和双语指南中说明搭配 `FileBackgroundToolResults` 时应分别包裹 `inlineBackend` 与 `routerBackend`。
+- **Demo（`AgentRuntime.kt`）**：在 `frontDesk`（`AUTO` 模式的 mock 与非 mock 路径，且不让 mock `background:` 快捷指令吞掉未读结果）中接入 `withBackgroundToolResults`，确保 `INLINE` 产生的后台工具结果切到 `AUTO` 后可正常送达。
+
+2026-12-19 · 公开 API 签名零变化（`apiCheck` 通过）。`harness-runtime` 单测 126 项通过（9 项环境跳过，0 失败）且 `lintDebug` 通过，新增 `DataPart`、尾部非用户消息及旧等待自动释放回归；`:demo` 单测 17 项通过（4 项在线跳过，0 失败）且 `lintDebug` 通过。在小米 12 Pro（`2201122C`，Android 15）真机上，`BackgroundToolDeliveryTest` 2/2 通过（`0.665s`，含新增 `frontDeskAutoModeDeliversPendingInlineBackgroundToolResults` 回环测试）。全新隔离发布消费校验（`0.6.2-local-coexistence-v2`）通过 27 个库、2 个 Maven 组、2 个 BOM 与全部 15 个独立消费应用（`checkLayers`、Debug、Release、lint 及 37 项消费端单测，0 失败 / 0 跳过）。双语文档 47 对页面校验通过。
+
 ## ✅ 个人助理示例实时模式切换
 
 更新 [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent)，在单个 `ChatController` 上接入 `TaskRouter`、`frontDesk` `AgentHarness`、**Inline** / **Background** / **Auto** `FilterChip` 切换及 `router.conversationBackend(...)`，默认保持 `INLINE` 以兼容原有流程，并在 `PersonalAgentSampleTest` 中新增 `switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean`。
