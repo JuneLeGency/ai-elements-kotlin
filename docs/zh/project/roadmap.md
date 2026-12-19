@@ -26,7 +26,13 @@
 
 `harness-core` 新增 [`withHistoryCompaction`](../guides/harness.md#history-compaction)，提供仅作用于出站请求的 `ToolOutputCompaction`（保护最近、进行中、临时及待审批调用，面向 AI SDK / AG-UI 等转发完整 `ToolPart` 的后端）和 `summarizeHistoryWithModel`（零工具、仅纯文本、尖括号转义、SHA-256 `HistorySummaryCache` 复用，以及在错误、撤权、工具尝试或预算停止含 `CancellationException` 子类时自动回退为普通省略提示）。
 
-2026-12-19 · 本地 `0.6.2-local-compaction`。`harness-core` API 纯新增、零新增依赖。`harness-core` 单测 63 项通过（2 项在线跳过）且 `lintDebug` 通过。在小米 12 Pro（`2201122C`）真机上，`HistoryCompactionFlowTest` 结合 `FileTaskSpend.singleRequest` 回环验证通过（`0.29s`），覆盖零工具调用、XML 转义、缓存命中（仅记 1 笔费用）以及不改写原历史的出站压缩。工具单独计费、厂商账单核对与阶段 F 提供商留作后续工作项。
+2026-12-19 · 本地 `0.6.2-local-compaction`。`harness-core` API 纯新增、零新增依赖。`harness-core` 单测 63 项通过（2 项在线跳过）且 `lintDebug` 通过。在小米 12 Pro（`2201122C`）真机上，`HistoryCompactionFlowTest` 结合 `FileTaskSpend.singleRequest` 回环验证通过（`0.29s`），覆盖零工具调用、XML 转义、缓存命中（仅记 1 笔费用）以及不改写原历史的出站压缩。
+
+## ✅ 工具单独计费与厂商账单核对
+
+`harness-runtime` 新增 [`FileToolSpend`](../guides/personal-agent.md#tool-billing)，独立于 Token 计费的 `FileTaskSpend` 管理按次计费工具。`wrap(...)` 在执行前原子预留 `perCallUsd`，拒绝缺少单价、撤权及 `(taskId, runId, callId)` 重放，成功结算、失败/取消保留 `UNCONFIRMED`，且不保存参数、输出、URL 或凭证。`reconcile` 与 `reconcileUsage` 以精确十进制美元跨模型与工具账本核对厂商账单并报告差异，不覆盖冲突的已对账记录。
+
+2026-12-19 · 本地 `0.6.2-local-tool-billing`。`harness-runtime` API 纯新增、零新增依赖。`harness-runtime` 单测 123 项通过（9 项环境跳过）且 `lintDebug` 通过，`apiCheck` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`ToolBillingFlowTest` 回环验证通过（`0.52s`），在 `TaskRuntime` 内分别计量模型与工具调用并完成双账本联合对账。阶段 F 提供商及双实体设备/厂商保活验证留作后续工作项。
 
 ## ✅ 主干整合
 

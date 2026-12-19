@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-runtime` adds `FileToolSpend`, `ToolPrice`, `ToolSpendLimits`, `ToolSpendEntry`, `ToolSpendStatus`, `UsageRecord`, `VendorCharge`, `ReconciliationReport`, and `reconcileUsage` for flat-rate per-tool fee reservations (retaining `UNCONFIRMED` holds on failures and blocking `(taskId, runId, callId)` replays) and exact decimal USD reconciliation across model and tool ledgers against vendor statements.
+
 - `harness-core` adds `ToolOutputCompaction`, `HistorySummaryCache`, `InMemoryHistorySummaryCache`, `withHistoryCompaction`, and `summarizeHistoryWithModel` for request-only compaction of older completed tool outputs and cached, XML-escaped summaries of omitted turns that fall back cleanly on errors, revocations, or budget stops.
 
 - `harness-runtime` adds `FileBackgroundToolResults`, `BackgroundToolReceipt`, and `BackgroundToolStatus` for durable, grant-scoped cross-turn delivery of late background tool outcomes via `DataPart.MODEL_CONTEXT` with XML escaping, idempotent receipts, plaintext wiping on acknowledgement, and conversation cleanup. The Demo binds direct chats and clears stored results when deleting a conversation.

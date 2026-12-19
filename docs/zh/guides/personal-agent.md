@@ -91,6 +91,14 @@
 
 本机 Ollama 0.15.2 搭配 `qwen3:4b` 实测，原生、Chat Completions 和 Responses 接口均上报两类用量。该本机服务的 Anthropic 兼容路径将输入量报为零，因此启用预算的任务会停止并保留预留额。此结果仅针对该本机接口。
 
+### 工具单独计费与厂商账单核对 { #tool-billing }
+
+开发版在 `harness-runtime` 提供 `FileToolSpend`，独立于 Token 计费的 `FileTaskSpend` 管理按次计费工具（`ToolPrice`、`ToolSpendLimits`）：
+
+- `wrap(...)` 在调用 `AgentTool.execute` 之前原子预留 `perCallUsd`，缺少单价、授权失效或重放 `(taskId, runId, callId)` 时直接拒绝；执行成功结算，失败或取消保留为 `UNCONFIRMED` 预留。账本不记录参数、输出、URL 或凭证。
+- `reconcile(vendorCharges, now)` 按 `callId` 核对厂商账单明细，将匹配记录转为 `RECONCILED`（释放多余预留），相同账单重复导入保持幂等，冲突记录返回 `OVERCHARGED`、`UNDERCHARGED`、`MISSING_LOCAL`、`MISSING_VENDOR`、`DUPLICATE_VENDOR_REF` 或 `CONFLICT` 差异且不覆盖既有已对账记录。
+- `reconcileUsage(localRecords, vendorCharges)` 使用精确十进制美元跨 `MODEL` 与 `TOOL` 账本统一对账。
+
 ## 查看后台任务执行过程 { #run-progress }
 
 在 **0.6.2-SNAPSHOT** 源码版中打开「聊天模式与任务」。经典对话和个人助理共用执行方式。切换界面只改变操作入口，后台任务仍继续运行。

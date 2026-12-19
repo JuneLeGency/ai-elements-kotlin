@@ -105,6 +105,18 @@ public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/E
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryChannel;
 }
 
+public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang/Enum {
+	public static final field CONFLICT Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static final field DUPLICATE_VENDOR_REF Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static final field MISSING_LOCAL Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static final field MISSING_VENDOR Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static final field OVERCHARGED Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static final field UNDERCHARGED Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+}
+
 public final class dev/ai/elements/harness/runtime/FileBackgroundToolResults {
 	public static final field Companion Ldev/ai/elements/harness/runtime/FileBackgroundToolResults$Companion;
 	public fun <init> (Ljava/io/File;Ljava/lang/String;III)V
@@ -146,6 +158,23 @@ public final class dev/ai/elements/harness/runtime/FileTaskStore : dev/ai/elemen
 	public fun save (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/runtime/FileToolSpend {
+	public static final field Companion Ldev/ai/elements/harness/runtime/FileToolSpend$Companion;
+	public fun <init> (Ljava/io/File;Ljava/lang/String;)V
+	public final fun entries (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun entries$default (Ldev/ai/elements/harness/runtime/FileToolSpend;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun reconcile (Ljava/util/List;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun totalUsd (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun totalUsd$default (Ldev/ai/elements/harness/runtime/FileToolSpend;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun usageRecords (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun usageRecords$default (Ldev/ai/elements/harness/runtime/FileToolSpend;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun wrap (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/core/agent/AgentTool;Ldev/ai/elements/harness/runtime/ToolSpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/agent/AgentTool;
+	public static synthetic fun wrap$default (Ldev/ai/elements/harness/runtime/FileToolSpend;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/core/agent/AgentTool;Ldev/ai/elements/harness/runtime/ToolSpendLimits;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/ai/elements/core/agent/AgentTool;
+}
+
+public final class dev/ai/elements/harness/runtime/FileToolSpend$Companion {
+}
+
 public final class dev/ai/elements/harness/runtime/FileToolSteps {
 	public fun <init> (Ljava/io/File;Ljava/lang/String;)V
 	public final fun bind (Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;ILkotlin/jvm/functions/Function0;)Ldev/ai/elements/harness/ModelBinding;
@@ -160,6 +189,44 @@ public final class dev/ai/elements/harness/runtime/ModelPrice {
 	public fun <init> (Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
 	public final fun getInputPerMillion ()Ljava/math/BigDecimal;
 	public final fun getOutputPerMillion ()Ljava/math/BigDecimal;
+}
+
+public final class dev/ai/elements/harness/runtime/ReconciliationDiscrepancy {
+	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/runtime/DiscrepancyReason;Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public final fun component3 ()Ljava/math/BigDecimal;
+	public final fun component4 ()Ljava/math/BigDecimal;
+	public final fun copy (Ljava/lang/String;Ldev/ai/elements/harness/runtime/DiscrepancyReason;Ljava/math/BigDecimal;Ljava/math/BigDecimal;)Ldev/ai/elements/harness/runtime/ReconciliationDiscrepancy;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/ReconciliationDiscrepancy;Ljava/lang/String;Ldev/ai/elements/harness/runtime/DiscrepancyReason;Ljava/math/BigDecimal;Ljava/math/BigDecimal;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/ReconciliationDiscrepancy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getLocalUsd ()Ljava/math/BigDecimal;
+	public final fun getReason ()Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+	public final fun getVendorUsd ()Ljava/math/BigDecimal;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/ReconciliationReport {
+	public fun <init> (IILjava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/math/BigDecimal;
+	public final fun component4 ()Ljava/math/BigDecimal;
+	public final fun component5 ()Ljava/math/BigDecimal;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (IILjava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/util/List;)Ldev/ai/elements/harness/runtime/ReconciliationReport;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/ReconciliationReport;IILjava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/math/BigDecimal;Ljava/util/List;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/ReconciliationReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBilledTotalUsd ()Ljava/math/BigDecimal;
+	public final fun getDeltaUsd ()Ljava/math/BigDecimal;
+	public final fun getDiscrepancies ()Ljava/util/List;
+	public final fun getEstimatedTotalUsd ()Ljava/math/BigDecimal;
+	public final fun getMatchedCount ()I
+	public final fun getUnconfirmedLocalCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/runtime/RunFailure : java/lang/Enum {
@@ -539,5 +606,93 @@ public final class dev/ai/elements/harness/runtime/TaskWakeups {
 	public final fun nextAt (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun reports (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun runNext (JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolBillingKt {
+	public static final fun reconcileUsage (Ljava/util/List;Ljava/util/List;)Ldev/ai/elements/harness/runtime/ReconciliationReport;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolPrice {
+	public fun <init> (Ljava/math/BigDecimal;)V
+	public final fun getPerCallUsd ()Ljava/math/BigDecimal;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolSpendEntry {
+	public final fun getBilledUsd ()Ljava/math/BigDecimal;
+	public final fun getCallId ()Ljava/lang/String;
+	public final fun getEffectiveUsd ()Ljava/math/BigDecimal;
+	public final fun getEstimatedUsd ()Ljava/math/BigDecimal;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getReconciledAt ()Ljava/lang/Long;
+	public final fun getRecordedAt ()J
+	public final fun getReservedUsd ()Ljava/math/BigDecimal;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getStatus ()Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getToolName ()Ljava/lang/String;
+	public final fun getVendorRef ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolSpendLimits {
+	public fun <init> (Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
+	public final fun getAccountUsd ()Ljava/math/BigDecimal;
+	public final fun getTaskUsd ()Ljava/math/BigDecimal;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolSpendStatus : java/lang/Enum {
+	public static final field Companion Ldev/ai/elements/harness/runtime/ToolSpendStatus$Companion;
+	public static final field RECONCILED Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public static final field RESERVED Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public static final field SETTLED Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public static final field UNCONFIRMED Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/ToolSpendStatus;
+}
+
+public final class dev/ai/elements/harness/runtime/ToolSpendStatus$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/UsageKind : java/lang/Enum {
+	public static final field MODEL Ldev/ai/elements/harness/runtime/UsageKind;
+	public static final field TOOL Ldev/ai/elements/harness/runtime/UsageKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/UsageKind;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/UsageKind;
+}
+
+public final class dev/ai/elements/harness/runtime/UsageRecord {
+	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/ai/elements/harness/runtime/UsageKind;
+	public final fun component3 ()Ljava/math/BigDecimal;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;Z)Ldev/ai/elements/harness/runtime/UsageRecord;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/UsageRecord;Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;ZILjava/lang/Object;)Ldev/ai/elements/harness/runtime/UsageRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConfirmed ()Z
+	public final fun getExpectedUsd ()Ljava/math/BigDecimal;
+	public final fun getKind ()Ldev/ai/elements/harness/runtime/UsageKind;
+	public final fun getMatchKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/VendorCharge {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/harness/runtime/UsageKind;
+	public final fun component4 ()Ljava/math/BigDecimal;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;)Ldev/ai/elements/harness/runtime/VendorCharge;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/VendorCharge;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/UsageKind;Ljava/math/BigDecimal;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/VendorCharge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBilledUsd ()Ljava/math/BigDecimal;
+	public final fun getKind ()Ldev/ai/elements/harness/runtime/UsageKind;
+	public final fun getMatchKey ()Ljava/lang/String;
+	public final fun getRef ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

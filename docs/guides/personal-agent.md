@@ -107,6 +107,14 @@ Use `harness-runtime` alone for execution. Give each account a dedicated app-pri
 
 On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions and Responses APIs reported both counts. Its Anthropic-compatible route reported zero input tokens, so the budgeted task stopped with its hold intact. This observation applies to that local endpoint.
 
+### Tool fees and vendor reconciliation { #tool-billing }
+
+In the source build, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`ToolPrice`, `ToolSpendLimits`) separately from token-based `FileTaskSpend`:
+
+- `wrap(...)` reserves `perCallUsd` atomically before invoking `AgentTool.execute`, rejects missing prices, revoked authorization, or replayed `(taskId, runId, callId)` keys, settles on return, and retains the hold as `UNCONFIRMED` on failure or cancellation. No arguments, outputs, URLs, or credentials are stored.
+- `reconcile(vendorCharges, now)` matches vendor statement rows by `callId`, transitions matched entries to `RECONCILED` (releasing excess holds), stays idempotent on identical re-imports, and reports `OVERCHARGED`, `UNDERCHARGED`, `MISSING_LOCAL`, `MISSING_VENDOR`, `DUPLICATE_VENDOR_REF`, or `CONFLICT` discrepancies without overwriting conflicting records.
+- `reconcileUsage(localRecords, vendorCharges)` reconciles neutral `UsageRecord` items across both `MODEL` and `TOOL` ledgers using exact decimal USD arithmetic.
+
 ## Inspect a background run { #run-progress }
 
 In the **0.6.2-SNAPSHOT** source build, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.
