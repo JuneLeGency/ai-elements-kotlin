@@ -12,6 +12,12 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Memory consolidation escaping, durable ledger writes, and Dokka cleanup
+
+Hardened `MemoryConsolidator.buildPrompt` to escape angle brackets (`<` / `>`) as `\u003c` / `\u003e` and avoid splitting trailing UTF-16 high surrogates (matching `HistoryCompaction`, `TaskFeedback`, and `FileBackgroundToolResults`), upgraded `FileMemoryLedgerStore.write` to call `fd.sync()` and `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)` (matching `TaskMonitor`) so forgetting tombstones and turn claims survive crashes safely, and resolved the remaining Dokka link warnings in `TaskSpend.kt` and `MemoryConsolidator.kt`. Also audited `ScheduledRoute` and `TaskMonitor` concurrency, idempotency cursors, and cancellation cleanup (no defects found).
+
+2026-12-19 · Zero public API signature changes (`apiCheck` unchanged). `harness-memory` passed 25 unit tests (1 live skip, 0 failures), `lintDebug`, and Dokka generation with zero warnings (including new `escapesAngleBracketsInUntrustedMemoryAndTurnDelimiters`); `harness-runtime` Dokka generation also passed with zero warnings. Branch `feat/tool-billing-and-reconciliation` is pushed to `origin`.
+
 ## ✅ Coexistence routing hardening and `AUTO` background tool delivery
 
 Audited the module graph (`tools/check-artifact-layers.py`: 27 libraries, 2 Maven groups, 2 BOMs), `AgentHarness`, `TaskRouter.conversationBackend`, Demo `ChatViewModel` / `AgentRuntime`, and `FileBackgroundToolResults`. The core layering remains sound with independent adoption across UI-only, classic in-app, headless scheduler, and personal-agent hosts. Fixed two real coexistence bugs uncovered by the audit:

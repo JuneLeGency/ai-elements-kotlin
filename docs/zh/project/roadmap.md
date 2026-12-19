@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 记忆整理提示转义、账本落盘加固与 Dokka 清理
+
+加固 `MemoryConsolidator.buildPrompt`，对 `<current_memory>` 与 `<turn>` 中的 `<` / `>` 按仓库统一规范转义为 `\u003c` / `\u003e` 并避免截断 UTF-16 高代理字符（与 `HistoryCompaction`、`TaskFeedback` 和 `FileBackgroundToolResults` 一致）；将 `FileMemoryLedgerStore.write` 升级为 `fd.sync()` 加 `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`（与 `TaskMonitor` 一致），确保遗忘指纹和轮次认领断电安全；修复 `TaskSpend.kt` 与 `MemoryConsolidator.kt` 剩余两处 Dokka 链接告警。同步复核 `ScheduledRoute` 与 `TaskMonitor` 的锁、幂等游标与取消回收，未发现缺陷。
+
+2026-12-19 · 公开 API 签名零变化（`apiCheck` 通过）。`harness-memory` 单测 25 项通过（1 项在线跳过，0 失败）、`lintDebug` 与零告警 Dokka 生成通过（含新增 `escapesAngleBracketsInUntrustedMemoryAndTurnDelimiters`）；`harness-runtime` Dokka 生成同样零告警。分支 `feat/tool-billing-and-reconciliation` 已推送至 `origin`。
+
 ## ✅ 共存路由加固与 `AUTO` 模式后台工具投递
 
 复核模块依赖图（`tools/check-artifact-layers.py`：27 个库、2 个 Maven 组、2 个 BOM）、`AgentHarness`、`TaskRouter.conversationBackend`、Demo 的 `ChatViewModel` / `AgentRuntime` 与 `FileBackgroundToolResults`。整体分层保持健康，纯 UI、传统应用内 Agent、无界面调度和个人助理均可独立接入。本次修复了审计发现的两处真实共存切换缺陷：

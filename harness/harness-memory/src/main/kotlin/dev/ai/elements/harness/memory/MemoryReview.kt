@@ -6,6 +6,9 @@ import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -223,8 +226,11 @@ class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
             if (!parent.exists()) check(parent.mkdirs()) { "Could not create ledger directory." }
             val tmp = File(parent, ".${file.name}.tmp")
             try {
-                tmp.writeText(encodeLedger(stored))
-                check(tmp.renameTo(file)) { "Could not write memory review ledger." }
+                FileOutputStream(tmp).use { output ->
+                    output.write(encodeLedger(stored).toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 tmp.delete()
             }

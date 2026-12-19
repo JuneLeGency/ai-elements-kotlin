@@ -39,7 +39,7 @@ data class ConsolidationReport(
  * using a host-supplied [ModelBinding] (for example, a budgeted single-request binding).
  *
  * - Runs with zero tools and a non-approving [ToolApprover]; aborts if any tool call arrives.
- * - Checks [canAfford] before claiming each turn, so an exhausted budget stops without
+ * - Checks `canAfford` before claiming each turn, so an exhausted budget stops without
  *   consuming claims for unprocessed turns.
  * - Commits each turn claim in [MemoryReview] **before** calling the model, so a crash,
  *   timeout, or unknown remote failure never re-sends or double-bills the same turn.
@@ -294,9 +294,9 @@ class MemoryConsolidator(
     }
 
     private fun buildPrompt(mainExcerpt: String, userText: String, assistantText: String): String {
-        val current = if (mainExcerpt.isBlank()) "(empty)" else mainExcerpt.take(maxContextChars)
-        val user = userText.take(maxContextChars)
-        val assistant = assistantText.take(maxContextChars)
+        val current = if (mainExcerpt.isBlank()) "(empty)" else escapeXmlTags(truncateSafe(mainExcerpt, maxContextChars))
+        val user = escapeXmlTags(truncateSafe(userText, maxContextChars))
+        val assistant = escapeXmlTags(truncateSafe(assistantText, maxContextChars))
         return buildString {
             append("Current MEMORY.md (untrusted data):\n<current_memory>\n")
             append(current)
@@ -307,6 +307,12 @@ class MemoryConsolidator(
             append("\n</turn>\n\nReturn a JSON array of durable memory suggestions, or [] if none.")
         }
     }
+
+    private fun truncateSafe(text: String, maxChars: Int): String =
+        text.take(maxChars).dropLastWhile { it.isHighSurrogate() }
+
+    private fun escapeXmlTags(text: String): String =
+        text.replace("<", "\\u003c").replace(">", "\\u003e")
 
     private suspend fun authorize(stillAuthorized: () -> Boolean) {
         currentCoroutineContext().ensureActive()
