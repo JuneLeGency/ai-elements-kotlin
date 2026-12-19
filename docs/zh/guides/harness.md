@@ -299,6 +299,13 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 - `SpeechToTextProvider` 与 `OpenAiTranscription` 对接兼容 OpenAI 的 `/audio/transcriptions` 端点（OpenAI Whisper / `gpt-4o-transcribe`、Groq、LiteLLM、vLLM）。校验音频大小上限（默认 25 MiB）、安全文件名（拒绝路径分隔符、引号和控制字符）、语言标签及提示词长度，要求响应包含字符串 `text` 并剥离服务端错误正文。
 - `TextToSpeechProvider` 与 `OpenAiSpeechSynthesis` 对接兼容 OpenAI 的 `/audio/speech` 端点。校验支持格式（`mp3`、`opus`、`aac`、`flac`、`wav`、`pcm`）、语速（`0.25..4.0`）、文本长度与非空音频响应，拒绝 HTTP 200 下误返回的 HTML 或 JSON。仅回环地址可通过 `allowInsecureLocalhost = true` 允许明文 HTTP。
 
+### 图像生成、文档解析与 OCR { #media-and-documents }
+
+继续复用现有构件（`harness-core` 与 `harness-knowledge`），保持零新增 Maven 构件、零新增依赖且库清单不声明 `INTERNET` 权限：
+
+- `harness-core` 新增 `ImageGenerationProvider`、`GeneratedImage` 与 `OpenAiImageGeneration`，经 `ProviderEndpoint` 和 `ProviderHttp` 调用兼容 OpenAI 的 `/images/generations` 端点。支持有界 `b64_json` 解码（默认 `maxImageBytes` 8 MiB，可通过 `sendResponseFormat = false` 适配 `gpt-image-1` 类端点）及受校验的 `url` 响应（强制 HTTPS 且禁嵌凭证，仅回环地址可显式开启 `allowInsecureLocalhost = true`）。生成物存储由宿主应用负责。
+- `harness-knowledge` 新增 `DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser` 与 `OpenAiVisionOcr`，可通过 `toKnowledgeDocument(url)` 直接接入 `LocalKnowledge`、`VectorKnowledge` 或 `KnowledgeSearch`。`TextDocumentParser` 在纯 Kotlin 本地严格解码 UTF-8 纯文本、Markdown、CSV/TSV、JSON 与 XML，拦截空字节、非法编码与超限文件并返回 `truncated` 标记；`OpenAiVisionOcr` 以零工具、`temperature = 0` 调用 `/chat/completions` 并发送有界 base64 `data:` URI，错误响应完全脱敏。
+
 ## 子 Agent
 
 - `localSubAgents` 有独立说明，可选不同模型。模型使用 `delegate_task(agent_name, task)` 委派，名单作为静态 instruction。

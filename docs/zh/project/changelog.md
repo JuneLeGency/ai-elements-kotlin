@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core` 新增 `GeneratedImage`、`ImageGenerationProvider` 与 `OpenAiImageGeneration`（`/images/generations`、有界 `b64_json` 解码及 HTTPS URL 校验）。`harness-knowledge` 新增 `DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser`（本地严格 UTF-8 解析、拦截二进制与超限文件）与 `OpenAiVisionOcr`（零工具 `/chat/completions` 视觉 OCR）。均复用 `ProviderEndpoint`/`ProviderHttp`，无新增依赖且库清单不添加 `INTERNET` 权限。
+
 - `harness-core` 在 `ProviderHttp` 中新增 `postBytes`（`ProviderBinaryResponse`）与 `postMultipart`，复用同一套 HTTPS、禁止重定向/自动重试、大小有界及错误脱敏传输规则。`harness-speech` 新增 `AudioClip`、`TranscriptionResult`、`SpeechToTextProvider`、`TextToSpeechProvider`、`OpenAiTranscription` 与 `OpenAiSpeechSynthesis`，无新增依赖且库清单不添加 `INTERNET` 权限。
 
 - `harness-core` 新增 `ProviderErrorKind`、`ProviderCallFailure`、`ProviderEndpoint` 与 `ProviderHttp`，为可选能力提供商统一提供端点校验、凭据头格式、`Retry-After` 解析、脱敏错误分类及禁止重定向/自动重试的有界 JSON HTTP 传输（保留 `harness-web-search` 与 `harness-web-fetch` 原有公开契约）。`harness-knowledge` 新增 `EmbeddingProvider`、`RerankProvider`、`OpenAiEmbeddings`、`VectorKnowledge` 与 `KnowledgeProvider.withRerank`，无新增依赖且库清单不添加 `INTERNET` 权限。

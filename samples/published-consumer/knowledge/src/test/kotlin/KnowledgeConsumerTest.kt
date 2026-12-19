@@ -1,18 +1,30 @@
 package dev.ai.elements.samples.knowledge
 
+import dev.ai.elements.harness.knowledge.DocumentInput
 import dev.ai.elements.harness.knowledge.EmbeddingProvider
 import dev.ai.elements.harness.knowledge.KnowledgeDocument
 import dev.ai.elements.harness.knowledge.RerankProvider
+import dev.ai.elements.harness.knowledge.TextDocumentParser
 import dev.ai.elements.harness.knowledge.VectorKnowledge
 import dev.ai.elements.harness.knowledge.withRerank
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KnowledgeConsumerTest {
-    @Test fun vectorKnowledgeAndRerankWorkWithoutVectorDbOrCompose() = runBlocking<Unit> {
+    @Test fun textParserFeedsVectorKnowledgeAndRerankWithoutExtraDeps() = runBlocking<Unit> {
+        val parser = TextDocumentParser()
+        val parsed = parser.parse(
+            DocumentInput("\uFEFFDial in grind size\r\nBloom cleanly".toByteArray(Charsets.UTF_8), "text/markdown", "Espresso.md"),
+            maxChars = 18,
+        )
+        assertEquals("Espresso", parsed.title)
+        assertEquals("Dial in grind size", parsed.text)
+        assertTrue(parsed.truncated)
+
         val docs = listOf(
-            KnowledgeDocument("Espresso", "Dial in grind size", "https://example.com/espresso"),
+            parsed.toKnowledgeDocument("https://example.com/espresso"),
             KnowledgeDocument("Subway", "Off-peak ticket rules", "https://example.com/subway"),
             KnowledgeDocument("PourOver", "Bloom with hot water", "https://example.com/pourover"),
         )

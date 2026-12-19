@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-core` adds `GeneratedImage`, `ImageGenerationProvider`, and `OpenAiImageGeneration` (`/images/generations`, bounded `b64_json` decoding, HTTPS-validated URLs). `harness-knowledge` adds `DocumentInput`, `ParsedDocument`, `DocumentParser`, `OcrProvider`, `TextDocumentParser` (strict local UTF-8 parsing with binary/size rejection), and `OpenAiVisionOcr` (zero-tool `/chat/completions` vision OCR). Both reuse `ProviderEndpoint`/`ProviderHttp` with zero new dependencies and no library `INTERNET` permission.
+
 - `harness-core` extends `ProviderHttp` with `postBytes` (`ProviderBinaryResponse`) and `postMultipart` reusing the same HTTPS, no-redirect/no-retry, size-bounded, sanitized transport rules. `harness-speech` adds `AudioClip`, `TranscriptionResult`, `SpeechToTextProvider`, `TextToSpeechProvider`, `OpenAiTranscription`, and `OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.
 
 - `harness-core` adds `ProviderErrorKind`, `ProviderCallFailure`, `ProviderEndpoint`, and `ProviderHttp` as shared endpoint validation, credential header formatting, `Retry-After` parsing, sanitized error classification, and no-redirect/no-retry bounded JSON HTTP primitives for capability providers (keeping existing `harness-web-search` and `harness-web-fetch` contracts intact). `harness-knowledge` adds `EmbeddingProvider`, `RerankProvider`, `OpenAiEmbeddings`, `VectorKnowledge`, and `KnowledgeProvider.withRerank` with zero new dependencies and no library `INTERNET` permission.

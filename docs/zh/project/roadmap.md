@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 阶段 F 图像生成、文档解析与 OCR
+
+为保持零新增 Maven 构件、零新增依赖及零库级清单权限，阶段 F 将图像生成放入 `harness-core`（`GeneratedImage`、`ImageGenerationProvider`、`OpenAiImageGeneration`，对接 `/images/generations`），将文档解析与 OCR 放入 `harness-knowledge`（`DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser`、`OpenAiVisionOcr`，对接零工具 `/chat/completions`）。两者均复用 `ProviderEndpoint` 和 `ProviderHttp`，保留 HTTPS 约束（仅回环地址可选明文 HTTP）、有界响应、严格 UTF-8/空字节校验与错误脱敏。`ParsedDocument.toKnowledgeDocument(url)` 可直接写入 `LocalKnowledge`、`VectorKnowledge` 或 `KnowledgeSearch`，生成物存储由宿主应用负责。
+
+2026-12-19 · 本地 `0.6.2-local-stage-f-media`。`harness-core` 与 `harness-knowledge` 均为纯新增 API（零删除、零新增依赖、零库级权限）。`harness-core` 单测 67 项通过（2 项在线跳过，0 失败）且 `lintDebug` 通过；`harness-knowledge` 单测 7 项通过且 `lintDebug` 通过。在小米 12 Pro（`2201122C`）真机上，回环 `MediaAndDocumentFlowTest` 通过（`0.131s`），验证了 `b64_json` 解码、不安全 URL 拦截、401/500 脱敏、本地 Markdown 解析、零工具视觉 OCR 以及 OCR 结果入库检索。已更新 `KnowledgeConsumerTest` 覆盖 `TextDocumentParser`。`apiCheck`、UI `LayeringTest` 及隔离发布消费校验（`0.6.2-local-stage-f-media`）已覆盖 27 个发布库、两个 Maven 组、双 BOM 与全部 15 个消费应用（`checkLayers`、Debug、Release、lint 及含 `KnowledgeConsumerTest` 1/1 的单测全部通过）。双实体设备 A2A 交接、厂商保活及云端真实凭证联调仍待推进。
+
 ## ✅ 阶段 F 语音识别与语音合成提供商
 
 `harness-core` 的 `ProviderHttp` 新增 `postBytes`（`ProviderBinaryResponse`）和 `postMultipart`，与 `postJson` 共用 HTTPS、禁止重定向/自动重试、协程取消、响应大小上限及错误脱敏链路。`harness-speech` 新增 `AudioClip`、`TranscriptionResult`、`SpeechToTextProvider`、`TextToSpeechProvider`、`OpenAiTranscription`（`/audio/transcriptions`）和 `OpenAiSpeechSynthesis`（`/audio/speech`），零新增依赖且库清单不声明 `INTERNET` 权限。`OpenAiTranscription` 校验音频体积、安全文件名、语言标签与提示词，要求响应含字符串 `text`；`OpenAiSpeechSynthesis` 校验格式、语速与非空音频 MIME，拒绝 HTTP 200 下误返回的 HTML/JSON。

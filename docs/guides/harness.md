@@ -299,6 +299,13 @@ Stage F extracts shared capability-provider HTTP, endpoint validation, credentia
 - `SpeechToTextProvider` and `OpenAiTranscription` call any OpenAI-compatible `/audio/transcriptions` endpoint (OpenAI Whisper / `gpt-4o-transcribe`, Groq, LiteLLM, vLLM). Validates audio byte limits (25 MiB default), safe filenames (rejecting path separators, quotes, and control chars), language tags, and prompt length; requires a string `text` field and strips server error bodies.
 - `TextToSpeechProvider` and `OpenAiSpeechSynthesis` call any OpenAI-compatible `/audio/speech` endpoint. Validates supported formats (`mp3`, `opus`, `aac`, `flac`, `wav`, `pcm`), speed (`0.25..4.0`), text length, and non-empty audio responses, rejecting unexpected HTML or JSON returned with HTTP 200. Only loopback hosts may opt into `allowInsecureLocalhost = true`.
 
+### Image generation, document parsing, and OCR { #media-and-documents }
+
+Staying within existing artifacts (`harness-core` and `harness-knowledge`) keeps zero new Maven coordinates, zero new dependencies, and no library `INTERNET` permission:
+
+- `ImageGenerationProvider`, `GeneratedImage`, and `OpenAiImageGeneration` in `harness-core` call any OpenAI-compatible `/images/generations` endpoint via `ProviderEndpoint` and `ProviderHttp`. Supports bounded `b64_json` decoding (`maxImageBytes`, 8 MiB default; `sendResponseFormat` can be disabled for `gpt-image-1`-style endpoints) and validated `url` responses (HTTPS without embedded credentials; loopback HTTP requires `allowInsecureLocalhost = true`). Storage belongs to the host app.
+- `DocumentInput`, `ParsedDocument`, `DocumentParser`, `OcrProvider`, `TextDocumentParser`, and `OpenAiVisionOcr` in `harness-knowledge` feed extracted text directly into `LocalKnowledge`, `VectorKnowledge`, or `KnowledgeSearch` via `toKnowledgeDocument(url)`. `TextDocumentParser` handles UTF-8 plain text, Markdown, CSV/TSV, JSON, and XML locally with strict decoding, NUL-byte rejection, size caps, and truncation reporting. `OpenAiVisionOcr` calls `/chat/completions` with zero tools, `temperature = 0`, bounded base64 data URIs, and sanitized error handling.
+
 ## Sub-agents
 
 - `localSubAgents`: agents with their own instructions (and optionally another model) that the model

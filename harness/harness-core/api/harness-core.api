@@ -46,6 +46,16 @@ public final class dev/ai/elements/harness/ConversationSearch : dev/ai/elements/
 public final class dev/ai/elements/harness/ConversationSearch$Companion {
 }
 
+public final class dev/ai/elements/harness/GeneratedImage {
+	public fun <init> ()V
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> ([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBytes ()[B
+	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getRevisedPrompt ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/HistoryCompactionKt {
 	public static final fun summarizeHistoryWithModel (Ljava/util/List;Ldev/ai/elements/harness/ModelBinding;Lkotlin/jvm/functions/Function0;IIJLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun summarizeHistoryWithModel$default (Ljava/util/List;Ldev/ai/elements/harness/ModelBinding;Lkotlin/jvm/functions/Function0;IIJLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -95,6 +105,15 @@ public final class dev/ai/elements/harness/HistoryWindow$Companion {
 public final class dev/ai/elements/harness/HistoryWindowKt {
 	public static final fun withHistoryWindow (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;Z)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun withHistoryWindow$default (Ldev/ai/elements/harness/ModelBinding;Ldev/ai/elements/harness/HistoryWindow;ZILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public abstract interface class dev/ai/elements/harness/ImageGenerationProvider {
+	public abstract fun generate (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun generate$default (Ldev/ai/elements/harness/ImageGenerationProvider;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/ImageGenerationProvider$DefaultImpls {
+	public static synthetic fun generate$default (Ldev/ai/elements/harness/ImageGenerationProvider;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/InMemoryHistorySummaryCache : dev/ai/elements/harness/HistorySummaryCache {
@@ -158,6 +177,12 @@ public final class dev/ai/elements/harness/ModelRouter {
 	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun model (Ldev/ai/elements/core/config/ProviderProfile;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;)Ldev/ai/elements/harness/ModelBinding;
 	public static synthetic fun model$default (Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
+}
+
+public final class dev/ai/elements/harness/OpenAiImageGeneration : dev/ai/elements/harness/ImageGenerationProvider {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;IIJJJZZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;IIJJJZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun generate (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/ProviderBinaryResponse {
