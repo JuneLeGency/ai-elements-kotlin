@@ -268,7 +268,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver).stream(history)
             grant == null -> flow {
                 var failed = false
-                runtime.withHumanFeedback(owner, profile, runtime.backend(approver)).stream(history).collect { event ->
+                val bound = runtime.withBackgroundToolResults(
+                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.backend(approver)),
+                )
+                bound.stream(history).collect { event ->
                     if (event is ChatEvent.Error) failed = true
                     emit(event)
                 }
@@ -282,8 +285,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     history.searchableTurns(scope, owners)
                 }
                 var failed = false
-                val bound = runtime.historyBackend(profile, approver, recall)
-                runtime.withHumanFeedback(owner, profile, bound).stream(history).collect { event ->
+                val bound = runtime.withBackgroundToolResults(
+                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.historyBackend(profile, approver, recall)),
+                )
+                bound.stream(history).collect { event ->
                     if (event is ChatEvent.Error) failed = true
                     emit(event)
                 }
@@ -425,6 +430,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             repository.get(id)?.messages.orEmpty()
                 .mapNotNull { dev.ai.elements.core.protocol.agui.AgUiEventLog.runsOf(it)?.first }.toSet()
                 .forEach { runtime.agUiEventLog.delete(it) }
+            runtime.clearBackgroundToolResults(id)
             repository.delete(id)
             if (id == _conversationId.value) newChat()
         }

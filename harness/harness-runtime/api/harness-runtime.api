@@ -65,6 +65,36 @@ public final class dev/ai/elements/harness/runtime/AgentTask$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/harness/runtime/BackgroundToolReceipt {
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getDeliveredAt ()Ljava/lang/Long;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getExpiresAt ()Ljava/lang/Long;
+	public final fun getFinishedAt ()J
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOriginRunId ()Ljava/lang/String;
+	public final fun getOutput ()Ljava/lang/String;
+	public final fun getStatus ()Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+	public final fun getToolCallId ()Ljava/lang/String;
+	public final fun getToolName ()Ljava/lang/String;
+	public final fun getTruncated ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/BackgroundToolStatus : java/lang/Enum {
+	public static final field CANCELLED Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+	public static final field COMPLETED Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+	public static final field Companion Ldev/ai/elements/harness/runtime/BackgroundToolStatus$Companion;
+	public static final field FAILED Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/BackgroundToolStatus;
+}
+
+public final class dev/ai/elements/harness/runtime/BackgroundToolStatus$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/Enum {
 	public static final field CHAT Ldev/ai/elements/harness/runtime/DeliveryChannel;
 	public static final field INBOX Ldev/ai/elements/harness/runtime/DeliveryChannel;
@@ -73,6 +103,25 @@ public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/E
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DeliveryChannel;
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryChannel;
+}
+
+public final class dev/ai/elements/harness/runtime/FileBackgroundToolResults {
+	public static final field Companion Ldev/ai/elements/harness/runtime/FileBackgroundToolResults$Companion;
+	public fun <init> (Ljava/io/File;Ljava/lang/String;III)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/lang/String;IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun acknowledge (Ljava/util/Set;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun bind (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;II)Ldev/ai/elements/core/chat/ChatBackend;
+	public static synthetic fun bind$default (Ldev/ai/elements/harness/runtime/FileBackgroundToolResults;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;IIILjava/lang/Object;)Ldev/ai/elements/core/chat/ChatBackend;
+	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun clearConversation (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun pending (Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun pending$default (Ldev/ai/elements/harness/runtime/FileBackgroundToolResults;Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun pruneExpired (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun record (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/BackgroundToolStatus;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun record$default (Ldev/ai/elements/harness/runtime/FileBackgroundToolResults;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/BackgroundToolStatus;Ljava/lang/String;Ljava/lang/String;JLjava/lang/Long;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/FileBackgroundToolResults$Companion {
 }
 
 public final class dev/ai/elements/harness/runtime/FileTaskSpend {

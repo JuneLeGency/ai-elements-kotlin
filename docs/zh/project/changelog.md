@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-runtime` 新增 `FileBackgroundToolResults`、`BackgroundToolReceipt` 和 `BackgroundToolStatus`，支持按账号/会话/授权版本隔离的跨轮次后台工具结果投递（经 `DataPart.MODEL_CONTEXT` 注入、XML 转义、幂等回执、确认送达后擦除原文、失败保留及会话清理）。Demo 已接入直连对话并在删除会话时同步清理记录。
+
 - `harness-memory` 新增 `MemoryConsolidator`、`ConsolidationReport`、`MemoryReview.claimTurn` 和 `MemoryReview.recordCandidates`，支持零工具、引用原文校验且调用前预认领防重复计费的受控提取。`harness-runtime` 新增 `FileTaskSpend.canAfford`、`FileTaskSpend.singleRequest` 和 `FileTaskSpend.isLimit`，让单次辅助请求共享同一账户费用账本。Demo「记忆中心 → 整理建议」新增需配置费用上限才可触发的「从当前会话提取」。
 
 - `harness-memory` 新增 `MemoryReview`、`FileMemoryLedgerStore`、`MemoryCandidate` 和 `MemorySource`，支持带来源的记忆整理建议、去重/冲突/过期检查、已完成轮次去重，以及仅存哈希的拒绝/遗忘标记。Demo「记忆中心」新增「整理建议」页签支持逐条确认或拒绝，手动删除笔记时同步记录遗忘标记，清理任务时一并清理任务级评审账本。

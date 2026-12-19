@@ -48,6 +48,12 @@
 
 额外请求占用模型步骤并计入已上报用量，即使答案被忽略也可能收费。结合[费用上限](#task-spend)时，将 `FileTaskSpend.model` 返回的绑定传给 `bindBackground`。额外请求前会检查余额是否能覆盖两次预留。每次请求仍单独预留，其他任务可能在此期间消耗余额。重启后的尝试不会再次发起额外推理。执行随任务结束，不提供操作系统保活保证。
 
+### 跨轮次后台工具结果 { #background-tool-results }
+
+开发版在 `harness-runtime` 提供 `FileBackgroundToolResults`，用于持久化在原轮次结束后才完成的工具结果（`COMPLETED`、`FAILED`、`CANCELLED`）。记录按账号、会话和宿主提供的 `grantRevision` 严格隔离，限制输出/错误长度与队列容量，并按 `(conversationId, originRunId, toolCallId)` 幂等去重。
+
+通过 `bind(...)` 包装后端后，未过期的待投递结果会以带 XML 转义和非可信数据说明的 `DataPart.MODEL_CONTEXT` 注入下一轮用户消息，不改写原始历史或 UI 模型。仅当轮次无错误完成且授权仍有效时才会确认送达，并立即擦除磁盘上的输出/错误原文、仅保留幂等回执。删除会话时调用 `clearConversation` 即可彻底清理记录。
+
 ## 并行读取与步骤恢复 { #tool-steps }
 
 在 0.6.1 Demo 打开「设置 → 本机智能体 → 并行读取与步骤恢复」。选择支持工具的直连模型，派发新的本机任务，请模型在同一个步骤里计算两道算式。Demo 最多同时运行两次独立计算或符合条件的工作区读取。结果按模型原始调用顺序返回。需要审批的操作和写入会等待前一组工作完成。

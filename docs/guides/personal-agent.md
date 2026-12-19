@@ -64,6 +64,12 @@ Use the following binding inside the task factory [below](#tool-steps). Bind `al
 
 The additional request counts toward the model step limit and reported usage even if its answer is discarded. When combining with [spending limits](#task-spend), pass the binding from `FileTaskSpend.model` into `bindBackground`. The runtime checks available funds for two reservations before the optional request. Each dispatch still reserves separately. Other tasks can spend funds in between. A restarted attempt cannot start a new overlap. The feature runs inside the current task lifetime and does not keep a process alive.
 
+### Cross-turn background tool results { #background-tool-results }
+
+In the source build, `FileBackgroundToolResults` in `harness-runtime` stores tool outcomes (`COMPLETED`, `FAILED`, `CANCELLED`) that finish after their originating turn ended. Entries are isolated by opaque account ID, conversation ID, and host-supplied `grantRevision`, bounded in output/error length and queue size, and deduplicated by `(conversationId, originRunId, toolCallId)`.
+
+Wrap a backend with `bind(...)` to inject unexpired pending results into the next user turn as a `DataPart.MODEL_CONTEXT` block with XML escaping and untrusted-data framing—without modifying stored history or UI models. Entries are acknowledged only after the turn finishes cleanly without errors while authorization remains valid. Acknowledgement wipes stored output and error plaintext while keeping the idempotency receipt. Delete a conversation with `clearConversation` to erase its entries immediately.
+
 ## Parallel reads and step recovery { #tool-steps }
 
 In the 0.6.1 Demo, enable **Settings → In-app agent → Parallel reads and checkpoints**. Assign a new local task to a direct model with tools. Ask it to calculate two expressions in the same step. The Demo can run two independent calculations or eligible workspace reads at a time. The model receives the results in its original order. Approval requests and writes wait for earlier work to finish.

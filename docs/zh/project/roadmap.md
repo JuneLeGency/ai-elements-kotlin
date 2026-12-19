@@ -14,7 +14,13 @@
 
 `harness-memory` 新增 [`MemoryConsolidator`](../guides/harness.md#memory-review)，在零工具与拒绝审批模式下提取有来源的候选。认领前检查 `canAfford`，调用模型**之前**提交 `MemoryReview.claimTurn`（崩溃或远端结果未知时不会重复计费），丢弃摘录未出现在原轮次中的幻觉候选，同时快照 `baseVersion` 与 `expiresAt`。`harness-runtime` 新增 `FileTaskSpend.canAfford`、`singleRequest` 与 `isLimit`，使单次辅助请求共享同一账户费用账本且不耦合两个模块。Demo「记忆中心 → 整理建议」提供需配置费用上限才可触发的「从当前会话提取」。
 
-2026-12-19 · 本地 `0.6.2-local-consolidation`。`harness-memory` 与 `harness-runtime` API 基线均为纯新增、零新增依赖。`harness-memory` 单测 24 项通过（1 项在线跳过），`harness-runtime` 117 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck` 与 `lintDebug` 通过（修复 `MemoryCenter.kt` 两处 `LocalContextGetResourceValueCall` 并将账本加载与搜索防抖 `LaunchedEffect` 拆分）。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 6 项全部通过（含新增回环用例 `budgetedExtractionChargesSpendLedgerDropsHallucinationsAndSkipsClaimedTurns` `0.365s`），lint 修复后最终 APK 复测 2/2 通过（`12.86s`）。跨轮次后台工具投递留作后续工作项。
+2026-12-19 · 本地 `0.6.2-local-consolidation`。`harness-memory` 与 `harness-runtime` API 基线均为纯新增、零新增依赖。`harness-memory` 单测 24 项通过（1 项在线跳过），`harness-runtime` 117 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck` 与 `lintDebug` 通过（修复 `MemoryCenter.kt` 两处 `LocalContextGetResourceValueCall` 并将账本加载与搜索防抖 `LaunchedEffect` 拆分）。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`MemoryCenterFlowTest` 6 项全部通过（含新增回环用例 `budgetedExtractionChargesSpendLedgerDropsHallucinationsAndSkipsClaimedTurns` `0.365s`），lint 修复后最终 APK 复测 2/2 通过（`12.86s`）。
+
+## ✅ 跨轮次后台工具投递
+
+`harness-runtime` 新增 [`FileBackgroundToolResults`](../guides/personal-agent.md#background-tool-results)，用于持久化在原轮次结束后才完成的工具结果（`COMPLETED`、`FAILED`、`CANCELLED`）。记录按账号、会话和 `grantRevision` 隔离，限制输出/错误长度与队列容量，并按 `(conversationId, originRunId, toolCallId)` 幂等去重。`bind(...)` 将未过期的待投递结果以带 XML 转义的 `DataPart.MODEL_CONTEXT` 附加到下一轮用户消息，仅在轮次无错完成且授权有效时确认送达，并擦除磁盘原文、仅保留幂等回执。Demo 已接入直连对话并在删除会话时同步清理记录。
+
+2026-12-19 · 本地 `0.6.2-local-bg-tools`。`harness-runtime` API 纯新增、零新增依赖。`harness-runtime` 单测 120 项通过（9 项环境跳过），`demo` 17 项通过，`apiCheck`、`lintDebug` 与 UI `LayeringTest` 通过。27 个发布库、双 BOM 和 15 个独立消费应用的 `checkLayers`、Debug、Release、lint 及单测全部通过。在小米 12 Pro（`2201122C`）真机上，`BackgroundToolDeliveryTest` 回环测试通过（`0.49s`），验证了会话/配置/凭证隔离、XML 转义、HTTP 500 保留、仅投递一次及清理。单轮内部压缩、工具单独计费与阶段 F 提供商留作后续工作项。
 
 ## ✅ 主干整合
 

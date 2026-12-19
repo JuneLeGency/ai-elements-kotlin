@@ -68,6 +68,7 @@ import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.acceptsAlternative
 import dev.ai.elements.demo.data.TaskSpendSettings
+import dev.ai.elements.harness.runtime.FileBackgroundToolResults
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.TaskSpendEntry
@@ -569,6 +570,44 @@ class AgentRuntime(
                 providers.selected == profile && agents.settings.value.spending[profile.id] == spend && valid()
             },
             apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+        )
+    }
+
+    internal fun backgroundToolResults(profile: ProviderProfile): FileBackgroundToolResults {
+        val account = spendAccount(profile)
+        return FileBackgroundToolResults(taskDirectory.resolve("bg-tools/$account.json"), account)
+    }
+
+    internal suspend fun clearBackgroundToolResults(conversationId: String) = withContext(Dispatchers.IO) {
+        val dir = taskDirectory.resolve("bg-tools")
+        val files = dir.listFiles()?.filter { it.isFile && it.extension == "json" }.orEmpty()
+        files.forEach { file ->
+            try {
+                FileBackgroundToolResults(file, file.nameWithoutExtension).clearConversation(conversationId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep cleaning remaining account files.
+            }
+        }
+    }
+
+    internal fun withBackgroundToolResults(
+        conversationId: String, profile: ProviderProfile, backend: ChatBackend,
+    ): ChatBackend {
+        if (profile.kind.serverSideAgent) return backend
+        val account = spendAccount(profile)
+        val grant = routeOwner(profile)
+        return backgroundToolResults(profile).bind(
+            conversationId = conversationId,
+            grantRevision = grant,
+            backend = backend,
+            stillAuthorized = {
+                providers.selected == profile &&
+                    !profile.kind.serverSideAgent &&
+                    spendAccount(profile) == account &&
+                    routeOwner(profile) == grant
+            },
         )
     }
 
