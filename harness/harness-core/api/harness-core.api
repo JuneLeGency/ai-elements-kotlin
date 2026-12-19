@@ -160,6 +160,12 @@ public final class dev/ai/elements/harness/ModelRouter {
 	public static synthetic fun model$default (Ldev/ai/elements/harness/ModelRouter;Ldev/ai/elements/core/config/ProviderProfile;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/harness/ToolSearch;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
 }
 
+public final class dev/ai/elements/harness/ProviderBinaryResponse {
+	public fun <init> ([BLjava/lang/String;)V
+	public final fun getBytes ()[B
+	public final fun getContentType ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/ProviderCallFailure : java/io/IOException {
 	public fun <init> (Ldev/ai/elements/harness/ProviderErrorKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/ProviderErrorKind;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -206,8 +212,12 @@ public final class dev/ai/elements/harness/ProviderHttp {
 	public static final field INSTANCE Ldev/ai/elements/harness/ProviderHttp;
 	public final fun newClient (JLokhttp3/OkHttpClient;)Lokhttp3/OkHttpClient;
 	public static synthetic fun newClient$default (Ldev/ai/elements/harness/ProviderHttp;JLokhttp3/OkHttpClient;ILjava/lang/Object;)Lokhttp3/OkHttpClient;
+	public final fun postBytes (Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun postBytes$default (Ldev/ai/elements/harness/ProviderHttp;Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun postJson (Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun postJson$default (Ldev/ai/elements/harness/ProviderHttp;Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lkotlinx/serialization/json/JsonObject;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun postMultipart (Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lokhttp3/RequestBody;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun postMultipart$default (Ldev/ai/elements/harness/ProviderHttp;Lokhttp3/OkHttpClient;Ljava/lang/String;Lokhttp3/HttpUrl;Lokhttp3/RequestBody;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/ToolLoopDetectionKt {

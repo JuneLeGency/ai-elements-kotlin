@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 阶段 F 语音识别与语音合成提供商
+
+`harness-core` 的 `ProviderHttp` 新增 `postBytes`（`ProviderBinaryResponse`）和 `postMultipart`，与 `postJson` 共用 HTTPS、禁止重定向/自动重试、协程取消、响应大小上限及错误脱敏链路。`harness-speech` 新增 `AudioClip`、`TranscriptionResult`、`SpeechToTextProvider`、`TextToSpeechProvider`、`OpenAiTranscription`（`/audio/transcriptions`）和 `OpenAiSpeechSynthesis`（`/audio/speech`），零新增依赖且库清单不声明 `INTERNET` 权限。`OpenAiTranscription` 校验音频体积、安全文件名、语言标签与提示词，要求响应含字符串 `text`；`OpenAiSpeechSynthesis` 校验格式、语速与非空音频 MIME，拒绝 HTTP 200 下误返回的 HTML/JSON。
+
+2026-12-19 · 本地 `0.6.2-local-stage-f-speech`。`harness-core` 与 `harness-speech` 均为纯新增 API（无删除、无新增依赖）。`harness-core` 单测 66 项通过（2 项在线跳过；`ModelRouterTest.accountingFailureNeverReplaysAnAcceptedRequest` 偶发一次失败，复跑未复现）且 `lintDebug` 通过；`harness-speech` 单测 2 项通过且 `lintDebug` 通过，合并后的 Release 清单不含任何权限。在小米 12 Pro（`2201122C`）真机上，回环 `SpeechProvidersFlowTest` 通过（`0.174s`），验证了合成与转写往返、Bearer 鉴权头、multipart 上传、HTTP 200 伪造 HTML 拦截、HTTP 500 脱敏及远端明文 HTTP 拦截。`apiCheck`、UI `LayeringTest` 及 `tools/check-published-consumer.sh 0.6.2-local-stage-f-speech` 已覆盖 27 个发布库、两个 Maven 组、双 BOM 与全部 15 个独立消费应用（`checkLayers`、Debug、Release、lint 及单测全部通过）。其余阶段 F 提供商（图像生成、OCR、文档解析）及双实体设备/厂商保活验证仍待推进。
+
 ## ✅ 阶段 F 公共提供商原语与向量检索
 
 复核阶段 C、D（`SearchHttp.kt`、`PageReader.kt`、`ModelRouter.kt`）的重复实现后，将 HTTPS 端点校验、凭据头格式、兼容 API 24 的 `Retry-After` 解析、无负载错误分类及禁止重定向/自动重试的有界 JSON HTTP 传输提取至 `harness-core`（[`ProviderSupport`](../guides/harness.md#retrieval)：`ProviderErrorKind`、`ProviderCallFailure`、`ProviderEndpoint`、`ProviderHttp`）。既有的 `harness-web-search` 与 `harness-web-fetch` 保持原有公开契约（含 `Duration?` 的 `SearchFailure` 及博查/Tavily 专属错误码）以避免不必要回归。`harness-knowledge` 新增 `EmbeddingProvider`、`RerankProvider`、`OpenAiEmbeddings`（默认 4 MiB 上限、按 `index` 排序、脱敏错误、仅回环地址可选明文 HTTP）、`VectorKnowledge`（纯 Kotlin 精确余弦相似度与作用域隔离）以及 `KnowledgeProvider.withRerank`（去重并丢弃不在原授权候选池中的片段），零新增依赖且库清单不声明 `INTERNET` 权限。

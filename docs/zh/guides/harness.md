@@ -290,6 +290,15 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 - `VectorKnowledge` 在纯 Kotlin 中对不可变、按授权作用域隔离的文档集执行精确余弦相似度排序。宿主可传入持久化后的 `precomputed` 向量，或在首次查询时于互斥锁下懒嵌入一次。不同授权范围请使用独立实例。
 - `KnowledgeProvider.withRerank` 从原始 `KnowledgeProvider` 拉取有界授权候选池（`min(limit * candidateMultiplier, 20)`），经 `RerankProvider` 排序后去重，并丢弃一切不在原候选池内的条目，防止重排器注入未授权或伪造片段。
 
+### 语音识别与语音合成提供商 { #speech-providers }
+
+`harness-core` 的 `ProviderHttp` 新增 `postBytes`（通过 `ProviderBinaryResponse` 返回有界原始字节）和 `postMultipart`（用于 multipart 上传并返回有界 JSON 对象），复用同一套 HTTPS、禁止重定向/自动重试、协程取消和错误脱敏机制。
+
+`harness-speech` 直接复用上述原语，无新增依赖，库清单也不声明 `INTERNET` 权限（发起远端请求的宿主应用需自行声明）：
+
+- `SpeechToTextProvider` 与 `OpenAiTranscription` 对接兼容 OpenAI 的 `/audio/transcriptions` 端点（OpenAI Whisper / `gpt-4o-transcribe`、Groq、LiteLLM、vLLM）。校验音频大小上限（默认 25 MiB）、安全文件名（拒绝路径分隔符、引号和控制字符）、语言标签及提示词长度，要求响应包含字符串 `text` 并剥离服务端错误正文。
+- `TextToSpeechProvider` 与 `OpenAiSpeechSynthesis` 对接兼容 OpenAI 的 `/audio/speech` 端点。校验支持格式（`mp3`、`opus`、`aac`、`flac`、`wav`、`pcm`）、语速（`0.25..4.0`）、文本长度与非空音频响应，拒绝 HTTP 200 下误返回的 HTML 或 JSON。仅回环地址可通过 `allowInsecureLocalhost = true` 允许明文 HTTP。
+
 ## 子 Agent
 
 - `localSubAgents` 有独立说明，可选不同模型。模型使用 `delegate_task(agent_name, task)` 委派，名单作为静态 instruction。

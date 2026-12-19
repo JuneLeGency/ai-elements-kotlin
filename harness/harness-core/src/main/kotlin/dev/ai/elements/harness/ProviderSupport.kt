@@ -19,6 +19,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
@@ -133,10 +134,18 @@ object ProviderEndpoint {
     internal fun jsonMediaType() = JSON_MEDIA
 }
 
-/** Shared cancellable, no-redirect, no-retry, size-bounded JSON HTTP transport for capability providers. */
+/** Bounded raw binary response from a capability provider HTTP call. */
+class ProviderBinaryResponse(
+    val bytes: ByteArray,
+    val contentType: String?,
+)
+
+/** Shared cancellable, no-redirect, no-retry, size-bounded HTTP transport for capability providers. */
 object ProviderHttp {
     const val DEFAULT_TIMEOUT_MS = 15_000L
     const val DEFAULT_MAX_RESPONSE_BYTES = 1_048_576L
+    private const val MAX_JSON_RESPONSE_BYTES = 16_777_216L
+    private const val MAX_BINARY_RESPONSE_BYTES = 33_554_432L
 
     /** Build an [OkHttpClient] enforcing timeouts and disabling redirects and automatic retries. */
     fun newClient(callTimeoutMs: Long = DEFAULT_TIMEOUT_MS, base: OkHttpClient? = null): OkHttpClient {
@@ -163,53 +172,139 @@ object ProviderHttp {
         maxResponseBytes: Long = DEFAULT_MAX_RESPONSE_BYTES,
         nowMs: () -> Long = { System.currentTimeMillis() },
     ): JsonObject {
-        require(maxResponseBytes in 1_024L..16_777_216L) { "maxResponseBytes out of safe range." }
+        require(maxResponseBytes in 1_024L..MAX_JSON_RESPONSE_BYTES) { "maxResponseBytes out of safe range." }
+        val request = buildPostRequest(
+            providerId = providerId,
+            url = url,
+            body = body.toString().toRequestBody(ProviderEndpoint.jsonMediaType()),
+            accept = "application/json",
+            headerName = headerName,
+            apiKey = apiKey,
+        )
+        return decodeJsonObject(providerId, execute(client, providerId, request, maxResponseBytes, nowMs))
+    }
+
+    /**
+     * Send one JSON POST request and return a bounded raw binary response (for example, TTS audio).
+     * Cancelling the calling coroutine cancels the HTTP call immediately.
+     */
+    suspend fun postBytes(
+        client: OkHttpClient,
+        providerId: String,
+        url: HttpUrl,
+        body: JsonObject,
+        accept: String = "*/*",
+        headerName: String = "Authorization",
+        apiKey: String? = null,
+        maxResponseBytes: Long = DEFAULT_MAX_RESPONSE_BYTES,
+        nowMs: () -> Long = { System.currentTimeMillis() },
+    ): ProviderBinaryResponse {
+        require(maxResponseBytes in 1_024L..MAX_BINARY_RESPONSE_BYTES) { "maxResponseBytes out of safe range." }
+        require(accept.isNotBlank() && accept.all { it.code in 32..126 }) { "Invalid Accept header." }
+        val request = buildPostRequest(
+            providerId = providerId,
+            url = url,
+            body = body.toString().toRequestBody(ProviderEndpoint.jsonMediaType()),
+            accept = accept,
+            headerName = headerName,
+            apiKey = apiKey,
+        )
+        return execute(client, providerId, request, maxResponseBytes, nowMs)
+    }
+
+    /**
+     * Send one multipart/binary POST request and decode a bounded JSON object response
+     * (for example, audio transcription or document OCR).
+     * Cancelling the calling coroutine cancels the HTTP call immediately.
+     */
+    suspend fun postMultipart(
+        client: OkHttpClient,
+        providerId: String,
+        url: HttpUrl,
+        body: RequestBody,
+        headerName: String = "Authorization",
+        apiKey: String? = null,
+        maxResponseBytes: Long = DEFAULT_MAX_RESPONSE_BYTES,
+        nowMs: () -> Long = { System.currentTimeMillis() },
+    ): JsonObject {
+        require(maxResponseBytes in 1_024L..MAX_JSON_RESPONSE_BYTES) { "maxResponseBytes out of safe range." }
+        val request = buildPostRequest(
+            providerId = providerId,
+            url = url,
+            body = body,
+            accept = "application/json",
+            headerName = headerName,
+            apiKey = apiKey,
+        )
+        return decodeJsonObject(providerId, execute(client, providerId, request, maxResponseBytes, nowMs))
+    }
+
+    private fun buildPostRequest(
+        providerId: String,
+        url: HttpUrl,
+        body: RequestBody,
+        accept: String,
+        headerName: String,
+        apiKey: String?,
+    ): Request {
         val builder = Request.Builder()
             .url(url)
-            .header("Accept", "application/json")
-            .post(body.toString().toRequestBody(ProviderEndpoint.jsonMediaType()))
+            .header("Accept", accept)
+            .post(body)
         if (apiKey != null) {
             val (name, value) = ProviderEndpoint.credentialHeader(providerId, apiKey, headerName)
             builder.header(name, value)
         }
-        val request = builder.build()
+        return builder.build()
+    }
 
-        return suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(request)
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                private fun fail(error: Exception, status: Int? = null) {
-                    val sanitized = when (error) {
-                        is ProviderCallFailure -> error
-                        is InterruptedIOException -> ProviderCallFailure(ProviderErrorKind.TIMEOUT, providerId, status)
-                        is IOException -> ProviderCallFailure(ProviderErrorKind.NETWORK, providerId, status)
-                        else -> ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId, status)
-                    }
-                    continuation.resumeWithException(sanitized)
+    private fun decodeJsonObject(providerId: String, response: ProviderBinaryResponse): JsonObject = try {
+        Json.parseToJsonElement(response.bytes.toString(Charsets.UTF_8)).jsonObject
+    } catch (_: Exception) {
+        throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+    }
+
+    private suspend fun execute(
+        client: OkHttpClient,
+        providerId: String,
+        request: Request,
+        maxResponseBytes: Long,
+        nowMs: () -> Long,
+    ): ProviderBinaryResponse = suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            private fun fail(error: Exception, status: Int? = null) {
+                val sanitized = when (error) {
+                    is ProviderCallFailure -> error
+                    is InterruptedIOException -> ProviderCallFailure(ProviderErrorKind.TIMEOUT, providerId, status)
+                    is IOException -> ProviderCallFailure(ProviderErrorKind.NETWORK, providerId, status)
+                    else -> ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId, status)
                 }
+                continuation.resumeWithException(sanitized)
+            }
 
-                override fun onFailure(call: Call, e: IOException) = fail(e)
+            override fun onFailure(call: Call, e: IOException) = fail(e)
 
-                override fun onResponse(call: Call, response: Response) {
-                    val json = try {
-                        response.use { res ->
-                            if (!res.isSuccessful) {
-                                val delay = ProviderEndpoint.parseRetryAfterMs(res.header("Retry-After"), nowMs())
-                                throw ProviderCallFailure(ProviderEndpoint.classifyHttp(res.code), providerId, res.code, delay)
-                            }
-                            val source = res.body.source()
-                            if (source.request(maxResponseBytes + 1L)) {
-                                throw ProviderCallFailure(ProviderErrorKind.RESPONSE_TOO_LARGE, providerId, res.code)
-                            }
-                            Json.parseToJsonElement(source.readUtf8()).jsonObject
+            override fun onResponse(call: Call, response: Response) {
+                val result = try {
+                    response.use { res ->
+                        if (!res.isSuccessful) {
+                            val delay = ProviderEndpoint.parseRetryAfterMs(res.header("Retry-After"), nowMs())
+                            throw ProviderCallFailure(ProviderEndpoint.classifyHttp(res.code), providerId, res.code, delay)
                         }
-                    } catch (e: Exception) {
-                        fail(e, response.code)
-                        return
+                        val source = res.body.source()
+                        if (source.request(maxResponseBytes + 1L)) {
+                            throw ProviderCallFailure(ProviderErrorKind.RESPONSE_TOO_LARGE, providerId, res.code)
+                        }
+                        ProviderBinaryResponse(source.readByteArray(), res.header("Content-Type"))
                     }
-                    continuation.resume(json)
+                } catch (e: Exception) {
+                    fail(e, response.code)
+                    return
                 }
-            })
-        }
+                continuation.resume(result)
+            }
+        })
     }
 }

@@ -6,7 +6,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -81,15 +86,76 @@ class ProviderSupportTest {
         }
     }
 
+    @Test fun postBytesAndPostMultipartEnforceBoundsAndParseJson() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val url = ProviderEndpoint.validate("http://127.0.0.1:${server.localPort}/v1/media", allowInsecureLocalhost = true)
+            val client = ProviderHttp.newClient(callTimeoutMs = 5_000L)
+            val expectedBytes = byteArrayOf(0x01, 0x02, 0x03, 0x7f)
+
+            val job = async(Dispatchers.IO) {
+                writeRawResponse(server, "200 OK", "audio/mpeg", expectedBytes)
+                writeRawResponse(server, "200 OK", "application/octet-stream", ByteArray(2_048) { 0x55 })
+                writeResponse(server, "200 OK", """{"text":"hello"}""")
+                writeResponse(server, "500 Internal Server Error", """{"error":"raw-mp-secret"}""")
+            }
+
+            val binary = ProviderHttp.postBytes(
+                client = client,
+                providerId = "tts",
+                url = url,
+                body = buildJsonObject { put("text", "hi") },
+                accept = "audio/mpeg",
+                apiKey = "k-bin",
+            )
+            assertArrayEquals(expectedBytes, binary.bytes)
+            assertEquals("audio/mpeg", binary.contentType)
+
+            val tooBig = runCatching {
+                ProviderHttp.postBytes(
+                    client = client,
+                    providerId = "tts",
+                    url = url,
+                    body = buildJsonObject { put("text", "hi") },
+                    maxResponseBytes = 1_024L,
+                )
+            }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.RESPONSE_TOO_LARGE, tooBig.kind)
+
+            val form = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("model", "whisper-1")
+                .addFormDataPart("file", "a.wav", byteArrayOf(9, 8).toRequestBody("audio/wav".toMediaType()))
+                .build()
+            val mpJson = ProviderHttp.postMultipart(client, "stt", url, form, apiKey = "k-mp")
+            assertEquals("hello", mpJson.getValue("text").jsonPrimitive.content)
+
+            val mpErr = runCatching {
+                ProviderHttp.postMultipart(client, "stt", url, form, apiKey = "k-mp")
+            }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.UPSTREAM, mpErr.kind)
+            assertFalse("raw-mp-secret" in mpErr.message.orEmpty())
+
+            job.await()
+        }
+    }
+
     private fun writeResponse(
         server: ServerSocket,
         status: String,
         body: String,
         extraHeaders: List<String> = emptyList(),
+    ) = writeRawResponse(server, status, "application/json", body.toByteArray(Charsets.UTF_8), extraHeaders)
+
+    private fun writeRawResponse(
+        server: ServerSocket,
+        status: String,
+        contentType: String,
+        payload: ByteArray,
+        extraHeaders: List<String> = emptyList(),
     ) {
         server.accept().use { socket ->
             val input = socket.getInputStream().buffered()
-            val headerBytes = StringBuilder()
             var contentLength = 0
             while (true) {
                 val line = StringBuilder()
@@ -100,7 +166,6 @@ class ProviderSupportTest {
                 }
                 if (line.isEmpty()) break
                 val text = line.toString()
-                headerBytes.append(text).append('\n')
                 if (text.startsWith("Content-Length:", ignoreCase = true)) {
                     contentLength = text.substringAfter(':').trim().toIntOrNull() ?: 0
                 }
@@ -112,10 +177,9 @@ class ProviderSupportTest {
                 if (read <= 0) break
                 remaining -= read
             }
-            val payload = body.toByteArray(Charsets.UTF_8)
             val headers = buildString {
                 append("HTTP/1.1 ").append(status).append("\r\n")
-                append("Content-Type: application/json\r\n")
+                append("Content-Type: ").append(contentType).append("\r\n")
                 append("Content-Length: ").append(payload.size).append("\r\n")
                 append("Connection: close\r\n")
                 extraHeaders.forEach { append(it).append("\r\n") }

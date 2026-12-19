@@ -1,3 +1,23 @@
+public final class dev/ai/elements/harness/speech/AudioClip {
+	public fun <init> ([BLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> ([BLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBytes ()[B
+	public final fun getContentType ()Ljava/lang/String;
+	public final fun getFileName ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/speech/OpenAiSpeechSynthesis : dev/ai/elements/harness/speech/TextToSpeechProvider {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;IJJZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;IJJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun synthesize (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/speech/OpenAiTranscription : dev/ai/elements/harness/speech/SpeechToTextProvider {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;JJJZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;JJJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun transcribe (Ldev/ai/elements/harness/speech/AudioClip;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/speech/Speech : dev/ai/elements/core/agent/Capability, java/lang/AutoCloseable {
 	public fun <init> (Landroid/content/Context;)V
 	public fun close ()V
@@ -7,5 +27,31 @@ public final class dev/ai/elements/harness/speech/Speech : dev/ai/elements/core/
 	public static synthetic fun speak$default (Ldev/ai/elements/harness/speech/Speech;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun stop ()Ljava/lang/String;
 	public fun tools (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/ai/elements/harness/speech/SpeechToTextProvider {
+	public abstract fun transcribe (Ldev/ai/elements/harness/speech/AudioClip;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun transcribe$default (Ldev/ai/elements/harness/speech/SpeechToTextProvider;Ldev/ai/elements/harness/speech/AudioClip;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/speech/SpeechToTextProvider$DefaultImpls {
+	public static synthetic fun transcribe$default (Ldev/ai/elements/harness/speech/SpeechToTextProvider;Ldev/ai/elements/harness/speech/AudioClip;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class dev/ai/elements/harness/speech/TextToSpeechProvider {
+	public abstract fun synthesize (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun synthesize$default (Ldev/ai/elements/harness/speech/TextToSpeechProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/speech/TextToSpeechProvider$DefaultImpls {
+	public static synthetic fun synthesize$default (Ldev/ai/elements/harness/speech/TextToSpeechProvider;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/speech/TranscriptionResult {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDurationSeconds ()Ljava/lang/Double;
+	public final fun getLanguage ()Ljava/lang/String;
+	public final fun getText ()Ljava/lang/String;
 }
 

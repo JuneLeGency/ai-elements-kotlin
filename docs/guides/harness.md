@@ -290,6 +290,15 @@ Stage F extracts shared capability-provider HTTP, endpoint validation, credentia
 - `VectorKnowledge` ranks an immutable, scope-bound document list with exact pure-Kotlin cosine similarity. Supply `precomputed` vectors persisted by your host, or let it lazily embed once under a mutex on the first query. Use a separate instance per access scope.
 - `KnowledgeProvider.withRerank` pulls a bounded pool of authorized candidates (`min(limit * candidateMultiplier, 20)`), calls a `RerankProvider`, deduplicates, and drops any item not in the original authorized pool so a reranker cannot inject foreign or fabricated passages.
 
+### Speech-to-text and text-to-speech providers { #speech-providers }
+
+`ProviderHttp` in `harness-core` adds `postBytes` (bounded raw binary responses via `ProviderBinaryResponse`) and `postMultipart` (bounded JSON object responses for multipart uploads) reusing the same HTTPS, no-redirect, no-retry, cancellation, and error-sanitization rules.
+
+`harness-speech` builds on those primitives without adding dependencies or an `INTERNET` permission in the library manifest (hosts making remote requests declare `INTERNET` themselves):
+
+- `SpeechToTextProvider` and `OpenAiTranscription` call any OpenAI-compatible `/audio/transcriptions` endpoint (OpenAI Whisper / `gpt-4o-transcribe`, Groq, LiteLLM, vLLM). Validates audio byte limits (25 MiB default), safe filenames (rejecting path separators, quotes, and control chars), language tags, and prompt length; requires a string `text` field and strips server error bodies.
+- `TextToSpeechProvider` and `OpenAiSpeechSynthesis` call any OpenAI-compatible `/audio/speech` endpoint. Validates supported formats (`mp3`, `opus`, `aac`, `flac`, `wav`, `pcm`), speed (`0.25..4.0`), text length, and non-empty audio responses, rejecting unexpected HTML or JSON returned with HTTP 200. Only loopback hosts may opt into `allowInsecureLocalhost = true`.
+
 ## Sub-agents
 
 - `localSubAgents`: agents with their own instructions (and optionally another model) that the model

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-core` extends `ProviderHttp` with `postBytes` (`ProviderBinaryResponse`) and `postMultipart` reusing the same HTTPS, no-redirect/no-retry, size-bounded, sanitized transport rules. `harness-speech` adds `AudioClip`, `TranscriptionResult`, `SpeechToTextProvider`, `TextToSpeechProvider`, `OpenAiTranscription`, and `OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.
+
 - `harness-core` adds `ProviderErrorKind`, `ProviderCallFailure`, `ProviderEndpoint`, and `ProviderHttp` as shared endpoint validation, credential header formatting, `Retry-After` parsing, sanitized error classification, and no-redirect/no-retry bounded JSON HTTP primitives for capability providers (keeping existing `harness-web-search` and `harness-web-fetch` contracts intact). `harness-knowledge` adds `EmbeddingProvider`, `RerankProvider`, `OpenAiEmbeddings`, `VectorKnowledge`, and `KnowledgeProvider.withRerank` with zero new dependencies and no library `INTERNET` permission.
 
 - `harness-runtime` adds `FileToolSpend`, `ToolPrice`, `ToolSpendLimits`, `ToolSpendEntry`, `ToolSpendStatus`, `UsageRecord`, `VendorCharge`, `ReconciliationReport`, and `reconcileUsage` for flat-rate per-tool fee reservations (retaining `UNCONFIRMED` holds on failures and blocking `(taskId, runId, callId)` replays) and exact decimal USD reconciliation across model and tool ledgers against vendor statements.
