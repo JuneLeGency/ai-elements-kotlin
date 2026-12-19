@@ -84,7 +84,13 @@ class ReviewSessionTest {
 
     private fun assertPrivate(folder: File) {
         folder.walkTopDown().filter { it.isFile }.forEach { file ->
-            val data = file.readText()
+            val data = try {
+                file.readText()
+            } catch (e: java.io.FileNotFoundException) {
+                // Atomic writes rename *.tmp files into place concurrently; check the committed file.
+                if (file.name.endsWith(".tmp") && !file.exists()) return@forEach
+                throw e
+            }
             for (marker in listOf("base64,", fixturePng, "private-path", "content://", "/private/",
                 "RAW-PROVIDER", "8.?00", "Tool instructions", "# Skill:")) {
                 assertFalse("Unsafe field in ${file.name}", marker in data)
