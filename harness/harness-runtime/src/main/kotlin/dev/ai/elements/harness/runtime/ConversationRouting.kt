@@ -2,11 +2,9 @@ package dev.ai.elements.harness.runtime
 
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
-import dev.ai.elements.core.model.FilePart
-import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.toList
 
 /**
  * Execution destination selected for a conversation turn.
@@ -75,7 +73,15 @@ class ConversationRouting(
  *   another destination.
  * - Classic [ExecutionMode.INLINE] stays free of task-routing tools and task-board context
  *   unless [includeHumanFeedbackInInline] is explicitly opted into.
- * - Turns containing [FilePart] attachments fall back to [SendTarget.CHAT] automatically.
+ * - Turns ending with non-user messages or containing any non-text part (such as
+ *   [dev.ai.elements.core.model.FilePart] attachments or [dev.ai.elements.core.model.DataPart]
+ *   A2UI/MCP context payloads) fall back to [SendTarget.CHAT] automatically so structured data
+ *   is never dropped and earlier user turns are never re-dispatched.
+ * - Any pending foreground wait (`waitMillis > 0`) from a previous turn on [conversationId] is
+ *   detached when a new turn begins, without cancelling the background task itself.
+ * - Hosts using [FileBackgroundToolResults] should wrap [inlineBackend] and [routerBackend]
+ *   individually rather than wrapping the returned backend; wrapping outside adds a
+ *   `DataPart.MODEL_CONTEXT` part that intentionally routes turns to [SendTarget.CHAT].
  * - Do not wrap [routerBackend] with [TaskRouter.withTaskContext] or
  *   [TaskRouter.withHumanFeedback]; this helper applies [TaskRouter.withTaskContext] itself.
  */
@@ -97,10 +103,12 @@ fun TaskRouter.conversationBackend(
     require(backgroundAgent.isNotBlank()) { "backgroundAgent must not be blank." }
     return ChatBackend { history ->
         flow {
-            val lastUser = history.lastOrNull { it.role == Role.USER }
-            val textOnly = lastUser != null &&
-                lastUser.parts.none { it is FilePart } &&
-                lastUser.text.isNotBlank()
+            detach(conversationId)
+            val last = history.lastOrNull()
+            val textOnly = last != null &&
+                last.role == Role.USER &&
+                last.parts.all { it is TextPart } &&
+                last.text.isNotBlank()
             val target = mode().resolveSendTarget(canDelegate = canDelegate(), textOnly = textOnly)
             when (target) {
                 SendTarget.TASK -> {
@@ -112,7 +120,7 @@ fun TaskRouter.conversationBackend(
                     val task = dispatch(
                         conversationId = conversationId,
                         agent = backgroundAgent,
-                        goal = lastUser!!.text,
+                        goal = checkNotNull(last).text,
                         waitMillis = 0L,
                     )
                     emit(ChatEvent.TextDelta(task.id, formatReceipt(task.id, task.runId)))

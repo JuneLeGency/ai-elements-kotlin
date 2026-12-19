@@ -261,7 +261,8 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 源码开发版在 `harness-runtime` 中提供 `ExecutionMode`（`INLINE`、`BACKGROUND`、`AUTO`）、`SendTarget`（`CHAT`、`TASK`、`ROUTER`）、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 和 `TaskRouter.conversationBackend`，让同一个会话无需重建 `ChatController` 或复制 Demo 路由逻辑即可在传统应用内 Harness 与个人助理之间平滑切换。
 
 - **按轮次生效。** 切换 `mode` 仅影响下一次发送，已在后台运行的任务继续保留原 `taskId`、`runId` 与授权边界。
-- **附件与不可委派后端保护。** 含 `FilePart` 附件的消息或 `canDelegate()` 返回 `false` 的连接始终路由到 `SendTarget.CHAT`，避免静默丢弃附件。
+- **附件、结构化数据与尾部消息保护。** 结尾不是用户消息，或包含任意非文本片段（`FilePart` 附件、`DataPart` 如 A2UI 动作或 `DataPart.MODEL_CONTEXT`）的轮次始终路由到 `SendTarget.CHAT`，防止丢失结构化数据或误将更早的用户消息重复派单。新轮次开始时会自动释放该会话此前残留的前台等待（`waitMillis > 0`），不会停止后台任务。若同时接入 `FileBackgroundToolResults`，请分别包裹 `inlineBackend` 与 `routerBackend`，不要包裹外层的 `conversationBackend`。
+- **不可委派后端保护。** `canDelegate()` 返回 `false` 的连接始终路由到 `SendTarget.CHAT`。
 - **默认失败关闭。** `includeInTaskContext` 默认返回 `{ false }`，防止切换模型或凭证后泄漏旧任务的看板或人工回执。`INLINE` 模式默认不注入 `delegate_task` 工具与任务看板，除非显式开启 `includeHumanFeedbackInInline`。
 
 ```kotlin

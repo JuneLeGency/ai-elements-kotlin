@@ -277,7 +277,8 @@ Use `Planning(TaskPlanStore(directory, taskId, runId))` for a persistent plan. `
 In the source build, `ExecutionMode` (`INLINE`, `BACKGROUND`, `AUTO`), `SendTarget` (`CHAT`, `TASK`, `ROUTER`), `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend` in `harness-runtime` let one conversation switch cleanly between classic in-app execution and personal-agent delegation without recreating `ChatController` or copying the Demo's routing rules.
 
 - **Per-turn evaluation.** Switching `mode` takes effect on the next send while already-running background tasks keep their original `taskId`, `runId`, and grants untouched.
-- **Attachments and non-delegatable backends.** Non-text turns (`FilePart`) and profiles where `canDelegate()` returns `false` always route to `SendTarget.CHAT` so attachments are never dropped silently.
+- **Attachments, structured data, and trailing turns.** Turns ending with a non-user message or containing any non-text part (`FilePart` attachments or `DataPart` payloads such as A2UI actions and `DataPart.MODEL_CONTEXT`) always route to `SendTarget.CHAT` so structured data is never dropped and earlier user turns are never re-dispatched. Starting a new turn detaches any lingering foreground wait (`waitMillis > 0`) on that conversation without stopping the background task. When combining with `FileBackgroundToolResults`, wrap `inlineBackend` and `routerBackend` individually rather than wrapping the returned backend.
+- **Non-delegatable backends.** Profiles where `canDelegate()` returns `false` always route to `SendTarget.CHAT`.
 - **Fail-closed isolation.** `includeInTaskContext` defaults to `{ false }` so switching providers or credentials never leaks task boards or human-feedback receipts across destinations. `INLINE` stays free of `delegate_task` and task-board context unless `includeHumanFeedbackInInline` is explicitly opted into.
 
 ```kotlin

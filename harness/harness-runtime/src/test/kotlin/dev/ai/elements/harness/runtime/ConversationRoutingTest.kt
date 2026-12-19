@@ -10,9 +10,12 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -104,12 +107,32 @@ class ConversationRoutingTest {
         assertTrue(receipt.startsWith("DISPATCHED:"))
         assertEquals(1, runtime.tasks.value.size)
 
-        // 3. Attachment while in BACKGROUND routes to inline CHAT instead of dropping the FilePart.
+        // 3. Attachment or DataPart while in BACKGROUND routes to inline CHAT instead of dropping structured parts.
         val withFile = listOf(
             Message("u3", Role.USER, listOf(TextPart("p3", "Inspect"), FilePart("f1", "file:///a.png", "image/png"))),
         )
         val fileEvents = backend.stream(withFile).toList()
         assertEquals("inline", fileEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        assertEquals(1, runtime.tasks.value.size)
+
+        val withData = listOf(
+            Message(
+                "u3b",
+                Role.USER,
+                listOf(TextPart("p3b", "Confirm"), DataPart("d1", DataPart.A2UI, buildJsonObject { put("action", "ok") })),
+            ),
+        )
+        val dataEvents = backend.stream(withData).toList()
+        assertEquals("inline", dataEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        assertEquals(1, runtime.tasks.value.size)
+
+        // 3b. Trailing assistant message never re-dispatches an earlier user prompt as a duplicate task.
+        val trailingAssistant = listOf(
+            Message("u3c", Role.USER, listOf(TextPart("p3c", "Earlier request"))),
+            Message("a3c", Role.ASSISTANT, listOf(TextPart("pa3c", "Partial reply"))),
+        )
+        val continuationEvents = backend.stream(trailingAssistant).toList()
+        assertEquals("inline", continuationEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
         assertEquals(1, runtime.tasks.value.size)
 
         // 4. Switch to AUTO -> includes active task context when authorized, omits when revoked.
@@ -139,5 +162,51 @@ class ConversationRoutingTest {
         gate.complete(Unit)
         val task = runtime.tasks.value.single()
         assertEquals(AgentTaskStatus.COMPLETED, runtime.await(task.id, task.runId)?.status)
+    }
+
+    @Test fun startingNewTurnDetachesStaleInlineWaitWithoutStoppingBackgroundTask() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val store = object : TaskStore {
+            var rows = emptyList<AgentTask>()
+            override suspend fun load() = rows
+            override suspend fun save(tasks: List<AgentTask>) { rows = tasks }
+        }
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend {
+                flow {
+                    gate.await()
+                    emit(ChatEvent.TextDelta("w", "worker finished"))
+                    emit(ChatEvent.Finish)
+                }
+            }
+        }
+        val router = TaskRouter(runtime)
+        val waiting = async {
+            router.dispatch(conversationId = "c2", agent = "worker", goal = "Slow job", waitMillis = 60_000L)
+        }
+        while ("c2" !in router.waitingConversations.value) {
+            kotlinx.coroutines.yield()
+        }
+
+        val backend = router.conversationBackend(
+            conversationId = "c2",
+            mode = { ExecutionMode.INLINE },
+            inlineBackend = {
+                ChatBackend {
+                    flow { emit(ChatEvent.TextDelta("i", "inline reply")); emit(ChatEvent.Finish) }
+                }
+            },
+            routerBackend = { error("Unused in INLINE mode") },
+            backgroundAgent = "worker",
+        )
+        val events = backend.stream(listOf(Message("u1", Role.USER, listOf(TextPart("p1", "New question"))))).toList()
+        assertEquals("inline reply", events.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+
+        val detached = waiting.await()
+        assertTrue(detached.isActive)
+        assertFalse("c2" in router.waitingConversations.value)
+
+        gate.complete(Unit)
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.await(detached.id, detached.runId)?.status)
     }
 }
