@@ -30,8 +30,9 @@ fun interface EmbeddingProvider {
     suspend fun embed(texts: List<String>): List<FloatArray>
 }
 
-/** Reorders a bounded pool of authorized [KnowledgeDocument] candidates for [query]. */
+/** Reorders a bounded pool of authorized [KnowledgeDocument] candidates for a query. */
 fun interface RerankProvider {
+    /** Reorder [documents] for [query], returning at most [topK] entries from the supplied pool. */
     suspend fun rerank(query: String, documents: List<KnowledgeDocument>, topK: Int): List<KnowledgeDocument>
 }
 
