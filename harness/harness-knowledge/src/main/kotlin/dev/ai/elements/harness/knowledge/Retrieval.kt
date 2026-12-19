@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -192,6 +193,92 @@ class VectorKnowledge(
         var sum = 0.0
         for (v in vector) sum += v.toDouble() * v.toDouble()
         return sqrt(sum)
+    }
+}
+
+/**
+ * Standard `/rerank` REST client (Cohere v1/v2, Jina, vLLM, LiteLLM, SiliconFlow, Qwen3-Reranker).
+ * Reuses [ProviderEndpoint] and [ProviderHttp]. Rejects out-of-range indices, duplicate indices,
+ * and non-finite scores so a reranker response cannot inject passages or silently misrank results.
+ * Adds no manifest permissions and no new dependencies; only loopback hosts may opt into HTTP.
+ */
+class HttpReranker(
+    baseUrl: String,
+    private val model: String,
+    private val apiKey: suspend () -> String = { "" },
+    private val providerId: String = "http-reranker",
+    allowInsecureLocalhost: Boolean = false,
+    client: OkHttpClient? = null,
+    private val path: String = "/rerank",
+    private val maxDocChars: Int = 4_000,
+    private val maxResponseBytes: Long = ProviderHttp.DEFAULT_MAX_RESPONSE_BYTES,
+    private val requireApiKey: Boolean = true,
+) : RerankProvider {
+    private val endpoint = run {
+        require(path.startsWith("/") && path.none { it == '?' || it == '#' || it.isWhitespace() }) {
+            "Invalid rerank path."
+        }
+        ProviderEndpoint.validate(
+            url = baseUrl.trimEnd('/') + path,
+            allowInsecureLocalhost = allowInsecureLocalhost,
+        )
+    }
+    private val transport = ProviderHttp.newClient(base = client)
+
+    init {
+        require(model.isNotBlank() && model == model.trim()) { "Rerank model must not be blank." }
+        require(providerId.isNotBlank()) { "providerId must not be blank." }
+        require(maxDocChars in 64..32_768) { "maxDocChars out of safe range." }
+    }
+
+    override suspend fun rerank(query: String, documents: List<KnowledgeDocument>, topK: Int): List<KnowledgeDocument> {
+        require(query.isNotBlank() && query.length <= 400 && topK in 1..20)
+        if (documents.size <= 1) return documents.take(topK)
+        val key = if (requireApiKey) apiKey() else apiKey().takeIf { it.isNotBlank() }
+        if (requireApiKey && key.isNullOrBlank()) {
+            throw ProviderCallFailure(ProviderErrorKind.AUTHENTICATION, providerId)
+        }
+        val body = buildJsonObject {
+            put("model", model)
+            put("query", query)
+            put("top_n", topK.coerceAtMost(documents.size))
+            putJsonArray("documents") {
+                documents.forEach { doc ->
+                    val text = listOf(doc.title, doc.text).filter(String::isNotBlank).joinToString("\n").take(maxDocChars)
+                    add(text)
+                }
+            }
+        }
+        val json = ProviderHttp.postJson(
+            client = transport,
+            providerId = providerId,
+            url = endpoint,
+            body = body,
+            apiKey = key,
+            maxResponseBytes = maxResponseBytes,
+        )
+        val results = (json["results"] as? JsonArray)
+            ?: throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+        val seen = mutableSetOf<Int>()
+        val scored = mutableListOf<Pair<Double, Int>>()
+        for (item in results) {
+            val obj = item as? JsonObject
+                ?: throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+            val idx = (obj["index"] as? JsonPrimitive)?.intOrNull
+                ?: throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+            if (idx !in documents.indices || !seen.add(idx)) {
+                throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+            }
+            val score = (obj["relevance_score"] as? JsonPrimitive)?.doubleOrNull
+                ?: throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+            if (!score.isFinite()) {
+                throw ProviderCallFailure(ProviderErrorKind.INVALID_RESPONSE, providerId)
+            }
+            scored += score to idx
+        }
+        return scored.sortedWith(compareByDescending<Pair<Double, Int>> { it.first }.thenBy { it.second })
+            .take(topK)
+            .map { documents[it.second] }
     }
 }
 

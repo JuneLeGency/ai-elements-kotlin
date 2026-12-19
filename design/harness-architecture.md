@@ -196,7 +196,7 @@ flowchart TD
 | C | [WebFetch](https://pydantic.dev/docs/ai/capabilities/web-fetch/)、[Citations](https://pydantic.dev/docs/ai/core-concepts/citations/) | 分开完成资料定位、原文阅读和本地证据检索。工具只接收查询词或 URL。中立来源可用于任何后端，不能把候选来源声称为已定位的句子引用。 |
 | D | [原生能力协商](https://pydantic.dev/docs/ai/capabilities/overview/#provider-adaptive-tools)、[Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/) | 首版为 OpenAI Responses。开发分支支持同一配置内的模型筛选与受控回退。模型绑定保持兼容，协商按实际模型与限制执行。禁止丢弃域名约束、重复计费或将敏感内容自动送至新端点。 |
 | E | [Tool Search](https://pydantic.dev/docs/ai/capabilities/tool-search/)、[Tool Output Limits](https://pydantic.dev/docs/ai/harness/tool-output-limits/)、[Background Tools](https://pydantic.dev/docs/ai/harness/background-tools/)、[Step Persistence](https://pydantic.dev/docs/ai/harness/step-persistence/)、[Spend](https://pydantic.dev/docs/ai/harness/spend/)、[Detect Loops](https://pydantic.dev/docs/ai/harness/detect-loops/) | 已有独立任务、总调用量、重启检查点和可选的纯文本输出限额。开发分支已有按需工具发现、整轮历史窗口、授权检索和循环检测。开发分支提供按账号与任务累计的直连模型预算。支持同一步骤并发和显式恢复，可另行授权一次跨请求读取。 |
-| F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 待完成。可选图像、文档与语音模块独立注册，复用 FilePart，宿主控制文件访问、费用与保留期限。 |
+| F | [ImageGeneration](https://pydantic.dev/docs/ai/capabilities/image-generation/)、[File Understanding](https://pydantic.dev/docs/ai/capabilities/file-understanding/) | 本地与兼容协议适配已完成（`ProviderSupport`、`OpenAiImageGeneration`、`OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`、`TextDocumentParser`/`OpenAiVisionOcr`、`OpenAiTranscription`/`OpenAiSpeechSynthesis`），零新增依赖、零库级权限；生成物存储由宿主负责，云端真实凭证联调单列。 |
 
 ### 连接页兼容约束
 

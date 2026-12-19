@@ -289,6 +289,7 @@ Stage F extracts shared capability-provider HTTP, endpoint validation, credentia
 - `EmbeddingProvider` and `OpenAiEmbeddings` call any OpenAI-compatible `/embeddings` endpoint (OpenAI, Ollama `/v1`, vLLM, LiteLLM). Remote endpoints must use HTTPS; only loopback addresses may opt into `allowInsecureLocalhost = true`. Responses are sorted by `index`, checked for finite uniform dimensions, capped at `maxResponseBytes` (4 MiB by default), and stripped of raw server bodies on failure. Hosts making remote requests declare `INTERNET` in their own manifest.
 - `VectorKnowledge` ranks an immutable, scope-bound document list with exact pure-Kotlin cosine similarity. Supply `precomputed` vectors persisted by your host, or let it lazily embed once under a mutex on the first query. Use a separate instance per access scope.
 - `KnowledgeProvider.withRerank` pulls a bounded pool of authorized candidates (`min(limit * candidateMultiplier, 20)`), calls a `RerankProvider`, deduplicates, and drops any item not in the original authorized pool so a reranker cannot inject foreign or fabricated passages.
+- `HttpReranker` calls any standard `/rerank` endpoint (Cohere v1/v2, Jina, vLLM, LiteLLM, SiliconFlow, Qwen3-Reranker) with HTTPS enforcement (loopback HTTP opt-in only), rejecting out-of-range indices, duplicate indices, and non-finite scores while stripping server error bodies.
 
 ### Speech-to-text and text-to-speech providers { #speech-providers }
 

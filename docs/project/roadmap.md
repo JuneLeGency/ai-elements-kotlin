@@ -12,6 +12,12 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Standard HTTP reranker (`HttpReranker`)
+
+Added `HttpReranker` to `harness-knowledge` implementing standard `/rerank` REST endpoints (Cohere v1/v2, Jina, vLLM, LiteLLM, SiliconFlow, Qwen3-Reranker) on top of `ProviderEndpoint` and `ProviderHttp`. Enforces HTTPS (loopback HTTP opt-in only), validates path syntax, rejects out-of-range/duplicate indices and non-finite `relevance_score` values, and strips server error bodies with zero new dependencies and no library `INTERNET` permission. Also updated `design/harness-architecture.md` Stage F status.
+
+2026-12-19 · Additive API only in `harness-knowledge` (zero removals). `harness-knowledge` passed 8 unit tests (0 skipped, 0 failures) and `lintDebug`. Bilingual docs checked across 47 page pairs.
+
 ## ✅ Classic harness and personal-agent coexistence switching
 
 After auditing module layering, imports, and coexistence ergonomics, added [`ExecutionMode`, `SendTarget`, `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend`](../guides/personal-agent.md#coexistence-switching) to `harness-runtime` so any host can toggle a single conversation live between classic inline `AgentHarness` (`INLINE`), immediate background task dispatch (`BACKGROUND`), and auto-routing (`AUTO`) without copying Demo's `ChatRouting.kt`. Mode, `canDelegate`, and `stillAuthorized` are evaluated per turn; attachments (`FilePart`) and non-delegatable backends always fall back to `CHAT`; `includeInTaskContext` defaults to `{ false }` (fail closed); and `INLINE` stays free of routing tools unless `includeHumanFeedbackInInline` is explicitly opted into. Also brought `GOAL.md`, `README.md`, `README.zh-CN.md`, and bilingual installation tables up to date with Stage F providers and coexistence APIs.

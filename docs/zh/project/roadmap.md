@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 标准 HTTP 重排客户端（`HttpReranker`）
+
+在 `harness-knowledge` 中新增 `HttpReranker`，基于 `ProviderEndpoint` 与 `ProviderHttp` 对接标准 `/rerank` 接口（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker）。强制 HTTPS（仅回环地址可选明文 HTTP）、校验路径语法、拦截越界/重复索引与非有限 `relevance_score`，并剥离服务端错误正文；零新增依赖、无库级 `INTERNET` 权限。同步更新 `design/harness-architecture.md` 中阶段 F 的现状条目。
+
+2026-12-19 · `harness-knowledge` 纯新增 API（零删除）。`harness-knowledge` 单测 8 项通过（0 跳过，0 失败）且 `lintDebug` 通过。双语文档 47 对页面校验通过。
+
 ## ✅ 传统 Harness 与个人助理共存切换
 
 复核模块分层、依赖导入与切换体验后，在 `harness-runtime` 新增 [`ExecutionMode`、`SendTarget`、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](../guides/personal-agent.md#coexistence-switching)，让宿主无需复制 Demo 的 `ChatRouting.kt` 即可让同一会话在传统应用内 `AgentHarness`（`INLINE`）、后台任务派发（`BACKGROUND`）和自动路由（`AUTO`）之间实时切换。模式、`canDelegate` 与 `stillAuthorized` 按轮次求值；含 `FilePart` 附件或不可委派后端始终回落到 `CHAT`；`includeInTaskContext` 默认 `{ false }`（失败关闭）；`INLINE` 默认不注入路由工具与任务看板，除非显式开启 `includeHumanFeedbackInInline`。同步更新 `GOAL.md`、`README.md`、`README.zh-CN.md` 及双语安装表。

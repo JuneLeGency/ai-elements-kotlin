@@ -93,6 +93,63 @@ class RetrievalTest {
         }
     }
 
+    @Test fun httpRerankerSortsByRelevanceRejectsInvalidIndicesAndSanitizesErrors() = runBlocking<Unit> {
+        ServerSocket(0, 6, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5_000
+            val docs = listOf(
+                KnowledgeDocument("A", "First doc"),
+                KnowledgeDocument("B", "Second doc"),
+                KnowledgeDocument("C", "Third doc"),
+            )
+            val job = async(Dispatchers.IO) {
+                writeResponse(
+                    server,
+                    "200 OK",
+                    """{"results":[{"index":2,"relevance_score":0.92},{"index":0,"relevance_score":0.41}]}""",
+                )
+                writeResponse(
+                    server,
+                    "200 OK",
+                    """{"results":[{"index":9,"relevance_score":0.9}]}""",
+                )
+                writeResponse(
+                    server,
+                    "200 OK",
+                    """{"results":[{"index":0,"relevance_score":0.5},{"index":0,"relevance_score":0.6}]}""",
+                )
+                writeResponse(
+                    server,
+                    "500 Internal Server Error",
+                    """{"error":"rerank-secret-leak"}""",
+                )
+            }
+
+            val reranker = HttpReranker(
+                baseUrl = "http://127.0.0.1:${server.localPort}/v1",
+                model = "Qwen/Qwen3-Reranker-0.6B",
+                requireApiKey = false,
+                allowInsecureLocalhost = true,
+            )
+            val ranked = reranker.rerank("best match", docs, topK = 2)
+            assertEquals(listOf("C", "A"), ranked.map { it.title })
+
+            val oobErr = runCatching { reranker.rerank("q", docs, 2) }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.INVALID_RESPONSE, oobErr.kind)
+
+            val dupErr = runCatching { reranker.rerank("q", docs, 2) }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.INVALID_RESPONSE, dupErr.kind)
+
+            val srvErr = runCatching { reranker.rerank("q", docs, 2) }.exceptionOrNull() as ProviderCallFailure
+            assertEquals(ProviderErrorKind.UPSTREAM, srvErr.kind)
+            assertEquals(500, srvErr.httpStatus)
+            assertTrue("rerank-secret-leak" !in srvErr.message.orEmpty())
+
+            assertTrue(runCatching { HttpReranker("http://api.example.com/v1", "m") }.isFailure)
+            assertTrue(runCatching { HttpReranker("https://api.example.com/v1", "m", path = "/rerank?key=x") }.isFailure)
+            job.await()
+        }
+    }
+
     private fun writeResponse(server: ServerSocket, status: String, body: String) {
         server.accept().use { socket ->
             val input = socket.getInputStream().buffered()

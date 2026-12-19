@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-knowledge` 新增对接标准 `/rerank` 接口的 `HttpReranker`（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker），复用 `ProviderEndpoint`/`ProviderHttp`，强制 HTTPS、校验索引与分值并脱敏错误（零新增依赖、无库级 `INTERNET` 权限）。
+
 - `harness-runtime` 新增 `ExecutionMode`、`SendTarget`、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 与 `TaskRouter.conversationBackend`，支持同一会话在传统应用内 `AgentHarness`、后台任务派发与自动路由间实时切换，默认失败关闭隔离跨目的地任务上下文并自动将含附件消息回落到对话内执行。
 
 - `harness-core` 新增 `GeneratedImage`、`ImageGenerationProvider` 与 `OpenAiImageGeneration`（`/images/generations`、有界 `b64_json` 解码及 HTTPS URL 校验）。`harness-knowledge` 新增 `DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser`（本地严格 UTF-8 解析、拦截二进制与超限文件）与 `OpenAiVisionOcr`（零工具 `/chat/completions` 视觉 OCR）。均复用 `ProviderEndpoint`/`ProviderHttp`，无新增依赖且库清单不添加 `INTERNET` 权限。
