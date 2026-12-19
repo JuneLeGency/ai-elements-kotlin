@@ -103,19 +103,19 @@ In-app agent capabilities (group `io.github.junelegency.harness`):
 
 | Artifact | Tools | minSdk |
 |---|---|---|
-| `harness-core` | `AgentHarness`: a model plus capabilities make a `ChatBackend`; local and remote sub-agents. | 24 |
+| `harness-core` | `AgentHarness`, `ModelRouter`, `AgentIdentity`, `UserProfile`, history window/compaction, shared provider HTTP primitives, and `OpenAiImageGeneration`. | 24 |
 | `harness-web-search` | External search providers and opt-in hosted search selection. | 26 |
 | `harness-web-fetch` | Read approved HTTPS pages. Adds jsoup at runtime. | 26 |
-| `harness-knowledge` | Local passages or an app-supplied knowledge provider. | 26 |
-| `harness-runtime` | Task dispatch, routing, storage and delivery. | 24 |
+| `harness-knowledge` | Local passages, `OpenAiEmbeddings`/`VectorKnowledge`/`withRerank`, `TextDocumentParser`, and `OpenAiVisionOcr`. | 26 |
+| `harness-runtime` | Task dispatch, routing (`ExecutionMode`/`conversationBackend`), storage, model and tool budgets, cross-turn tool delivery, and wake-ups. | 24 |
 | `harness-filesystem` | `read_file`, `write_file`, `edit_file`, `list_directory`, `search_files`, `find_files`, `create_directory`, `file_info`, in the workspace and in folders the user shares. | 26 |
-| `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory`; `MEMORY.md` injected each turn. | 26 |
+| `harness-memory` | `write_memory`, `read_memory`, `delete_memory`, `search_memory`, `MEMORY.md`, plus `MemoryReview`/`MemoryConsolidator`. | 26 |
 | `harness-planning` | `write_plan`, `read_plan`, `add_task`, `update_task_status(es)`, `remove_task`; drives the `Plan` element. | 26 |
 | `harness-shell` | `run_command`, `start_command`, `check_command`, `stop_command` over a pluggable runtime. | 26 |
 | `harness-sandbox-proot` | Alpine Linux via PRoot (bundled executable, GPL-2.0, see its NOTICE). | 26 |
 | `harness-browser` | `navigate`, `snapshot`, `click`, `type_text`, `get_text`, `screenshot`, … on an off-screen WebView. | 26 |
 | `harness-device` | Device info, clipboard, calendar, contacts, location, alarms, notifications (asks for permissions). | 26 |
-| `harness-speech` | `speak`, `stop_speaking` on the platform text-to-speech engine. | 26 |
+| `harness-speech` | Platform TTS (`speak`, `stop_speaking`) plus OpenAI-compatible `OpenAiTranscription` and `OpenAiSpeechSynthesis`. | 26 |
 | `harness-scheduler` | `schedule_task`, `list_scheduled_tasks`, `cancel_scheduled_task`: background runs on WorkManager. | 26 |
 | `harness-scheduler-runtime` | Connect scheduled runs and event watches to the optional task runtime. | 26 |
 

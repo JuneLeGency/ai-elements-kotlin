@@ -53,6 +53,8 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
 
+**Coexistence & switching in 0.6.2-SNAPSHOT** · Use [`ExecutionMode`, `ConversationRouting`, and `TaskRouter.conversationBackend`](docs/guides/personal-agent.md#coexistence-switching) to toggle one chat between classic in-app execution (`INLINE`), background task dispatch (`BACKGROUND`), and auto-routing (`AUTO`) without copying Demo glue. Stage F adds shared provider HTTP primitives (`ProviderSupport`), `OpenAiImageGeneration`, `OpenAiEmbeddings`/`VectorKnowledge`/`withRerank`, `TextDocumentParser`/`OpenAiVisionOcr`, and `OpenAiTranscription`/`OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.
+
 **Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.6.2-SNAPSHOT.
 
 **Human feedback in 0.6.2-SNAPSHOT** · [Observe pending questions and decisions](docs/guides/personal-agent.md#human-feedback) from the parent conversation. The original task receives the answer. The next model turn can receive a status-only receipt.

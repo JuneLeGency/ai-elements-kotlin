@@ -1,0 +1,143 @@
+package dev.ai.elements.harness.runtime
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversationRoutingTest {
+    @Test fun routingRulesKeepAttachmentsInlineAndSeparateLayoutFromExecution() {
+        assertEquals(SendTarget.CHAT, ExecutionMode.INLINE.resolveSendTarget(canDelegate = true, textOnly = true))
+        assertEquals(SendTarget.TASK, ExecutionMode.BACKGROUND.resolveSendTarget(canDelegate = true, textOnly = true))
+        assertEquals(SendTarget.ROUTER, ExecutionMode.AUTO.resolveSendTarget(canDelegate = true, textOnly = true))
+        assertEquals(SendTarget.CHAT, ExecutionMode.BACKGROUND.resolveSendTarget(canDelegate = true, textOnly = false))
+        assertEquals(SendTarget.CHAT, ExecutionMode.AUTO.resolveSendTarget(canDelegate = false, textOnly = true))
+
+        val classic = ConversationRouting(personalLayout = false, ExecutionMode.INLINE, canDelegate = true, textOnly = true, waiting = false)
+        assertEquals(SendTarget.CHAT, classic.primary)
+        assertEquals(SendTarget.TASK, classic.alternative)
+        assertFalse(classic.showTaskControls)
+        assertFalse(classic.acceptCommands)
+
+        val bg = ConversationRouting(personalLayout = false, ExecutionMode.BACKGROUND, canDelegate = true, textOnly = true, waiting = false)
+        assertEquals(SendTarget.TASK, bg.primary)
+        assertEquals(SendTarget.CHAT, bg.alternative)
+        assertTrue(bg.showTaskControls)
+
+        val attached = ConversationRouting(personalLayout = true, ExecutionMode.BACKGROUND, canDelegate = true, textOnly = false, waiting = false)
+        assertEquals(SendTarget.CHAT, attached.primary)
+        assertNull(attached.alternative)
+        assertTrue(attached.showTaskControls)
+        assertFalse(attached.acceptCommands)
+    }
+
+    @Test fun conversationBackendSwitchesModesLiveRespectsRevocationAndIsolatesInlineContext() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val store = object : TaskStore {
+            var rows = emptyList<AgentTask>()
+            override suspend fun load() = rows
+            override suspend fun save(tasks: List<AgentTask>) { rows = tasks }
+        }
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend {
+                flow {
+                    gate.await()
+                    emit(ChatEvent.TextDelta("w", "worker done"))
+                    emit(ChatEvent.Finish)
+                }
+            }
+        }
+        val router = TaskRouter(runtime)
+        var mode = ExecutionMode.INLINE
+        var authorized = true
+        var canDelegate = true
+        val inlineHistories = mutableListOf<List<Message>>()
+        val routerHistories = mutableListOf<List<Message>>()
+
+        val backend = router.conversationBackend(
+            conversationId = "c1",
+            mode = { mode },
+            inlineBackend = {
+                ChatBackend { history ->
+                    inlineHistories += history
+                    flow { emit(ChatEvent.TextDelta("i", "inline")); emit(ChatEvent.Finish) }
+                }
+            },
+            routerBackend = {
+                ChatBackend { history ->
+                    routerHistories += history
+                    flow { emit(ChatEvent.TextDelta("r", "routed")); emit(ChatEvent.Finish) }
+                }
+            },
+            backgroundAgent = "worker",
+            canDelegate = { canDelegate },
+            stillAuthorized = { authorized },
+            includeInTaskContext = { true },
+            formatReceipt = { id, run -> "DISPATCHED:$id:$run" },
+        )
+
+        // 1. Classic INLINE receives clean user history with no task board.
+        val userText = listOf(Message("u1", Role.USER, listOf(TextPart("p1", "Hello"))))
+        val inlineEvents = backend.stream(userText).toList()
+        assertEquals("inline", inlineEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        assertTrue(inlineHistories.last().last().parts.none { it is DataPart })
+
+        // 2. Switch live to BACKGROUND -> returns receipt immediately without blocking on worker gate.
+        mode = ExecutionMode.BACKGROUND
+        val bgEvents = backend.stream(listOf(Message("u2", Role.USER, listOf(TextPart("p2", "Research report"))))).toList()
+        val receipt = bgEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta
+        assertTrue(receipt.startsWith("DISPATCHED:"))
+        assertEquals(1, runtime.tasks.value.size)
+
+        // 3. Attachment while in BACKGROUND routes to inline CHAT instead of dropping the FilePart.
+        val withFile = listOf(
+            Message("u3", Role.USER, listOf(TextPart("p3", "Inspect"), FilePart("f1", "file:///a.png", "image/png"))),
+        )
+        val fileEvents = backend.stream(withFile).toList()
+        assertEquals("inline", fileEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        assertEquals(1, runtime.tasks.value.size)
+
+        // 4. Switch to AUTO -> includes active task context when authorized, omits when revoked.
+        mode = ExecutionMode.AUTO
+        val autoEvents = backend.stream(userText).toList()
+        assertEquals("routed", autoEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        assertTrue(routerHistories.last().last().parts.any { it is DataPart && it.name == DataPart.MODEL_CONTEXT })
+
+        authorized = false
+        backend.stream(userText).toList()
+        assertTrue(routerHistories.last().last().parts.none { it is DataPart && it.name == DataPart.MODEL_CONTEXT })
+
+        // 5. Revoked BACKGROUND refuses submission without creating another task.
+        mode = ExecutionMode.BACKGROUND
+        val denied = backend.stream(listOf(Message("u4", Role.USER, listOf(TextPart("p4", "Do not run"))))).toList()
+        assertTrue(denied.any { it is ChatEvent.Error })
+        assertEquals(1, runtime.tasks.value.size)
+
+        // 6. canDelegate=false forces CHAT even when mode is AUTO.
+        authorized = true
+        canDelegate = false
+        mode = ExecutionMode.AUTO
+        val forcedInline = backend.stream(userText).toList()
+        assertEquals("inline", forcedInline.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+
+        // Finish worker cleanly.
+        gate.complete(Unit)
+        val task = runtime.tasks.value.single()
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.await(task.id, task.runId)?.status)
+    }
+}

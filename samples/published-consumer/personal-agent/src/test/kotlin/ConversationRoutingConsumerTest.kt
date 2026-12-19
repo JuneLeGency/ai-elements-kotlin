@@ -1,0 +1,75 @@
+package dev.ai.elements.samples.personalagent
+
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.DataPart
+import dev.ai.elements.core.model.FilePart
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.harness.AgentHarness
+import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.runtime.ExecutionMode
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskAgent
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.conversationBackend
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ConversationRoutingConsumerTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    @Test fun singleHarnessSwitchesCleanlyAcrossInlineBackgroundAndAutoModes() = runBlocking<Unit> {
+        val model = ModelBinding { tools, _, _ ->
+            ChatBackend { history ->
+                flow {
+                    val toolNames = tools.joinToString(",") { it.name }
+                    val hasContext = history.last().parts.any { it is DataPart && it.name == DataPart.MODEL_CONTEXT }
+                    emit(ChatEvent.TextDelta("m", "tools=[$toolNames] ctx=$hasContext"))
+                    emit(ChatEvent.Finish)
+                }
+            }
+        }
+        val runtime = TaskRuntime(this, FileTaskStore(directory.root.resolve("tasks.json"))) { _, _ ->
+            AgentHarness(model).backend { false }
+        }
+        val router = TaskRouter(runtime)
+        val inlineHarness = AgentHarness(model)
+        val frontDeskHarness = AgentHarness(
+            model = model,
+            capabilities = { listOf(router.capability("c1", listOf(TaskAgent("worker", "Runs tasks")))) },
+        )
+        var mode = ExecutionMode.INLINE
+        val backend = router.conversationBackend(
+            conversationId = "c1",
+            mode = { mode },
+            inlineBackend = { inlineHarness.backend { false } },
+            routerBackend = { frontDeskHarness.backend { false } },
+            backgroundAgent = "worker",
+            includeInTaskContext = { true },
+        )
+
+        val prompt = listOf(Message("u1", Role.USER, listOf(TextPart("p1", "Hi"))))
+        assertEquals("tools=[] ctx=false", backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta)
+
+        mode = ExecutionMode.BACKGROUND
+        val bg = backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta
+        assertTrue(bg.startsWith("Queued task "))
+        val withAttachment = listOf(Message("u2", Role.USER, listOf(TextPart("p2", "See"), FilePart("f1", "file:///a.png", "image/png"))))
+        assertEquals("tools=[] ctx=false", backend.stream(withAttachment).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta)
+
+        mode = ExecutionMode.AUTO
+        assertEquals("tools=[delegate_task] ctx=true", backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta)
+
+        val task = runtime.tasks.value.single()
+        runtime.await(task.id, task.runId)
+    }
+}

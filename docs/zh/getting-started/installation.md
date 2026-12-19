@@ -103,19 +103,19 @@ dependencies {
 
 | 模块 | 工具与职责 | minSdk |
 |---|---|---|
-| `harness-core` | `AgentHarness` 将模型与能力组合为 `ChatBackend`，支持本地及远程子 Agent。 | 24 |
+| `harness-core` | `AgentHarness`、`ModelRouter`、`AgentIdentity`、`UserProfile`、历史窗口/压缩、公共提供商 HTTP 原语及 `OpenAiImageGeneration`。 | 24 |
 | `harness-web-search` | 多服务联网搜索、原生路径选择，支持按需配置密钥。 | 26 |
 | `harness-web-fetch` | 限定 HTTPS 主机读取网页，运行时引入 jsoup。 | 26 |
-| `harness-knowledge` | 检索应用提供的本地资料，或接入自有知识库。 | 26 |
-| `harness-runtime` | 端侧任务调度、路由、持久化与结果交付。 | 24 |
+| `harness-knowledge` | 本地检索、`OpenAiEmbeddings`/`VectorKnowledge`/`withRerank`、`TextDocumentParser` 与 `OpenAiVisionOcr`。 | 26 |
+| `harness-runtime` | 端侧任务调度、共存切换路由（`ExecutionMode`/`conversationBackend`）、持久化、模型与工具预算、跨轮次结果投递与主动汇报。 | 24 |
 | `harness-filesystem` | `read_file`、`write_file`、`edit_file`、`list_directory`、`search_files`、`find_files`、`create_directory`、`file_info`，操作工作区及用户分享的文件夹。 | 26 |
-| `harness-memory` | `write_memory`、`read_memory`、`delete_memory`、`search_memory`；每轮注入 `MEMORY.md`。 | 26 |
+| `harness-memory` | `write_memory`、`read_memory`、`delete_memory`、`search_memory`、`MEMORY.md`，以及 `MemoryReview`/`MemoryConsolidator`。 | 26 |
 | `harness-planning` | `write_plan`、`read_plan`、`add_task`、`update_task_status(es)`、`remove_task`；驱动 `Plan` 组件。 | 26 |
 | `harness-shell` | 通过可插拔运行时提供 `run_command`、`start_command`、`check_command`、`stop_command`。 | 26 |
 | `harness-sandbox-proot` | 通过 PRoot 运行 Alpine Linux；附带可执行文件遵循 GPL-2.0，见其 NOTICE。 | 26 |
 | `harness-browser` | 在离屏 WebView 中提供 `navigate`、`snapshot`、`click`、`type_text`、`get_text`、`screenshot` 等工具。 | 26 |
 | `harness-device` | 设备信息、剪贴板、日历、联系人、定位、闹钟和通知；按需申请权限。 | 26 |
-| `harness-speech` | 使用平台 TTS 引擎提供 `speak`、`stop_speaking`。 | 26 |
+| `harness-speech` | 平台 TTS（`speak`、`stop_speaking`）及兼容 OpenAI 的 `OpenAiTranscription` 与 `OpenAiSpeechSynthesis`。 | 26 |
 | `harness-scheduler` | `schedule_task`、`list_scheduled_tasks`、`cancel_scheduled_task`：使用 WorkManager 在后台运行。 | 26 |
 | `harness-scheduler-runtime` | 把定时任务和事件条件接入个人助理运行时。 | 26 |
 

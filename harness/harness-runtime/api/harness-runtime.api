@@ -95,6 +95,20 @@ public final class dev/ai/elements/harness/runtime/BackgroundToolStatus$Companio
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/harness/runtime/ConversationRouting {
+	public fun <init> (ZLdev/ai/elements/harness/runtime/ExecutionMode;ZZZ)V
+	public final fun getAcceptCommands ()Z
+	public final fun getAlternative ()Ldev/ai/elements/harness/runtime/SendTarget;
+	public final fun getPrimary ()Ldev/ai/elements/harness/runtime/SendTarget;
+	public final fun getShowTaskControls ()Z
+}
+
+public final class dev/ai/elements/harness/runtime/ConversationRoutingKt {
+	public static final fun conversationBackend (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function2;)Ldev/ai/elements/core/chat/ChatBackend;
+	public static synthetic fun conversationBackend$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ldev/ai/elements/core/chat/ChatBackend;
+	public static final fun resolveSendTarget (Ldev/ai/elements/harness/runtime/ExecutionMode;ZZ)Ldev/ai/elements/harness/runtime/SendTarget;
+}
+
 public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/Enum {
 	public static final field CHAT Ldev/ai/elements/harness/runtime/DeliveryChannel;
 	public static final field INBOX Ldev/ai/elements/harness/runtime/DeliveryChannel;
@@ -115,6 +129,15 @@ public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DiscrepancyReason;
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+}
+
+public final class dev/ai/elements/harness/runtime/ExecutionMode : java/lang/Enum {
+	public static final field AUTO Ldev/ai/elements/harness/runtime/ExecutionMode;
+	public static final field BACKGROUND Ldev/ai/elements/harness/runtime/ExecutionMode;
+	public static final field INLINE Ldev/ai/elements/harness/runtime/ExecutionMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/ExecutionMode;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/ExecutionMode;
 }
 
 public final class dev/ai/elements/harness/runtime/FileBackgroundToolResults {
@@ -270,6 +293,15 @@ public final class dev/ai/elements/harness/runtime/RunMetrics {
 public final class dev/ai/elements/harness/runtime/RunSnapshotKt {
 	public static final fun runProgress (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
 	public static final fun runSnapshot (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;)Ldev/ai/elements/core/chat/AgentTaskView;
+}
+
+public final class dev/ai/elements/harness/runtime/SendTarget : java/lang/Enum {
+	public static final field CHAT Ldev/ai/elements/harness/runtime/SendTarget;
+	public static final field ROUTER Ldev/ai/elements/harness/runtime/SendTarget;
+	public static final field TASK Ldev/ai/elements/harness/runtime/SendTarget;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/SendTarget;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/SendTarget;
 }
 
 public final class dev/ai/elements/harness/runtime/SpendLimits {

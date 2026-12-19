@@ -272,6 +272,18 @@ Version 0.6.0 supports revocation. Pin an opaque grant version at assignment and
 
 Use `Planning(TaskPlanStore(directory, taskId, runId))` for a persistent plan. `LayeredMemory.files` provides bounded user, project, conversation and task context. Tools write to the most specific supplied layer. After all work stops, use the cleanup callback of `forgetConversation` to remove app-owned data. Make cleanup safe to repeat.
 
+## Switch between classic harness and personal agent { #coexistence-switching }
+
+In the source build, `ExecutionMode` (`INLINE`, `BACKGROUND`, `AUTO`), `SendTarget` (`CHAT`, `TASK`, `ROUTER`), `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend` in `harness-runtime` let one conversation switch cleanly between classic in-app execution and personal-agent delegation without recreating `ChatController` or copying the Demo's routing rules.
+
+- **Per-turn evaluation.** Switching `mode` takes effect on the next send while already-running background tasks keep their original `taskId`, `runId`, and grants untouched.
+- **Attachments and non-delegatable backends.** Non-text turns (`FilePart`) and profiles where `canDelegate()` returns `false` always route to `SendTarget.CHAT` so attachments are never dropped silently.
+- **Fail-closed isolation.** `includeInTaskContext` defaults to `{ false }` so switching providers or credentials never leaks task boards or human-feedback receipts across destinations. `INLINE` stays free of `delegate_task` and task-board context unless `includeHumanFeedbackInInline` is explicitly opted into.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:coexistence-switching"
+```
+
 ## Restore and deliver
 
 Call `restore()` on startup. Observe `storageError` and retry `restore()` once storage is available. Inspect `AgentTask.attempts` in **Run history** for timings, usage and decision receipts. Receipts omit the content of human answers.

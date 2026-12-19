@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-runtime` adds `ExecutionMode`, `SendTarget`, `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend` so hosts can switch one conversation live between classic inline `AgentHarness`, immediate background delegation, and auto-routing with fail-closed task context defaults and automatic attachment fallback to chat.
+
 - `harness-core` adds `GeneratedImage`, `ImageGenerationProvider`, and `OpenAiImageGeneration` (`/images/generations`, bounded `b64_json` decoding, HTTPS-validated URLs). `harness-knowledge` adds `DocumentInput`, `ParsedDocument`, `DocumentParser`, `OcrProvider`, `TextDocumentParser` (strict local UTF-8 parsing with binary/size rejection), and `OpenAiVisionOcr` (zero-tool `/chat/completions` vision OCR). Both reuse `ProviderEndpoint`/`ProviderHttp` with zero new dependencies and no library `INTERNET` permission.
 
 - `harness-core` extends `ProviderHttp` with `postBytes` (`ProviderBinaryResponse`) and `postMultipart` reusing the same HTTPS, no-redirect/no-retry, size-bounded, sanitized transport rules. `harness-speech` adds `AudioClip`, `TranscriptionResult`, `SpeechToTextProvider`, `TextToSpeechProvider`, `OpenAiTranscription`, and `OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.

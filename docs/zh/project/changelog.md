@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-runtime` 新增 `ExecutionMode`、`SendTarget`、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 与 `TaskRouter.conversationBackend`，支持同一会话在传统应用内 `AgentHarness`、后台任务派发与自动路由间实时切换，默认失败关闭隔离跨目的地任务上下文并自动将含附件消息回落到对话内执行。
+
 - `harness-core` 新增 `GeneratedImage`、`ImageGenerationProvider` 与 `OpenAiImageGeneration`（`/images/generations`、有界 `b64_json` 解码及 HTTPS URL 校验）。`harness-knowledge` 新增 `DocumentInput`、`ParsedDocument`、`DocumentParser`、`OcrProvider`、`TextDocumentParser`（本地严格 UTF-8 解析、拦截二进制与超限文件）与 `OpenAiVisionOcr`（零工具 `/chat/completions` 视觉 OCR）。均复用 `ProviderEndpoint`/`ProviderHttp`，无新增依赖且库清单不添加 `INTERNET` 权限。
 
 - `harness-core` 在 `ProviderHttp` 中新增 `postBytes`（`ProviderBinaryResponse`）与 `postMultipart`，复用同一套 HTTPS、禁止重定向/自动重试、大小有界及错误脱敏传输规则。`harness-speech` 新增 `AudioClip`、`TranscriptionResult`、`SpeechToTextProvider`、`TextToSpeechProvider`、`OpenAiTranscription` 与 `OpenAiSpeechSynthesis`，无新增依赖且库清单不添加 `INTERNET` 权限。

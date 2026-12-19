@@ -149,19 +149,19 @@ Personal Agent 是本轮独立主线。沿用前三轮 A–F 的派单、等待�
 | | `ai-elements-scheduler` | 独立 Android 后台检查、执行记录和设置入口 | AndroidX WorkManager |
 | | `ai-elements-scheduler-bom` | 对齐独立调度、Agent 调度和运行时桥接 | 仅版本约束 |
 | | `ai-elements-bom` | 统一两组全部版本 | 仅版本约束 |
-| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider，`ModelRouter` 支持同一配置内受控回退，`AgentIdentity` 提供独立人格指令，`UserProfile` 提供用户确认的接收方专属资料 | ai-elements-core |
-| | `harness-runtime` | 任务调度、路由、执行预算、持久化、审批、逐轮进度投影和交付回执 | harness-core |
+| `io.github.junelegency.harness` | `harness-core` | `AgentHarness`：模型 + 能力组合成 `ChatBackend`，本地/远端子 Agent，`maxDepth`；`ModelBinding` 适配任意 provider，`ModelRouter` 支持同一配置内受控回退，`AgentIdentity` 提供独立人格指令，`UserProfile` 提供用户确认的接收方专属资料，`HistoryWindow`/`HistoryCompaction` 上下文治理，`ProviderSupport` 公共 HTTP/错误原语及 `OpenAiImageGeneration` 图像生成 | ai-elements-core |
+| | `harness-runtime` | 任务调度、路由（含 `ExecutionMode`/`ConversationRouting`/`conversationBackend` 共存切换）、执行预算（模型 + 工具独立计费与对账）、跨轮次后台工具投递、持久化、审批、逐轮进度投影和交付回执 | harness-core |
 | | `harness-filesystem` | 工作区 + SAF 挂载目录；`read_file` `write_file` `edit_file` `list_directory` `search_files` `find_files` `create_directory` `file_info` | harness-core |
 | | `harness-shell` | `run_command` `start_command` `check_command` `stop_command`；可插拔 `ShellRuntime` | harness-core |
 | | `harness-sandbox-proot` | Alpine Linux：上游 proot 以独立进程运行，rootfs 首次使用时下载；GPL-2 二进制单独成包 | harness-shell |
-| | `harness-memory` | 分层笔记、单层访问、确认复制及 `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
+| | `harness-memory` | 分层笔记、单层访问、确认复制、整理建议与遗忘账本（`MemoryReview`/`MemoryConsolidator`）及 `write_memory` `read_memory` `delete_memory` `search_memory` | harness-core |
 | | `harness-planning` | `write_plan` `read_plan` `add_task` `update_task_status(es)` `remove_task` | harness-core |
 | | `harness-web-fetch` | HTTPS 白名单网页读取、正文限额与来源 | harness-core、jsoup |
-| | `harness-knowledge` | 本地文档检索、应用知识源与摘要 | harness-core |
+| | `harness-knowledge` | 本地文档检索、应用知识源、摘要、向量检索/重排（`OpenAiEmbeddings`/`VectorKnowledge`/`withRerank`）、本地文档解析（`TextDocumentParser`）及视觉 OCR（`OpenAiVisionOcr`） | harness-core |
 | | `harness-web-search` | 托管、免密钥和自建搜索提供商、`web_search` 和来源输出 | harness-core |
 | | `harness-browser` | WebView 浏览、页面读取和操作 | harness-core |
 | | `harness-device` | 剪贴板、日历、联系人、通知、定位、闹钟（运行时权限） | harness-core |
-| | `harness-speech` | 朗读（TextToSpeech）；语音输入由 UI 的 `SpeechInput` 负责 | harness-core |
+| | `harness-speech` | 朗读（TextToSpeech）及兼容 OpenAI 的语音识别/合成提供商（`OpenAiTranscription`/`OpenAiSpeechSynthesis`）；语音输入 UI 由 `SpeechInput` 负责 | harness-core |
 | | `harness-scheduler-runtime` | 定时执行和事件监听桥接到独立任务 | harness-scheduler、harness-runtime |
 | | `harness-scheduler` | 定时和后台 Agent（WorkManager，`ScheduledAgentHost`，无人值守时拒绝需审批的工具） | harness-core |
 

@@ -4,6 +4,12 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 传统 Harness 与个人助理共存切换
+
+复核模块分层、依赖导入与切换体验后，在 `harness-runtime` 新增 [`ExecutionMode`、`SendTarget`、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](../guides/personal-agent.md#coexistence-switching)，让宿主无需复制 Demo 的 `ChatRouting.kt` 即可让同一会话在传统应用内 `AgentHarness`（`INLINE`）、后台任务派发（`BACKGROUND`）和自动路由（`AUTO`）之间实时切换。模式、`canDelegate` 与 `stillAuthorized` 按轮次求值；含 `FilePart` 附件或不可委派后端始终回落到 `CHAT`；`includeInTaskContext` 默认 `{ false }`（失败关闭）；`INLINE` 默认不注入路由工具与任务看板，除非显式开启 `includeHumanFeedbackInInline`。同步更新 `GOAL.md`、`README.md`、`README.zh-CN.md` 及双语安装表。
+
+2026-12-19 · 本地 `0.6.2-local-coexistence`。`harness-runtime` 为纯新增 API（零删除、零新增依赖）。`harness-runtime` 单测 125 项通过（9 项环境跳过，0 失败）且 `lintDebug` 通过；`ModelRouterTest` 连续 5 次 `--rerun-tasks` 全部通过（此前两次单次偶发失败均未复现）。`:demo:compileDebugKotlin`（含 `DocsSamples.kt:coexistence-switching`）、`apiCheck`、UI `LayeringTest` 及隔离发布消费校验（`0.6.2-local-coexistence`）已覆盖 27 个发布库、两个 Maven 组、双 BOM 与全部 15 个消费应用（`checkLayers`、Debug、Release、lint 及含 `ConversationRoutingConsumerTest` 1/1 的单测全部通过；首跑中无关的 `ReviewSessionTest.assertPrivate` 遇到临时文件重命名竞态，复跑通过）。厂商保活长跑与外部云端商业 API 实测仍待后续验证。
+
 ## ✅ Ubuntu Qwen4 35B 真实多模态联调
 
 通过 `:9079` 标准租约启动 Ubuntu RTX 5090 上的 `llm-qwen4-basalt`（`qwen4-35b-a3b-nvfp4`），经 SSH 端口转发（`127.0.0.1:18189` → `8189`）运行按需启用的 [`LiveQwen4Test`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/test/kotlin/dev/ai/elements/demo/LiveQwen4Test.kt)（仅在设置 `LIVE_OPENAI_BASE_URL` 与 `LIVE_OPENAI_MODEL` 时执行，离线构建自动跳过）。测试结束后已正常释放租约并保留模型热驻留。

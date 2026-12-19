@@ -64,6 +64,7 @@ import dev.ai.elements.harness.UserProfile
 import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.runProgress
+import dev.ai.elements.harness.runtime.conversationBackend
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.TaskPolicy
@@ -1486,3 +1487,24 @@ suspend fun onWake(
     return owner.nextAt()
 }
 // --8<-- [end:task-wakeups]
+
+// --8<-- [start:coexistence-switching]
+fun switchableAssistant(
+    router: dev.ai.elements.harness.runtime.TaskRouter,
+    conversationId: String,
+    inlineHarness: AgentHarness,
+    frontDeskHarness: AgentHarness,
+    mode: () -> dev.ai.elements.harness.runtime.ExecutionMode,
+    stillAuthorized: () -> Boolean,
+    mayShareTask: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+    approver: ToolApprover,
+): ChatBackend = router.conversationBackend(
+    conversationId = conversationId,
+    mode = mode,
+    inlineBackend = { inlineHarness.backend(approver) },
+    routerBackend = { frontDeskHarness.backend(approver) },
+    backgroundAgent = "worker",
+    stillAuthorized = stillAuthorized,
+    includeInTaskContext = mayShareTask,
+)
+// --8<-- [end:coexistence-switching]
