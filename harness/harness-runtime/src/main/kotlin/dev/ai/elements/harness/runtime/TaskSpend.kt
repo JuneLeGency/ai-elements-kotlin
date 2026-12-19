@@ -80,7 +80,7 @@ class FileTaskSpend(private val file: File, private val accountId: String) {
         rows.filter { taskId == null || it.task == taskId }.map { it.entry() }
     }
 
-    /** Return whether the account and [scopeId] limits currently cover one reservation of [limits.requestUsd]. */
+    /** Return whether the account and [scopeId] limits currently cover one reservation of [SpendLimits.requestUsd]. */
     suspend fun canAfford(scopeId: String, limits: SpendLimits): Boolean {
         require(scopeId.isNotBlank())
         return read { rows -> available(scopeId, limits, rows) >= limits.requestUsd }
