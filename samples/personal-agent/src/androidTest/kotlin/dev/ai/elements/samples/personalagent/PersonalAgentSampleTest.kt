@@ -148,6 +148,18 @@ class PersonalAgentSampleTest {
                 }
                 assertEquals("96", assistant.chat.state.value.messages.last().parts.filterIsInstance<ToolPart>().single().output)
                 assertEquals(1, assistant.runtime.tasks.value.size)
+
+                compose.onNodeWithTag("mode-auto").performClick()
+                type("""delegate_task {"agent_name":"helper","task":"What is 9 * 9?"}""")
+                compose.onNodeWithTag("send-button").performClick()
+                compose.waitUntil(25_000) {
+                    val chat = assistant.chat.state.value
+                    !chat.isBusy && chat.messages.size == 6 &&
+                        assistant.runtime.tasks.value.size == 2 &&
+                        assistant.runtime.tasks.value.all { it.status == AgentTaskStatus.COMPLETED }
+                }
+                val delegated = assistant.runtime.tasks.value.last()
+                assertEquals("81", delegated.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().single().output)
             }
         } finally {
             if (Files.exists(backup)) Files.move(backup, file, StandardCopyOption.REPLACE_EXISTING)

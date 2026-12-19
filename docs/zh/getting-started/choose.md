@@ -7,8 +7,9 @@
 | 接入已有后端或只用 Compose 组件 | `ai-elements-ui`，按协议选适配器 | [纯客户端](pure-client.md)连上参考服务后发送 `plan`，查看计划卡片 |
 | 在应用里调用模型和工具 | `ai-elements-ui` + `harness-core`，按需添加能力 | [应用内 Agent](in-app-agent.md)在设备上执行规划或读取工作区文件 |
 | 把工作交给独立任务，主对话继续接收问题 | `ai-elements-ui` + `harness-runtime` | [个人助理](../guides/personal-agent.md)离线发起保存笔记的任务，在等待审批时继续聊天 |
+| 同一会话在传统应用内 Harness 与个人助理间实时切换 | `ai-elements-ui` + `harness-runtime` | 在 [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent) 中通过 `TaskRouter.conversationBackend` 切换 **Inline** / **Background** / **Auto** |
 
-如果你已有执行引擎，可以把它的任务映射为 `AgentTaskView`，用 `ai-elements-ui` 渲染任务列表和收件箱。模型、工具、存储及运行策略继续由应用管理。
+如果你已有执行引擎，可以把它的任务映射为 `AgentTaskView`，用 `ai-elements-ui` 渲染任务列表和收件箱。模型、工具、存储及运行策略继续由应用管理。如需在不重建 `ChatController` 的情况下让同一会话在传统 `AgentHarness`、即时后台派单和自动路由间切换，见[共存切换](../guides/personal-agent.md#coexistence-switching)。
 
 ## 1. 如何连接执行端？
 

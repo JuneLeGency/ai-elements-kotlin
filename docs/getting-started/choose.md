@@ -7,8 +7,9 @@ Start with who should execute the work. [Installation](installation.md) lists th
 | Compose elements or a client for an existing agent | `ai-elements-ui`, plus the adapter for your protocol | Send `plan` to the reference server in [the pure client](pure-client.md) and see a plan card. |
 | A model and tools running through the app's agent loop | `ai-elements-ui` + `harness-core`, plus selected capabilities | Ask the [in-app agent](in-app-agent.md) to make a plan or read a workspace file. |
 | Independent tasks while the chat stays responsive | `ai-elements-ui` + `harness-runtime` | Start a note in the [offline personal agent](../guides/personal-agent.md), then keep chatting while it waits for approval. |
+| One conversation switching between classic in-app and personal agent | `ai-elements-ui` + `harness-runtime` | Toggle **Inline**, **Background**, and **Auto** in [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent) via `TaskRouter.conversationBackend`. |
 
-If you already have a task engine, map its state to `AgentTaskView` and use `ai-elements-ui` for the task list and inbox. Your app keeps its model, tools, storage and execution policies.
+If you already have a task engine, map its state to `AgentTaskView` and use `ai-elements-ui` for the task list and inbox. Your app keeps its model, tools, storage and execution policies. To switch a single conversation live between classic inline `AgentHarness`, immediate task dispatch, and auto-routing without recreating `ChatController`, see [coexistence switching](../guides/personal-agent.md#coexistence-switching).
 
 ## 1. How do you connect to the agent?
 

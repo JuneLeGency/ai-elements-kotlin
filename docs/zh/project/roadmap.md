@@ -8,13 +8,13 @@
 
 更新 [`samples/personal-agent`](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/personal-agent)，在单个 `ChatController` 上接入 `TaskRouter`、`frontDesk` `AgentHarness`、**Inline** / **Background** / **Auto** `FilterChip` 切换及 `router.conversationBackend(...)`，默认保持 `INLINE` 以兼容原有流程，并在 `PersonalAgentSampleTest` 中新增 `switchingModeToBackgroundQueuesTaskImmediatelyAndKeepsInlineChatClean`。
 
-2026-12-19 · `:samples:personal-agent` 的 Debug、androidTest 与 `lintDebug` 通过。在只读 `Pixel_9`（API 36）模拟器上，`PersonalAgentSampleTest` 通过 2/2（`32.698s`，覆盖原审批/追加流程以及切到 `BACKGROUND` 再切回 `INLINE` 且任务不串联）。在小米 12 Pro（`2201122C`，Android 15）上已完成安装与启动，确认 **Inline** / **Background** / **Auto** 芯片无重叠；`am instrument` 后台拉起界面被 HyperOS 默认 `MIUIOP(10021): ignore` 拦截（未改动手机安全设置）。
+2026-12-19 · `:samples:personal-agent` 的 Debug、androidTest 与 `lintDebug` 通过。在只读 `Pixel_9`（API 36）模拟器上，`PersonalAgentSampleTest` 通过 2/2（`BACKGROUND` → `INLINE` 为 `32.698s`，补充 `AUTO` 模式离线 `delegate_task` 委派后为 `39.336s`）。同步更新双语 `choose.md` 引导文档突出单会话共存切换入口。在小米 12 Pro（`2201122C`，Android 15）上已完成安装与启动，确认 **Inline** / **Background** / **Auto** 芯片无重叠；`am instrument` 后台拉起界面被 HyperOS 默认 `MIUIOP(10021): ignore` 拦截（未改动手机安全设置）。
 
 ## ✅ 标准 HTTP 重排客户端（`HttpReranker`）
 
 在 `harness-knowledge` 中新增 `HttpReranker`，基于 `ProviderEndpoint` 与 `ProviderHttp` 对接标准 `/rerank` 接口（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker）。强制 HTTPS（仅回环地址可选明文 HTTP）、校验路径语法、拦截越界/重复索引与非有限 `relevance_score`，并剥离服务端错误正文；零新增依赖、无库级 `INTERNET` 权限。同步更新 `design/harness-architecture.md` 中阶段 F 的现状条目。
 
-2026-12-19 · `harness-knowledge` 纯新增 API（零删除）。`harness-knowledge` 单测 8 项通过（0 跳过，0 失败）且 `lintDebug` 通过。双语文档 47 对页面校验通过。
+2026-12-19 · 本地 `0.6.2-local-rerank`。`harness-knowledge` 纯新增 API（零删除）。`harness-knowledge` 单测 8 项通过（0 跳过，0 失败）、`lintDebug` 与 Dokka 生成通过（已修复 `RerankProvider` KDoc 链接告警）。`apiCheck`、UI `LayeringTest` 及 `tools/check-published-consumer.sh 0.6.2-local-rerank` 已覆盖 27 个发布库、两个 Maven 组、双 BOM 与全部 15 个消费应用（`checkLayers`、Debug、含 R8 `:personal-agent` 的 Release、lint 及 36 项消费端单测通过；随后重发布 `:harness:harness-knowledge` 并通过含 `HttpReranker` 回环测试的 `KnowledgeConsumerTest` 2/2）。双语文档 47 对页面校验通过。
 
 ## ✅ 传统 Harness 与个人助理共存切换
 
