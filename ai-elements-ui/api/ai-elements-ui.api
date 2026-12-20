@@ -1199,8 +1199,8 @@ public final class dev/ai/elements/ui/voice/ComposableSingletons$SpeechInputKt {
 public final class dev/ai/elements/ui/voice/ComposableSingletons$VoiceModeKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/voice/ComposableSingletons$VoiceModeKt;
 	public fun <init> ()V
-	public final fun getLambda$-1439407879$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$528583826$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-244327476$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1362238501$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class dev/ai/elements/ui/voice/PersonaKt {
@@ -1336,6 +1336,7 @@ public final class dev/ai/elements/ui/voice/TranscriptionKt {
 
 public final class dev/ai/elements/ui/voice/VoiceModeKt {
 	public static final fun VoiceMode (Ldev/ai/elements/core/chat/ChatController;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/util/Locale;Ldev/ai/elements/ui/voice/SpeechOutputState;Ldev/ai/elements/ui/voice/SpeechInputState;Landroidx/compose/runtime/Composer;II)V
+	public static final fun VoiceMode (Ldev/ai/elements/core/chat/ChatController;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/util/Locale;Ldev/ai/elements/ui/voice/SpeechOutputState;Ldev/ai/elements/ui/voice/SpeechInputState;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class dev/ai/elements/ui/voice/VoiceOption {

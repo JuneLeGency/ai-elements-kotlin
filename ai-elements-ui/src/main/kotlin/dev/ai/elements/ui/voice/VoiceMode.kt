@@ -79,6 +79,35 @@ fun VoiceMode(
     locale: Locale? = null,
     speech: SpeechOutputState = LocalSpeechOutput.current ?: rememberSpeechOutputState(),
     listening: SpeechInputState = rememberSpeechInputState(),
+) = VoiceMode(
+    controller = controller,
+    onClose = onClose,
+    onSend = { controller.send(it) },
+    modifier = modifier,
+    locale = locale,
+    speech = speech,
+    listening = listening,
+)
+
+/**
+ * Host-routed overload of [VoiceMode] so voice utterances share the same submission policy as
+ * the composer (task commands, background handoff, context attachment, or `detach`).
+ *
+ * [onSend] is called **only** for committed final utterances while listening — never for interim
+ * drafts. Return `true` when an inline chat turn started (advancing to [VoicePhase.THINKING]),
+ * or `false` when the host rejected or rerouted the utterance elsewhere (staying in
+ * [VoicePhase.LISTENING] instead of waiting forever for a reply).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun VoiceMode(
+    controller: ChatController,
+    onClose: () -> Unit,
+    onSend: (String) -> Boolean,
+    modifier: Modifier = Modifier,
+    locale: Locale? = null,
+    speech: SpeechOutputState = LocalSpeechOutput.current ?: rememberSpeechOutputState(),
+    listening: SpeechInputState = rememberSpeechInputState(),
 ) {
     val context = LocalContext.current
     val state by controller.state.collectAsStateWithLifecycle()
@@ -100,11 +129,13 @@ fun VoiceMode(
 
     listening.onText = { text, final ->
         heard = text
-        if (final && text.isNotBlank() && phase == VoicePhase.LISTENING) {
+        if (commitVoiceUtterance(phase, text, final, onSend)) {
             replyId = null
             queued = 0
             phase = VoicePhase.THINKING
-            controller.send(text)
+        } else if (final && phase == VoicePhase.LISTENING && text.isNotBlank()) {
+            heard = ""
+            restart++
         }
     }
 
@@ -233,6 +264,13 @@ fun VoiceMode(
 private fun produceTick(running: Boolean) = androidx.compose.runtime.produceState(0, running) {
     while (running) { delay(50); value++ }
 }
+
+internal fun commitVoiceUtterance(
+    phase: VoicePhase,
+    text: String,
+    final: Boolean,
+    onSend: (String) -> Boolean,
+): Boolean = final && text.isNotBlank() && phase == VoicePhase.LISTENING && onSend(text)
 
 /**
  * The end of the last complete sentence after [from] in a reply that is still streaming, or [from]
