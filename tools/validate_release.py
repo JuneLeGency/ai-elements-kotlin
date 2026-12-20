@@ -25,8 +25,25 @@ def validate_docs(version: str, documents: dict[str, str]) -> None:
         coordinates = re.findall(r'io\.github\.junelegency:ai-elements-bom:([^"\s)]+)', text)
         if not coordinates or set(coordinates) != {version}:
             raise ValueError(f"{name}: BOM coordinates must use release {version}")
+        scheduler_coordinates = re.findall(r'io\.github\.junelegency:ai-elements-scheduler-bom:([^"\s)]+)', text)
+        if scheduler_coordinates and set(scheduler_coordinates) != {version}:
+            raise ValueError(f"{name}: scheduler BOM coordinates must use release {version}")
+        if "-SNAPSHOT" in text:
+            raise ValueError(f"{name}: remove lingering SNAPSHOT references before release")
         if "not released yet" in text.lower() or "尚未公开发布" in text:
             raise ValueError(f"{name}: remove the unreleased installation notice")
+
+
+def validate_index_docs(version: str, documents: dict[str, str]) -> None:
+    expected_apk = f"releases/download/v{version}/ai-elements-demo-{version}.apk"
+    expected_tag = f"releases/tag/v{version}"
+    for name, text in documents.items():
+        apks = re.findall(r"releases/download/v[^/\s)]+/ai-elements-demo-[^\s)]+\.apk", text)
+        if not apks or set(apks) != {expected_apk}:
+            raise ValueError(f"{name}: demo APK link must target {expected_apk}")
+        tags = re.findall(r"releases/tag/v[^\s)]+", text)
+        if not tags or set(tags) != {expected_tag}:
+            raise ValueError(f"{name}: release tag link must target {expected_tag}")
 
 
 if __name__ == "__main__":
@@ -35,6 +52,9 @@ if __name__ == "__main__":
         validate_docs(version, {name: re.sub(r'--8<-- "(tools/doc-snippets/[^"]+)"',
                          lambda match: Path(match[1]).read_text(), Path(name).read_text()) for name in (
             "README.md", "README.zh-CN.md", "docs/getting-started/installation.md", "docs/zh/getting-started/installation.md",
+        )})
+        validate_index_docs(version, {name: Path(name).read_text() for name in (
+            "docs/index.md", "docs/zh/index.md",
         )})
     except (IndexError, ValueError) as error:
         sys.exit(str(error))
