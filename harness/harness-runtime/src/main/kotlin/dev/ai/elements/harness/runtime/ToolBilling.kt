@@ -385,6 +385,8 @@ class FileToolSpend(private val file: File, private val accountId: String) {
         }
     } catch (e: CancellationException) {
         throw e
+    } catch (e: RunLimit) {
+        throw e
     } catch (_: Exception) {
         stop("Tool spend ledger unavailable.")
     }

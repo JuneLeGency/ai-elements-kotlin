@@ -67,7 +67,8 @@ class ToolBillingTest {
         val replay = runCatching {
             paid.execute(buildJsonObject { put("id", "call-1") })
         }
-        assertTrue(replay.isFailure)
+        assertTrue(replay.exceptionOrNull() is RunLimit)
+        assertTrue("Duplicate" in replay.exceptionOrNull()?.message.orEmpty())
         assertEquals(1, calls.get())
 
         // 3. Failure keeps reservation as UNCONFIRMED.
@@ -88,9 +89,11 @@ class ToolBillingTest {
         assertEquals(0, BigDecimal("0.015").compareTo(second.reservedUsd))
 
         // 4. Task limit (0.03) blocks a third call even though account still has 0.02.
-        assertTrue(runCatching {
+        val blocked = runCatching {
             paid.execute(buildJsonObject { put("id", "call-3") })
-        }.isFailure)
+        }
+        assertTrue(blocked.exceptionOrNull() is RunLimit)
+        assertTrue("limit reached" in blocked.exceptionOrNull()?.message.orEmpty())
         assertEquals(1, calls.get())
 
         // 5. Missing price and revoked grant fail closed before invoking tool.
