@@ -214,6 +214,8 @@
     <string name="cap_task_history_desc">新しいアシスタントとリサーチャーのタスクで、そのタスク内の過去の会話を検索する承認を求められます。</string>
     <string name="cap_history_window">モデルに送る履歴を制限</string>
     <string name="cap_history_window_desc">目安は %1$d 件です。最初のやり取りとツールの操作は常に含め、保存済みの会話は変更しません。</string>
+    <string name="cap_tool_compaction">古いツール出力を圧縮</string>
+    <string name="cap_tool_compaction_desc">モデルに送るときだけ古いツール結果を短縮し、直近 %1$d 件はそのまま保持します。保存済みの会話は変更しません。</string>
     <string name="cap_koog">JetBrains Koog で実行</string>
     <string name="cap_koog_desc">Koog がエージェントループを実行（OpenAI・Anthropic・Ollama）。オフでは内蔵ループ</string>
     <string name="settings_agent">エージェント</string>

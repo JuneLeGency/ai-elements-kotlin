@@ -216,6 +216,8 @@
     <string name="cap_task_history_desc">New assistant and researcher tasks may request approval to search their own completed turns.</string>
     <string name="cap_history_window">Limit history sent to the model</string>
     <string name="cap_history_window_desc">Aim for %1$d messages. Always keep the first turn and tool activity. Saved chats stay intact.</string>
+    <string name="cap_tool_compaction">Compact older tool outputs</string>
+    <string name="cap_tool_compaction_desc">Keep the latest %1$d tool results intact and shorten older ones in model requests only. Saved chats stay intact.</string>
     <string name="cap_koog">Run on JetBrains Koog</string>
     <string name="cap_koog_desc">Koog drives the agent loop (OpenAI, Anthropic and Ollama providers); off: the built-in loop</string>
     <string name="settings_agent">Agent</string>

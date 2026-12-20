@@ -214,6 +214,8 @@
     <string name="cap_task_history_desc">新建的助手和研究员任务可申请检索本任务中已完成的对话。</string>
     <string name="cap_history_window">精简发送给模型的历史</string>
     <string name="cap_history_window_desc">尽量控制在 %1$d 条消息内，始终保留首轮对话和工具操作。完整记录仍保存在本机。</string>
+    <string name="cap_tool_compaction">压缩较早的工具输出</string>
+    <string name="cap_tool_compaction_desc">仅在发送给模型时缩短较早的已完成工具结果，保留最近 %1$d 次完整输出。完整记录仍保存在本机。</string>
     <string name="cap_koog">使用 JetBrains Koog 运行</string>
     <string name="cap_koog_desc">由 Koog 驱动智能体循环（OpenAI、Anthropic、Ollama 提供方）；关闭则使用内置循环</string>
     <string name="settings_agent">智能体</string>

@@ -76,6 +76,7 @@ data class CapabilitySettings(
     val toolStepsRevision: String = "",
     val backgroundReads: Map<String, BackgroundReadGrant> = emptyMap(),
     val limitHistory: Boolean = false,
+    val compactToolOutputs: Boolean = false,
     val historySearch: Boolean = false,
     val taskHistorySearch: Boolean = false,
     val historyRevision: String = "",

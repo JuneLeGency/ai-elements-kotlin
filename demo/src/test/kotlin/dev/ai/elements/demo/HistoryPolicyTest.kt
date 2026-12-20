@@ -55,4 +55,39 @@ class HistoryPolicyTest {
         assertEquals(history.take(2) + history.slice(4..5) + history.takeLast(21), received)
         assertEquals(41, history.size)
     }
+
+    @Test fun compactToolOutputsShortensOlderCompletedOutputsWithoutMutatingHistory() = runBlocking<Unit> {
+        val legacy = Json.decodeFromString<CapabilitySettings>("""{"planning":true}""")
+        assertFalse(legacy.compactToolOutputs)
+        val longOutput = "A".repeat(1_200)
+        val history = listOf(
+            Message("u0", Role.USER, listOf(TextPart("t0", "q0"))),
+            Message("a0", Role.ASSISTANT, listOf(ToolPart("c0", "read_file", ToolState.OUTPUT_AVAILABLE, output = longOutput))),
+            Message("u1", Role.USER, listOf(TextPart("t1", "q1"))),
+            Message("a1", Role.ASSISTANT, listOf(ToolPart("c1", "read_file", ToolState.OUTPUT_AVAILABLE, output = longOutput))),
+            Message("u2", Role.USER, listOf(TextPart("t2", "q2"))),
+            Message("a2", Role.ASSISTANT, listOf(ToolPart("c2", "read_file", ToolState.OUTPUT_AVAILABLE, output = longOutput))),
+            Message("u3", Role.USER, listOf(TextPart("t3", "q3"))),
+        )
+        var received = emptyList<Message>()
+        val model = ModelBinding { _, _, _ ->
+            ChatBackend {
+                received = it
+                flowOf(ChatEvent.Finish)
+            }
+        }
+        val profile = ProviderProfile("local", "Test", ProviderKind.OLLAMA)
+        val agent = AgentHarness(model.withConfiguredHistory(profile, CapabilitySettings(compactToolOutputs = true)))
+        agent.backend(ToolApprover.AlwaysApprove).stream(history).toList()
+
+        assertEquals(history.size, received.size)
+        val oldOut = (received[1].parts.single() as ToolPart).output!!
+        val recentOut1 = (received[3].parts.single() as ToolPart).output!!
+        val recentOut2 = (received[5].parts.single() as ToolPart).output!!
+        assertTrue(oldOut.length < longOutput.length && "compacted" in oldOut)
+        assertEquals(longOutput, recentOut1)
+        assertEquals(longOutput, recentOut2)
+        // Original caller transcript stays untouched.
+        assertEquals(longOutput, (history[1].parts.single() as ToolPart).output)
+    }
 }

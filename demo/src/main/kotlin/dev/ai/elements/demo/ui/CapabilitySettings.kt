@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.core.mcp.McpApproval
 import dev.ai.elements.core.mcp.McpServerConfig
 import dev.ai.elements.core.mcp.McpServerStatus
+import dev.ai.elements.demo.COMPACT_KEEP_RECENT_TOOL_OUTPUTS
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.HISTORY_MESSAGE_LIMIT
 import dev.ai.elements.demo.R
@@ -106,6 +107,13 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
                 stringResource(R.string.cap_history_window_desc, HISTORY_MESSAGE_LIMIT),
                 settings.limitHistory, "cap-history-window",
             ) { on -> viewModel.agents.update { it.copy(limitHistory = on) } }
+        }
+        item {
+            CapabilitySwitch(
+                DemoIcons.Tune, R.string.cap_tool_compaction,
+                stringResource(R.string.cap_tool_compaction_desc, COMPACT_KEEP_RECENT_TOOL_OUTPUTS),
+                settings.compactToolOutputs, "cap-tool-compaction",
+            ) { on -> viewModel.agents.update { it.copy(compactToolOutputs = on) } }
         }
         item {
             CapabilitySwitch(

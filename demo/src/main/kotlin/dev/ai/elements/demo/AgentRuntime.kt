@@ -81,6 +81,8 @@ import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.ModelCandidate
 import dev.ai.elements.harness.ModelRouter
 import dev.ai.elements.harness.HistoryWindow
+import dev.ai.elements.harness.ToolOutputCompaction
+import dev.ai.elements.harness.withHistoryCompaction
 import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.browser.WebBrowser
 import dev.ai.elements.harness.device.DeviceTools
@@ -1134,9 +1136,24 @@ class AgentRuntime(
 }
 
 internal const val HISTORY_MESSAGE_LIMIT = 25
+internal const val COMPACT_KEEP_RECENT_TOOL_OUTPUTS = 2
+internal const val COMPACT_MAX_HISTORICAL_TOOL_CHARS = 512
 
 /** Never trim remote resumption history. Keep local tool turns, including completed actions. */
 internal fun ModelBinding.withConfiguredHistory(profile: ProviderProfile, settings: CapabilitySettings): ModelBinding {
-    if (!settings.limitHistory || profile.kind.serverSideAgent) return this
-    return withHistoryWindow(HistoryWindow(HISTORY_MESSAGE_LIMIT) { message -> message.parts.any { it is ToolPart } })
+    if (profile.kind.serverSideAgent) return this
+    if (!settings.limitHistory && !settings.compactToolOutputs) return this
+    val window = if (settings.limitHistory) {
+        HistoryWindow(HISTORY_MESSAGE_LIMIT) { message -> message.parts.any { it is ToolPart } }
+    } else {
+        HistoryWindow(Int.MAX_VALUE) { true }
+    }
+    if (!settings.compactToolOutputs) return withHistoryWindow(window)
+    return withHistoryCompaction(
+        window = window,
+        toolCompaction = ToolOutputCompaction(
+            keepRecentOutputs = COMPACT_KEEP_RECENT_TOOL_OUTPUTS,
+            maxHistoricalOutputChars = COMPACT_MAX_HISTORICAL_TOOL_CHARS,
+        ),
+    )
 }
