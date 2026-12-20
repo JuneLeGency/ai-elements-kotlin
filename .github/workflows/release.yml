@@ -70,7 +70,7 @@ jobs:
       - name: Publish to Maven Central
         run: |
           ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache \
-            "-PVERSION_NAME=$VERSION" -PmavenCentralDeploymentValidation=PUBLISHED
+            "-PVERSION_NAME=$VERSION" -PmavenCentralDeploymentValidation=PUBLISHED -PSONATYPE_CLOSE_TIMEOUT_SECONDS=2400
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

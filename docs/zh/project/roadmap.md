@@ -1,12 +1,16 @@
 # 项目进度
 
+## 0.7.0 发布候选复核
+
+对账按两侧的类型与键分组，歧义不入账。费用预留后再次复核授权。撤回资料和遗忘笔记会清除引用旧值的待审修改。向量索引在外发和清空前核对归属。语音派单独立于键盘附件。
+
 ## Harness 优先与 PhoneUse 边界
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
 ## ✅ Demo 接入工具计费（`FileToolSpend`）、跨账本对账与 `RunLimit` 原因保留
 
-在 `harness-runtime` 保留具体 `RunLimit` 拒绝原因，并将按次工具计费与跨账本对账端到端接入 Demo：
+在 `harness-runtime` 保留具体 `RunLimit` 拒绝原因，并在 Demo 接入按次工具计费和内部只读对账函数：
 
 - **`harness-runtime`（`ToolBilling.kt`、`ToolBillingTest.kt`）**：在 `FileToolSpend.reserve` 中显式放行 `RunLimit`，避免具体限额/重复调用/撤权原因被笼统改写为 `"Tool spend ledger unavailable."`；在 `ToolBillingTest` 中补齐 `"Duplicate"` 与 `"limit reached"` 精确断言。
 - **Demo（`TaskSpendSettings.kt`、`AgentRuntime.kt`、`TaskSpendRow.kt`、4 语言 `task_spend.xml`、`ToolSpendSettingsTest.kt`）**：为 `TaskSpendSettings` 新增向后兼容的可选 `toolPerCall`、`toolTask`、`toolAccount` 字段（与 `toolLimits()` / `toolPrices()`，覆盖 `web_search` 与 `web_fetch`），独立保存至 `tool-spending/<account>.json`，在任务能力组装中通过 `FileToolSpend.wrap` 计量联网搜索与网页抓取，新增合并模型与工具记录的 `reconcileAccountUsage`，并在「任务模型预算」弹窗补充可选工具费用输入与 `ToolSpendSummary`。

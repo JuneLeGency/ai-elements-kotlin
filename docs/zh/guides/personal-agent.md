@@ -2,7 +2,7 @@
 
 用户把一件事交给后台后，可以继续聊天，等到需要审批或查看结果时再回到任务。每个任务都有自己的历史和生命周期。应用可以单独接入 Compose 组件或任务运行时，也可以同时使用两者。
 
-**版本说明**　使用 [0.6.1 BOM](../getting-started/installation.md) 和 `harness-runtime`。定时任务与条件订阅另加 `harness-scheduler-runtime`。
+**版本说明**　使用 [0.7.0 BOM](../getting-started/installation.md) 和 `harness-runtime`。定时任务与条件订阅另加 `harness-scheduler-runtime`。
 
 0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
@@ -21,11 +21,11 @@
 - 每份任务存储和共享账户预算各由一个协调者管理。工具检查点和回放资料可能含正文。独立调度器的无路由模式可能将结果正文发到通知。敏感任务请绑定路由，只给调度历史返回安全摘要，由宿主仅通知状态。断线后用原回执查询状态，不重试结果未知的操作。
 - `ModelRequestObserver` 观察直连逻辑请求。旧接口的零值可能来自缺失字段。`FileTaskSpend` 对不完整的用量保留预留。已计入输入总量的缓存部分不可重复相加。实际费用由服务端确认。
 
-在仓库根目录运行 `tools/check-published-consumer.sh 0.6.1 central`。两个示例仅用合成数据、临时存储和本地后端，站点注册表以快照模拟重建。
+在仓库根目录运行 `tools/check-published-consumer.sh 0.7.0 central`。两个示例仅用合成数据、临时存储和本地后端，站点注册表以快照模拟重建。
 
 ## 多附件巡检与人工核验 { #inspection-review }
 
-[独立巡检应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection)使用 Maven Central 0.6.1、三张合成仪表图和离线模型替身。从仓库根目录运行 `tools/check-inspection.sh central`。附带的 Android 测试会加载随包 Skill，验证页面重建时可以重新绑定有效请求。
+[独立巡检应用](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection)使用 Maven Central 0.7.0、三张合成仪表图和离线模型替身。从仓库根目录运行 `tools/check-inspection.sh central`。附带的 Android 测试会加载随包 Skill，验证页面重建时可以重新绑定有效请求。
 
 - 宿主分配不透明 ID，打开 B 前重新核对账号、会话、用途、原件版本和模型图片能力。只补读一次失败字段，保留有效日期和十进制原文。
 - `ToolCallContext.content` 同时产生文件事件。敏感模式应在私有收集器里提取 `runToolWithContent` 的瞬时图片，只向持久化层转发获准的摘要和用量。
@@ -50,7 +50,7 @@
 
 ### 跨轮次后台工具结果 { #background-tool-results }
 
-开发版在 `harness-runtime` 提供 `FileBackgroundToolResults`，用于持久化在原轮次结束后才完成的工具结果（`COMPLETED`、`FAILED`、`CANCELLED`）。记录按账号、会话和宿主提供的 `grantRevision` 严格隔离，限制输出/错误长度与队列容量，并按 `(conversationId, originRunId, toolCallId)` 幂等去重。
+0.7.0 在 `harness-runtime` 提供 `FileBackgroundToolResults`，用于持久化在原轮次结束后才完成的工具结果（`COMPLETED`、`FAILED`、`CANCELLED`）。记录按账号、会话和宿主提供的 `grantRevision` 严格隔离，限制输出/错误长度与队列容量，并按 `(conversationId, originRunId, toolCallId)` 幂等去重。
 
 通过 `bind(...)` 包装后端后，未过期的待投递结果会以带 XML 转义和非可信数据说明的 `DataPart.MODEL_CONTEXT` 注入下一轮用户消息，不改写原始历史或 UI 模型。仅当轮次无错误完成且授权仍有效时才会确认送达，并立即擦除磁盘上的输出/错误原文、仅保留幂等回执。删除会话时调用 `clearConversation` 即可彻底清理记录。
 
@@ -93,7 +93,7 @@
 
 ### 工具单独计费与厂商账单核对 { #tool-billing }
 
-开发版在 `harness-runtime` 提供 `FileToolSpend`，独立于 Token 计费的 `FileTaskSpend` 管理按次计费工具（`ToolPrice`、`ToolSpendLimits`）：
+0.7.0 在 `harness-runtime` 提供 `FileToolSpend`，独立于 Token 计费的 `FileTaskSpend` 管理按次计费工具（`ToolPrice`、`ToolSpendLimits`）：
 
 - `wrap(...)` 在调用 `AgentTool.execute` 之前原子预留 `perCallUsd`，缺少单价、授权失效或重放 `(taskId, runId, callId)` 时直接拒绝；执行成功结算，失败或取消保留为 `UNCONFIRMED` 预留。账本不记录参数、输出、URL 或凭证。
 - `reconcile(vendorCharges, now)` 按 `callId` 核对厂商账单明细，将匹配记录转为 `RECONCILED`（释放多余预留），相同账单重复导入保持幂等，冲突记录返回 `OVERCHARGED`、`UNDERCHARGED`、`MISSING_LOCAL`、`MISSING_VENDOR`、`DUPLICATE_VENDOR_REF` 或 `CONFLICT` 差异且不覆盖既有已对账记录。
@@ -101,7 +101,7 @@
 
 ## 查看后台任务执行过程 { #run-progress }
 
-在 **0.6.2-SNAPSHOT** 源码版中打开「聊天模式与任务」。经典对话和个人助理共用执行方式。切换界面只改变操作入口，后台任务仍继续运行。
+在 **0.7.0**中打开「聊天模式与任务」。经典对话和个人助理共用执行方式。切换界面只改变操作入口，后台任务仍继续运行。
 
 | 执行方式 | 行为 |
 |---|---|
@@ -212,7 +212,7 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 ## 主动汇报 { #task-wakeups }
 
-0.6.2-SNAPSHOT 新增可选的 `TaskWakeups`。Demo 中选择无备用路由的直连模型，先配置[任务预算](#task-spend)，在自动化设置开启聊天投递和“允许当前模型主动汇报”。只覆盖授权后派给同一配置的新任务。人工请求还需开启人工提醒。关闭聊天投递会撤销授权。
+0.7.0 新增可选的 `TaskWakeups`。Demo 中选择无备用路由的直连模型，先配置[任务预算](#task-spend)，在自动化设置开启聊天投递和“允许当前模型主动汇报”。只覆盖授权后派给同一配置的新任务。人工请求还需开启人工提醒。关闭聊天投递会撤销授权。
 
 每个私有文件只创建一个实例。恢复任务和投递回执后，以及任务或设置变化时，用 `nextAt()` 和静默结束时间中较晚的时间调度，空值表示无需调度。用 `reports()` 读取当前有效简报，删除任务时调用 `forget(taskId)`。宿主通过 `maySend` 复核会话、接收方、凭证、投递与预算版本。将 `meteredModel` 收到的校验函数交给 `FileTaskSpend.model` 的 `stillAuthorized`，仅绑定原主模型。
 
@@ -224,7 +224,7 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 ## 人工处理与主 Agent 回传 { #human-feedback }
 
-0.6.2-SNAPSHOT 中，宿主可实时观察人工交互，按授权选择主模型能看到的内容。派单时即创建独立任务。Demo 在直连自动路由中最多等待两秒，遇到审批、提问或用户选择转后台时提前结束等待。只有原任务等待用户作答。
+0.7.0 中，宿主可实时观察人工交互，按授权选择主模型能看到的内容。派单时即创建独立任务。Demo 在直连自动路由中最多等待两秒，遇到审批、提问或用户选择转后台时提前结束等待。只有原任务等待用户作答。
 
 - 在原会话订阅 `TaskRouter.humanFeedback`。快照包含任务与轮次标识、当前状态、决定次数和最近一次决定。相同状态去重，慢订阅者可能看不到全部中间变化。权限变化时取消或重建订阅。
 - 普通聊天用 `withHumanFeedback`，只在下一次用户消息的副本里加入交互状态。`withTaskContext` 已包含这些状态，另有目标和最近结果摘要。两种包装方式选一种，均先用宿主条件过滤，再取最多八项。
@@ -258,7 +258,7 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 ## 在传统 Harness 与个人助理间切换 { #coexistence-switching }
 
-源码开发版在 `harness-runtime` 中提供 `ExecutionMode`（`INLINE`、`BACKGROUND`、`AUTO`）、`SendTarget`（`CHAT`、`TASK`、`ROUTER`）、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 和 `TaskRouter.conversationBackend`，让同一个会话无需重建 `ChatController` 或复制 Demo 路由逻辑即可在传统应用内 Harness 与个人助理之间平滑切换。
+0.7.0 在 `harness-runtime` 中提供 `ExecutionMode`（`INLINE`、`BACKGROUND`、`AUTO`）、`SendTarget`（`CHAT`、`TASK`、`ROUTER`）、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 和 `TaskRouter.conversationBackend`，让同一个会话无需重建 `ChatController` 或复制 Demo 路由逻辑即可在传统应用内 Harness 与个人助理之间平滑切换。
 
 - **按轮次生效。** 切换 `mode` 仅影响下一次发送，已在后台运行的任务继续保留原 `taskId`、`runId` 与授权边界。
 - **附件、结构化数据与尾部消息保护。** 结尾不是用户消息，或包含任意非文本片段（`FilePart` 附件、`DataPart` 如 A2UI 动作或 `DataPart.MODEL_CONTEXT`）的轮次始终路由到 `SendTarget.CHAT`，防止丢失结构化数据或误将更早的用户消息重复派单。新轮次开始时会自动释放该会话此前残留的前台等待（`waitMillis > 0`），不会停止后台任务。若同时接入 `FileBackgroundToolResults`，请分别包裹 `inlineBackend` 与 `routerBackend`，不要包裹外层的 `conversationBackend`。

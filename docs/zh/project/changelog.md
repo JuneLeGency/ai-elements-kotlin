@@ -1,8 +1,8 @@
 # 更新记录
 
-## 开发中
+## 0.7.0
 
-- `harness-runtime`（`FileToolSpend.reserve`）现保留具体的 `RunLimit` 拒绝原因（重复调用、超额、撤权），不再被覆盖为账本不可用。Demo 将可选的 `web_search`/`web_fetch` 按次计费（`tool-spending/<account>.json`）、`ToolSpendSummary` 与跨账本 `reconcileAccountUsage` 接入「任务模型预算」（兼容原有 `TaskSpendSettings` JSON）。
+- 工具预算与模型预算分开核算。Demo 在任务预算中显示网页搜索和读取费用。宿主可调用 `FileTaskSpend.usageRecords()`、`FileToolSpend.usageRecords()` 和 `reconcileUsage` 核对账单，冲突项不会覆盖工具账本。
 
 - `harness-core` 新增 `UserProfileReview`、`FileUserProfileLedgerStore`、`ProfileCandidate`、`ProfileSource`、`ProfileField`、`ProfileAction`、`ProfileDecision`、`ProfileProposalStatus` 与 `ProfileAuditEntry`，支持带来源、作用域隔离、乐观并发校验及仅存哈希的拒绝/撤回遗忘指纹的用户资料候选审核（兼容 API 24、零新增依赖与权限）。
 

@@ -4,13 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-central}" in
   central)
-    version="${2:-0.6.1}"
+    version="${2:-0.7.0}"
     repository=https://repo.maven.apache.org/maven2
     candidate=true
     if [[ "$version" == "0.6.0" ]]; then candidate=false; fi
     ;;
   candidate)
-    version="${2:-0.6.1-local-inspection}"
+    version="${2:-0.7.0-local-inspection}"
     repository="$PWD/build/consumer-repository"
     candidate=true
     if [[ ! -d "$repository/io/github/junelegency/harness/harness-runtime/$version" ]]; then

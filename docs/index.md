@@ -19,7 +19,7 @@ hide:
 
 <div class="aie-release" markdown>
 
-[Download demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.6.1/ai-elements-demo-0.6.1.apk) · [v0.6.1](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1) · Apache 2.0
+[Download demo APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.7.0/ai-elements-demo-0.7.0.apk) · [v0.7.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.7.0) · Apache 2.0
 
 </div>
 </div>

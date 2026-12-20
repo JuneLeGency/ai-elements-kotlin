@@ -37,9 +37,9 @@ The [catalog](https://junelegency.github.io/ai-elements-kotlin/components/) incl
 | Run the agent loop on Android | `harness-core` and the tools you choose | [In-app agent](https://junelegency.github.io/ai-elements-kotlin/getting-started/in-app-agent/) |
 | Delegate work and keep chatting | `harness-runtime` | [Personal agent](docs/guides/personal-agent.md) |
 
-The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.6.1. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
+The [inspection sample](samples/published-consumer/inspection/README.md) targets Maven Central 0.7.0. Run `tools/check-inspection.sh central` for a three-photo review, grouped questions and a separate write approval.
 
-The [source build](docs/guides/harness.md#user-profile) adds user-confirmed profile fields for regular chat and new assistant tasks in `harness-core`. See the [standalone example](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt). This needs 0.6.2-SNAPSHOT.
+The [0.7.0 release](docs/guides/harness.md#user-profile) adds user-confirmed profile fields for regular chat and new assistant tasks in `harness-core`. See the [standalone example](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt). This needs 0.7.0.
 
 [Assistant identities](docs/guides/harness.md#assistant-identity) in 0.6.1 let you apply one versioned style to different direct models and roles. Existing tasks keep their assigned version. Identity changes do not copy notes, register tools or bypass approval.
 
@@ -53,19 +53,19 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
 
-**Coexistence & switching in 0.6.2-SNAPSHOT** · Use [`ExecutionMode`, `ConversationRouting`, and `TaskRouter.conversationBackend`](docs/guides/personal-agent.md#coexistence-switching) to toggle one chat between classic in-app execution (`INLINE`), background task dispatch (`BACKGROUND`), and auto-routing (`AUTO`) without copying Demo glue (demonstrated live in [`samples/personal-agent`](samples/personal-agent)). `AgentProgress.of(taskView)` brings redacted Android 16 Live Updates to background tasks, `A2uiAction.displayText()` supports task-scoped A2UI cards, and the host-routed `VoiceMode(..., onSend)` overload unifies voice and keyboard dispatch. Stage F adds shared provider HTTP primitives (`ProviderSupport`), `OpenAiImageGeneration`, `OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`, `TextDocumentParser`/`OpenAiVisionOcr`, and `OpenAiTranscription`/`OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.
+**Coexistence & switching in 0.7.0** · Use [`ExecutionMode`, `ConversationRouting`, and `TaskRouter.conversationBackend`](docs/guides/personal-agent.md#coexistence-switching) to toggle one chat between classic in-app execution (`INLINE`), background task dispatch (`BACKGROUND`), and auto-routing (`AUTO`) without copying Demo glue (demonstrated live in [`samples/personal-agent`](samples/personal-agent)). `AgentProgress.of(taskView)` brings redacted Android 16 Live Updates to background tasks, `A2uiAction.displayText()` supports task-scoped A2UI cards, and the host-routed `VoiceMode(..., onSend)` overload unifies voice and keyboard dispatch. Stage F adds shared provider HTTP primitives (`ProviderSupport`), `OpenAiImageGeneration`, `OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`, `TextDocumentParser`/`OpenAiVisionOcr`, and `OpenAiTranscription`/`OpenAiSpeechSynthesis` with zero new dependencies and no library `INTERNET` permission.
 
-**Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.6.2-SNAPSHOT.
+**Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.7.0.
 
-**Human feedback in 0.6.2-SNAPSHOT** · [Observe pending questions and decisions](docs/guides/personal-agent.md#human-feedback) from the parent conversation. The original task receives the answer. The next model turn can receive a status-only receipt.
+**Human feedback in 0.7.0** · [Observe pending questions and decisions](docs/guides/personal-agent.md#human-feedback) from the parent conversation. The original task receives the answer. The next model turn can receive a status-only receipt.
 
-**Live run details in 0.6.2-SNAPSHOT** · [Inspect a background task](docs/guides/personal-agent.md#run-progress) from either chat mode. The read-only view stays on the chosen attempt when it finishes or a follow-up starts.
+**Live run details in 0.7.0** · [Inspect a background task](docs/guides/personal-agent.md#run-progress) from either chat mode. The read-only view stays on the chosen attempt when it finishes or a follow-up starts.
 
 **Run history** · Open [an earlier task report](docs/guides/personal-agent.md#run-history) to inspect its tool calls and embedded screenshots after a follow-up.
 
 **Tool controls** · The in-app harness can [limit model history](docs/guides/harness.md#history-window), [recall authorized turns](docs/guides/harness.md#conversation-search), [discover tools on demand](docs/guides/harness.md#tool-search) and [stop repeated calls](docs/guides/harness.md#tool-loop-detection).
 
-**Try local knowledge offline.** Background reports keep their original sources. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
+**Try local knowledge offline.** Background reports keep their original sources. [Download the Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.7.0), choose the offline model, enable **Settings → In-app agent → Reading and knowledge → Search bundled guides** and send `search_knowledge {"query":"TaskRuntime"}`. No API key is required.
 
 [Search dates and failures](docs/guides/harness.md#search-provenance) cover Bocha, optional call observations and domain restrictions. [Standalone scheduling](docs/getting-started/installation.md#background-work) now exposes per-attempt receipts.
 
@@ -89,7 +89,7 @@ Already have a task engine? Map its state to `AgentTaskView` for the Compose tas
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.1"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.7.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }

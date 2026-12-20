@@ -10,9 +10,9 @@ From the repository root:
 ```bash
 tools/check-published-consumer.sh
 # Or validate a candidate version without publishing remotely:
-tools/check-published-consumer.sh 0.6.1-local-check
-# From the corresponding v0.6.1 tag, resolve the stable release from Maven Central:
-tools/check-published-consumer.sh 0.6.1 central
+tools/check-published-consumer.sh 0.7.0-local-check
+# From the corresponding v0.7.0 tag, resolve the stable release from Maven Central:
+tools/check-published-consumer.sh 0.7.0 central
 ```
 
 Local mode publishes to `build/consumer-repository`. Central mode reads the specified release from Maven Central. Both modes compile and shrink the consumer apps.
@@ -25,7 +25,7 @@ Local mode publishes to `build/consumer-repository`. Central mode reads the spec
 | `web-fetch` | HTTPS reading with jsoup. No UI, scheduler or task runtime. |
 | `knowledge` | App-selected documents without jsoup, network permissions, UI or task runtime. |
 | `web-search` | Search with an app model or direct provider, no Compose, runtime or scheduler, minSdk 26 |
-| [`inspection`](inspection/README.md) | Standalone inspection workflow with three synthetic photos, selective review, grouped questions and recovery. Run `tools/check-inspection.sh central` for 0.6.1, or `tools/check-inspection.sh central 0.6.0` for the basic flow. |
+| [`inspection`](inspection/README.md) | Standalone inspection workflow with three synthetic photos, selective review, grouped questions and recovery. Run `tools/check-inspection.sh central` for 0.7.0, or `tools/check-inspection.sh central 0.6.0` for the basic flow. |
 | [`documents`](documents/src/main/kotlin/DocumentAssistant.kt) | Two projects, one model. Revoke access during a read and inspect loopback requests, events and observations. No task runtime or UI. |
 | [`sites`](sites/src/main/kotlin/SiteHost.kt) | Bind a scheduled inspection to the original site, share admission capacity, reopen the task store and reject orphaned assignments. No Shell or UI. |
 | `identity` | Use a versioned assistant identity or separately authorize a confirmed greeting on minSdk 24. No Compose, memory, scheduler or task runtime. |
@@ -41,7 +41,7 @@ sample, not to compile it. The in-app agent needs the local Ollama model describ
 
 The scheduler and its integration with the personal agent ship separately. Use `harness-scheduler-runtime` only for the integration. The `checkLayers` task inspects resolved Maven artifacts for each minimal app. BOM constraints do not count as loaded artifacts. The integration consumer also exercises the optional scheduler bridge.
 
-The [user profile example](identity/src/main/kotlin/UserPreferences.kt) needs a local 0.6.2-SNAPSHOT or newer build. Use `tools/check-published-consumer.sh 0.6.2-local-profile` to test it. The `personal-agent` run progress screen and consumer test also require this candidate. Use the matching release tag for 0.6.1. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
+The [user profile example](identity/src/main/kotlin/UserPreferences.kt) requires 0.7.0 or newer. Use `tools/check-published-consumer.sh 0.7.0-local-profile` to test it. The `personal-agent` run progress screen and consumer test also require 0.7.0. Use the matching release tag for 0.7.0. In `personal-agent`, `Grants.kt` shows task-scoped recall alongside discoverable tools. Both paths use explicit task permissions. In `in-app-agent`, the model uses a 25-message history window, retains tool turns and limits repeated reads. Use the matching tag to verify a published release.
 
 For read-only task review, `ui-only` opens a local tool card from an app-owned `AgentTaskView`. The `personal-agent` example resolves a specific task and run through `priorRun` in `Grants.kt`.
 
@@ -59,7 +59,7 @@ The `web-search` sample compiles an existing `::SearchItem` reference, applies a
 
 ```bash
 ./gradlew -p samples/published-consumer :web-search:testDebugUnitTest \
-  -PlibraryVersion=0.6.1-local-check -PartifactRepository="$PWD/build/consumer-repository"
+  -PlibraryVersion=0.7.0-local-check -PartifactRepository="$PWD/build/consumer-repository"
 ```
 
 The `background-work` instrumentation test uses WorkManager to check independent execution IDs, success, failure, retry and cancellation using only the scheduler BOM and standalone artifact.

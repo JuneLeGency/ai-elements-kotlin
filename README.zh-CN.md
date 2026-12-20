@@ -37,9 +37,9 @@
 | 在 Android 上运行 Agent 循环 | `harness-core` 和所需的工具 | [应用内 Agent](https://junelegency.github.io/ai-elements-kotlin/zh/getting-started/in-app-agent/) |
 | 把工作交给后台，主对话继续聊天 | `harness-runtime` | [个人助理](docs/zh/guides/personal-agent.md) |
 
-[三附件巡检示例](samples/published-consumer/inspection/README.md)可直接使用 Maven Central 0.6.1。执行 `tools/check-inspection.sh central` 验证单项补读、分组问答、独立写入审批与中断恢复。
+[三附件巡检示例](samples/published-consumer/inspection/README.md)可直接使用 Maven Central 0.7.0。执行 `tools/check-inspection.sh central` 验证单项补读、分组问答、独立写入审批与中断恢复。
 
-源码开发版 0.6.2-SNAPSHOT 新增[用户资料](docs/zh/guides/harness.md#user-profile)。称呼、语言、习惯和偏好可逐项授权给普通聊天和新助理任务。[独立示例](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt)只依赖 `harness-core`。
+0.7.0 新增[用户资料](docs/zh/guides/harness.md#user-profile)。称呼、语言、习惯和偏好可逐项授权给普通聊天和新助理任务。[独立示例](samples/published-consumer/identity/src/main/kotlin/UserPreferences.kt)只依赖 `harness-core`。
 
 0.6.1 新增[助理人格](docs/zh/guides/harness.md#assistant-identity)。同一份档案可按直连模型与角色分别应用。已派任务保留原版本，切换人格不会复制笔记、注册工具或跳过审批。
 
@@ -53,19 +53,19 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
 
-**共存与切换 · 0.6.2-SNAPSHOT**　通过 [`ExecutionMode`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](docs/zh/guides/personal-agent.md#coexistence-switching) 让同一会话在传统应用内 Harness（`INLINE`）、后台任务（`BACKGROUND`）和自动路由（`AUTO`）之间平滑切换（已在 [`samples/personal-agent`](samples/personal-agent) 演示）。`AgentProgress.of(taskView)` 为后台任务接入默认脱敏的 Android 16 Live Updates，`A2uiAction.displayText()` 支持任务内隔离的 A2UI 卡片动作，新增宿主路由重载 `VoiceMode(..., onSend)` 统一语音与键盘派单。阶段 F 已补齐公共 HTTP 原语（`ProviderSupport`）、图像生成（`OpenAiImageGeneration`）、向量检索/重排（`OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`）、文档解析/视觉 OCR（`TextDocumentParser`/`OpenAiVisionOcr`）以及语音识别/合成（`OpenAiTranscription`/`OpenAiSpeechSynthesis`），均零新增依赖且无库级 `INTERNET` 权限。
+**共存与切换 · 0.7.0**　通过 [`ExecutionMode`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](docs/zh/guides/personal-agent.md#coexistence-switching) 让同一会话在传统应用内 Harness（`INLINE`）、后台任务（`BACKGROUND`）和自动路由（`AUTO`）之间平滑切换（已在 [`samples/personal-agent`](samples/personal-agent) 演示）。`AgentProgress.of(taskView)` 为后台任务接入默认脱敏的 Android 16 Live Updates，`A2uiAction.displayText()` 支持任务内隔离的 A2UI 卡片动作，新增宿主路由重载 `VoiceMode(..., onSend)` 统一语音与键盘派单。阶段 F 已补齐公共 HTTP 原语（`ProviderSupport`）、图像生成（`OpenAiImageGeneration`）、向量检索/重排（`OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`）、文档解析/视觉 OCR（`TextDocumentParser`/`OpenAiVisionOcr`）以及语音识别/合成（`OpenAiTranscription`/`OpenAiSpeechSynthesis`），均零新增依赖且无库级 `INTERNET` 权限。
 
-**[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.6.2-SNAPSHOT**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
+**[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
-**人工回传 · 0.6.2-SNAPSHOT**　主会话可[实时观察待处理事项和决定](docs/zh/guides/personal-agent.md#human-feedback)。原任务接收用户回答，主模型下一回合可只接收状态回执。
+**人工回传 · 0.7.0**　主会话可[实时观察待处理事项和决定](docs/zh/guides/personal-agent.md#human-feedback)。原任务接收用户回答，主模型下一回合可只接收状态回执。
 
-**开发版 0.6.2-SNAPSHOT**　经典对话和个人助理都能[点开后台执行过程](docs/zh/guides/personal-agent.md#run-progress)。可展开工具卡查看进度，结束后仍停留在同一轮的只读记录。
+**0.7.0**　经典对话和个人助理都能[点开后台执行过程](docs/zh/guides/personal-agent.md#run-progress)。可展开工具卡查看进度，结束后仍停留在同一轮的只读记录。
 
 **任务历史**　追问后仍可点开[原轮次报告](docs/zh/guides/personal-agent.md#run-history)，回看当时的工具调用、结果和内嵌截图。
 
 **工具与上下文** 支持[精简模型历史](docs/zh/guides/harness.md#history-window)、[按授权检索历史](docs/zh/guides/harness.md#conversation-search)、[按需工具发现](docs/zh/guides/harness.md#tool-search)和[工具调用循环检测](docs/zh/guides/harness.md#tool-loop-detection)。
 
-**0.6.1** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
+**0.7.0** 支持在聊天中检索资料、审批网页阅读，并在后台任务报告中核对来源。[下载 Demo](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.7.0)，选择离线模型，在「设置 → 本机智能体 → 网页阅读与知识库」打开「检索内置指南」，发送 `search_knowledge {"query":"TaskRuntime"}`。无需 API Key。
 
 [搜索时间与失败处理](docs/zh/guides/harness.md#search-provenance)涵盖博查、可选调用观察和域名限制。[独立调度](docs/zh/getting-started/installation.md#background-work)支持逐次执行回执。
 
@@ -89,7 +89,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.junelegency:ai-elements-bom:0.6.1"))
+    implementation(platform("io.github.junelegency:ai-elements-bom:0.7.0"))
     implementation("io.github.junelegency:ai-elements-ui")
     implementation("io.github.junelegency:ai-elements-core") // AG-UI, AI SDK, model APIs
 }

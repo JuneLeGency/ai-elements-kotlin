@@ -1,8 +1,8 @@
 # Changelog
 
-## (unreleased)
+## 0.7.0
 
-- `harness-runtime` (`FileToolSpend.reserve`) now preserves specific `RunLimit` messages (duplicate call, limit reached, revoked authorization) instead of masking them as ledger unavailability. The Demo wires optional flat-rate `web_search`/`web_fetch` billing (`tool-spending/<account>.json`), `ToolSpendSummary`, and cross-ledger `reconcileAccountUsage` into **Task model budget** (backward-compatible with existing `TaskSpendSettings` JSON).
+- Account for tool and model costs separately. The Demo displays search and fetch charges in task budgets. Hosts can compare `FileTaskSpend.usageRecords()` and `FileToolSpend.usageRecords()` with vendor statements using `reconcileUsage`. Ambiguous matches never overwrite tool charges.
 
 - `harness-core` adds `UserProfileReview`, `FileUserProfileLedgerStore`, `ProfileCandidate`, `ProfileSource`, `ProfileField`, `ProfileAction`, `ProfileDecision`, `ProfileProposalStatus`, and `ProfileAuditEntry` for explicit per-item user-profile candidate review with provenance, scope isolation, CAS revision checks, and hash-only rejection/withdrawal tombstones (API 24 compatible, zero new dependencies or permissions).
 

@@ -8,13 +8,17 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## 0.7.0 release candidate review
+
+Reconciliation groups both sides by kind and key. Ambiguous charges stay out of the ledger. Authorization is checked again after reservation. Withdrawal and forgetting drop edits referencing old values. Vector index ownership is checked before embedding and deletion. Voice routing ignores draft attachments.
+
 ## Harness priorities and PhoneUse boundaries
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
 ## ✅ Demo `FileToolSpend` metering, cross-ledger reconciliation, and `RunLimit` preservation
 
-Wired flat-rate tool billing and cross-ledger reconciliation into Demo while preserving exact `RunLimit` failure reasons in `harness-runtime`:
+Added flat-rate billing and an internal read-only reconciliation helper to the Demo while preserving exact `RunLimit` failure reasons in `harness-runtime`:
 
 - **`harness-runtime` (`ToolBilling.kt`, `ToolBillingTest.kt`)**: Re-threw `RunLimit` inside `FileToolSpend.reserve` instead of swallowing it into `"Tool spend ledger unavailable."`, and asserted exact `"Duplicate"` and `"limit reached"` reasons in `ToolBillingTest`.
 - **Demo (`TaskSpendSettings.kt`, `AgentRuntime.kt`, `TaskSpendRow.kt`, 4-locale `task_spend.xml`, `ToolSpendSettingsTest.kt`)**: Added backward-compatible optional `toolPerCall`, `toolTask`, and `toolAccount` fields (plus `toolLimits()`/`toolPrices()` for `web_search` and `web_fetch`), kept the flat-rate ledger in `tool-spending/<account>.json` separate from token-based `spending/<account>.json`, wrapped `search` and `reading` task capabilities with `FileToolSpend.wrap`, exposed `reconcileAccountUsage` combining `MODEL` and `TOOL` records via `reconcileUsage`, and added optional tool-fee inputs plus `ToolSpendSummary` to the existing **Task model budget** dialog.

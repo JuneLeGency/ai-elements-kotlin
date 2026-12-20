@@ -2,7 +2,7 @@
 
 Let a user hand off a task, keep chatting and come back to approve an action or read the result. The task has its own history and lifetime. An app can adopt the Compose controls, the execution runtime or both.
 
-**Availability.** Use the [0.6.1 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
+**Availability.** Use the [0.7.0 BOM](../getting-started/installation.md) with `harness-runtime`. Add `harness-scheduler-runtime` for scheduling and event watches.
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
@@ -36,12 +36,12 @@ already admitted events and remote work remain under the receiver’s control.
   `FileTaskSpend` retains the reservation for incomplete pairs. Cached tokens included in the provider’s
   input count must not be added again. Confirm actual charges on the server.
 
-Run `tools/check-published-consumer.sh 0.6.1 central` at the repository root. The two examples
+Run `tools/check-published-consumer.sh 0.7.0 central` at the repository root. The two examples
 use synthetic data, temporary storage and local backends. The standalone site registry simulates rehydration.
 
 ## Review selected evidence { #inspection-review }
 
-The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.6.1, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.
+The [independent inspection app](https://github.com/JuneLeGency/ai-elements-kotlin/tree/main/samples/published-consumer/inspection) uses Maven Central 0.7.0, synthetic meter cards and an offline model stub. Run `tools/check-inspection.sh central` from the repository root. The included Android test reads the packaged inspection Skill and rebinds the live request after activity recreation.
 
 - Use opaque IDs and recheck the account, conversation, purpose, original version and image support before opening B. Only the failed reading is eligible for one additional request. The host retains the valid date and exact decimal text.
 - `ToolCallContext.content` also emits a file event. In sensitive mode, keep the raw stream private, extract the model-only image from `runToolWithContent` and pass only approved summaries and usage into durable stores.
@@ -66,7 +66,7 @@ The additional request counts toward the model step limit and reported usage eve
 
 ### Cross-turn background tool results { #background-tool-results }
 
-In the source build, `FileBackgroundToolResults` in `harness-runtime` stores tool outcomes (`COMPLETED`, `FAILED`, `CANCELLED`) that finish after their originating turn ended. Entries are isolated by opaque account ID, conversation ID, and host-supplied `grantRevision`, bounded in output/error length and queue size, and deduplicated by `(conversationId, originRunId, toolCallId)`.
+In 0.7.0, `FileBackgroundToolResults` in `harness-runtime` stores tool outcomes (`COMPLETED`, `FAILED`, `CANCELLED`) that finish after their originating turn ended. Entries are isolated by opaque account ID, conversation ID, and host-supplied `grantRevision`, bounded in output/error length and queue size, and deduplicated by `(conversationId, originRunId, toolCallId)`.
 
 Wrap a backend with `bind(...)` to inject unexpired pending results into the next user turn as a `DataPart.MODEL_CONTEXT` block with XML escaping and untrusted-data framing—without modifying stored history or UI models. Entries are acknowledged only after the turn finishes cleanly without errors while authorization remains valid. Acknowledgement wipes stored output and error plaintext while keeping the idempotency receipt. Delete a conversation with `clearConversation` to erase its entries immediately.
 
@@ -109,7 +109,7 @@ On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions an
 
 ### Tool fees and vendor reconciliation { #tool-billing }
 
-In the source build, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`ToolPrice`, `ToolSpendLimits`) separately from token-based `FileTaskSpend`:
+In 0.7.0, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`ToolPrice`, `ToolSpendLimits`) separately from token-based `FileTaskSpend`:
 
 - `wrap(...)` reserves `perCallUsd` atomically before invoking `AgentTool.execute`, rejects missing prices, revoked authorization, or replayed `(taskId, runId, callId)` keys, settles on return, and retains the hold as `UNCONFIRMED` on failure or cancellation. No arguments, outputs, URLs, or credentials are stored.
 - `reconcile(vendorCharges, now)` matches vendor statement rows by `callId`, transitions matched entries to `RECONCILED` (releasing excess holds), stays idempotent on identical re-imports, and reports `OVERCHARGED`, `UNDERCHARGED`, `MISSING_LOCAL`, `MISSING_VENDOR`, `DUPLICATE_VENDOR_REF`, or `CONFLICT` discrepancies without overwriting conflicting records.
@@ -117,7 +117,7 @@ In the source build, `FileToolSpend` in `harness-runtime` meters flat-rate tool 
 
 ## Inspect a background run { #run-progress }
 
-In the **0.6.2-SNAPSHOT** source build, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.
+In **0.7.0**, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.
 
 | Choice | Behavior |
 |---|---|
@@ -228,7 +228,7 @@ To interpret commands, pass a classifier returning `TaskIntent` to `route`. The 
 
 ## Proactive updates { #task-wakeups }
 
-0.6.2-SNAPSHOT adds optional `TaskWakeups`. In the Demo, select a direct model without fallback, set a [task budget](#task-spend), then enable chat delivery and proactive updates under Automation. Only new chat assignments to that profile qualify. Pending questions and approvals also require attention alerts. Turning off chat delivery revokes consent.
+0.7.0 adds optional `TaskWakeups`. In the Demo, select a direct model without fallback, set a [task budget](#task-spend), then enable chat delivery and proactive updates under Automation. Only new chat assignments to that profile qualify. Pending questions and approvals also require attention alerts. Turning off chat delivery revokes consent.
 
 Use one owner per private file. After restoring tasks and receipts, and whenever tasks or preferences change, schedule the later of `nextAt()` and the end of quiet hours. A null deadline means no work. Read current notes with `reports()` and call `forget(taskId)` on deletion. Check the conversation, recipient, credentials, delivery and budget generation in `maySend`. Pass the guard from `meteredModel` to `FileTaskSpend.model` as `stillAuthorized` with only the original primary model.
 
@@ -240,7 +240,7 @@ Human requests take priority over failures and interruptions. Successes wait fiv
 
 ## Human decisions and the main agent { #human-feedback }
 
-In 0.6.2-SNAPSHOT the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.
+In 0.7.0 the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.
 
 - Collect `TaskRouter.humanFeedback` in the original parent scope. Each snapshot includes task and run IDs, status, decision count and the last decision. Identical snapshots are suppressed. A slow collector can miss intermediate changes. Cancel or rebind on access changes.
 - Use `withHumanFeedback` for ordinary chat. It adds only interaction state to a temporary copy of the next user turn. `withTaskContext` already includes that state plus goals and the latest result summary. Use one wrapper per parent. Both paths apply the host filter before selecting up to eight tasks.
@@ -274,7 +274,7 @@ Use `Planning(TaskPlanStore(directory, taskId, runId))` for a persistent plan. `
 
 ## Switch between classic harness and personal agent { #coexistence-switching }
 
-In the source build, `ExecutionMode` (`INLINE`, `BACKGROUND`, `AUTO`), `SendTarget` (`CHAT`, `TASK`, `ROUTER`), `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend` in `harness-runtime` let one conversation switch cleanly between classic in-app execution and personal-agent delegation without recreating `ChatController` or copying the Demo's routing rules.
+In 0.7.0, `ExecutionMode` (`INLINE`, `BACKGROUND`, `AUTO`), `SendTarget` (`CHAT`, `TASK`, `ROUTER`), `ExecutionMode.resolveSendTarget`, `ConversationRouting`, and `TaskRouter.conversationBackend` in `harness-runtime` let one conversation switch cleanly between classic in-app execution and personal-agent delegation without recreating `ChatController` or copying the Demo's routing rules.
 
 - **Per-turn evaluation.** Switching `mode` takes effect on the next send while already-running background tasks keep their original `taskId`, `runId`, and grants untouched.
 - **Attachments, structured data, and trailing turns.** Turns ending with a non-user message or containing any non-text part (`FilePart` attachments or `DataPart` payloads such as A2UI actions and `DataPart.MODEL_CONTEXT`) always route to `SendTarget.CHAT` so structured data is never dropped and earlier user turns are never re-dispatched. Starting a new turn detaches any lingering foreground wait (`waitMillis > 0`) on that conversation without stopping the background task. When combining with `FileBackgroundToolResults`, wrap `inlineBackend` and `routerBackend` individually rather than wrapping the returned backend.

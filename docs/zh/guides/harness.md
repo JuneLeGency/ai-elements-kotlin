@@ -4,7 +4,7 @@
 
 ## 用户资料 { #user-profile }
 
-源码开发版 **0.6.2-SNAPSHOT** 在 `harness-core` 提供 `UserProfile` 和 `AgentHarness.backendWithUserProfile`。从 `dev.ai.elements.harness` 导入，普通应用内 Agent 无需引入 Compose、任务运行时或记忆模块。只传入用户对当前接收方确认的字段。人格、工具、审批与预算独立配置。
+**0.7.0** 在 `harness-core` 提供 `UserProfile` 和 `AgentHarness.backendWithUserProfile`。从 `dev.ai.elements.harness` 导入，普通应用内 Agent 无需引入 Compose、任务运行时或记忆模块。只传入用户对当前接收方确认的字段。人格、工具、审批与预算独立配置。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:user-profile"
@@ -66,7 +66,7 @@ Demo 选择直连模型后，打开「设置 → 本机智能体 → 用户资�
 
 ### 记忆整理建议 { #memory-review }
 
-开发版在 `harness-memory` 中提供 `MemoryReview` 与 `FileMemoryLedgerStore.scoped`。新增、更新、移除建议都带有可追溯的 `MemorySource` 来源（会话、轮次、可选任务/运行、摘录与时间），入队不会修改笔记。每条建议必须由用户按当前账本版本显式 `confirm` 或 `reject`，执行前会再次核对授权。
+0.7.0 在 `harness-memory` 中提供 `MemoryReview` 与 `FileMemoryLedgerStore.scoped`。新增、更新、移除建议都带有可追溯的 `MemorySource` 来源（会话、轮次、可选任务/运行、摘录与时间），入队不会修改笔记。每条建议必须由用户按当前账本版本显式 `confirm` 或 `reject`，执行前会再次核对授权。
 
 - **防止自动复活。** 已拒绝的建议、已确认的移除以及手动删除的笔记，账本仅保存归一化后的 SHA-256 指纹，不保留已删原文，后续扫描不会再次提出同一内容。
 - **去重、冲突与过期。** 归一化重复项、冲突的待处理修改、过期的 `baseVersion` 和已到期建议会在写入前被拦截。
@@ -177,7 +177,7 @@ Demo 的「设置 → 本机智能体 → 备用模型」只保存一条配置�
 
 ### 压缩历史工具输出与省略轮次摘要 { #history-compaction }
 
-开发版在 `harness-core` 提供 `withHistoryCompaction`，在 `HistoryWindow` 之上组合两项仅作用于出站请求、不修改已存消息、审批、来源或附件的可选能力：
+0.7.0 在 `harness-core` 提供 `withHistoryCompaction`，在 `HistoryWindow` 之上组合两项仅作用于出站请求、不修改已存消息、审批、来源或附件的可选能力：
 
 - **`ToolOutputCompaction`。** 保留最近 `keepRecentOutputs` 条已完成输出以及所有进行中、临时或待审批调用，仅将更早且超出 `maxHistoricalOutputChars` 的已完成 `ToolPart.output` 压缩为保留首尾与省略标记的片段。该能力面向转发完整 `ToolPart` 历史的后端（如 AI SDK、AG-UI）；内置直连模型客户端在历史轮次中仅发送文本与图片。
 - **`summarizeHistoryWithModel`。** 使用零工具的 `ModelBinding`（如配合 `isBudgetStop = FileTaskSpend::isLimit` 的 `FileTaskSpend.singleRequest`）总结被省略轮次的纯文本。剔除工具、推理、附件和元数据，转义尖括号，通过 `HistorySummaryCache`（`InMemoryHistorySummaryCache`）按前缀 SHA-256 缓存，并以带 XML 转义的 `DataPart.MODEL_CONTEXT` 附在当前请求上。遇到错误、撤权、工具调用尝试或预算停止时自动回退为普通省略提示。
@@ -392,3 +392,10 @@ Demo 的**本机智能体**设置和**任务中心**都提供**主动服务**入
 ## 模型绑定
 
 模型为 `ModelBinding`。内置循环使用 `ProviderProfile.model(apiKey = …)`，或通过 `ai-elements-koog` 在 JetBrains Koog 上运行循环，见 [模型 API](../protocols/model-apis.md)。
+
+## 0.7.0 的本地存储与核对
+
+- 用 `UserProfileReview` 和按账号隔离的 `FileUserProfileLedgerStore` 提交候选。显示来源和新旧值，在 `confirm` 时复核版本，撤回时调用 `withdraw` 并清除宿主持有的值。旧值关联的待审修改也会移除。
+- 用 `FileArtifactStore(root, scopeId)` 保存受限大小的生成物。宿主控制目录与范围，使用返回的句柄读取，删除时清理对应引用。
+- 为每个范围和嵌入模型指定独立的 `FileVectorIndex` 文件。先调用 `upsert`，再用 `search` 查询。切换范围或模型应新建索引，不能清空其他范围的文件。
+- 使用 `FileTaskSpend.usageRecords()` 的稳定记录编号与工具调用编号分别关联厂商导出。宿主负责提供对应关系。先用 `reconcileUsage` 只读比较，只有一对一匹配才可由 `FileToolSpend.reconcile` 写回工具费用。Demo 不提供账单导入界面。

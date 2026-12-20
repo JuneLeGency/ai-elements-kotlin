@@ -2,7 +2,7 @@
 
 ## 能力对照
 
-主流程最低支持 Maven Central 0.6.0。0.6.1 还可独立验证请求预算、按步骤恢复和动态授权。运行 `tools/check-inspection.sh central` 验证 0.6.1，或运行 `tools/check-inspection.sh central 0.6.0` 仅验证旧版主流程。
+主流程最低支持 Maven Central 0.6.0。0.6.1 还可独立验证请求预算、按步骤恢复和动态授权。运行 `tools/check-inspection.sh central` 验证 0.7.0，或运行 `tools/check-inspection.sh central 0.6.0` 仅验证旧版主流程。
 
 | 能力 | 模块和公开符号 | 最低版本 | 接入点与边界 |
 |---|---|---|---|
@@ -10,7 +10,7 @@
 | 按需提供图片 | `ai-elements-core` 的 `ToolCallContext.content`、`runToolWithContent` | 0.3.0 | 在私有收集器内取得 `ToolResult.content`，屏蔽文件事件与原文，仅向具备能力且获准的目标传 B |
 | 分组问答 | `ai-elements-core` 的 `AskUser`、`askUserQuestions`、`askUserSchema` 和 `ai-elements-chat` 的 `ToolApprover.input`、`InputResponse`、`ChatController.respondToInput` | 0.3.0 | 用宿主分组键和选项码，展示文字另映射。拒绝和取消必须在工具文本转换前区分 |
 | Skill | `ai-elements-core` 的 `SkillLibrary.assets`、`Skills`、`load_capability` | 0.3.0 | 安装包随附公开的巡检 Skill。记录实际加载内容的摘要，工具名单由宿主决定 |
-| 任务、预算和人工恢复 | `harness-runtime` 的 `TaskPolicy`、双参数 `selectedCapabilities`、`FileTaskStore`、`TaskRuntime.answer / decide / restart` | 0.5.0 | 本示例默认使用 0.6.1。运行时负责执行和安全中断，宿主另外保存已核验字段、分组、版本以及补读和写入边界 |
+| 任务、预算和人工恢复 | `harness-runtime` 的 `TaskPolicy`、双参数 `selectedCapabilities`、`FileTaskStore`、`TaskRuntime.answer / decide / restart` | 0.5.0 | 本示例默认使用 0.7.0。运行时负责执行和安全中断，宿主另外保存已核验字段、分组、版本以及补读和写入边界 |
 | 可撤回能力授权 | `harness-runtime` 的三参数 `selectedCapabilities(..., stillAuthorized)` | 0.6.0 | 在组装、读取和审批后复核宿主授权。这里的完整示例最低使用 0.6.0 |
 | 请求计费与安全步骤 | `ai-elements-core` 的 `ToolStepPolicy`、`harness-core` 的 `HistoryWindow`、`ModelRouter`、`harness-runtime` 的 `FileTaskSpend`、`FileToolSteps` | 0.6.1 | 在 0.6.1 及本地候选测试中启用。含图片的调用不作为可恢复的纯文本步骤 |
 | 业务校验与提交 | 宿主解析器、授权、原件定位、候选合并、价格与事务 | 宿主负责 | 小数保留原始文本，逐字段验证。只允许一次局部补读，确认资料和批准提交分别处理 |

@@ -4,7 +4,7 @@
 
 ## User profile { #user-profile }
 
-The **0.6.2-SNAPSHOT** source build adds `UserProfile` and `AgentHarness.backendWithUserProfile` in `harness-core`. Import them from `dev.ai.elements.harness`. A classic host needs no Compose, task runtime or memory module. Pass only the confirmed subset for this destination. The optional assistant identity, tools, approvals and budgets remain independent.
+Version **0.7.0** adds `UserProfile` and `AgentHarness.backendWithUserProfile` in `harness-core`. Import them from `dev.ai.elements.harness`. A classic host needs no Compose, task runtime or memory module. Pass only the confirmed subset for this destination. The optional assistant identity, tools, approvals and budgets remain independent.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:user-profile"
@@ -66,7 +66,7 @@ Use `harness-memory` alone. Choose the directory and account in your host and re
 
 ### Memory review suggestions { #memory-review }
 
-In the source build, `MemoryReview` and `FileMemoryLedgerStore.scoped` queue proposed `ADD`, `UPDATE`, and `REMOVE` changes with traceable `MemorySource` provenance (conversation, turn, optional task/run, excerpt, timestamp) without modifying the notebook. Each candidate requires an explicit `confirm` or `reject` call bound to the reviewed ledger revision and a live authorization check.
+In 0.7.0, `MemoryReview` and `FileMemoryLedgerStore.scoped` queue proposed `ADD`, `UPDATE`, and `REMOVE` changes with traceable `MemorySource` provenance (conversation, turn, optional task/run, excerpt, timestamp) without modifying the notebook. Each candidate requires an explicit `confirm` or `reject` call bound to the reviewed ledger revision and a live authorization check.
 
 - **No silent resurrection.** Rejected candidates, `REMOVE` confirmations, and manual deletions record only SHA-256 `(file, normalized text)` fingerprints in the ledger. Deleted plaintext is never retained, and future scans suppress matching suggestions.
 - **Duplicates, conflicts, and expiry.** Exact normalized duplicates, conflicting pending updates, stale `baseVersion` values, and expired candidates are rejected before mutating the notebook.
@@ -177,7 +177,7 @@ A turn groups consecutive user messages with all their replies. Reserve the firs
 
 ### Compact tool outputs and summarize omitted turns { #history-compaction }
 
-In the source build, `withHistoryCompaction` in `harness-core` pairs `HistoryWindow` with two optional, request-only steps without mutating stored messages, approvals, sources, or attachments:
+In 0.7.0, `withHistoryCompaction` in `harness-core` pairs `HistoryWindow` with two optional, request-only steps without mutating stored messages, approvals, sources, or attachments:
 
 - **`ToolOutputCompaction`.** Shortens older completed `ToolPart.output` strings beyond `maxHistoricalOutputChars` (preserving head, tail, and a visible marker) while keeping the newest `keepRecentOutputs` completed outputs plus pending, preliminary, and approval-waiting calls intact. This applies to backends that forward full `ToolPart` history (such as AI SDK and AG-UI); the built-in direct model clients send only text and images from earlier turns.
 - **`summarizeHistoryWithModel`.** Summarizes plain text from omitted turns using a zero-tool `ModelBinding` (for example, `FileTaskSpend.singleRequest` with `isBudgetStop = FileTaskSpend::isLimit`). Strips tools, reasoning, attachments, and metadata, escapes angle brackets, caches by SHA-256 prefix key via `HistorySummaryCache` (`InMemoryHistorySummaryCache`), and attaches the result as an XML-escaped `DataPart.MODEL_CONTEXT` block. Failures, revocations, tool attempts, or budget stops fall back cleanly to the plain omission notice.
@@ -466,3 +466,10 @@ pending approval. Open the task to review the tool, add instructions for its nex
 
 The model is a `ModelBinding`: `ProviderProfile.model(apiKey = …)` for the built-in loop, or
 `ai-elements-koog` to run the loop on JetBrains Koog. See [Model APIs](../protocols/model-apis.md).
+
+## Local storage and review in 0.7.0
+
+- Pair `UserProfileReview` with a per-account `FileUserProfileLedgerStore`. Show the source and both values before calling `confirm` with the current revision. On withdrawal, remove the host value and call `withdraw` to discard pending edits referencing it.
+- Save generated content with `FileArtifactStore(root, scopeId)`. Use the returned handle for reads and remove host references on deletion.
+- Give each scope and embedding model its own `FileVectorIndex` file. Use `upsert` before `search`. Create a new index when switching models or scopes.
+- Map vendor exports to stable model charge IDs from `FileTaskSpend.usageRecords()` and tool call IDs. Compare with `reconcileUsage` first. Only unambiguous matches can update tool charges through `FileToolSpend.reconcile`. Invoice import is a host operation outside the Demo UI.
