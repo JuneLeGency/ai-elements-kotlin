@@ -300,6 +300,11 @@ internal fun TaskStatusLine(task: AgentTaskView, style: AiSurfaceStyle?) {
  * One task's transcript, pending requests and follow-ups. Bind both callbacks to the displayed
  * task and run IDs. A new run resets the form state even when the backend reuses request IDs.
  * The host decides how to cancel or enqueue another turn.
+ *
+ * When rendering interactive custom parts (such as A2UI or MCP Apps) inside a task panel, wrap
+ * this composable in a task-scoped `CompositionLocalProvider(LocalAiElementsRenderers provides ...)`
+ * bound to `(task.id, task.runId)` so card actions never leak into the main conversation's
+ * renderers or bypass [AgentAttentionCard].
  */
 @Composable
 fun AgentTaskDetail(

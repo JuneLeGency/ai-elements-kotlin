@@ -50,7 +50,7 @@ import org.intellij.markdown.MarkdownTokenTypes
  * - LaTeX: `$$…$$` / `\[…\]` render with KaTeX ([MathBlock]), inline `$…$`
  *   becomes Unicode math (see [LatexPreprocessor]).
  *
- * - `[n]` references become [InlineCitation]-style links into [citations]
+ * - `[n]` references become [dev.ai.elements.ui.chat.InlineCitation]-style links into [citations]
  *   (the message's sources), opening a sheet with the cited sources.
  *
  * Streaming ([streaming] = true): the text is split into top-level blocks

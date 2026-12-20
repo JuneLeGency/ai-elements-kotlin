@@ -93,7 +93,7 @@ class ToolOutputCompaction(
 }
 
 /**
- * Cache seam for summaries of omitted transcript prefixes, keyed by SHA-256 [prefixKey].
+ * Cache seam for summaries of omitted transcript prefixes, keyed by SHA-256 `prefixKey`.
  * Hosts should scope instances per account/conversation and discard them on credential changes.
  */
 interface HistorySummaryCache {
