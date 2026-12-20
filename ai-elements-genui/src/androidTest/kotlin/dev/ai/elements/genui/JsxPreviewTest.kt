@@ -74,14 +74,14 @@ class JsxPreviewTest {
         }
         // Stream it in chunks: every prefix must render.
         jsx.chunked(17).runningReduce { a, b -> a + b }.forEach { chunk ->
-            source = chunk
+            compose.runOnIdle { source = chunk }
             compose.waitForIdle()
         }
         waitForText("Trip to Kyoto")
         compose.onNodeWithText("Leaving May 3 · 4 nights", useUnmergedTree = true, substring = true).assertExists()
         // Type, then let more JSX arrive: the input survives the update.
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement("Late check-in")
-        source = jsx.replace("</Card>", "<small>Prices include taxes</small></Card>")
+        compose.runOnIdle { source = jsx.replace("</Card>", "<small>Prices include taxes</small></Card>") }
         compose.waitForIdle()
         compose.onNodeWithText("Late check-in", useUnmergedTree = true).assertExists()
         waitForText("Prices include taxes")

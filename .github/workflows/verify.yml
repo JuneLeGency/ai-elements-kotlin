@@ -124,10 +124,11 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
+          # Only one instrumentation may own this emulator and its foreground activity at a time.
           # The check fails the job when a module's test process died before reporting (0 tests).
           script: |
-            ./gradlew connectedDebugAndroidTest --max-workers=2 -Pandroid.testInstrumentationRunnerArguments.alpineImageBase=http://10.0.2.2:8789
-            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest :inspection:connectedDebugAndroidTest --max-workers=2
+            ./gradlew connectedDebugAndroidTest --no-parallel --max-workers=1 -Pandroid.testInstrumentationRunnerArguments.alpineImageBase=http://10.0.2.2:8789
+            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest :inspection:connectedDebugAndroidTest --no-parallel --max-workers=1
             python3 tools/check-android-test-results.py
       - uses: actions/upload-artifact@v7
         if: always()
