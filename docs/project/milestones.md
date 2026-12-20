@@ -11,6 +11,23 @@
 | [0.6.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0) | Search, web reading, knowledge retrieval and sources | [Research with sources](../guides/harness.md#research-tools) |
 | [0.5.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) | Background tasks and scheduling | [Choose an integration](../getting-started/choose.md) |
 
+## Development build · Personal assistant workflows
+
+On 2026-12-20 two Ubuntu models ran three rounds each and one Bailian model ran one round with the same synthetic data. The main six-case suite passed 36/42. Different sample sizes preclude a model ranking.
+
+| Case | Qwen4 | Muse Glimmer 1.5 | Bailian Qwen3.6 Flash |
+|---|---:|---:|---:|
+| Cross-chat names and identity | 3/3 | 1/3 | 1/1 |
+| Notebook edits, isolation and forgetting | 3/3 | 3/3 | 1/1 |
+| Chat while awaiting approval and follow up after reopening | 2/3 | 3/3 | 1/1 |
+| Model-only brief selection | 2/3 | 3/3 | 0/1 |
+| Host filtering and identifier validation | 3/3 | 3/3 | 1/1 |
+| Independent approvals for two tasks | 2/3 | 3/3 | 1/1 |
+
+Muse missed two greeting checks despite correct name fields at the model boundary. The original evidence could not isolate the reason for one Qwen4 research failure and one parallel-task failure. Both cases passed two additional rounds, but model-only briefs included unwanted flight information in both. The host-filtered control sends only eligible items and checks permission again before rendering. The two brief cases differ in both input and output format. Extra rounds are excluded from the table.
+
+[Reproduction and limits](../develop/testing.md#personal-eval) · A separate set of 21 Android 15 emulator tests passed with local fixtures. Multi-day execution remains untested.
+
 ## Development build · Live tools and schedules
 
 Tested after 0.7.0. In the final run on 2026-12-20, a fixed public question required a Brave search for the Moon landing year followed by adding 137 with the calculator. Separate cases covered denial and recovery during approval. Both local models also ran scheduled calculation and proactive updates on an Android 15 emulator. Bailian ran only the JVM cases. Counts cover the final run only.

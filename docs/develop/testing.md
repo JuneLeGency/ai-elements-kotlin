@@ -47,6 +47,23 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 - The second adds two emulator tests. Start a disposable emulator and a keyless `http://127.0.0.1:PORT/v1` model. The runner installs and resets only the separate `dev.ai.elements.demo.eval` fixture. It removes its `adb reverse` mapping on exit. WorkManager schedules a job 12 seconds ahead. The test switches back to classic mode and checks delivery to the original chat. A separate authorized chat task produces exactly one proactive brief. Scheduled work does not inherit that permission.
 - `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` accepts USD per million input and output tokens and per search. With no prices or incomplete usage, `estimatedUsd` is `null`. Synthetic budget limits guard the test and cannot verify an invoice. Durations include waiting and scheduling. Medians use successful cases by scenario. Failures, skips and missing evidence result in a nonzero exit. Reports omit raw prompts, source contents and replies.
 
+## Personal agent evaluation { #personal-eval }
+
+Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs six independent cases and can incur model charges.
+
+```bash
+python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
+```
+
+1. Confirm, correct and withdraw a preferred name, then rescan the old turn. Check model inputs, stale grants and assistant identity.
+2. Save an approved preference, reopen the notebook, switch accounts, edit and forget. Check that a stale candidate cannot restore the deleted value.
+3. Continue foreground chat while research awaits approval. Check sources, reopen the task store and follow up. Reject stale and foreign targets.
+4. Select one itinerary item for a personalized brief. This tests content choice. The preceding section exercises scheduling separately.
+5. Compare host-side filtering. The model sees only two train entries and returns an ID. Recheck authorization and render the original entry. Reject invalid IDs and extra text.
+6. Pause two tasks for approval. Deny one and approve the other through the test host. Check execution count, tool results and model answers.
+
+Reports include case, trial, elapsed time, request counts, token usage and unconfirmed charges. Some assertions include fixed failure labels. Reports omit raw replies. Synthetic limits do not measure vendor invoices. Failures, skips and incomplete evidence return a nonzero exit status.
+
 ## Android end-to-end tests
 
 **Use a disposable test environment.** Demo tests reset providers, saved chats and tool settings. The picker tests read and write test files in shared storage. Connect an emulator with no personal data and keep it awake, unlocked and in portrait. Replace the example serial with the target shown by `adb devices -l`. The following sections reuse `ANDROID_SERIAL` in this terminal.

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Coordinate file-backed profile and memory decisions across reviewers, recheck profile access after reads and suppress duplicate turn batches. Add opt-in personal assistant evaluations.
+
 - Keep routed model connections local to one attempt to protect delayed briefs against stale pooled sockets. Add opt-in live tool, recovery and emulator evaluations.
 
 ## 0.7.0

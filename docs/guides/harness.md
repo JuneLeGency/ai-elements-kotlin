@@ -469,6 +469,12 @@ pending approval. Open the task to review the tool, add instructions for its nex
 The model is a `ModelBinding`: `ProviderProfile.model(apiKey = …)` for the built-in loop, or
 `ai-elements-koog` to run the loop on JetBrains Koog. See [Model APIs](../protocols/model-apis.md).
 
+## Concurrent reviews in development builds
+
+Profile reviewers for the same file share an in-process lock. Memory reviewers do the same for their ledger path. Avoid re-entering the same reviewer from a host callback. Coordinate custom storage and separate processes in the host. Candidate changes and audit records persist separately. Apply changes idempotently by candidate ID and reconcile actual state after a crash.
+
+Submit all profile suggestions from one turn to `UserProfileReview.propose` together with a stable `processedTurnKey`. The processed-turn window suppresses replay. Beyond it, recheck consent, provenance and withdrawals. Sources with a run ID but no task ID now retain an empty task slot. Verify provenance before migrating any such old keys stored by the host.
+
 ## Local storage and review in 0.7.0
 
 - Pair `UserProfileReview` with a per-account `FileUserProfileLedgerStore`. Show the source and both values before calling `confirm` with the current revision. On withdrawal, remove the host value and call `withdraw` to discard pending edits referencing it.

@@ -395,6 +395,12 @@ Demo 的**本机智能体**设置和**任务中心**都提供**主动服务**入
 
 模型为 `ModelBinding`。内置循环使用 `ProviderProfile.model(apiKey = …)`，或通过 `ai-elements-koog` 在 JetBrains Koog 上运行循环，见 [模型 API](../protocols/model-apis.md)。
 
+## 开发版的并发审核边界
+
+同一进程内，打开同一文件路径的资料审核实例共享审核锁，记忆审核实例也按各自的账本路径共享锁。宿主回调不要重入同一审核器。跨进程和自定义存储需自行协调。候选写入与审核账本分开持久化，宿主应按候选标识幂等应用，并核对崩溃后的实际值。
+
+将同一轮的全部资料建议作为一批提交给 `UserProfileReview.propose`，传入稳定的 `processedTurnKey`。在已处理轮次的保留窗口内，重复提交不会重建旧建议。窗口之外仍须核对授权、来源和撤回记录。只有轮次标识、没有任务标识的来源现在保留空任务位置，若曾自行持久化这种旧键，迁移时应先核实来源。
+
 ## 0.7.0 的本地存储与核对
 
 - 用 `UserProfileReview` 和按账号隔离的 `FileUserProfileLedgerStore` 提交候选。显示来源和新旧值，在 `confirm` 时复核版本，撤回时调用 `withdraw` 并清除宿主持有的值。旧值关联的待审修改也会移除。
