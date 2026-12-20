@@ -47,6 +47,30 @@ class PersonalTasksTest {
         compose.onNodeWithTag(tag).performClick()
     }
 
+    private fun awaitFrame(tag: String) = compose.waitUntil(15_000) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1
+    }
+
+    // A report emits every 18 ms. Drive frames until the requested transition rather than
+    // waiting for a continuously changing report to go idle before the close button can fire.
+    private fun closeStreamingPanel(interact: () -> Unit) {
+        val clock = compose.mainClock
+        val original = clock.autoAdvance
+        clock.autoAdvance = false
+        try {
+            interact()
+            awaitFrame("close-tasks")
+            compose.onNodeWithTag("close-tasks").performClick()
+            compose.waitUntil(15_000) {
+                clock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("close-tasks").fetchSemanticsNodes().isEmpty()
+            }
+        } finally {
+            clock.autoAdvance = original
+        }
+    }
+
     /** Explicitly opt in on a disposable Demo installation with a loopback model. */
     @Test fun liveModelSwitchesClassicAndPersonalWhileKeepingTheOriginalRun() = runBlocking<Unit> {
         val args = androidx.test.platform.app.InstrumentationRegistry.getArguments()
@@ -182,27 +206,13 @@ class PersonalTasksTest {
                 tap("detach-task")
                 compose.waitUntil(10_000) { !vm.chatState.value.isBusy }
                 val active = app.tasks.tasks.value.single { it.conversationId == parent && it.goal == "long report" && it.isActive }
-                // A live report emits every 18 ms. A slow renderer can legitimately have
-                // work on every frame. Drive the detail panel without waiting for stream idle.
-                compose.mainClock.autoAdvance = false
-                try {
-                    fun awaitFrame(tag: String) = compose.waitUntil(15_000) {
-                        compose.mainClock.advanceTimeByFrame()
-                        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1
-                    }
+                closeStreamingPanel {
                     val row = "chat-run-${active.runId}"
                     awaitFrame(row)
                     compose.onNodeWithTag(row).performClick()
                     awaitFrame("agent-run-progress")
                     compose.onNodeWithTag("agent-run-progress").assertExists()
                     compose.onNodeWithTag("task-followup").assertDoesNotExist()
-                    compose.onNodeWithTag("close-tasks").performClick()
-                    compose.waitUntil(15_000) {
-                        compose.mainClock.advanceTimeByFrame()
-                        compose.onAllNodesWithTag("close-tasks").fetchSemanticsNodes().isEmpty()
-                    }
-                } finally {
-                    compose.mainClock.autoAdvance = true
                 }
                 compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
@@ -299,8 +309,13 @@ class PersonalTasksTest {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("deny", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
-                tap("close-tasks")
+                closeStreamingPanel {
+                    compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
+                    compose.waitUntil(15_000) {
+                        compose.mainClock.advanceTimeByFrame()
+                        tasks().single { it.id == first.id }.approvalId == null
+                    }
+                }
                 compose.waitUntil(40_000) {
                     tasks().any { it.id == first.id && it.runId != first.runId && it.status == AgentTaskStatus.COMPLETED }
                 }
