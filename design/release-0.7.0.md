@@ -18,6 +18,10 @@
 - 下游个人助理样例从隔离 Maven 仓库同时读取两种账本，校验重启后的匹配、净差额和重复导入。Demo 执行记录展示所选轮次的工具费用。
 - 小米 12 Pro API 35 使用独立应用 ID 验证 7 个运行时场景及两次独立启动的进程恢复。覆盖审批前后费用、重复答复、凭证轮换与跨轮交付。界面自动化由模拟器验证。费用测试使用本地回环和样例搜索，不代表真实厂商账单。
 
+- [里程碑与实测矩阵](../docs/zh/project/milestones.md)记录双模型各三轮、Android 界面切换和小米 12 Pro 的 WorkManager 延迟运行结果。合成验证码用例单列模型拒答，未用额外一轮的成功覆盖历史结果。测试在发布候选 `3f1d633` 的产品代码上完成，后续仅补充测试与文档。
+
+- 进程退出对照中，模拟器由系统唤醒，小米验收包系统状态为 `readyNotRestrictedInBg=false`。后者经手动启动后补跑一次，不作为无人值守冷启动通过。未修改厂商后台授权。精确定时、锁屏长期保活不在本次交付承诺之内。
+
 ## 1. 相对 `v0.6.1` 的已完成范围（可进入 `0.7.0`）
 
 - **公开 API 兼容性**：对照 `v0.6.1` 全部 27 份 `api/*.api` 基线，**零公开 API 删除**，纯新增 792 行声明（`ai-elements-genui`、`ai-elements-ui`、`harness-core`、`harness-knowledge`、`harness-memory`、`harness-runtime`、`harness-speech`；`ai-elements-ui.api` 中两行 `-` 仅为 Compose 编译器内部 `ComposableSingletons$VoiceModeKt` lambda 哈希变化）。

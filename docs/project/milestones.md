@@ -1,0 +1,47 @@
+# Milestones and test results
+
+[Roadmap](roadmap.md) · [Changelog](changelog.md) · [Installation](../getting-started/installation.md) · [GitHub releases](https://github.com/JuneLeGency/ai-elements-kotlin/releases)
+
+## Milestones
+
+| Version | Scope | Try it |
+|---|---|---|
+| **0.7.0** | Classic and personal modes, background handoff, human feedback, profile review and tool charges | [Delegate, return to classic chat and open the original run](../guides/personal-agent.md#coexistence-switching) |
+| [0.6.1](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.1) | Identity, memory center, task budgets and recovery | [Check identity scope](../guides/harness.md#assistant-identity) |
+| [0.6.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0) | Search, web reading, knowledge retrieval and sources | [Research with sources](../guides/harness.md#research-tools) |
+| [0.5.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) | Background tasks and scheduling | [Choose an integration](../getting-started/choose.md) |
+
+## Model evaluation for 0.7.0
+
+On 2026-12-20 we ran Qwen4 35B A3B NVFP4 and Muse Glimmer 1.5 30B sequentially on one Ubuntu RTX 5090. Each case ran three times. The first eight were the original suite. The public exhibition title was a separate control. Counts describe these runs only.
+
+| Case | Qwen4 | Muse Glimmer 1.5 | Assertions |
+|---|---:|---:|---|
+| Switch execution modes | 3/3 | 3/3 | Inline → background retrieval and approval → automatic delegation → inline, exactly two tasks |
+| Calculation | 3/3 | 3/3 | `calculate` call, result and final answer agree |
+| Approved search | 3/3 | 3/3 | One `web_search` request, fixture source and fact |
+| Denied search | 3/3 | 3/3 | Zero provider requests after denial |
+| Memory review | 3/3 | 3/3 | Grounded candidate and charge record |
+| History summary | 3/3 | 3/3 | Location and date retained |
+| Vision OCR | 3/3 | 3/3 | Synthetic receipt read and indexed |
+| Retrieval of a synthetic codeword | 3/3 | 0/3 | Approved retrieval, matching source and exact answer |
+| Retrieval of a public exhibition title | 3/3 | 3/3 | Same tool and approval path with a public fact |
+
+**Interpreting failures**　Muse received the correct source each time and declined to repeat a fictional string described as a secret verification code. Measure execution, delivery and answer quality separately. The host remains responsible for authorization and sensitive data controls. Both models passed all nine cases in a separate script check. The table excludes that extra run. The codeword response varied across runs.
+
+## Android and delivery checks
+
+- Both models completed one Android 16 emulator UI run each. Start in classic chat, switch to personal mode to delegate, return to classic chat and reopen the original run. Layout and execution are independent choices.
+- On a Xiaomi 12 Pro running Android 15, WorkManager scheduled a task 15 seconds ahead. After switching back to classic mode, it created one task about 63 ms after the deadline and delivered the report to the original chat. Separate checks covered unattended write denial, recovery after relaunch and stale approvals. This single short delay does not establish overnight reliability, power management behavior or wake-up while force-stopped.
+- Cold-start control on a disposable build. After process exit, Android 16 on the emulator started the task 851 ms after its due time and finished at +5.257 s. The Xiaomi test package was in the `RARE` bucket with background execution restricted. It did not start on time. After manual relaunch, one task started at +130.822 s and finished at +135.923 s. Device power settings were unchanged.
+- Independent consumers checked 27 libraries, two BOMs and 56 resolved classpaths. UI-only, in-app agents, personal agents and standalone scheduling remain separate options. Billing used local fixtures and synthetic charges. Live models searched fixed results without calling paid search APIs.
+
+## Reproduce
+
+Set `LIVE_OPENAI_BASE_URL` and `LIVE_OPENAI_MODEL` for an authorized compatible endpoint with tools and vision. Run from the repository root. This makes real inference requests and exits nonzero on failure or skips. The JSON contains only case names, trials, elapsed seconds and statuses.
+
+```bash
+python3 tools/evaluate-live-harness.py --rounds 3 > evaluation.json
+```
+
+[Model cases](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/test/kotlin/dev/ai/elements/demo/LiveQwen4Test.kt) · [UI switching](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/androidTest/kotlin/dev/ai/elements/demo/PersonalTasksTest.kt) · [Scheduler checks](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/androidTest/kotlin/dev/ai/elements/demo/SpeechSchedulerTest.kt)

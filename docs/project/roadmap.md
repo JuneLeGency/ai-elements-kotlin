@@ -1,4 +1,16 @@
-# Roadmap and workstreams
+# Roadmap
+
+[Milestones and test results](milestones.md) · [Changelog](changelog.md) · [Choose a setup](../getting-started/choose.md)
+
+| Stage | User outcome | What to verify |
+|---|---|---|
+| 0.7.0 | Switch between inline replies, background tasks and automatic delegation in one chat. Inspect tools and costs. | One decision per request, durable run history and revocable sharing |
+| Next | Review sources and conflicts in memory suggestions and clear task data | No resurrection after withdrawal or duplicate writes on recovery |
+| Ongoing | Long-running schedules, device handoff and tool use across models | Power policies, delivery delay, approvals and vendor invoice differences |
+| Deferred | Live screen control with PhoneUse and further hosted search integrations | Optional adoption without device permissions in UI-only or classic chat |
+
+The records below retain their original version and test environment.
+
 
 The goals, decisions and status of each workstream, kept current as work lands.
 The goal and the order of work: [GOAL.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/GOAL.md). Rules for all of them: [AGENTS.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/AGENTS.md). Open protocols only, official SDKs over hand-written code, and every

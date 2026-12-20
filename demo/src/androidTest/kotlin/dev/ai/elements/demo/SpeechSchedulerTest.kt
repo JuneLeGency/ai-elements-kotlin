@@ -39,8 +39,100 @@ class SpeechSchedulerTest {
 
     @After
     fun restore() {
+        if (InstrumentationRegistry.getArguments().getString("schedulePhase") == "prepare") return
         scheduler.tasks.value.forEach { scheduler.cancel(it.id) }
         previousProvider?.let(app.providers::select)
+    }
+
+    /**
+     * Opt in on a disposable installation. The runner force-stops the package on exit.
+     * After prepare, launch normally to register jobs again, go home and end only the idle
+     * process. Record whether Android or the tester launches it before verify. The assertions
+     * distinguish an earlier completion from a run caused by verify itself.
+     */
+    @Test fun schedulerSurvivesTheSchedulingProcess() = runBlocking<Unit> {
+        val phase = InstrumentationRegistry.getArguments().getString("schedulePhase")
+        assumeTrue(phase == "prepare" || phase == "verify")
+        val prefs = app.getSharedPreferences("schedule-proof", android.content.Context.MODE_PRIVATE)
+        if (phase == "prepare") {
+            resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+            val owner = java.util.UUID.randomUUID().toString()
+            val due = Instant.now().plusSeconds(30)
+            val id = scheduler.forConversation(owner, "scheduled:${app.runtime.localTaskAgent}").tools()
+                .single { it.name == "schedule_task" }.execute(buildJsonObject {
+                    put("title", "Cold schedule")
+                    put("prompt", "What is 6 * 7?")
+                    put("at", due.toString())
+                }).substringAfter("(id ").substringBefore(")")
+            val work = WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow("${Scheduler.TAG}-$id")
+                .first { it.isNotEmpty() }.single()
+            assertEquals(WorkInfo.State.ENQUEUED, work.state)
+            check(prefs.edit().putString("id", id).putString("owner", owner).putLong("due", due.toEpochMilli())
+                .putInt("pid", android.os.Process.myPid()).commit())
+            return@runBlocking
+        }
+        val id = requireNotNull(prefs.getString("id", null))
+        val owner = requireNotNull(prefs.getString("owner", null))
+        val due = prefs.getLong("due", 0L)
+        val processStart = System.currentTimeMillis() - (android.os.SystemClock.elapsedRealtime() -
+            android.os.Process.getStartElapsedRealtime())
+        try {
+            assertTrue(prefs.getInt("pid", -1) != android.os.Process.myPid())
+            val saved = scheduler.tasks.value.single { it.id == id }
+            val completed = Instant.parse(requireNotNull(saved.lastRunAt) { "No delivery before verification" }).toEpochMilli()
+            assertNull(saved.lastError)
+            assertTrue(completed < processStart)
+            app.tasks.restore()
+            val task = app.tasks.tasks.value.single { it.conversationId == owner }
+            assertEquals(AgentTaskStatus.COMPLETED, task.status)
+            assertEquals(1, task.attempts.size)
+            assertTrue(task.createdAt >= due - 100)
+            android.util.Log.i("ScheduleProof", "startAfterDueMs=${task.createdAt - due} completedAfterMs=${completed - due}")
+        } finally {
+            scheduler.cancel(id)
+            app.tasks.forgetConversation(owner) { app.runtime.clearTaskData(listOf(it)) }
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test fun delayedTaskRunsOnceInTheOriginalChatAfterSwitchingBackToClassic() = runBlocking<Unit> {
+        previousProvider = app.providers.selectedId.value
+        resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        app.settings.setPersonalMode(true)
+        val chat = java.util.UUID.randomUUID().toString()
+        val tool = scheduler.forConversation(chat, "scheduled:${app.runtime.localTaskAgent}")
+            .tools().single { it.name == "schedule_task" }
+        assertTrue(tool.requiresApproval)
+        val due = Instant.now().plusSeconds(15)
+        val id = tool.execute(buildJsonObject {
+            put("title", "Delayed check")
+            put("prompt", "What is 6 * 7?")
+            put("at", due.toString())
+        }).substringAfter("(id ").substringBefore(")")
+        try {
+            app.settings.setPersonalMode(false)
+            assertTrue(app.tasks.tasks.value.none { it.conversationId == chat })
+            val done = withTimeout(120000) {
+                WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow("${Scheduler.TAG}-$id")
+                    .first { it.singleOrNull()?.state?.isFinished == true }.single()
+            }
+            assertEquals(WorkInfo.State.SUCCEEDED, done.state)
+            val task = app.tasks.tasks.value.single { it.conversationId == chat }
+            val delayMs = task.createdAt - due.toEpochMilli()
+            android.util.Log.i("ScheduleProof", "startDelayMs=$delayMs runs=${task.attempts.size}")
+            assertTrue(delayMs >= -100)
+            assertEquals(AgentTaskStatus.COMPLETED, task.status)
+            assertEquals(1, task.attempts.size)
+            withTimeout(15000) {
+                app.personalAutomation.reports.first { reports ->
+                    reports.any { it.conversationId == chat && it.runId == task.runId }
+                }
+            }
+        } finally {
+            app.settings.setPersonalMode(false)
+            scheduler.cancel(id)
+            app.tasks.forgetConversation(chat) { app.runtime.clearTaskData(listOf(it)) }
+        }
     }
 
     @Test

@@ -21,6 +21,8 @@ hide:
 
 [下载演示 APK](https://github.com/JuneLeGency/ai-elements-kotlin/releases/download/v0.7.0/ai-elements-demo-0.7.0.apk) · [v0.7.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.7.0) · Apache 2.0
 
+[路线图](project/roadmap.md) · [版本里程碑与实测结果](project/milestones.md)
+
 </div>
 </div>
 <div class="aie-shots">

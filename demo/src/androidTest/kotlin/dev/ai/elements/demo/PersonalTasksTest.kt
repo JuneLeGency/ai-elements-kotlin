@@ -27,6 +27,7 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.demo.data.AppSettings
 import dev.ai.elements.demo.data.ExecutionMode
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,6 +45,62 @@ class PersonalTasksTest {
     private fun tap(tag: String) {
         compose.waitUntilAtLeastOneExists(hasTestTag(tag), 10_000)
         compose.onNodeWithTag(tag).performClick()
+    }
+
+    /** Explicitly opt in on a disposable Demo installation with a loopback model. */
+    @Test fun liveModelSwitchesClassicAndPersonalWhileKeepingTheOriginalRun() = runBlocking<Unit> {
+        val args = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+        val port = args.getString("liveSwitchPort")?.toIntOrNull()
+        val model = args.getString("liveSwitchModel").orEmpty()
+        org.junit.Assume.assumeTrue(port != null && port in 1024..65535 && model.isNotBlank())
+        val profile = ProviderProfile(UUID.randomUUID().toString(), "Local test", ProviderKind.OPENAI,
+            "http://127.0.0.1:$port/v1", model, useTools = true)
+        val app = resetDemoApp(profile).also { it.leanAgent() }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                lateinit var vm: ChatViewModel
+                scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                val owner = vm.conversationId.value
+                fun tasks() = app.tasks.tasks.value.filter { it.conversationId == owner }
+                fun select(tag: String) {
+                    tap("chat-mode")
+                    compose.onNodeWithTag(tag).performScrollTo().performClick()
+                }
+                fun say(word: String) {
+                    compose.submitTaskText("Reply with the single word $word.")
+                    compose.waitUntil(90000) {
+                        val state = vm.chatState.value
+                        !state.isBusy && state.messages.lastOrNull()?.let {
+                            it.role == Role.ASSISTANT && word in it.text
+                        } == true
+                    }
+                }
+                try {
+                    say("PEACH")
+                    assertTrue(tasks().isEmpty())
+                    select("mode-personal")
+                    select("execution-background")
+                    compose.submitTaskText("Reply with the single word ORCHID.")
+                    compose.waitUntil(90000) { tasks().singleOrNull()?.status == AgentTaskStatus.COMPLETED }
+                    val run = tasks().single()
+                    assertTrue("ORCHID" in run.messages.last().text)
+                    select("execution-inline")
+                    select("mode-classic")
+                    say("PLUM")
+                    assertEquals(owner, vm.conversationId.value)
+                    assertEquals(run.runId, tasks().single().runId)
+                    tap("chat-report-${run.runId}")
+                    compose.onNodeWithTag("agent-run-history").assertExists()
+                } finally {
+                    tasks().filter { it.isActive }.forEach { app.tasks.cancel(it.id, it.runId) }
+                    app.tasks.forgetConversation(owner) { app.runtime.clearTaskData(listOf(it)) }
+                }
+            }
+        } finally {
+            app.settings.setExecutionMode(ExecutionMode.INLINE)
+            app.settings.setPersonalMode(false)
+            app.providers.remove(profile.id)
+        }
     }
 
     @Test

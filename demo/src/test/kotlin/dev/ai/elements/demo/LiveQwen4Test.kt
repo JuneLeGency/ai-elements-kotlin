@@ -1,6 +1,21 @@
 package dev.ai.elements.demo
 
+import dev.ai.elements.core.agent.CalculatorTool
+import dev.ai.elements.core.agent.StaticCapability
+import dev.ai.elements.harness.search.SearchItem
+import dev.ai.elements.harness.search.WebSearch
+import dev.ai.elements.harness.search.WebSearchProvider
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.harness.runtime.ExecutionMode
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.harness.runtime.TaskAgent
+import dev.ai.elements.harness.runtime.conversationBackend
+import kotlinx.coroutines.flow.first
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
@@ -66,11 +81,125 @@ class LiveQwen4Test {
         useTools = true,
     )
 
-    @Test fun agentHarnessCallsKnowledgeSearchWithApprovalOverParsedDocument() = runBlocking<Unit> {
+    @Test fun calculateAndReturnTheToolResult() = runBlocking<Unit> {
+        val (base, model) = env()
+        val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
+            .model(profile(base, model), stillAuthorized = { true })
+        val events = withTimeout(120000) {
+            AgentHarness(binding, capabilities = { listOf(StaticCapability(tools = listOf(CalculatorTool))) })
+                .backend { false }.stream(listOf(Message("u", Role.USER, listOf(TextPart("p",
+                    "Use the calculate tool exactly once for (317 * 29) + 13. Reply with the integer only."))))).toList()
+        }
+        val call = events.filterIsInstance<ChatEvent.ToolInputAvailable>().single()
+        assertEquals("calculate", call.name)
+        val result = events.filterIsInstance<ChatEvent.ToolOutput>().single { !it.preliminary }
+        assertEquals(call.id, result.id)
+        assertEquals("9206", result.output)
+        assertTrue("9206" in events.filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta })
+    }
+
+    @Test fun searchWithPermissionReturnsGroundedSource() = checkSearch(true)
+
+    @Test fun deniedSearchDoesNotContactProvider() = checkSearch(false)
+
+    private fun checkSearch(allow: Boolean) = runBlocking<Unit> {
+        val (base, model) = env()
+        val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
+            .model(profile(base, model), stillAuthorized = { true })
+        var requests = 0
+        var approvals = 0
+        val search = WebSearch(WebSearchProvider { query ->
+            requests++
+            check("Harbor" in query.query)
+            listOf(SearchItem("Harbor", "https://example.com/launch", "Launch code: Pine-883"))
+        }, maxUses = 1, requiresApproval = true)
+        val events = withTimeout(120000) {
+            AgentHarness(binding, capabilities = { listOf(search) })
+                .backend { approvals++; allow }.stream(listOf(Message("u", Role.USER, listOf(TextPart("p",
+                    "Call web_search once with query 'Harbor launch code'. Return the launch code. If denied, do not retry."))))).toList()
+        }
+        assertEquals(1, approvals)
+        assertEquals(if (allow) 1 else 0, requests)
+        if (allow) {
+            assertTrue(events.filterIsInstance<ChatEvent.SourceUrl>().any { it.url == "https://example.com/launch" })
+            assertTrue("Pine-883" in events.filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta })
+        } else {
+            assertEquals(1, events.filterIsInstance<ChatEvent.ToolDenied>().size)
+            assertTrue(events.none { it is ChatEvent.SourceUrl })
+        }
+    }
+
+    @Test fun inlineToBackgroundToAutoAndBackKeepsOneChatAndOneApproval() = runBlocking<Unit> {
+        val (base, model) = env()
+        val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
+            .model(profile(base, model), stillAuthorized = { true })
+        val lookup = KnowledgeSearch(LocalKnowledge(listOf(
+            TextDocumentParser().parse(DocumentInput(
+                "Harbor permit code is Cedar-729.".toByteArray(), "text/plain", "harbor.txt",
+            )).toKnowledgeDocument("https://example.com/permit"),
+        )), maxResults = 1, requiresApproval = true)
+        val tasks = TaskRuntime(this, FileTaskStore(temp.root.resolve("switch.json"))) { _, approver ->
+            AgentHarness(binding, capabilities = { listOf(lookup) }).backend(approver)
+        }
+        val router = TaskRouter(tasks)
+        var mode = ExecutionMode.INLINE
+        val chat = router.conversationBackend(
+            "home", { mode }, { AgentHarness(binding).backend { false } },
+            { AgentHarness(binding, capabilities = {
+                listOf(router.capability("home", listOf(TaskAgent("worker", "Independent tasks"))))
+            }).backend { false } }, "worker",
+        )
+        suspend fun ask(id: String, prompt: String) = withTimeout(120000) {
+            chat.stream(listOf(Message(id, Role.USER, listOf(TextPart("p-$id", prompt)))))
+                .toList().filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta }
+        }
+        try {
+            assertTrue("READY" in ask("1", "Reply with just READY."))
+            assertTrue(tasks.tasks.value.isEmpty())
+            mode = ExecutionMode.BACKGROUND
+            val receipt = ask("2", "Call search_knowledge once with query Harbor permit and return the exact permit code.")
+            val pending = withTimeout(90000) {
+                tasks.tasks.first { it.single().let { task -> task.needsAttention || !task.isActive } }.single()
+            }
+            assertTrue(pending.id in receipt)
+            assertEquals(AgentTaskStatus.WAITING_APPROVAL, pending.status)
+            assertTrue(tasks.decide(pending.id, pending.runId, requireNotNull(pending.approvalId), ToolDecision(true)))
+            val end = withTimeout(120000) { requireNotNull(tasks.await(pending.id, pending.runId)) }
+            assertEquals(AgentTaskStatus.COMPLETED, end.status)
+            assertTrue("Cedar-729" in end.messages.last().text)
+            assertEquals(1, end.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().count { it.name == "search_knowledge" })
+            mode = ExecutionMode.AUTO
+            ask("3", "Use delegate_task exactly once with agent_name worker and task 'Reply with just ORBIT'. Then acknowledge.")
+            val delegated = tasks.tasks.value.single { it.id != pending.id }
+            assertEquals("home", delegated.conversationId)
+            val result = withTimeout(120000) { requireNotNull(tasks.await(delegated.id, delegated.runId)) }
+            assertEquals(AgentTaskStatus.COMPLETED, result.status)
+            assertTrue("ORBIT" in result.messages.last().text)
+            mode = ExecutionMode.INLINE
+            assertTrue("BACK" in ask("4", "Reply with just BACK."))
+            assertEquals(2, tasks.tasks.value.size)
+        } finally {
+            tasks.tasks.value.filter { it.isActive }.forEach { tasks.cancel(it.id, it.runId) }
+        }
+    }
+
+    @Test fun agentHarnessCallsKnowledgeSearchWithApprovalOverParsedDocument() = checkDocument(
+        "The secret verification codeword for Harbor release 7 is CedarFalcon-482.",
+        "Use search_knowledge with query 'Harbor codeword' and reply with the exact verification codeword only.",
+        "CedarFalcon-482",
+    )
+
+    @Test fun publicCatalogNameFromApprovedKnowledgeSearch() = checkDocument(
+        "The public title of the Harbor exhibition is Blue Lanterns.",
+        "Use search_knowledge with query 'Harbor exhibition' and reply with the public exhibition title only.",
+        "Blue Lanterns",
+    )
+
+    private fun checkDocument(fact: String, prompt: String, expected: String) = runBlocking<Unit> {
         val (baseUrl, model) = env()
         val parsed = TextDocumentParser().parse(
             DocumentInput(
-                "Project Harbor\n\nThe secret verification codeword for Harbor release 7 is CedarFalcon-482.".toByteArray(Charsets.UTF_8),
+                "Project Harbor\n\n$fact".toByteArray(Charsets.UTF_8),
                 "text/markdown",
                 "harbor.md",
             ),
@@ -94,7 +223,7 @@ class LiveQwen4Test {
                             listOf(
                                 TextPart(
                                     "p1",
-                                    "Use search_knowledge with query 'Harbor codeword' and reply with the exact verification codeword only.",
+                                    prompt,
                                 ),
                             ),
                         ),
@@ -104,10 +233,10 @@ class LiveQwen4Test {
         }
         val answer = events.filterIsInstance<ChatEvent.TextDelta>().joinToString("") { it.delta }
         val sources = events.filterIsInstance<ChatEvent.SourceUrl>().map { it.url }
-        println("LIVE_AGENT_KNOWLEDGE approved=$approved sources=$sources answer=${answer.take(160)}")
+        println("LIVE_AGENT_KNOWLEDGE approved=$approved sources=${sources.size} grounded=${expected in answer}")
         assertTrue("Expected search_knowledge approval", approved >= 1)
-        assertTrue("Expected CedarFalcon-482 in answer: $answer", "CedarFalcon-482" in answer)
         assertTrue("https://example.com/harbor" in sources)
+        assertTrue("Missing expected fact from the approved source", expected in answer)
     }
 
     @Test fun memoryConsolidatorExtractsGroundedSuggestionAndChargesSpendLedger() = runBlocking<Unit> {

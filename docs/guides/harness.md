@@ -391,6 +391,8 @@ Discard affected workspaces. The host owns platform-specific termination and mem
 
 ## Scheduled runs
 
+A schedule sets the earliest run time. Test normal process loss, vendor background restrictions and user force-stop separately. The Demo offers background guidance and leaves system choices to the user. Check the original schedule, run and delivery receipts before resubmitting work. See [device results and limits](../project/milestones.md).
+
 `harness-scheduler` provides the three schedule tools and WorkManager execution on API 26 and
 later. For standalone schedules, implement `ScheduledAgentHost` on your `Application`. The worker
 calls `runHeadless` and posts the result. This artifact depends on the core harness and WorkManager.

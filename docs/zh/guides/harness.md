@@ -357,6 +357,8 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 
 ## 定时运行 { #scheduled-runs }
 
+计划时间表示最早运行时间。普通进程退出、厂商后台限制和用户强停需要分别验证。Demo 的定时设置提供后台运行指引，用户自行选择是否调整系统设置。恢复后先核对原计划、轮次和投递回执，避免重复派单。[设备实测与边界](../project/milestones.md)
+
 `harness-scheduler` 提供 WorkManager 调度和三个计划工具，Android 最低版本为 API 26。只接入定时能力的应用可在 `Application` 实现 `ScheduledAgentHost`，由 Worker 调用 `runHeadless` 并发送结果通知。这个模块只依赖核心 Harness 和 WorkManager。
 
 0.5.0 已提供独立调度器。要让定时任务使用现有的任务中心，请添加可选模块 `io.github.junelegency.harness:harness-scheduler-runtime`。它引入调度器和 `harness-runtime`，并提供 `ScheduledRoute` 和 `TaskMonitor`。在 `Application` 实现 `ScheduledTaskRuntimeHost`，用 `scheduledRoute(task)` 返回 `ScheduledRoute(runtime, conversationId, agent)`。自有执行器可直接实现基础模块的 `ScheduledAgentRoute`。没有固定路由的计划可返回 `null`，继续使用无界面执行。

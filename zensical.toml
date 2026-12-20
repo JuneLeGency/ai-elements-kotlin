@@ -79,6 +79,7 @@ nav = [
   ] },
   { "Project" = [
     "project/roadmap.md",
+    "project/milestones.md",
     "project/changelog.md",
     "project/security.md",
   ] },

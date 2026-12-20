@@ -45,7 +45,7 @@ nav = [
   { "协议" = ["protocols/index.md", "protocols/ai-sdk.md", "protocols/ag-ui.md", "protocols/mcp.md", "protocols/mcp-apps.md", "protocols/a2a.md", "protocols/acp.md", "protocols/model-apis.md"] },
   { "架构" = ["concepts/architecture.md", "concepts/open-protocols.md"] },
   { "开发与发布" = ["develop/reference-server.md", "develop/demo-app.md", "develop/testing.md", "develop/contributing.md", "develop/releasing.md", { "版本与兼容性" = "develop/api-compatibility.md" }] },
-  { "项目" = ["project/roadmap.md", "project/changelog.md", "project/security.md"] },
+  { "项目" = ["project/roadmap.md", "project/milestones.md", "project/changelog.md", "project/security.md"] },
   { "API 参考（英文）" = "/ai-elements-kotlin/api/index.html" },
 ]
 
