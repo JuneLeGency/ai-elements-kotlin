@@ -17,6 +17,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /** One stored memory file: its text (possibly a bounded prefix) and the version of the whole file. */
@@ -72,27 +75,47 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
 
     init { directory.mkdirs() }
 
+    private fun resolveNote(name: String): File {
+        require(name == Memory.normalize(name)) { "Invalid memory filename: $name" }
+        val root = directory.canonicalPath + File.separator
+        val file = File(directory, name)
+        check(file.canonicalPath.startsWith(root)) { "Memory path escapes directory: $name" }
+        return file
+    }
+
     override suspend fun read(name: String, maxChars: Int): MemoryFile? = io {
-        val file = File(directory, name).takeIf { it.isFile } ?: return@io null
+        val file = resolveNote(name).takeIf { it.isFile } ?: return@io null
         val text = file.readText()
         MemoryFile(name, text.take(maxChars), version(text), truncated = text.length > maxChars)
     }
 
     override suspend fun list(limit: Int): List<String> = io {
         if (!directory.exists()) return@io emptyList()
+        val root = directory.canonicalPath + File.separator
         val files = checkNotNull(directory.listFiles()) { "Cannot list memory directory" }
-        files.filter { it.isFile && it.name.endsWith(".md") && !it.name.startsWith(".") }.map { it.name }.sorted().take(limit)
+        files.filter {
+            it.isFile && it.name.endsWith(".md") && !it.name.startsWith(".") &&
+                it.canonicalPath.startsWith(root)
+        }.map { it.name }.sorted().take(limit)
     }
 
     override suspend fun write(name: String, content: String, expectedVersion: String?): String = lock.withLock {
         io {
-            val file = File(directory, name)
+            val file = resolveNote(name)
             val current = file.takeIf { it.isFile }?.readText()?.let(::version)
             if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being written; read it again.")
-            val tmp = File(directory, ".$name.tmp")
+            val tmp = File.createTempFile(".memory-", ".tmp", directory)
             try {
-                tmp.writeText(content)
-                check(tmp.renameTo(file)) { "Could not write $name" }
+                FileOutputStream(tmp).use { output ->
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             } finally {
                 tmp.delete()
             }
@@ -102,7 +125,7 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
 
     override suspend fun delete(name: String, expectedVersion: String) = lock.withLock {
         io {
-            val file = File(directory, name)
+            val file = resolveNote(name)
             val current = file.takeIf { it.isFile }?.readText()?.let(::version)
             if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being deleted; read it again.")
             check(file.delete()) { "Could not delete $name" }

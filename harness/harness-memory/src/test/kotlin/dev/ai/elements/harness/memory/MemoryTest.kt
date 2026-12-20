@@ -20,6 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 
 class MemoryTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -91,5 +92,24 @@ class MemoryTest {
         assertTrue(events.last() is ChatEvent.ToolDenied)
         assertEquals("Use short answers\n", sink.runTool(reopened.tools(), deny, "d", "read_memory", """{"file":"style"}"""))
         assertEquals(3, events.count { it is ChatEvent.ToolApprovalRequest })
+    }
+
+    @Test
+    fun store_rejectsTraversalNonNormalizedNamesAndEscapingSymlinks() = runBlocking<Unit> {
+        val outside = tmp.newFile("secret.md").apply { writeText("outside") }
+        val dir = tmp.newFolder("mem-boundary")
+        val store = FileMemoryStore(dir)
+        val badNames = listOf("../secret.md", "/tmp/evil.md", ".hidden.md", "sub/note.md", "notes")
+        for (bad in badNames) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { store.read(bad, 100) } }
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { store.write(bad, "x", null) } }
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { store.delete(bad, "v1") } }
+        }
+        Files.createSymbolicLink(File(dir, "link.md").toPath(), outside.toPath())
+        assertTrue(store.list(100).isEmpty())
+        assertThrows(IllegalStateException::class.java) { runBlocking { store.read("link.md", 100) } }
+        assertThrows(IllegalStateException::class.java) { runBlocking { store.write("link.md", "x", null) } }
+        assertThrows(IllegalStateException::class.java) { runBlocking { store.delete("link.md", "v1") } }
+        assertEquals("outside", outside.readText())
     }
 }
