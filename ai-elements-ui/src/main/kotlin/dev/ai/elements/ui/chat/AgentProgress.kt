@@ -1,6 +1,8 @@
 package dev.ai.elements.ui.chat
 
 import androidx.compose.runtime.Immutable
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.model.ChatStatus
 import dev.ai.elements.core.model.DataPart
@@ -62,6 +64,44 @@ data class AgentProgress(
                 plan = reply?.let(::planOf).orEmpty(),
                 reply = reply?.parts.orEmpty().filterIsInstance<TextPart>().joinToString("\n\n") { it.text }.trim(),
                 error = state.error,
+            )
+        }
+
+        /**
+         * Project a personal-agent [AgentTaskView] onto the same surface model used for classic
+         * chat (notifications, Live Updates, widgets, watches).
+         *
+         * Defaults to [includeContent] = `false` so lock-screen and status-bar surfaces never
+         * expose prompts, tool arguments, tool names, plan labels, error bodies, or reply text,
+         * while preserving safe phase, step count, and anonymous plan segments.
+         */
+        fun of(task: AgentTaskView, includeContent: Boolean = false): AgentProgress {
+            val reply = task.messages.lastOrNull { it.role == Role.ASSISTANT }
+            val tools = reply?.parts.orEmpty().filterIsInstance<ToolPart>()
+            val waiting = tools.lastOrNull { it.state == ToolState.APPROVAL_REQUESTED }
+            val last = reply?.parts?.lastOrNull()
+            val phase = when (task.status) {
+                AgentTaskStatus.QUEUED -> Phase.THINKING
+                AgentTaskStatus.WAITING_APPROVAL -> Phase.NEEDS_APPROVAL
+                AgentTaskStatus.WAITING_INPUT -> Phase.NEEDS_INPUT
+                AgentTaskStatus.COMPLETED -> Phase.DONE
+                AgentTaskStatus.FAILED, AgentTaskStatus.CANCELLED, AgentTaskStatus.INTERRUPTED -> Phase.FAILED
+                AgentTaskStatus.RUNNING -> when {
+                    last is ToolPart && last.isStreaming -> Phase.WORKING
+                    last is TextPart && last.isStreaming -> Phase.WRITING
+                    last is ReasoningPart || reply == null -> Phase.THINKING
+                    else -> Phase.WORKING
+                }
+            }
+            val rawPlan = reply?.let(::planOf).orEmpty()
+            val plan = if (includeContent) rawPlan else rawPlan.map { WorkflowStep(label = "", status = it.status) }
+            return AgentProgress(
+                phase = phase,
+                tool = if (includeContent) waiting ?: tools.lastOrNull() else null,
+                steps = tools.size,
+                plan = plan,
+                reply = if (includeContent) reply?.parts.orEmpty().filterIsInstance<TextPart>().joinToString("\n\n") { it.text }.trim() else "",
+                error = if (includeContent) task.error else null,
             )
         }
 

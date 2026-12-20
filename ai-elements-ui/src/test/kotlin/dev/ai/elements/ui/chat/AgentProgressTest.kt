@@ -1,5 +1,7 @@
 package dev.ai.elements.ui.chat
 
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.chat.InputRequest
 import dev.ai.elements.core.model.ChatStatus
@@ -59,5 +61,42 @@ class AgentProgressTest {
         }
         val state = Json.parseToJsonElement("""{"plan":{"steps":[{"label":"Read","status":"complete"},{"label":"Fix","status":"complete"}]}}""")
         assertEquals(2, AgentProgress.of(busy(reply(DataPart("s", DataPart.STATE, state))))!!.planDone)
+    }
+
+    @Test fun taskView_redactsByDefaultAndPreservesLiveUpdateSegments() {
+        val plan = Json.parseToJsonElement("""{"steps":[{"label":"Secret step 1","status":"complete"},{"label":"Secret step 2","status":"active"},{"label":"Secret step 3"}]}""")
+        val tool = ToolPart("c1", "run_command", ToolState.APPROVAL_REQUESTED, """{"command":"cat secret.txt"}""", title = "Run secret", category = ToolCategory.EXECUTE)
+        val assistant = reply(DataPart("p", "plan", plan), tool, TextPart("x", "Sensitive output"))
+        val waitingApproval = AgentTaskView(
+            id = "t1", conversationId = "c1", runId = "r1", goal = "Private goal",
+            createdAt = 1L, status = AgentTaskStatus.WAITING_APPROVAL, messages = listOf(user, assistant),
+            error = "Sensitive error",
+        )
+        AgentProgress.of(waitingApproval).let {
+            assertEquals(Phase.NEEDS_APPROVAL, it.phase)
+            assertNull(it.tool)
+            assertEquals(1, it.steps)
+            assertEquals(3, it.plan.size)
+            assertEquals(1, it.planDone)
+            assertTrue(it.plan.all { step -> step.label.isEmpty() })
+            assertEquals("", it.reply)
+            assertNull(it.error)
+        }
+        AgentProgress.of(waitingApproval, includeContent = true).let {
+            assertEquals(Phase.NEEDS_APPROVAL, it.phase)
+            assertEquals("c1", it.tool!!.id)
+            assertEquals("Secret step 2", it.plan[1].label)
+            assertEquals("Sensitive output", it.reply)
+            assertEquals("Sensitive error", it.error)
+        }
+        assertEquals(Phase.THINKING, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.QUEUED)).phase)
+        assertEquals(Phase.NEEDS_INPUT, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.WAITING_INPUT)).phase)
+        assertEquals(Phase.WORKING, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.RUNNING)).phase)
+        assertEquals(Phase.WRITING, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.RUNNING, messages = listOf(user, reply(TextPart("w", "Hi", isStreaming = true))))).phase)
+        assertEquals(Phase.THINKING, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.RUNNING, messages = listOf(user))).phase)
+        assertEquals(Phase.DONE, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.COMPLETED)).phase)
+        assertEquals(Phase.FAILED, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.FAILED)).phase)
+        assertEquals(Phase.FAILED, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.CANCELLED)).phase)
+        assertEquals(Phase.FAILED, AgentProgress.of(waitingApproval.copy(status = AgentTaskStatus.INTERRUPTED)).phase)
     }
 }
