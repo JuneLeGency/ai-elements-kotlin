@@ -1,7 +1,11 @@
 package dev.ai.elements.samples.knowledge
 
+import dev.ai.elements.harness.FileArtifactStore
+import dev.ai.elements.harness.GeneratedImage
+import dev.ai.elements.harness.saveTo
 import dev.ai.elements.harness.knowledge.DocumentInput
 import dev.ai.elements.harness.knowledge.EmbeddingProvider
+import dev.ai.elements.harness.knowledge.FileVectorIndex
 import dev.ai.elements.harness.knowledge.HttpReranker
 import dev.ai.elements.harness.knowledge.KnowledgeDocument
 import dev.ai.elements.harness.knowledge.RerankProvider
@@ -12,8 +16,10 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.nio.file.Files
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,6 +93,27 @@ class KnowledgeConsumerTest {
             )
             assertEquals(listOf("Second", "First"), reranker.rerank("pour over", docs, 2).map { it.title })
             worker.join(2_000)
+        }
+    }
+
+    @Test fun fileVectorIndexAndArtifactStorePersistThroughPublishedCoordinates() = runBlocking<Unit> {
+        val tempDir = Files.createTempDirectory("knowledge-consumer-").toFile()
+        try {
+            val embedder = EmbeddingProvider { texts ->
+                texts.map { if ("tea" in it.lowercase()) floatArrayOf(1f, 0f) else floatArrayOf(0f, 1f) }
+            }
+            val indexFile = tempDir.resolve("vec.aiev")
+            val index = FileVectorIndex(indexFile, "scope-1", "embed-v1", embedder)
+            index.upsert("t1", KnowledgeDocument("Tea", "oolong tea notes"))
+            val reopened = FileVectorIndex(indexFile, "scope-1", "embed-v1", embedder)
+            assertEquals(listOf("Tea"), reopened.search("tea", 1).map { it.title })
+
+            val artifacts = FileArtifactStore(tempDir.resolve("artifacts"), "scope-1")
+            val bytes = byteArrayOf(1, 2, 3, 4)
+            val saved = GeneratedImage(bytes = bytes, mediaType = "image/png").saveTo(artifacts, label = "receipt")
+            assertArrayEquals(bytes, FileArtifactStore(tempDir.resolve("artifacts"), "scope-1").read(saved.id))
+        } finally {
+            tempDir.deleteRecursively()
         }
     }
 }

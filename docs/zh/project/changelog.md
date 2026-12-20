@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core` 新增 `ArtifactHandle`、`ArtifactStore`、`GeneratedImage.saveTo` 与 `FileArtifactStore`，提供按作用域隔离、有配额且经 SHA-256 校验的本地生成物存储（兼容 API 24、零新增依赖与权限）。`harness-knowledge` 新增实现 `KnowledgeProvider` 的持久化 `FileVectorIndex`，支持作用域/模型/维度绑定、增量更新、原子落盘与 SHA-256 校验。Demo 将 `withHistoryCompaction` / `ToolOutputCompaction` 接入「设置 → 本机智能体 → 压缩较早的工具输出」（默认关闭，仅作用于出站请求）。
+
 - `harness-memory`（`FileMemoryStore`）在直接调用 `read`/`write`/`delete` 时强制校验 `Memory.normalize` 与 `canonicalPath` 边界（并在 `list` 中过滤越界软链接），写入升级为 `File.createTempFile`、`fd.sync()` 与 `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`。`harness-runtime`（`TaskWakeups`）在零工具简报生成期间遇到意外工具调用或审批事件时立即失败，消耗原认领而不保存部分文本。
 
 - 加固 `AlpineSandbox.extract`（`harness-sandbox-proot`），在硬链接拷贝前再次核验 `canonicalPath`、`isFile` 与目标非软链接（拦截延迟软链接逃逸），拒绝指向 rootfs 根目录的非目录条目，并新增 5 项 JVM 单测（`AlpineSandboxExtractTest`）。Demo 将通知栏 `Stop` 取消迁至应用级 `DemoApplication.cancelTask`，并在无 `RUNNING` 任务且观察者已收敛时立即停止 `PersonalTaskService`。双语 `notifications.md` 补充基于脱敏 `AgentProgress` 的 P4 宿主厂商灵动岛/焦点通知适配模式。

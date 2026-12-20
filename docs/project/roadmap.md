@@ -12,6 +12,17 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Stage F durable vector index, scoped artifact store, and Demo tool-output compaction
+
+Closed three real gaps identified while auditing `GOAL.md`, `design/harness-plan.md`, and Demo end-to-end wiring — with zero new Maven artifacts, zero new dependencies, and zero library manifest permissions:
+
+- **`harness-core` (`ArtifactStore.kt`, `FileArtifactStoreTest.kt`)**: Added `ArtifactHandle`, `ArtifactStore`, `GeneratedImage.saveTo`, and `FileArtifactStore` for host-owned, scope-isolated (`scope-<sha256>`), quota-bounded, SHA-256-verified local artifact storage using API 24-safe `FileOutputStream` + `fd.sync()` + rename writes and per-operation `stillAuthorized` checks (with no `kotlin-serialization` plugin added to `harness-core`).
+- **`harness-knowledge` (`FileVectorIndex.kt`, `FileVectorIndexTest.kt`)**: Added `FileVectorIndex` implementing `KnowledgeProvider` over a compact versioned binary file (`AIEV`, trailing SHA-256 checksum, length-prefixed UTF-8 strings) bound to `scopeId`, `embeddingModel`, and vector dimensions. Persists atomically via `fd.sync()` + `ATOMIC_MOVE`, supports incremental `upsert`/`index`/`remove`/`clear`, fails closed on scope/model/dimension mismatch or tampering, and plugs directly into `KnowledgeSearch` and `withRerank`.
+- **Demo (`AgentsStore.kt`, `AgentRuntime.kt`, `CapabilitySettings.kt`, 4-locale `strings.xml`, `HistoryPolicyTest.kt`)**: Wired `withHistoryCompaction` / `ToolOutputCompaction` (request-only compaction of older completed tool outputs, keeping the newest 2 intact, default off) into Demo's **Settings → In-app agent → Compact older tool outputs** and `withConfiguredHistory` (covering classic chat, `frontDesk` `AUTO`, and background tasks while leaving server-side agents untouched).
+- **Published consumer (`KnowledgeConsumerTest.kt`)**: Added `fileVectorIndexAndArtifactStorePersistThroughPublishedCoordinates` testing both new stores through Maven coordinates.
+
+2026-12-20 · Local `0.6.2-local-storage`. Additive API only in `harness-core` and `harness-knowledge` (zero public removals, zero new dependencies, zero Dokka link warnings). `harness-core` passed 72 unit tests (70 passed, 2 live skips, 0 failed) and `lintDebug`; `harness-knowledge` passed 11 unit tests (0 skipped, 0 failed) and `lintDebug`; `:demo` passed 26 unit tests (22 passed, 4 live skips, 0 failed), `lintDebug`, and `assembleDebug`; `apiCheck` passed. Isolated published consumer verification (`tools/check-published-consumer.sh 0.6.2-local-storage`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps (`checkLayers`, Debug, R8 Release, lint, and **38/38** consumer tests, 0 failures / 0 skipped). Bilingual docs passed `check-docs.py` and `check-doc-parity.py`.
+
 ## ✅ `FileMemoryStore` durability/path guards and `TaskWakeups` zero-tool fail-closed check
 
 Closed two remaining storage and zero-tool safety gaps in `harness-memory` and `harness-runtime` with zero public API signature or dependency changes:

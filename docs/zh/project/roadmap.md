@@ -4,6 +4,17 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 阶段 F 持久化向量索引、隔离生成物存储与 Demo 工具输出压缩接入
+
+基于 `GOAL.md`、`design/harness-plan.md` 与 Demo 端到端接线审计，在不新增 Maven 构件、依赖及库级权限的前提下补齐三项能力：
+
+- **`harness-core`（`ArtifactStore.kt`、`FileArtifactStoreTest.kt`）**：新增 `ArtifactHandle`、`ArtifactStore`、`GeneratedImage.saveTo` 与 `FileArtifactStore`，按 `scope-<sha256>` 隔离作用域、限制单文件与总配额、读写校验 SHA-256 并通过兼容 API 24 的 `fd.sync()` + 原子重命名落盘；每次操作均复核 `stillAuthorized`，未向 `harness-core` 引入序列化编译器插件。
+- **`harness-knowledge`（`FileVectorIndex.kt`、`FileVectorIndexTest.kt`）**：新增实现 `KnowledgeProvider` 的 `FileVectorIndex`，以带版本头（`AIEV`）与尾部 SHA-256 校验的紧凑二进制格式绑定 `scopeId`、`embeddingModel` 与向量维度，支持原子持久化增量 `upsert`/`index`/`remove`/`clear`，在跨作用域、换模型、维度不符或文件篡改时失败关闭，可直接接入 `KnowledgeSearch` 与 `withRerank`。
+- **Demo（`AgentsStore.kt`、`AgentRuntime.kt`、`CapabilitySettings.kt`、4 语言 `strings.xml`、`HistoryPolicyTest.kt`）**：将 `withHistoryCompaction` / `ToolOutputCompaction` 接入 Demo「设置 → 本机智能体 → 压缩较早的工具输出」（默认关闭，仅在出站请求中缩短较早的已完成工具结果并保留最近 2 次完整输出，覆盖经典对话、`AUTO` 前台及后台任务，不影响服务端 Agent 与本地历史）。
+- **独立发布消费（`KnowledgeConsumerTest.kt`）**：新增 `fileVectorIndexAndArtifactStorePersistThroughPublishedCoordinates`，通过 Maven 坐标端到端验证两套存储。
+
+2026-12-20 · 本地 `0.6.2-local-storage`。`harness-core` 与 `harness-knowledge` 均为纯新增 API（零公开删除、零新增依赖、零 Dokka 链接告警）。`harness-core` 单测 72 项通过（70 通过、2 跳过、0 失败）且 `lintDebug` 通过；`harness-knowledge` 单测 11/11 通过且 `lintDebug` 通过；`:demo` 单测 26 项通过（22 通过、4 跳过、0 失败）、`lintDebug` 与 `assembleDebug` 通过；`apiCheck` 通过。隔离发布消费校验（`tools/check-published-consumer.sh 0.6.2-local-storage`）通过 27 个发布库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用（`checkLayers`、Debug、R8 Release、lint 及 **38/38** 消费端单测，0 失败 / 0 跳过）。双语文档通过 `check-docs.py` 与 `check-doc-parity.py`。
+
 ## ✅ `FileMemoryStore` 落盘与路径边界加固及 `TaskWakeups` 零工具拦截
 
 在不改动任何公开 API 签名与依赖的前提下，修复 `harness-memory` 与 `harness-runtime` 的两处存储与零工具安全边界：

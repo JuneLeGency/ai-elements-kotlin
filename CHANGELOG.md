@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-core` adds `ArtifactHandle`, `ArtifactStore`, `GeneratedImage.saveTo`, and `FileArtifactStore` for scoped, quota-bounded, SHA-256-verified local artifact storage (API 24 compatible, zero new dependencies or permissions). `harness-knowledge` adds durable `FileVectorIndex` implementing `KnowledgeProvider` with scope/model/dimension headers, incremental updates, atomic writes, and SHA-256 integrity checks. The Demo wires `withHistoryCompaction` / `ToolOutputCompaction` into **Settings → In-app agent → Compact older tool outputs** (default off, request-only).
+
 - `harness-memory` (`FileMemoryStore`) now enforces `Memory.normalize` and canonical-path containment on direct `read`/`write`/`delete` calls (filtering escaping symlinks in `list`) and writes atomically with `File.createTempFile`, `fd.sync()`, and `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`. `harness-runtime` (`TaskWakeups`) now fails closed on unexpected tool-call or approval-request events during zero-tool status brief generation, consuming the claim without saving partial text.
 
 - Hardened `AlpineSandbox.extract` (`harness-sandbox-proot`) to re-check canonical paths, `isFile`, and non-symlink destinations at copy time (blocking deferred-symlink tar hard-link escapes) and to reject non-directory entries targeting the rootfs root, with 5 new JVM tests (`AlpineSandboxExtractTest`). The Demo moves notification `Stop` cancellations to `DemoApplication.cancelTask` (process scope) and stops a settled `PersonalTaskService` immediately when no task is `RUNNING`. Bilingual `docs/guides/notifications.md` documents the P4 host-side vendor island / focus-notification adapter pattern driven by redacted `AgentProgress`.
