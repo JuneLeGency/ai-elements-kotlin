@@ -109,6 +109,8 @@ On a local Ollama 0.15.2 server with `qwen3:4b`, the native, Chat Completions an
 
 ### Tool fees and vendor reconciliation { #tool-billing }
 
+In the Demo task budget, set a shared fee per search or fetch and separate tool limits per task and account. Open the original task history to inspect model charges, tool fees and outstanding holds for each run. The host supplies vendor statements.
+
 In 0.7.0, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`ToolPrice`, `ToolSpendLimits`) separately from token-based `FileTaskSpend`:
 
 - `wrap(...)` reserves `perCallUsd` atomically before invoking `AgentTool.execute`, rejects missing prices, revoked authorization, or replayed `(taskId, runId, callId)` keys, settles on return, and retains the hold as `UNCONFIRMED` on failure or cancellation. No arguments, outputs, URLs, or credentials are stored.

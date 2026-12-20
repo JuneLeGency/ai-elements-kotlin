@@ -3,6 +3,10 @@ package dev.ai.elements.demo
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.demo.data.SearchSettings
+import dev.ai.elements.demo.data.TaskSpendSettings
+import kotlinx.coroutines.flow.first
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.harness.AgentHarness
@@ -37,6 +41,58 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolBillingFlowTest {
+    @Test fun demoBackgroundSearchHonorsApprovalAndRetainsBothReceiptsAfterReopening() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 25000
+            val profile = ProviderProfile(UUID.randomUUID().toString(), "Local", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary")
+            val app = resetDemoApp(profile).also { it.leanAgent() }
+            val runtime = app.runtime
+            val budget = TaskSpendSettings(runtime.routeOwner(profile), "1", "2", "0.001", "0.02", "0.10",
+                toolPerCall = "0.015", toolTask = "0.02", toolAccount = "0.05")
+            app.agents.update { it.copy(search = SearchSettings(enabled = true, tasks = true)) }
+            assertTrue(app.agents.saveSpending(profile.id, null, budget))
+            val chat = UUID.randomUUID().toString()
+            val calls = async(Dispatchers.IO) {
+                runCatching {
+                    server.ollamaReply(200, """{"message":{"role":"assistant","tool_calls":[{"id":"lookup","function":{"name":"web_search","arguments":{"query":"Agent"}}}]},"done":true,"prompt_eval_count":10,"eval_count":5}""")
+                    server.ollamaReply(200, """{"message":{"role":"assistant","content":"Found"},"done":true,"prompt_eval_count":20,"eval_count":10}""")
+                }
+            }
+            try {
+                val id = app.tasks.submit(chat, runtime.chatTaskAgent(), "Search for Agent")
+                val pending = withTimeout(20000) {
+                    app.tasks.tasks.first { rows -> rows.any { it.id == id && it.approvalId != null } }.single { it.id == id }
+                }
+                assertTrue(runtime.toolSpendEntries(pending).isEmpty())
+                val request = requireNotNull(pending.approvalId)
+                assertTrue(app.tasks.decide(id, pending.runId, request, ToolDecision(true)))
+                val end = withTimeout(20000) { requireNotNull(app.tasks.await(id, pending.runId)) }
+                assertEquals(AgentTaskStatus.COMPLETED, end.status)
+                assertTrue("web_search" in calls.await().getOrThrow().toString())
+                assertFalse(app.tasks.decide(id, pending.runId, request, ToolDecision(true)))
+                val fee = runtime.toolSpendEntries(end).single()
+                assertEquals(ToolSpendStatus.SETTLED, fee.status)
+                assertEquals(2, runtime.spendEntries(end).size)
+                assertEquals(fee.id, runtime.accountToolSpend(profile).single().id)
+                val report = runtime.reconcileAccountUsage(profile, listOf(
+                    VendorCharge("invoice", fee.callId, UsageKind.TOOL, BigDecimal("0.015"))))
+                assertEquals(1, report.matchedCount)
+                assertEquals(0, report.estimatedTotalUsd.compareTo(BigDecimal("0.01506")))
+                app.providers.setApiKey(profile.id, "")
+                assertTrue(runtime.toolSpendEntries(end).isEmpty())
+                assertTrue(runtime.spendEntries(end).isEmpty())
+            } finally {
+                server.close()
+                app.tasks.tasks.value.filter { it.conversationId == chat && it.isActive }
+                    .forEach { app.tasks.cancel(it.id, it.runId) }
+                app.tasks.forgetConversation(chat) { runtime.clearTaskData(listOf(it)) }
+                app.agents.update { it.copy(search = SearchSettings(), spending = emptyMap()) }
+                app.providers.remove(profile.id)
+            }
+        }
+    }
+
     @Test fun metersModelAndToolSeparatelyViaAgentLoopAndReconcilesVendorStatement() = runBlocking<Unit> {
         ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 15_000

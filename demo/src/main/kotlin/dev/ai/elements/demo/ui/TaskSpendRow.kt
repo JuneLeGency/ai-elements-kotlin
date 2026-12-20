@@ -172,6 +172,12 @@ private fun spendSnapshot(key: Any, read: suspend () -> List<TaskSpendEntry>): L
 }
 
 @Composable
+internal fun taskToolSpend(viewModel: ChatViewModel, task: AgentTask): List<ToolSpendEntry>? {
+    if ("/spend:" !in task.agent) return emptyList()
+    return toolSpendSnapshot(task.id to task.attempts) { viewModel.runtime.toolSpendEntries(task) }
+}
+
+@Composable
 private fun toolSpendSnapshot(key: Any, read: suspend () -> List<ToolSpendEntry>): List<ToolSpendEntry>? {
     val entries by androidx.compose.runtime.key(key) {
         produceState<List<ToolSpendEntry>?>(emptyList()) {

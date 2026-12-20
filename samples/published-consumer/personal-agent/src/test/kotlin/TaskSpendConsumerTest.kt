@@ -1,7 +1,15 @@
 package dev.ai.elements.samples.personalagent
 
 import com.sun.net.httpserver.HttpServer
+import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.harness.runtime.FileToolSpend
+import dev.ai.elements.harness.runtime.ToolPrice
+import dev.ai.elements.harness.runtime.ToolSpendLimits
+import dev.ai.elements.harness.runtime.UsageKind
+import dev.ai.elements.harness.runtime.VendorCharge
+import dev.ai.elements.harness.runtime.reconcileUsage
+import kotlinx.serialization.json.JsonObject
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.harness.AgentHarness
@@ -58,6 +66,32 @@ class TaskSpendConsumerTest {
             assertEquals(AgentTaskStatus.FAILED, submit("two"))
             assertEquals(0, BigDecimal("0.00002").compareTo(spend.entries().single().estimatedUsd))
             assertEquals(1, requests.get())
+
+            val owner = tasks.tasks.value.single { it.conversationId == "one" }
+            val tools = FileToolSpend(dir.root.resolve("tools"), "account")
+            val lookup = object : AgentTool {
+                override val name = "lookup"
+                override val description = "Local lookup"
+                override val parameters = JsonObject(emptyMap())
+                override suspend fun execute(arguments: JsonObject) = "result"
+            }
+            val fee = BigDecimal("0.02")
+            val paid = tools.wrap(owner, lookup, ToolSpendLimits(BigDecimal.ONE, BigDecimal.ONE),
+                mapOf(lookup.name to ToolPrice(fee)), { true }) { "lookup-1" }
+            assertEquals("result", paid.execute(JsonObject(emptyMap())))
+            val model = FileTaskSpend(dir.root.resolve("spend"), "account").usageRecords().single()
+            val bill = listOf(
+                VendorCharge("model-line", model.matchKey, UsageKind.MODEL, BigDecimal("0.00002")),
+                VendorCharge("tool-line", "lookup-1", UsageKind.TOOL, fee),
+            )
+            val report = reconcileUsage(listOf(model) + tools.usageRecords(), bill)
+            assertEquals(2, report.matchedCount)
+            assertTrue(report.discrepancies.isEmpty())
+            assertEquals(0, report.deltaUsd.signum())
+            tools.reconcile(bill, now = 1000)
+            tools.reconcile(bill, now = 2000)
+            assertEquals(1000L, tools.entries().single().reconciledAt)
+            assertEquals(0, fee.compareTo(tools.totalUsd()))
         } finally {
             server.stop(0)
         }

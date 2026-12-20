@@ -364,6 +364,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     val attempt = task?.attempts?.singleOrNull { it.runId == runId }
     val recorded = task?.runProgress(runId)
     val spend = if (task != null) taskSpend(viewModel, task) else emptyList()
+    val fees = if (task != null) taskToolSpend(viewModel, task) else emptyList()
     val snapshot = remember(recorded) { recorded?.forHistoryDisplay() }
     if (task != null && task.runId == runId && task.unread && snapshot != null && !snapshot.isActive) {
         LaunchedEffect(task.id, runId) { viewModel.taskAction { viewModel.taskRuntime.markRead(task.id, runId) } }
@@ -379,6 +380,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         AgentRunProgress(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend)
+                ToolSpendSummary(fees?.filter { it.runId == runId }, runId)
                 TaskIdentitySummary(viewModel, task)
                 ToolCheckpointSummary(viewModel, task, runId)
             }
@@ -387,6 +389,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
             if (attempt != null) {
                 AttemptSummary(attempt, spend)
+                ToolSpendSummary(fees?.filter { it.runId == runId }, runId)
                 TaskIdentitySummary(viewModel, task)
                 ToolCheckpointSummary(viewModel, task, runId)
             }

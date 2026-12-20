@@ -15,6 +15,9 @@
 - 对照 `v0.6.1` 的 27 份 API 清单，4,986 条变为 5,863 条，新增 879 条，移除 2 个 `ComposableSingletons$VoiceModeKt` 编译器生成的 lambda 方法。原有语音入口保留。
 - 根工程 615 项，544 通过、71 条件跳过。发布脚本 8 项、参考服务 5 项通过。单独核对设备用例、隔离 Maven 消费者及线上结果。
 
+- 下游个人助理样例从隔离 Maven 仓库同时读取两种账本，校验重启后的匹配、净差额和重复导入。Demo 执行记录展示所选轮次的工具费用。
+- 小米 12 Pro API 35 使用独立应用 ID 验证 7 个运行时场景及两次独立启动的进程恢复。覆盖审批前后费用、重复答复、凭证轮换与跨轮交付。界面自动化由模拟器验证。费用测试使用本地回环和样例搜索，不代表真实厂商账单。
+
 ## 1. 相对 `v0.6.1` 的已完成范围（可进入 `0.7.0`）
 
 - **公开 API 兼容性**：对照 `v0.6.1` 全部 27 份 `api/*.api` 基线，**零公开 API 删除**，纯新增 792 行声明（`ai-elements-genui`、`ai-elements-ui`、`harness-core`、`harness-knowledge`、`harness-memory`、`harness-runtime`、`harness-speech`；`ai-elements-ui.api` 中两行 `-` 仅为 Compose 编译器内部 `ComposableSingletons$VoiceModeKt` lambda 哈希变化）。

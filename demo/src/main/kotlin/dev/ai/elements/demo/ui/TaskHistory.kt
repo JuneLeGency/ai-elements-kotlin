@@ -128,6 +128,7 @@ internal fun reportsFor(
 internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val attempts = task.attempts
     val spend = taskSpend(viewModel, task)
+    val fees = taskToolSpend(viewModel, task)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.route_trace)) },
@@ -137,6 +138,7 @@ internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: 
                 items(attempts.asReversed(), key = { it.runId }) { attempt ->
                     Column(Modifier.fillMaxWidth().testTag("attempt-${attempt.runId}")) {
                         AttemptSummary(attempt, spend)
+                        ToolSpendSummary(fees?.filter { it.runId == attempt.runId }, attempt.runId)
                         TaskIdentitySummary(viewModel, task)
                         ToolCheckpointSummary(viewModel, task, attempt.runId)
                         TextButton(

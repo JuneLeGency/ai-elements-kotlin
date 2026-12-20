@@ -93,6 +93,8 @@
 
 ### 工具单独计费与厂商账单核对 { #tool-billing }
 
+在 Demo 的任务模型预算中，可分别设置网页搜索与读取共用的单次价格、任务上限和账号上限。打开原会话中的任务执行记录，可分轮次核对模型费、工具费和待确认的预留金额。厂商账单由宿主提供。
+
 0.7.0 在 `harness-runtime` 提供 `FileToolSpend`，独立于 Token 计费的 `FileTaskSpend` 管理按次计费工具（`ToolPrice`、`ToolSpendLimits`）：
 
 - `wrap(...)` 在调用 `AgentTool.execute` 之前原子预留 `perCallUsd`，缺少单价、授权失效或重放 `(taskId, runId, callId)` 时直接拒绝；执行成功结算，失败或取消保留为 `UNCONFIRMED` 预留。账本不记录参数、输出、URL 或凭证。
