@@ -28,6 +28,10 @@ Muse missed two greeting checks despite correct name fields at the model boundar
 
 [Reproduction and limits](../develop/testing.md#personal-eval) · A separate set of 21 Android 15 emulator tests passed with local fixtures. Multi-day execution remains untested.
 
+## Development build · Parallel goal regression
+
+Across eight scenarios Qwen4 35B passed 23/24, Muse Glimmer 1.5 passed 24/24 and Bailian Qwen3.6 Flash passed 8/8. One model-only brief included unwanted flight details. The new goal case passed 7/7. Two calculations produced 48 and 35. The host verified tool receipts, restored the tasks and aggregated the values into 83. Each trial used three tasks and six model requests. Synthetic inputs and local receipts do not establish unattended multi-day reliability.
+
 ## Development build · Live tools and schedules
 
 Tested after 0.7.0. In the final run on 2026-12-20, a fixed public question required a Brave search for the Moon landing year followed by adding 137 with the calculator. Separate cases covered denial and recovery during approval. Both local models also ran scheduled calculation and proactive updates on an Android 15 emulator. Bailian ran only the JVM cases. Counts cover the final run only.

@@ -20,6 +20,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## Development build · Core Harness comparison
+
+The review of Mika goal evidence and OpenMinis parent scheduling led to [dependency checks and conversation limits](../guides/personal-agent.md#verified-goal). Next priorities are rechecking constraints and evidence before delivery, budget warnings, controlled wrap-up and delivery retries by failure reason. Phone control remains optional.
+
 ## Development build · Two-step goal recovery
 
 [Goal recovery](../guides/personal-agent.md#goal-progress) passed 7/7 trials across three models with two model requests per two-step goal. The expanded seven-case suite passed 47/49. Both failures included flight details in model-only briefs. Host filtering passed 7/7. File-backed review now covers process loss. Cross-process storage, autonomous multi-day runs and real notification delivery remain separate checks.

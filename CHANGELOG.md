@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add optional per-conversation execution and queue limits in `harness-runtime`. In `harness-planning`, `GoalPlan` validates dependencies and host evidence before releasing downstream steps.
+
 - Recover interrupted file-backed memory confirmations, commit task plan steps by original run, and deduplicate concurrent background delivery and paid brief claims.
 
 - Coordinate file-backed profile and memory decisions across reviewers, recheck profile access after reads and suppress duplicate turn batches. Add opt-in personal assistant evaluations.

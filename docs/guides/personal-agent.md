@@ -6,6 +6,18 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Development build · Parallel goals and evidence { #verified-goal }
+
+Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPlanStore.set` once at goal creation. Supply the same approved definition when reopening. The verifier checks step, execution ID, local evidence reference and current authorization against a fast local snapshot. It runs under the plan lock. Do not make network calls or re-enter the plan store.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:verified-goal"
+```
+
+- `claim` selects a single owner for a ready step. The host dispatches separately after checking budget and authorization. Use a stable occurrence ID and reconcile running steps before resubmission.
+- Call `complete` with the claiming execution ID and a local reference. Keep credentials and raw tool content out of references. Count only `VERIFIED` steps. Review `NEEDS_REVIEW` after an ordinary plan edit marking completion, revoked evidence, recomputation or changed dependencies. Use a fresh ID for every new attempt.
+- Configure `setConversationLimit` before each restore. Waiting for a human occupies a slot. A full queue rejects new assignments before persistence. Retried occurrences can recover existing tasks. Follow-ups on retained work remain available and the global cap still applies.
+
 ## Development build · Goal progress and delivery { #goal-progress }
 
 Retain the expected step and its last writer. Open `TaskPlanStore` with the same directory and task ID and the current run ID. Call `commitStatus(expected, expectedRunId, status)` to change only the matching step. The same run can safely repeat the same outcome. A stale callback fails after another run changes, deletes or resets the step.
