@@ -78,6 +78,8 @@ class TaskRuntime(
 
     private val lock = Mutex()
     private val active = mutableMapOf<String, Run>()
+    private class ConversationLimit(val active: Int?, val queued: Int?)
+    private val conversationLimits = mutableMapOf<String, ConversationLimit>()
     private val stoppingRemote = mutableSetOf<Pair<String, String>>()
     private val waiters = mutableMapOf<Pair<String, String>, CompletableDeferred<AgentTask>>()
     private var loaded = false
@@ -92,6 +94,26 @@ class TaskRuntime(
      */
     suspend fun restore() = command {
         if (storeFailure.value != null) save(snapshots.value)
+    }
+
+    /**
+     * Limit active runs in one parent conversation, including tasks awaiting a person.
+     * [maxQueued] bounds admission of new assignments when this many tasks are already
+     * queued. A full queue rejects new submissions with [IllegalStateException] before
+     * persistence. Retained occurrence retries, observation of existing remote work,
+     * follow-ups and recovery are not new assignments.
+     *
+     * The global cap and resource checks still apply. Lowering limits never interrupts
+     * work. Null disables a limit. Install host limits before [restore] on each startup.
+     */
+    suspend fun setConversationLimit(conversationId: String, maxActive: Int?, maxQueued: Int? = null) {
+        require(conversationId.isNotBlank() && (maxActive == null || maxActive > 0) &&
+            (maxQueued == null || maxQueued > 0))
+        lock.withLock {
+            if (maxActive == null && maxQueued == null) conversationLimits.remove(conversationId)
+            else conversationLimits[conversationId] = ConversationLimit(maxActive, maxQueued)
+            if (loaded) withContext(NonCancellable) { drain() }
+        }
     }
 
     /** Returns the durable task ID. The agent's response arrives separately in [tasks]. */
@@ -164,6 +186,11 @@ class TaskRuntime(
             // report nor dispatch a second operation under the same occurrence.
             require(it.agent == agent) { "Occurrence belongs to another agent" }
             return it
+        }
+        conversationLimits[conversationId]?.queued?.let { limit ->
+            check(snapshots.value.count { it.conversationId == conversationId && it.status == AgentTaskStatus.QUEUED } < limit) {
+                "This conversation's task queue is full."
+            }
         }
         val task = newTask(id, conversationId, agent, goal, userMessage(goal), waitForInline)
         save(snapshots.value + task)
@@ -477,8 +504,13 @@ class TaskRuntime(
      */
     private suspend fun nextReady(): Pair<AgentTask, TaskPolicy>? {
         val reserved = active.values.flatMapTo(mutableSetOf()) { it.limits.resources }
+        val full = if (conversationLimits.isEmpty()) emptySet() else active.values
+            .groupingBy { it.conversationId }.eachCount()
+            .filter { (owner, count) -> count >= (conversationLimits[owner]?.active ?: maxConcurrent) }.keys
         for (task in snapshots.value) {
             if (task.status != AgentTaskStatus.QUEUED || (task.id to task.runId) in stoppingRemote) continue
+            // A conversation without capacity must not reserve keys needed by other chats.
+            if (task.conversationId in full) continue
             val limits = try {
                 if (task.messages.lastOrNull()?.role == Role.ASSISTANT) check(mayReconnect(task))
                 val selected = policy(task)
@@ -543,6 +575,7 @@ class TaskRuntime(
         (System.currentTimeMillis() - currentAttempt().queuedAt).coerceAtLeast(0)
 
     private inner class Run(private val task: AgentTask, val limits: TaskPolicy) : ToolApprover {
+        val conversationId = task.conversationId
         private val queuedMillis = task.queuedMillis()
         private val started = System.nanoTime()
         private val budget = RunBudget(

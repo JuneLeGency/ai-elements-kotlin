@@ -42,6 +42,80 @@ class TaskPolicyTest {
         override suspend fun save(tasks: List<AgentTask>) { saved = tasks }
     }
 
+    @Test fun fullQueueRejectsNewAssignmentsButKeepsRetriesAndOtherChats() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, Store(), maxConcurrent = 2) { task, _ ->
+            ChatBackend { flow {
+                if (task.goal == "hold") gate.await()
+                emit(ChatEvent.TextDelta("t", "done"))
+            } }
+        }
+        runtime.setConversationLimit("one", maxActive = 1, maxQueued = 1)
+        runtime.submit("one", "worker", "hold")
+        val accepted = runtime.submitOnce("one", "worker", "next", "window")
+        assertEquals(accepted, runtime.submitOnce("one", "worker", "next", "window"))
+        assertTrue(runCatching { runtime.submit("one", "worker", "new") }.exceptionOrNull() is IllegalStateException)
+        runtime.submit("two", "worker", "free")
+        runCurrent()
+        assertEquals(3, runtime.tasks.value.size)
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.tasks.value.single { it.conversationId == "two" }.status)
+        gate.complete(Unit)
+        runCurrent()
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.COMPLETED })
+    }
+
+    @Test fun cappedChatWaitsWithoutReservingAnotherChatsResources() = runTest {
+        val runtime = TaskRuntime(this, Store(), maxConcurrent = 3, policy = {
+            TaskPolicy(resources = setOf(it.agent))
+        }) { task, approver ->
+            ChatBackend { flow {
+                if (task.goal == "approval") approver.approve("decision")
+                emit(ChatEvent.TextDelta("t", "done"))
+            } }
+        }
+        runtime.setConversationLimit("one", 1)
+        val waiting = runtime.submit("one", "private", "approval")
+        val queued = runtime.submit("one", "shared", "queued")
+        val independent = runtime.submit("two", "shared", "free")
+        runCurrent()
+        fun find(id: String) = runtime.tasks.value.single { it.id == id }
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, find(waiting).status)
+        assertEquals(AgentTaskStatus.QUEUED, find(queued).status)
+        assertEquals(AgentTaskStatus.COMPLETED, find(independent).status)
+        runtime.setConversationLimit("one", null)
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, find(queued).status)
+        assertTrue(runtime.decide(waiting, find(waiting).runId, "decision", ToolDecision(false)))
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, find(waiting).status)
+    }
+
+    @Test fun limitInstalledBeforeRestoreAppliesToTheFirstAdmission() = runTest {
+        val store = Store()
+        store.save(listOf("a", "b", "c").map { id ->
+            AgentTask(id, "chat", "run-$id", "agent", id, 1)
+        })
+        val started = mutableListOf<String>()
+        val release = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, store, maxConcurrent = 3) { task, _ ->
+            ChatBackend { flow {
+                started += task.id
+                release.await()
+                emit(ChatEvent.TextDelta("t", "ok"))
+            } }
+        }
+        assertTrue(runCatching { runtime.setConversationLimit("chat", 0) }.isFailure)
+        runtime.setConversationLimit("chat", 2)
+        runtime.restore()
+        runCurrent()
+        assertEquals(listOf("a", "b"), started)
+        runtime.setConversationLimit("chat", 1)
+        assertEquals(2, runtime.tasks.value.count { it.status == AgentTaskStatus.RUNNING })
+        release.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("a", "b", "c"), started)
+    }
+
     @Test
     fun loopStopsOneAttemptAndPersistsTheLastResultWithoutConsumingQueuedWork() = runTest {
         val store = Store()

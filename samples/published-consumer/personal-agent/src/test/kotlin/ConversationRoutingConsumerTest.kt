@@ -41,6 +41,7 @@ class ConversationRoutingConsumerTest {
         val runtime = TaskRuntime(this, FileTaskStore(directory.root.resolve("tasks.json"))) { _, _ ->
             AgentHarness(model).backend { false }
         }
+        runtime.setConversationLimit("c1", 1)
         val router = TaskRouter(runtime)
         val inlineHarness = AgentHarness(model)
         val frontDeskHarness = AgentHarness(
