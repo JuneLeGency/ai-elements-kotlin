@@ -127,9 +127,7 @@ jobs:
           # Only one instrumentation may own this emulator and its foreground activity at a time.
           # The check fails the job when a module's test process died before reporting (0 tests).
           script: |
-            ./gradlew connectedDebugAndroidTest --no-parallel --max-workers=1 -Pandroid.testInstrumentationRunnerArguments.alpineImageBase=http://10.0.2.2:8789
-            ./gradlew -p samples/published-consumer :background-work:connectedDebugAndroidTest :inspection:connectedDebugAndroidTest --no-parallel --max-workers=1
-            python3 tools/check-android-test-results.py
+            bash tools/run-android-checks.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -138,3 +136,4 @@ jobs:
             **/build/reports/androidTests/
             **/build/outputs/androidTest-results/
             server.log
+            device-tests.log
