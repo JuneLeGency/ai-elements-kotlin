@@ -136,6 +136,11 @@ class TaskWakeups(
                                 check(response.length + event.delta.length <= 2048)
                                 response.append(event.delta)
                             }
+                            is ChatEvent.ToolInputStart,
+                            is ChatEvent.ToolInputDelta,
+                            is ChatEvent.ToolInputAvailable,
+                            is ChatEvent.ToolApprovalRequest,
+                            -> error("Unexpected tool call in status brief")
                             is ChatEvent.Error -> error("Brief unavailable")
                             else -> Unit
                         }

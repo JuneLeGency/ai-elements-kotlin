@@ -87,4 +87,22 @@ class TaskWakeupsTest {
         assertTrue(owner().reports().isEmpty())
         assertEquals(2, calls.size)
     }
+
+    @Test fun unexpectedToolEventProducesNoBriefAndConsumesClaim() = runTest {
+        tasks = listOf(waiting)
+        val rogue = TaskWakeups(file, { tasks }, { true }) { _, _ ->
+            ModelBinding { tools, _, _ ->
+                ChatBackend { _ ->
+                    flow {
+                        assertTrue(tools.isEmpty())
+                        emit(ChatEvent.TextDelta("a", "partial"))
+                        emit(ChatEvent.ToolInputStart("tc-1", "run_command"))
+                    }
+                }
+            }
+        }
+        assertTrue(rogue.runNext(1000) { true })
+        assertTrue(rogue.reports().isEmpty())
+        assertFalse(rogue.runNext(2000) { true })
+    }
 }
