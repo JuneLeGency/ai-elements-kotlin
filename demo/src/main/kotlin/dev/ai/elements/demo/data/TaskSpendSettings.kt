@@ -2,6 +2,8 @@ package dev.ai.elements.demo.data
 
 import dev.ai.elements.harness.runtime.ModelPrice
 import dev.ai.elements.harness.runtime.SpendLimits
+import dev.ai.elements.harness.runtime.ToolPrice
+import dev.ai.elements.harness.runtime.ToolSpendLimits
 import java.math.BigDecimal
 import kotlinx.serialization.Serializable
 
@@ -18,8 +20,29 @@ data class TaskSpendSettings(
     val backupInput: String = "",
     val backupOutput: String = "",
     val revision: String = "",
+    val toolPerCall: String = "",
+    val toolTask: String = "",
+    val toolAccount: String = "",
 ) {
+    val hasToolBudget: Boolean
+        get() = toolPerCall.isNotEmpty() || toolTask.isNotEmpty() || toolAccount.isNotEmpty()
+
     fun limits() = SpendLimits(account.usd(), task.usd(), request.usd())
+
+    fun toolLimits(): ToolSpendLimits? {
+        if (!hasToolBudget) return null
+        toolPerCall.usd()
+        return ToolSpendLimits(toolAccount.usd(), toolTask.usd())
+    }
+
+    fun toolPrices(): Map<String, ToolPrice> {
+        if (!hasToolBudget) return emptyMap()
+        val price = ToolPrice(toolPerCall.usd())
+        return mapOf(
+            "web_search" to price,
+            "web_fetch" to price,
+        )
+    }
 
     fun rates(primary: String) = buildMap {
         put(primary, ModelPrice(input.usd(), output.usd()))

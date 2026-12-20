@@ -15,4 +15,10 @@
     <string name="spend_held">使用量未確定 · %1$s 米ドルを確保中</string>
     <string name="spend_usage">%1$s · 入力 %2$d / 出力 %3$d トークン</string>
     <string name="spend_unavailable">料金記録を読み込めません</string>
+    <string name="spend_tool_heading">任意の Web ツール料金（別台帳）</string>
+    <string name="spend_tool_per_call">検索/取得 1 回あたり（米ドル）</string>
+    <string name="spend_tool_task">ツールタスク上限（米ドル）</string>
+    <string name="spend_tool_account">ツールアカウント上限（米ドル）</string>
+    <string name="spend_tool_total">ツール料金の見積/確定額 · %1$s 米ドル</string>
+    <string name="spend_tool_held">未確定のツール呼び出し · %1$s 米ドルを確保中</string>
 </resources>

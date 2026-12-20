@@ -15,4 +15,10 @@
     <string name="spend_held">用量待确认 · 已预留 %1$s 美元</string>
     <string name="spend_usage">%1$s · 输入 %2$d / 输出 %3$d Token</string>
     <string name="spend_unavailable">费用记录暂不可用</string>
+    <string name="spend_tool_heading">可选联网工具费用（独立账本）</string>
+    <string name="spend_tool_per_call">搜索/抓取单次费用（美元）</string>
+    <string name="spend_tool_task">工具任务上限（美元）</string>
+    <string name="spend_tool_account">工具账号上限（美元）</string>
+    <string name="spend_tool_total">工具费用估算/已对账 · %1$s 美元</string>
+    <string name="spend_tool_held">工具调用待确认 · 已预留 %1$s 美元</string>
 </resources>

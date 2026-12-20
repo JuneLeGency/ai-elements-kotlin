@@ -70,8 +70,15 @@ import dev.ai.elements.demo.data.acceptsAlternative
 import dev.ai.elements.demo.data.TaskSpendSettings
 import dev.ai.elements.harness.runtime.FileBackgroundToolResults
 import dev.ai.elements.harness.runtime.FileTaskSpend
+import dev.ai.elements.harness.runtime.FileToolSpend
 import dev.ai.elements.harness.runtime.FileToolSteps
+import dev.ai.elements.harness.runtime.ReconciliationReport
 import dev.ai.elements.harness.runtime.TaskSpendEntry
+import dev.ai.elements.harness.runtime.ToolSpendEntry
+import dev.ai.elements.harness.runtime.UsageKind
+import dev.ai.elements.harness.runtime.UsageRecord
+import dev.ai.elements.harness.runtime.VendorCharge
+import dev.ai.elements.harness.runtime.reconcileUsage
 import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.demo.data.isDirectModel
 import dev.ai.elements.demo.data.UserProfileStore
@@ -386,9 +393,17 @@ class AgentRuntime(
     private fun spendLedger(account: String) =
         FileTaskSpend(taskDirectory.resolve("spending/$account.json"), account)
 
+    private fun toolSpendLedger(account: String) =
+        FileToolSpend(taskDirectory.resolve("tool-spending/$account.json"), account)
+
     internal suspend fun accountSpend(profile: ProviderProfile): List<TaskSpendEntry> {
         val account = spendAccount(profile)
         return spendLedger(account).entries().takeIf { spendAccount(profile) == account }.orEmpty()
+    }
+
+    internal suspend fun accountToolSpend(profile: ProviderProfile): List<ToolSpendEntry> {
+        val account = spendAccount(profile)
+        return toolSpendLedger(account).entries().takeIf { spendAccount(profile) == account }.orEmpty()
     }
 
     internal suspend fun spendEntries(task: AgentTask): List<TaskSpendEntry> {
@@ -396,6 +411,32 @@ class AgentRuntime(
         fun owned() = providers.profiles.value.any { spendAccount(it) == account }
         if (account.isEmpty() || !owned()) return emptyList()
         return spendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
+    }
+
+    internal suspend fun toolSpendEntries(task: AgentTask): List<ToolSpendEntry> {
+        val account = task.agent.substringAfter("/spend:", "").substringBefore(':')
+        fun owned() = providers.profiles.value.any { spendAccount(it) == account }
+        if (account.isEmpty() || !owned()) return emptyList()
+        return toolSpendLedger(account).entries(task.id).takeIf { owned() }.orEmpty()
+    }
+
+    /** Reconcile both model token estimates and flat-rate web tool charges against vendor statement lines. */
+    internal suspend fun reconcileAccountUsage(
+        profile: ProviderProfile,
+        vendorCharges: List<VendorCharge>,
+    ): ReconciliationReport {
+        val account = spendAccount(profile)
+        val modelRecords = spendLedger(account).entries().mapIndexedNotNull { index, entry ->
+            val usd = entry.estimatedUsd ?: entry.reservedUsd.takeIf { it.signum() > 0 } ?: return@mapIndexedNotNull null
+            UsageRecord(
+                matchKey = "${entry.taskId}:${entry.runId}:${entry.model}:$index",
+                kind = UsageKind.MODEL,
+                expectedUsd = usd,
+                confirmed = entry.estimatedUsd != null,
+            )
+        }
+        val toolRecords = toolSpendLedger(account).usageRecords()
+        return reconcileUsage(modelRecords + toolRecords, vendorCharges)
     }
 
     internal fun canExtractMemory(profile: ProviderProfile, settings: CapabilitySettings): Boolean {
@@ -998,11 +1039,33 @@ class AgentRuntime(
             fun historyAuthorized() = historyOwner.isNotEmpty() &&
                 providers.profiles.value.any { it == worker.profile } &&
                 historyOwner == historyGrant(worker.profile, task = true)
+            val toolBilling = assignment.spend?.takeIf { it.hasToolBudget }?.let { spend ->
+                val account = task.agent.substringAfter("/spend:").substringBefore(':')
+                Triple(toolSpendLedger(account), checkNotNull(spend.toolLimits()), spend.toolPrices())
+            }
+            fun meterCapability(origin: Capability): Capability = if (toolBilling == null) origin else object : Capability by origin {
+                override suspend fun tools() = origin.tools().map { tool ->
+                    if (tool.name !in toolBilling.third) tool
+                    else toolBilling.first.wrap(
+                        task = task,
+                        tool = tool,
+                        limits = toolBilling.second,
+                        prices = toolBilling.third,
+                        stillAuthorized = {
+                            val current = agents.settings.value
+                            providers.profiles.value.any { it == worker.profile } &&
+                                current.spending[worker.profile.id] == assignment.spend &&
+                                current.search == snapshot.search &&
+                                current.research == snapshot.research
+                        },
+                    )
+                }
+            }
             val groups = mapOf<String, suspend () -> Capability>(
                 "builtin" to { StaticCapability(tools = BuiltinTools + appTools) },
                 "questions" to { AskUser() },
                 "search" to {
-                    snapshot.search.capability(providers.secrets) { agents.settings.value.search }
+                    meterCapability(snapshot.search.capability(providers.secrets) { agents.settings.value.search })
                 },
                 "history" to {
                     ConversationSearch(
@@ -1010,7 +1073,9 @@ class AgentRuntime(
                     ) { task.historyTurns(historyOwner) }
                 },
                 "reading" to {
-                    StaticCapability(tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research)))
+                    meterCapability(
+                        StaticCapability(tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research))),
+                    )
                 },
                 "planning" to { Planning(taskPlan(task)) },
                 "memory" to { notebooks.forTask(task, requireNotNull(memoryGrant)) },

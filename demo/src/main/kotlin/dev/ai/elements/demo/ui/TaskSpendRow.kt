@@ -35,6 +35,7 @@ import dev.ai.elements.demo.data.TaskSpendSettings
 import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskSpendEntry
+import dev.ai.elements.harness.runtime.ToolSpendEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -76,7 +77,9 @@ internal fun TaskSpendRow(viewModel: ChatViewModel, settings: CapabilitySettings
     }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val valid = remember(draft) { runCatching { draft.limits(); draft.rates(profile.model) }.isSuccess }
+    val valid = remember(draft) {
+        runCatching { draft.limits(); draft.rates(profile.model); draft.toolLimits(); draft.toolPrices() }.isSuccess
+    }
     fun save(value: TaskSpendSettings?) {
         busy = true
         scope.launch {
@@ -98,6 +101,8 @@ internal fun TaskSpendRow(viewModel: ChatViewModel, settings: CapabilitySettings
                     Text(stringResource(R.string.spend_hint), style = MaterialTheme.typography.bodyMedium)
                     val entries = spendSnapshot(owner) { runtime.accountSpend(profile) }
                     SpendSummary(entries, "account")
+                    val toolEntries = toolSpendSnapshot(owner) { runtime.accountToolSpend(profile) }
+                    ToolSpendSummary(toolEntries, "account")
                     Text(profile.model, style = MaterialTheme.typography.titleSmall)
                     Amount("input", R.string.spend_input, draft.input) { draft = draft.copy(input = it) }
                     Amount("output", R.string.spend_output, draft.output) { draft = draft.copy(output = it) }
@@ -110,6 +115,10 @@ internal fun TaskSpendRow(viewModel: ChatViewModel, settings: CapabilitySettings
                     Amount("request", R.string.spend_request, draft.request) { draft = draft.copy(request = it) }
                     Amount("task", R.string.spend_task, draft.task) { draft = draft.copy(task = it) }
                     Amount("account", R.string.spend_account, draft.account) { draft = draft.copy(account = it) }
+                    Text(stringResource(R.string.spend_tool_heading), style = MaterialTheme.typography.titleSmall)
+                    Amount("tool-per-call", R.string.spend_tool_per_call, draft.toolPerCall) { draft = draft.copy(toolPerCall = it) }
+                    Amount("tool-task", R.string.spend_tool_task, draft.toolTask) { draft = draft.copy(toolTask = it) }
+                    Amount("tool-account", R.string.spend_tool_account, draft.toolAccount) { draft = draft.copy(toolAccount = it) }
                 } else Text(stringResource(R.string.spend_unsupported))
                 if (initial != null) {
                     TextButton(onClick = { save(null) }, enabled = !busy, modifier = Modifier.testTag("spend-clear")) {
@@ -160,6 +169,40 @@ private fun spendSnapshot(key: Any, read: suspend () -> List<TaskSpendEntry>): L
         }
     }
     return entries
+}
+
+@Composable
+private fun toolSpendSnapshot(key: Any, read: suspend () -> List<ToolSpendEntry>): List<ToolSpendEntry>? {
+    val entries by androidx.compose.runtime.key(key) {
+        produceState<List<ToolSpendEntry>?>(emptyList()) {
+            value = try {
+                read()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    return entries
+}
+
+@Composable
+internal fun ToolSpendSummary(entries: List<ToolSpendEntry>?, tag: String) {
+    if (entries == null) {
+        Text(stringResource(R.string.spend_unavailable), color = MaterialTheme.colorScheme.error)
+        return
+    }
+    if (entries.isEmpty()) return
+    val committed = entries.mapNotNull { it.billedUsd ?: it.estimatedUsd }
+    val held = entries.sumOf { it.reservedUsd }
+    if (committed.isNotEmpty()) {
+        val amount = committed.sumOf { it }.stripTrailingZeros().toPlainString()
+        Text(stringResource(R.string.spend_tool_total, amount), modifier = Modifier.testTag("tool-spend-summary-$tag"))
+    }
+    if (held.signum() > 0) {
+        Text(stringResource(R.string.spend_tool_held, held.stripTrailingZeros().toPlainString()), color = MaterialTheme.colorScheme.tertiary)
+    }
 }
 
 @Composable

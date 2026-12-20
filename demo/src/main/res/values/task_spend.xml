@@ -15,4 +15,10 @@
     <string name="spend_held">Usage unconfirmed · USD %1$s reserved</string>
     <string name="spend_usage">%1$s · %2$d input / %3$d output tokens</string>
     <string name="spend_unavailable">Cost records unavailable</string>
+    <string name="spend_tool_heading">Optional web tool fees (separate ledger)</string>
+    <string name="spend_tool_per_call">Web search/fetch per call (USD)</string>
+    <string name="spend_tool_task">Tool task limit (USD)</string>
+    <string name="spend_tool_account">Tool account limit (USD)</string>
+    <string name="spend_tool_total">Estimated/billed tool fees · USD %1$s</string>
+    <string name="spend_tool_held">Unconfirmed tool calls · USD %1$s reserved</string>
 </resources>
