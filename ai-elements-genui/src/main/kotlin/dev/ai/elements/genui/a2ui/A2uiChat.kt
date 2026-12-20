@@ -112,11 +112,20 @@ fun A2uiAction.toDataParts(): List<DataPart> = listOfNotNull(
 )
 
 /**
+ * Human-readable text label for [this] action: prefers non-blank [A2uiAction.userMessage],
+ * otherwise formats camelCase or snake_case [A2uiAction.name]. Shared by chat sends and
+ * task-scoped follow-ups so both paths present the same action wording.
+ */
+fun A2uiAction.displayText(): String =
+    userMessage?.takeIf { it.isNotBlank() }
+        ?: name.replace(Regex("([a-z])([A-Z])|_"), "$1 $2").trim().replaceFirstChar { it.uppercase() }
+
+/**
  * Send a user's A2UI action to the agent, as a user turn the transports map onto their A2UI
  * binding (AG-UI `forwardedProps.a2uiAction`, an A2A `application/a2ui+json` part, an AI SDK
- * `data-a2ui` part). Its text is the action's `userMessage`, else its name.
+ * `data-a2ui` part). Its text is [displayText].
  */
 fun ChatController.send(action: A2uiAction): Boolean =
-    send(action.userMessage ?: action.name.replace(Regex("([a-z])([A-Z])|_"), "$1 $2").trim().replaceFirstChar { it.uppercase() }, data = action.toDataParts())
+    send(action.displayText(), data = action.toDataParts())
 
 private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()

@@ -55,6 +55,7 @@ public final class dev/ai/elements/genui/a2ui/A2uiCatalogKt {
 public final class dev/ai/elements/genui/a2ui/A2uiChatKt {
 	public static final fun a2uiRenderer (Ldev/ai/elements/genui/a2ui/A2uiCatalog;Ljava/util/List;ILkotlin/jvm/functions/Function1;)Ldev/ai/elements/ui/chat/DataRenderer;
 	public static synthetic fun a2uiRenderer$default (Ldev/ai/elements/genui/a2ui/A2uiCatalog;Ljava/util/List;ILkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/ai/elements/ui/chat/DataRenderer;
+	public static final fun displayText (Ldev/ai/elements/genui/a2ui/A2uiAction;)Ljava/lang/String;
 	public static final fun send (Ldev/ai/elements/core/chat/ChatController;Ldev/ai/elements/genui/a2ui/A2uiAction;)Z
 	public static final fun toDataParts (Ldev/ai/elements/genui/a2ui/A2uiAction;)Ljava/util/List;
 }

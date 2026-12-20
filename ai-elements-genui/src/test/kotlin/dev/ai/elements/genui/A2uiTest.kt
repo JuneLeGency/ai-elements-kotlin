@@ -4,7 +4,9 @@ import dev.ai.elements.genui.a2ui.A2ui
 import dev.ai.elements.genui.a2ui.A2uiCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.ComponentScope
+import dev.ai.elements.genui.a2ui.A2uiAction
 import dev.ai.elements.genui.a2ui.testScope
+import dev.ai.elements.genui.a2ui.displayText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -187,6 +189,14 @@ class A2uiTest {
         val error = reply["error"]!!.jsonObject
         assertEquals("INVALID_FUNCTION_CALL", error["code"]!!.jsonPrimitive.content)
         assertEquals("f1", error["functionCallId"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun displayText_prefersUserMessageAndFormatsActionName() {
+        val empty = JsonObject(emptyMap())
+        assertEquals("Confirm booking", A2uiAction("s", "confirmBooking", "b1", empty, userMessage = "Confirm booking").displayText())
+        assertEquals("Retry Step", A2uiAction("s", "retryStep", "b1", empty, userMessage = "   ").displayText())
+        assertEquals("Open calendar", A2uiAction("s", "open_calendar", "b1", empty).displayText())
     }
 
     private fun JsonArray?.orEmpty() = this ?: JsonArray(emptyList())
