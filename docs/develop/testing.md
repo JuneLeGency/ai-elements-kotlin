@@ -34,6 +34,19 @@ curl -fsS http://127.0.0.1:8788/health
     -PliveAcpCommand="uv run --directory server python acp_agent.py" -PliveAcp=ws://localhost:8788/acp
 ```
 
+## Live tool and recovery evaluations { #live-journeys }
+
+Choose one command. Each round uses synthetic prompts and makes at most one real Brave search on the approved path. Model requests may also incur charges. Set `BRAVE_API_KEY`, `LIVE_OPENAI_BASE_URL` and `LIVE_OPENAI_MODEL` through the environment. For Bailian set `LIVE_BAILIAN=1` and `BAILIAN_API_KEY`. Only the Beijing compatibility endpoint is accepted. Keep credentials out of commands, app configuration and reports.
+
+```bash
+python3 tools/evaluate-live-harness.py --journeys --rounds 1 > journeys.json
+python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > android.json
+```
+
+- The first command runs JVM tasks. Verify a source, arithmetic and tool order following approval. Denial must produce zero search requests. The recovery case snapshots a pending approval, opens a new runtime, rejects the stale decision, explicitly restarts and answers the new request. This simulates process loss without force-stopping Android.
+- The second adds two emulator tests. Start a disposable emulator and a keyless `http://127.0.0.1:PORT/v1` model. The runner installs and resets only the separate `dev.ai.elements.demo.eval` fixture. It removes its `adb reverse` mapping on exit. WorkManager schedules a job 12 seconds ahead. The test switches back to classic mode and checks delivery to the original chat. A separate authorized chat task produces exactly one proactive brief. Scheduled work does not inherit that permission.
+- `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` accepts USD per million input and output tokens and per search. With no prices or incomplete usage, `estimatedUsd` is `null`. Synthetic budget limits guard the test and cannot verify an invoice. Durations include waiting and scheduling. Medians use successful cases by scenario. Failures, skips and missing evidence result in a nonzero exit. Reports omit raw prompts, source contents and replies.
+
 ## Android end-to-end tests
 
 **Use a disposable test environment.** Demo tests reset providers, saved chats and tool settings. The picker tests read and write test files in shared storage. Connect an emulator with no personal data and keep it awake, unlocked and in portrait. Replace the example serial with the target shown by `adb devices -l`. The following sections reuse `ANDROID_SERIAL` in this terminal.

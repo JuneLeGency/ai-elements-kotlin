@@ -1,5 +1,6 @@
 """Run opt-in Harness evaluations against a host-selected OpenAI-compatible model."""
 import argparse
+from decimal import Decimal, InvalidOperation
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "demo/build/test-results/testDebugUnitTest/TEST-dev.ai.elements.demo.LiveQwen4Test.xml"
 
 
-def evaluate(rounds):
+def check_environment():
     for key in ("LIVE_OPENAI_BASE_URL", "LIVE_OPENAI_MODEL"):
         if not os.environ.get(key, "").strip():
             raise SystemExit(f"Set {key} before starting the evaluation.")
@@ -21,6 +22,10 @@ def evaluate(rounds):
             raise SystemExit("Bailian requires its configured HTTPS endpoint.")
         if not os.environ.get("BAILIAN_API_KEY", "").strip():
             raise SystemExit("BAILIAN_API_KEY is required for an opted-in Bailian run.")
+
+
+def evaluate(rounds):
+    check_environment()
     results = []
     names = None
     for index in range(1, rounds + 1):
@@ -49,6 +54,27 @@ def evaluate(rounds):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=1, choices=range(1, 11))
-    rows = evaluate(parser.parse_args().rounds)
-    print(json.dumps(rows, indent=2))
+    parser.add_argument("--journeys", action="store_true",
+                        help="Live model and real Brave search. At most one search per round.")
+    parser.add_argument("--emulator", help="Also test WorkManager and brief delivery on this disposable emulator.")
+    parser.add_argument("--usd", nargs=3, metavar=("INPUT_PER_M", "OUTPUT_PER_M", "SEARCH"),
+                        help="Estimate from reported tokens and search requests. No rate defaults.")
+    args = parser.parse_args()
+    if not args.journeys and (args.usd or args.emulator):
+        parser.error("--emulator and --usd require --journeys")
+    if args.journeys:
+        import harness_journeys
+        check_environment()
+        try:
+            rates = [Decimal(x) for x in args.usd] if args.usd else None
+            if rates and any(not x.is_finite() or x < 0 or abs(x.adjusted()) > 18 for x in rates):
+                parser.error("Invalid USD prices")
+        except InvalidOperation:
+            parser.error("Invalid USD prices")
+        rows = harness_journeys.evaluate(args.rounds, args.emulator)
+        print(json.dumps(dict(model=os.environ["LIVE_OPENAI_MODEL"],
+                              summary=harness_journeys.summarize(rows, rates), rows=rows), indent=2))
+    else:
+        rows = evaluate(args.rounds)
+        print(json.dumps(rows, indent=2))
     sys.exit(int(any(row["status"] != "pass" for row in rows)))

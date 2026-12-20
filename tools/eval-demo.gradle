@@ -1,0 +1,10 @@
+// Keep destructive fixture resets away from the normal Demo and its accounts.
+allprojects { p ->
+    if (p.path == ':demo') {
+        p.pluginManager.withPlugin('com.android.application') {
+            p.androidComponents.finalizeDsl { dsl ->
+                dsl.defaultConfig.applicationId = 'dev.ai.elements.demo.eval'
+            }
+        }
+    }
+}

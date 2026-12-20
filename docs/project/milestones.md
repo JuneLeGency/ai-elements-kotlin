@@ -11,6 +11,18 @@
 | [0.6.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.6.0) | Search, web reading, knowledge retrieval and sources | [Research with sources](../guides/harness.md#research-tools) |
 | [0.5.0](https://github.com/JuneLeGency/ai-elements-kotlin/releases/tag/v0.5.0) | Background tasks and scheduling | [Choose an integration](../getting-started/choose.md) |
 
+## Development build · Live tools and schedules
+
+Tested after 0.7.0. In the final run on 2026-12-20, a fixed public question required a Brave search for the Moon landing year followed by adding 137 with the calculator. Separate cases covered denial and recovery during approval. Both local models also ran scheduled calculation and proactive updates on an Android 15 emulator. Bailian ran only the JVM cases. Counts cover the final run only.
+
+| Model | Tasks passed | Correct tool sequence | Model requests | Input / output tokens | Scheduling lag |
+|---|---:|---:|---:|---:|---:|
+| Qwen4 35B | 5/5 | 5/5 | 13 | 8374 / 759 | 44 ms |
+| Muse Glimmer 1.5 | 5/5 | 5/5 | 13 | 14280 / 2584 | 35 ms |
+| Bailian Qwen3.6 Flash | 3/3 | 3/3 | 8 | 6129 / 626 | Untested |
+
+Each model made one approved search. Denial and recovery made none. A scheduled job returned to its original chat. A separate authorized chat task generated a proactive brief. An earlier Muse brief hit a transport error before the first event and retained an unconfirmed charge. Two regression rounds and the final run passed after isolating connections by attempt. No vendor invoice was verified. [Reproduction and pricing](../develop/testing.md#live-journeys)
+
 ## Model evaluation for 0.7.0
 
 On 2026-12-20 we ran Qwen4 35B A3B NVFP4 and Muse Glimmer 1.5 30B sequentially on one Ubuntu RTX 5090. Each case ran three times. The first eight were the original suite. The public exhibition title was a separate control. Counts describe these runs only.

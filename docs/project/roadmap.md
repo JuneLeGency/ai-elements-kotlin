@@ -20,6 +20,10 @@ Status: ✅ done and verified · 🟡 in progress · ⬜ planned
 
 The December upstream parity work includes device-tested question cards and structured forms. See the [interaction acceptance ledger](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/upgrade-2026-12.md) for coverage and remaining checks.
 
+## In development · Live tools and recovery
+
+[Evaluation commands](../develop/testing.md#live-journeys) cover search and calculation, interrupted approval recovery, emulator scheduling and proactive briefs. A delayed brief exposed an idle connection failure. Model routing isolates connection pools per attempt, retains reuse within that attempt and avoids automatic replay of potentially charged requests. This change follows the 0.7.0 release.
+
 ## 0.7.0 release candidate review
 
 Reconciliation groups both sides by kind and key. Ambiguous charges stay out of the ledger. Authorization is checked again after reservation. Withdrawal and forgetting drop edits referencing old values. Vector index ownership is checked before embedding and deletion. Voice routing ignores draft attachments.

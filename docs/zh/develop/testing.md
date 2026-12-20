@@ -30,6 +30,19 @@ curl -fsS http://127.0.0.1:8788/health
     -PliveAcpCommand="uv run --directory server python acp_agent.py" -PliveAcp=ws://localhost:8788/acp
 ```
 
+## 真实工具与任务恢复评测 { #live-journeys }
+
+选择以下一条命令。每轮使用合成提示，批准路径最多发起一次真实 Brave 搜索，模型调用也可能收费。通过环境变量提供 `BRAVE_API_KEY`、`LIVE_OPENAI_BASE_URL` 和 `LIVE_OPENAI_MODEL`。使用百炼时设置 `LIVE_BAILIAN=1` 和 `BAILIAN_API_KEY`，仅接受北京兼容端点。不要把密钥放入命令、应用配置或报告。
+
+```bash
+python3 tools/evaluate-live-harness.py --journeys --rounds 1 > journeys.json
+python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > android.json
+```
+
+- 第一条执行 JVM 任务。批准检索后由模型选择计算器，校验来源、数值和工具顺序。拒绝路径断言零次外发搜索。中断路径保存等待审批时的任务快照，重建运行时，拒绝旧决定，显式重启并对新请求作答。该路径模拟进程丢失，未强停 Android 应用。
+- 第二条另加两个模拟器用例，要求已启动的专用模拟器和本机无需密钥的 `http://127.0.0.1:PORT/v1` 模型。脚本安装独立包 `dev.ai.elements.demo.eval`，只重置这个测试包的配置。通过 `adb reverse` 连接，结束后移除本次转发。WorkManager 预约 12 秒后执行，切回普通模式并核对原会话报告。另一用例验证授权任务只产生一次主动简报。预约任务不继承聊天简报授权。
+- `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` 接受输入和输出每百万 Token 美元价及每次搜索美元价。缺单价或用量不完整时，`estimatedUsd` 为 `null`。内置虚拟测试预算只限制执行，不能代替厂商发票。用例耗时含等待与调度，成功用例按场景统计中位数。失败、跳过和缺失证据返回非零状态。报告不含原始提示、来源内容或模型回答。
+
 ## Android 端到端测试
 
 **仅使用可清空数据的专用测试环境。** Demo 测试会重置服务配置、已保存的对话和工具设置。文件选择器用例会在共享存储中读写测试文件。连接无个人数据的模拟器，保持解锁、亮屏和竖屏。将下方示例序列号换成 `adb devices -l` 列出的目标。命令默认沿用同一个终端中的 `ANDROID_SERIAL`。

@@ -1,5 +1,9 @@
 # Changelog
 
+## (unreleased)
+
+- Keep routed model connections local to one attempt to protect delayed briefs against stale pooled sockets. Add opt-in live tool, recovery and emulator evaluations.
+
 ## 0.7.0
 
 - Account for tool and model costs separately. The Demo displays search and fetch charges in task budgets. Hosts can compare `FileTaskSpend.usageRecords()` and `FileToolSpend.usageRecords()` with vendor statements using `reconcileUsage`. Ambiguous matches never overwrite tool charges.
