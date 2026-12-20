@@ -16,6 +16,7 @@ import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
 import java.security.DigestInputStream
 import java.security.MessageDigest
 
@@ -177,32 +178,52 @@ class AlpineSandbox(
 
     internal companion object {
         /** Unpack a `.tar.gz` into [target], keeping modes and symlinks; entries may not escape [target]. */
-        fun extract(input: InputStream, target: File) {
+        fun extract(
+            input: InputStream,
+            target: File,
+            symlink: (linkTarget: String, linkPath: File) -> Unit = { linkTarget, linkPath -> Os.symlink(linkTarget, linkPath.path) },
+            chmod: (path: File, mode: Int) -> Unit = { path, mode -> runCatching { Os.chmod(path.path, mode) } },
+        ) {
             val root = target.canonicalPath + File.separator
             TarArchiveInputStream(GzipCompressorInputStream(input.buffered())).use { tar ->
                 val hardLinks = mutableListOf<Pair<File, File>>()
                 while (true) {
                     val entry = tar.nextEntry ?: break
                     val out = File(target, entry.name)
-                    check(out.canonicalPath.startsWith(root) || out.canonicalPath + File.separator == root) { "Unsafe entry ${entry.name}" }
+                    val outCanonical = out.canonicalPath
+                    check(outCanonical.startsWith(root) || outCanonical + File.separator == root) { "Unsafe entry ${entry.name}" }
                     when {
                         entry.isDirectory -> out.mkdirs()
-                        entry.isSymbolicLink -> { out.parentFile?.mkdirs(); out.delete(); Os.symlink(entry.linkName, out.path) }
+                        entry.isSymbolicLink -> {
+                            check(outCanonical.startsWith(root)) { "Unsafe symlink destination ${entry.name}" }
+                            out.parentFile?.mkdirs()
+                            out.delete()
+                            symlink(entry.linkName, out)
+                        }
                         entry.isLink -> {
+                            check(outCanonical.startsWith(root)) { "Unsafe link destination ${entry.name}" }
                             val source = File(target, entry.linkName)
                             check(source.canonicalPath.startsWith(root)) { "Unsafe link ${entry.linkName}" }
                             hardLinks += out to source
                         }
                         entry.isFile -> {
+                            check(outCanonical.startsWith(root)) { "Unsafe file destination ${entry.name}" }
                             out.parentFile?.mkdirs()
                             out.outputStream().use { tar.copyTo(it) }
                         }
                         else -> continue
                     }
-                    if (!entry.isSymbolicLink) runCatching { Os.chmod(out.path, entry.mode and 0x1FF) }
+                    if (!entry.isSymbolicLink && !entry.isLink) chmod(out, entry.mode and 0x1FF)
                 }
+                // Re-check canonical paths at copy time so later symlink entries cannot redirect a queued hard link.
                 // Hard links become copies (Android app storage does not allow link()).
-                hardLinks.forEach { (link, source) -> link.parentFile?.mkdirs(); source.copyTo(link, overwrite = true); link.setExecutable(source.canExecute()) }
+                hardLinks.forEach { (link, source) ->
+                    check(!Files.isSymbolicLink(link.toPath()) && link.canonicalPath.startsWith(root)) { "Unsafe link destination ${link.path}" }
+                    check(source.canonicalPath.startsWith(root) && source.isFile) { "Unsafe link ${source.path}" }
+                    link.parentFile?.mkdirs()
+                    source.copyTo(link, overwrite = true)
+                    link.setExecutable(source.canExecute())
+                }
             }
         }
     }
