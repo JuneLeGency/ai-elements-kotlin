@@ -36,4 +36,22 @@ class PersonalTaskPriorityTest {
         assertEquals("in", prioritizeActiveTask(listOf(running, input, queued))?.id)
         assertEquals("appr", prioritizeActiveTask(listOf(running, input, approval, queued))?.id)
     }
+
+    @Test fun parseStopActionRequiresPrefixAndNonBlankIds() {
+        assertNull(parseStopAction(null, "t1", "r1"))
+        assertNull(parseStopAction("other.action", "t1", "r1"))
+        assertNull(parseStopAction("dev.ai.elements.demo.STOP_TASK.t1.r1", "", "r1"))
+        assertNull(parseStopAction("dev.ai.elements.demo.STOP_TASK.t1.r1", "t1", " "))
+        assertEquals(
+            "t1" to "r1",
+            parseStopAction("dev.ai.elements.demo.STOP_TASK.t1.r1", "t1", "r1"),
+        )
+    }
+
+    @Test fun shouldStopImmediatelyOnlyWhenObserverIsActiveAndNoTaskIsRunning() {
+        val running = task("run", AgentTaskStatus.RUNNING)
+        assertEquals(false, shouldStopImmediately(observerActive = false, head = null))
+        assertEquals(false, shouldStopImmediately(observerActive = true, head = running))
+        assertEquals(true, shouldStopImmediately(observerActive = true, head = null))
+    }
 }

@@ -63,6 +63,15 @@ internal fun prioritizeActiveTask(tasks: List<AgentTask>): AgentTask? {
     }
 }
 
+internal fun parseStopAction(action: String?, taskId: String?, runId: String?): Pair<String, String>? {
+    if (action?.startsWith(ACTION_STOP_PREFIX) != true) return null
+    if (taskId.isNullOrBlank() || runId.isNullOrBlank()) return null
+    return taskId to runId
+}
+
+internal fun shouldStopImmediately(observerActive: Boolean, head: AgentTask?): Boolean =
+    observerActive && head == null
+
 private fun Context.taskStopIntent(task: AgentTask): PendingIntent =
     PendingIntent.getService(
         this,
@@ -96,7 +105,8 @@ class PersonalTaskService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartId = startId
         val notifications = AgentRunNotifications(this).also { it.ensureChannel() }
-        val runtime = (application as DemoApplication).tasks
+        val app = application as DemoApplication
+        val runtime = app.tasks
         val tasks = runtime.tasks
         val runningCount = tasks.value.count { it.status == AgentTaskStatus.RUNNING }
         val first = prioritizeActiveTask(tasks.value)
@@ -111,14 +121,19 @@ class PersonalTaskService : Service() {
             ),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
-        if (intent?.action?.startsWith(ACTION_STOP_PREFIX) == true) {
-            val stopTaskId = intent.getStringExtra(EXTRA_PERSONAL_TASK)
-            val stopRunId = intent.getStringExtra(EXTRA_PERSONAL_RUN)
-            if (!stopTaskId.isNullOrBlank() && !stopRunId.isNullOrBlank()) {
-                scope.launch { runtime.cancel(stopTaskId, stopRunId) }
-            }
+        parseStopAction(
+            intent?.action,
+            intent?.getStringExtra(EXTRA_PERSONAL_TASK),
+            intent?.getStringExtra(EXTRA_PERSONAL_RUN),
+        )?.let { (stopTaskId, stopRunId) ->
+            // Dispatch on the application scope so immediate stopSelf()/onDestroy() cannot abort cancellation.
+            app.cancelTask(stopTaskId, stopRunId)
         }
         // Promote before checking for completion, even if a fast backend finished during startup.
+        // If an active observer already settled on null, distinctUntilChanged will not re-emit for this startId.
+        if (shouldStopImmediately(observer != null, first)) {
+            stopSelf(latestStartId)
+        }
         // Keep the Live Update notification synchronized with redacted task progress while active.
         if (observer == null) {
             observer = scope.launch {

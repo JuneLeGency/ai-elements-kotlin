@@ -215,11 +215,11 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val task = target.resolve(tasks)
     val scope = rememberCoroutineScope()
     val runId = target.runId
-    val reviewing = runId != null && (!target.allowLive || task?.runId != runId || !task.isActive)
+    val reviewRunId = runId?.takeIf { !target.allowLive || task?.runId != it || !task.isActive }
     val back = {
         when {
-            reviewing && target.fromTask && task != null -> viewModel.openTasks(task.id)
-            reviewing || task == null -> viewModel.closeTasks()
+            reviewRunId != null && target.fromTask && task != null -> viewModel.openTasks(task.id)
+            reviewRunId != null || task == null -> viewModel.closeTasks()
             else -> viewModel.openTasks()
         }
     }
@@ -230,8 +230,8 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
-                    if (reviewing && runId != null) {
-                        RunDetails(viewModel, task, runId, back)
+                    if (reviewRunId != null) {
+                        RunDetails(viewModel, task, reviewRunId, back)
                         return@Column
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {

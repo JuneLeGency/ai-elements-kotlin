@@ -1,5 +1,6 @@
 package dev.ai.elements.demo
 
+import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.ProviderKind
@@ -96,14 +97,22 @@ class BackgroundToolDeliveryTest {
                 }
                 // 3. Failing turn on convA keeps pending results intact.
                 app.providers.select(a.id)
-                runCatching {
+                var sawStreamError = false
+                try {
                     withTimeout(10_000) {
                         runtime.withBackgroundToolResults(convA, a, runtime.backend(ToolApprover { false }))
                             .stream(userMsg).collect { event ->
                                 if (event is ChatEvent.Error) error("stream error")
                             }
                     }
+                } catch (e: ChatBackendException) {
+                    assertTrue(e.message.orEmpty().contains("500"))
+                    sawStreamError = true
+                } catch (e: IllegalStateException) {
+                    if (e.message != "stream error") throw e
+                    sawStreamError = true
                 }
+                assertTrue(sawStreamError)
                 assertEquals(2, storeA.pending(convA, grantA, now = now + 10, stillAuthorized = { true }).size)
 
                 // 4. Clean turn delivers both results with XML escaping and wipes plaintext.

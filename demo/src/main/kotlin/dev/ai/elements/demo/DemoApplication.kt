@@ -44,6 +44,11 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     internal fun retryTaskAlerts() {
         taskAlertResumes.value++
     }
+
+    /** Run notification cancellations on the application scope so `stopSelf()` cannot abort them. */
+    internal fun cancelTask(taskId: String, runId: String) {
+        taskScope.launch { tasks.cancel(taskId, runId) }
+    }
     val runtime: AgentRuntime by lazy {
         AgentRuntime(
             this, providers, mcpServers, agents, skills,
