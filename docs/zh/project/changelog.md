@@ -2,6 +2,14 @@
 
 ## 开发中
 
+- `ai-elements-ui` 新增宿主路由重载 `VoiceMode(..., onSend: (String) -> Boolean, ...)`（保留原 6 参数签名），使语音发言与键盘共用发送策略（`detach`、任务命令、`BACKGROUND` 委派、上下文载荷），未提交草稿不触发发送，宿主返回 `false` 时留在 `LISTENING`。`harness-sandbox-proot` 在 `AlpineSandbox.extract` 中补齐 tar 硬链接目标 `canonicalPath` 防穿越校验。Demo `ChatScreen` 将 `VoiceMode` 接入 `submitVoice`，不静默附带旧草稿附件。
+
+- `ai-elements-genui` 抽出公共 `A2uiAction.displayText()`，供主会话发送与任务内追问共用文案格式化。Demo 抽离 `TaskScopedDetail`，以按 `(taskId, runId)` 隔离的 `a2uiRenderer`（`A2uiPresentationCatalog`）覆盖外层主会话渲染器，动作经复核后走 `runtime.followUp`，历史回看保持只读；`PersonalTaskService` 新增 `prioritizeActiveTask`（`WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED`）及绑定 `(taskId, runId)` 的通知栏 `Stop` 动作。
+
+- `ai-elements-ui` 新增 `AgentProgress.of(task: AgentTaskView, includeContent: Boolean = false)`，让传统对话与个人助理后台任务共用同一 Live Update / 通知模型，默认脱敏（保留匿名 `ProgressStyle` 分段与步骤计数，精确区分 `WAITING_APPROVAL` 与 `WAITING_INPUT`）。`ai-elements-notifications` 新增 4 语言 `ai_notif_approval_generic` 并过滤空 `subText` 标签。Demo `PersonalTaskService` 在任务运行期实时刷新脱敏 `ProgressStyle` 通知。
+
+- 加固共存与落盘边界：`TaskRouter.conversationBackend`（`ConversationRouting.kt`）收紧为要求尾部消息为 `Role.USER` 且全部片段为 `TextPart`（防止静默丢失 `DataPart` 与误重派历史轮次），并在新轮次开始时自动 `detach` 旧前台等待；Demo `frontDesk`（`AUTO` 模式）打通 `INLINE` 产生的后台工具结果投递且不被 mock `background:` 快捷指令吞掉；`MemoryConsolidator` 转义提示词定界符中的 `<`/`>` 并避免截断 UTF-16 高代理字符；`FileMemoryLedgerStore.write` 增加 `fd.sync()` 与 `ATOMIC_MOVE`；`samples/personal-agent` 接入实时 `Inline`/`Background`/`Auto` 切换；全部 27 个发布库 Dokka 文档实现零未解析链接告警。
+
 - `harness-knowledge` 新增对接标准 `/rerank` 接口的 `HttpReranker`（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker），复用 `ProviderEndpoint`/`ProviderHttp`，强制 HTTPS、校验索引与分值并脱敏错误（零新增依赖、无库级 `INTERNET` 权限）。
 
 - `harness-runtime` 新增 `ExecutionMode`、`SendTarget`、`ExecutionMode.resolveSendTarget`、`ConversationRouting` 与 `TaskRouter.conversationBackend`，支持同一会话在传统应用内 `AgentHarness`、后台任务派发与自动路由间实时切换，默认失败关闭隔离跨目的地任务上下文并自动将含附件消息回落到对话内执行。

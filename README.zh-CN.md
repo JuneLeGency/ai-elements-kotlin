@@ -53,7 +53,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。
 
-**共存与切换 · 0.6.2-SNAPSHOT**　通过 [`ExecutionMode`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](docs/zh/guides/personal-agent.md#coexistence-switching) 让同一会话在传统应用内 Harness（`INLINE`）、后台任务（`BACKGROUND`）和自动路由（`AUTO`）之间平滑切换。阶段 F 已补齐公共 HTTP 原语（`ProviderSupport`）、图像生成（`OpenAiImageGeneration`）、向量检索/重排（`OpenAiEmbeddings`/`VectorKnowledge`/`withRerank`）、文档解析/视觉 OCR（`TextDocumentParser`/`OpenAiVisionOcr`）以及语音识别/合成（`OpenAiTranscription`/`OpenAiSpeechSynthesis`），均零新增依赖且无库级 `INTERNET` 权限。
+**共存与切换 · 0.6.2-SNAPSHOT**　通过 [`ExecutionMode`、`ConversationRouting` 与 `TaskRouter.conversationBackend`](docs/zh/guides/personal-agent.md#coexistence-switching) 让同一会话在传统应用内 Harness（`INLINE`）、后台任务（`BACKGROUND`）和自动路由（`AUTO`）之间平滑切换（已在 [`samples/personal-agent`](samples/personal-agent) 演示）。`AgentProgress.of(taskView)` 为后台任务接入默认脱敏的 Android 16 Live Updates，`A2uiAction.displayText()` 支持任务内隔离的 A2UI 卡片动作，新增宿主路由重载 `VoiceMode(..., onSend)` 统一语音与键盘派单。阶段 F 已补齐公共 HTTP 原语（`ProviderSupport`）、图像生成（`OpenAiImageGeneration`）、向量检索/重排（`OpenAiEmbeddings`/`VectorKnowledge`/`HttpReranker`/`withRerank`）、文档解析/视觉 OCR（`TextDocumentParser`/`OpenAiVisionOcr`）以及语音识别/合成（`OpenAiTranscription`/`OpenAiSpeechSynthesis`），均零新增依赖且无库级 `INTERNET` 权限。
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.6.2-SNAPSHOT**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
