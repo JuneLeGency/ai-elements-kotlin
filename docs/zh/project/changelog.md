@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 加固 `AlpineSandbox.extract`（`harness-sandbox-proot`），在硬链接拷贝前再次核验 `canonicalPath`、`isFile` 与目标非软链接（拦截延迟软链接逃逸），拒绝指向 rootfs 根目录的非目录条目，并新增 5 项 JVM 单测（`AlpineSandboxExtractTest`）。Demo 将通知栏 `Stop` 取消迁至应用级 `DemoApplication.cancelTask`，并在无 `RUNNING` 任务且观察者已收敛时立即停止 `PersonalTaskService`。双语 `notifications.md` 补充基于脱敏 `AgentProgress` 的 P4 宿主厂商灵动岛/焦点通知适配模式。
+
 - `ai-elements-ui` 新增宿主路由重载 `VoiceMode(..., onSend: (String) -> Boolean, ...)`（保留原 6 参数签名），使语音发言与键盘共用发送策略（`detach`、任务命令、`BACKGROUND` 委派、上下文载荷），未提交草稿不触发发送，宿主返回 `false` 时留在 `LISTENING`。`harness-sandbox-proot` 在 `AlpineSandbox.extract` 中补齐 tar 硬链接目标 `canonicalPath` 防穿越校验。Demo `ChatScreen` 将 `VoiceMode` 接入 `submitVoice`，不静默附带旧草稿附件。
 
 - `ai-elements-genui` 抽出公共 `A2uiAction.displayText()`，供主会话发送与任务内追问共用文案格式化。Demo 抽离 `TaskScopedDetail`，以按 `(taskId, runId)` 隔离的 `a2uiRenderer`（`A2uiPresentationCatalog`）覆盖外层主会话渲染器，动作经复核后走 `runtime.followUp`，历史回看保持只读；`PersonalTaskService` 新增 `prioritizeActiveTask`（`WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED`）及绑定 `(taskId, runId)` 的通知栏 `Stop` 动作。

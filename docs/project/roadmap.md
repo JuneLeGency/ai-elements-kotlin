@@ -12,6 +12,16 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Sandbox hard-link copy-time guard, `PersonalTaskService` cancel lifetime, and P4 vendor surface guide
+
+Hardened three focused boundaries across `harness-sandbox-proot`, `demo`, and the bilingual notification guide without changing any public API signatures or library dependencies:
+
+- **`harness-sandbox-proot` (`AlpineSandbox.kt`, `AlpineSandboxExtractTest.kt`)**: Re-verified `canonicalPath`, `isFile`, and non-symlink destination inside `hardLinks.forEach` right before copying so later symlink entries in a tar archive cannot redirect a queued hard link outside the rootfs, rejected hard links/files/symlinks targeting the rootfs root itself, and added 5 JVM unit tests covering valid hard links, relative/absolute escapes, deferred-symlink source/destination redirects, and rootfs-root links.
+- **Demo (`DemoApplication.kt`, `PersonalTaskService.kt`, `PersonalTaskPriorityTest.kt`, `PersonalTasks.kt`, `BackgroundToolDeliveryTest.kt`)**: Routed notification `Stop` cancellations onto the application-lifetime `taskScope` (`DemoApplication.cancelTask`) so immediate `stopSelf()`/`onDestroy()` cannot abort an in-flight cancel, stopped a settled foreground service immediately when `observer != null && first == null`, added `parseStopAction`/`shouldStopImmediately` unit tests, cleaned the redundant `PersonalTasks.kt` null-check warning, and tightened `BackgroundToolDeliveryTest` to assert `ChatBackendException` (HTTP 500) or `ChatEvent.Error` instead of silently ignoring errors via `runCatching`.
+- **P4 host-side vendor surfaces (`docs/guides/notifications.md`, `docs/zh/guides/notifications.md`, `design/background-interaction-and-ecosystem.md`)**: Documented how host apps project redacted `AgentProgress.of(taskView, includeContent = false)` into optional vendor island / focus-notification adapters with zero private APIs in `ai-elements-notifications`.
+
+2026-12-20 · Zero public API or dependency changes. `harness-sandbox-proot` passed `AlpineSandboxExtractTest` 5/5 (`0.111s`), `lintDebug`, and `apiCheck`. Reference server Python unit tests passed 5/5 (`0.001s`). `:demo` passed 25 unit tests (21 passed, 4 live skips, 0 failed), `lintDebug`, `assembleDebug`, and `assembleDebugAndroidTest` with zero compiler warnings in edited files. On Xiaomi 12 Pro (`2201122C`, Android 15), `BackgroundToolDeliveryTest` passed 2/2 (`0.484s`) after fixing the HTTP 500 assertion (first run caught `ChatBackendException: HTTP 500: boom` previously masked by `runCatching`). Bilingual docs passed `check-docs.py` (96 guide pages, 27 API modules) and `check-doc-parity.py` (47 page pairs).
+
 ## ✅ Host-routed `VoiceMode` submission and sandbox hard-link validation
 
 Closed the `VoiceMode` vs `ChatScreen` dispatch seam tracked in [realtime-interaction.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) and tightened tar hard-link extraction in `harness-sandbox-proot`:

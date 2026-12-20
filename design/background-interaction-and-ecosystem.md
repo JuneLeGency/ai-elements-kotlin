@@ -71,4 +71,4 @@ flowchart TD
 | **P1（本轮已落地）** | `AgentProgress.of(AgentTaskView, includeContent = false)` + `AgentRunNotifications` 脱敏审批文案/4 语言资源 + `PersonalTaskService` Live Update 实时刷新 | `ai-elements-ui`、`ai-elements-notifications`、`demo` | 单测、通知真机构建测试、`LayeringTest`、`apiCheck`、隔离消费者校验通过 |
 | **P2（已落地）** | `A2uiAction.displayText()` + Demo `TaskScopedDetail` 按 `(taskId, runId)` 隔离的 `a2uiRenderer`（保持 `genui` 仅依赖 `ui`，动作走受控 `followUp`，历史视图只读） | `ai-elements-genui`、`demo` | 验证任务内 A2UI 按钮覆盖主会话渲染器、不串发主会话，且只读历史 `AgentRunProgress` 无交互按钮 |
 | **P3（已落地）** | `PersonalTaskService` 多任务优先级汇总（`WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED`）与绑定 `(taskId, runId)` 的通知栏 `Stop` 动作（单收集器防重、`latestStartId` 安全停止） | `demo`（可选宿主参考） | `PersonalTaskPriorityTest` 覆盖优先级与无 `RUNNING` 返回 `null`；等待与停止均绑定原 `(taskId, runId)` |
-| **P4（按需）** | 宿主可选厂商岛/焦点通知适配器示例，以及未来 Dive/PhoneUse 独立扩展模块评估 | 独立可选扩展 / 宿主 | 不影响 UI-only、经典 Agent、Personal Agent 与无界面调度的默认依赖图 |
+| **P4（宿主适配指南已补齐）** | 双语 [运行通知与厂商界面指南](../docs/zh/guides/notifications.md) 补充宿主侧可选厂商岛/焦点通知适配器映射模式与安全边界（零私有 API 进入库层）；未来 Dive/PhoneUse 独立扩展模块按需单列评估 | 独立可选扩展 / 宿主 | 不影响 UI-only、经典 Agent、Personal Agent 与无界面调度的默认依赖图 |

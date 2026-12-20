@@ -49,4 +49,24 @@ notifications.post(DONE_ID, notifications.finished(progress, title = "Fix the bu
 
 ## 厂商界面
 
-Android 16 Live Updates 是平台标准，厂商皮肤可在自己的状态栏区域显示 promoted notification。一些厂商另有私有 API，例如 Xiaomi HyperOS focus notifications。本库不使用私有 API，需要时由应用自行接入。
+Android 16 Live Updates 是平台标准，厂商皮肤可在自己的状态栏区域显示 promoted notification。一些厂商另有私有 API，例如 Xiaomi HyperOS focus notifications。本库不使用私有 API；请将厂商适配器留在应用层，并复用同一份脱敏的 `AgentProgress` 驱动：
+
+```kotlin
+fun renderVendorSurface(taskView: AgentTaskView, onReview: () -> Unit, onStop: () -> Unit) {
+    val progress = AgentProgress.of(taskView, includeContent = false)
+    val chipText = when (progress.phase) {
+        AgentProgress.Phase.NEEDS_APPROVAL, AgentProgress.Phase.NEEDS_INPUT -> "Review"
+        else -> if (progress.plan.isNotEmpty()) "${progress.planDone}/${progress.plan.size}" else "Step ${progress.steps}"
+    }
+    // Map phase, chipText, and anonymous plan segments to your optional vendor island / focus API.
+    // Bind Review to the exact (taskId, runId) and Stop to application-scoped TaskRuntime.cancel(taskId, runId).
+    // Never approve writes or shell commands from a lock-screen or island button.
+}
+```
+
+| 安全规则 | 宿主职责 |
+|---|---|
+| 默认脱敏 | 锁屏、胶囊与灵动岛一律传 `includeContent = false`，避免泄漏提示词、工具名、参数与错误原文。 |
+| 精确任务绑定 | **Review** 与 **Stop** 均绑定展示的 `(taskId, runId)`，且在应用级作用域执行 `cancel`，防止前台服务销毁时中断取消流程。 |
+| 审批边界 | 不在通知或厂商岛上提供一键批准写入/沙箱命令按钮，改为拉起原任务详情页审阅。 |
+| 依赖隔离 | 厂商 SDK 与私有焦点通知载荷留在宿主应用内，保持 `ai-elements-notifications` 纯净依赖 AndroidX。 |

@@ -83,5 +83,25 @@ the library provides the progress and the notifications.
 
 Android 16's Live Updates are the platform standard, and vendor skins show promoted notifications in
 their own status-bar surfaces. Some skins also have a private API for their island, for example
-Xiaomi HyperOS focus notifications. The library does not use private APIs; add them in your app if
-you need them.
+Xiaomi HyperOS focus notifications. The library does not use private APIs; keep any vendor adapter
+in your app module and drive it from the same redacted `AgentProgress`:
+
+```kotlin
+fun renderVendorSurface(taskView: AgentTaskView, onReview: () -> Unit, onStop: () -> Unit) {
+    val progress = AgentProgress.of(taskView, includeContent = false)
+    val chipText = when (progress.phase) {
+        AgentProgress.Phase.NEEDS_APPROVAL, AgentProgress.Phase.NEEDS_INPUT -> "Review"
+        else -> if (progress.plan.isNotEmpty()) "${progress.planDone}/${progress.plan.size}" else "Step ${progress.steps}"
+    }
+    // Map phase, chipText, and anonymous plan segments to your optional vendor island / focus API.
+    // Bind Review to the exact (taskId, runId) and Stop to application-scoped TaskRuntime.cancel(taskId, runId).
+    // Never approve writes or shell commands from a lock-screen or island button.
+}
+```
+
+| Safety rule | Host responsibility |
+|---|---|
+| Default redaction | Pass `includeContent = false` for lock screens, capsules, and islands so prompts, tool names, arguments, and errors never leak. |
+| Exact task routing | Bind **Review** and **Stop** actions to the displayed `(taskId, runId)`, and run `cancel` on an application-lifetime scope so stopping the foreground service cannot abort it. |
+| Approval boundary | Never expose one-tap write or sandbox-command approvals on notifications or vendor islands; open the task screen instead. |
+| Optional dependency | Keep vendor SDKs and private focus-notification payloads in the host app so `ai-elements-notifications` stays pure AndroidX. |

@@ -4,6 +4,16 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 沙箱硬链接拷贝期复核、通知停止生命周期加固与 P4 厂商界面指南
+
+在不改动任何公开 API 签名与库依赖的前提下，完成三处聚焦加固：
+
+- **`harness-sandbox-proot`（`AlpineSandbox.kt`、`AlpineSandboxExtractTest.kt`）**：在 `hardLinks.forEach` 拷贝前再次核验 `canonicalPath`、`isFile` 及目标非软链接，防止压缩包后续软链接条目把已入队硬链接重定向到 rootfs 之外；拒绝以 rootfs 根目录本身为目标的硬链接/文件/软链接；新增 5 项 JVM 单测覆盖正常硬链接与可执行位、相对/绝对路径逃逸、延迟软链接源/目标重定向与根目录硬链接。
+- **Demo（`DemoApplication.kt`、`PersonalTaskService.kt`、`PersonalTaskPriorityTest.kt`、`PersonalTasks.kt`、`BackgroundToolDeliveryTest.kt`）**：将通知栏 `Stop` 取消改派至应用级 `taskScope`（`DemoApplication.cancelTask`），避免 `stopSelf()`/`onDestroy()` 中断进行中的取消；当 `observer != null && first == null` 时立即停止已收敛的前台服务；新增 `parseStopAction` / `shouldStopImmediately` 单测；消除 `PersonalTasks.kt` 冗余空判断告警；将 `BackgroundToolDeliveryTest` 从 `runCatching` 收紧为显式断言 `ChatBackendException`（HTTP 500）或 `ChatEvent.Error`。
+- **P4 宿主厂商界面适配（`docs/guides/notifications.md`、`docs/zh/guides/notifications.md`、`design/background-interaction-and-ecosystem.md`）**：补充宿主复用脱敏 `AgentProgress.of(taskView, includeContent = false)` 接入可选厂商灵动岛/焦点通知的映射模式与安全边界（`ai-elements-notifications` 零私有 API）。
+
+2026-12-20 · 公开 API 与依赖零变更。`harness-sandbox-proot` 通过 `AlpineSandboxExtractTest` 5/5（`0.111s`）、`lintDebug` 与 `apiCheck`；参考服务端 Python 单测通过 5/5（`0.001s`）；`:demo` 单测 25 项通过（21 通过、4 跳过、0 失败）、`lintDebug`、`assembleDebug` 与 `assembleDebugAndroidTest` 通过且编辑文件零告警。小米 12 Pro（`2201122C`，Android 15）上 `BackgroundToolDeliveryTest` 复测通过 2/2（`0.484s`；首跑暴露了此前被 `runCatching` 掩盖的 `ChatBackendException: HTTP 500: boom`）。双语文档通过 `check-docs.py`（96 个指南页、27 个 API 模块）与 `check-doc-parity.py`（47 对页面）。
+
 ## ✅ `VoiceMode` 宿主统一派单与沙箱硬链接路径校验
 
 收口 [realtime-interaction.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) 登记的 `VoiceMode` 与 `ChatScreen` 派单差异，并加固 `harness-sandbox-proot` tar 硬链接解压检查：

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Hardened `AlpineSandbox.extract` (`harness-sandbox-proot`) to re-check canonical paths, `isFile`, and non-symlink destinations at copy time (blocking deferred-symlink tar hard-link escapes) and to reject non-directory entries targeting the rootfs root, with 5 new JVM tests (`AlpineSandboxExtractTest`). The Demo moves notification `Stop` cancellations to `DemoApplication.cancelTask` (process scope) and stops a settled `PersonalTaskService` immediately when no task is `RUNNING`. Bilingual `docs/guides/notifications.md` documents the P4 host-side vendor island / focus-notification adapter pattern driven by redacted `AgentProgress`.
+
 - `ai-elements-ui` adds a host-routed `VoiceMode(..., onSend: (String) -> Boolean, ...)` overload (preserving the 6-parameter signature) so voice utterances share composer routing (`detach`, task commands, `BACKGROUND` handoff, context payloads), never submit interim drafts, and stay in `LISTENING` when `onSend` returns `false`. `harness-sandbox-proot` validates canonical tar hard-link target paths in `AlpineSandbox.extract`. The Demo routes `VoiceMode` through `ChatScreen.submitVoice` without attaching stale draft files.
 
 - `ai-elements-genui` extracts `A2uiAction.displayText()` for shared label formatting across chat sends and task-scoped follow-ups. The Demo extracts `TaskScopedDetail` with a `(taskId, runId)`-isolated `a2uiRenderer` (`A2uiPresentationCatalog`) that overrides ambient main-chat renderers and routes actions strictly through guarded `runtime.followUp` while keeping historical run views read-only; `PersonalTaskService` adds `prioritizeActiveTask` (`WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED`) and `(taskId, runId)`-bound `Stop` notification actions.
