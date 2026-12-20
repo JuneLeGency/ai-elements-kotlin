@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,13 +54,19 @@ import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.ui.chat.AgentRunProgress
 import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.ExecutionMode
+import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
+import dev.ai.elements.genui.a2ui.a2uiRenderer
+import dev.ai.elements.genui.a2ui.displayText
 import dev.ai.elements.ui.chat.AgentTaskBar
 import dev.ai.elements.ui.chat.AgentTaskCard
 import dev.ai.elements.ui.chat.AgentTaskDetail
 import dev.ai.elements.ui.chat.AgentTaskList
+import dev.ai.elements.ui.chat.AiElementsRenderers
+import dev.ai.elements.ui.chat.LocalAiElementsRenderers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -289,13 +296,25 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         LaunchedEffect(task.id, task.runId, task.unread) {
                             if (task.unread) viewModel.taskAction { runtime.markRead(task.id, task.runId) }
                         }
-                        AgentTaskDetail(
-                            task = task.asView(),
-                            onToolDecision = { id, decision ->
-                                scope.launch { viewModel.taskAction { runtime.decide(task.id, task.runId, id, decision) } }
+                        TaskScopedDetail(
+                            task = task,
+                            onFollowUp = { targetTaskId, targetRunId, text ->
+                                scope.launch {
+                                    viewModel.taskAction {
+                                        val current = runtime.tasks.value.singleOrNull { it.id == targetTaskId && it.runId == targetRunId }
+                                        if (current == null || !(current.isActive || current.status == AgentTaskStatus.COMPLETED)) {
+                                            false
+                                        } else {
+                                            runtime.followUp(targetTaskId, targetRunId, text)
+                                        }
+                                    }
+                                }
                             },
-                            onInputResponse = { id, response ->
-                                scope.launch { viewModel.taskAction { runtime.answer(task.id, task.runId, id, response) } }
+                            onToolDecision = { targetTaskId, targetRunId, id, decision ->
+                                scope.launch { viewModel.taskAction { runtime.decide(targetTaskId, targetRunId, id, decision) } }
+                            },
+                            onInputResponse = { targetTaskId, targetRunId, id, response ->
+                                scope.launch { viewModel.taskAction { runtime.answer(targetTaskId, targetRunId, id, response) } }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -308,6 +327,35 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun TaskScopedDetail(
+    task: AgentTask,
+    onFollowUp: (taskId: String, runId: String, text: String) -> Unit,
+    onToolDecision: (taskId: String, runId: String, requestId: String, decision: dev.ai.elements.core.chat.ToolDecision) -> Unit,
+    onInputResponse: (taskId: String, runId: String, requestId: String, response: dev.ai.elements.core.chat.InputResponse) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val taskId = task.id
+    val taskRunId = task.runId
+    val taskRenderers = remember(taskId, taskRunId) {
+        AiElementsRenderers(
+            data = mapOf(
+                DataPart.A2UI to a2uiRenderer(catalogs = listOf(A2uiPresentationCatalog)) { action ->
+                    onFollowUp(taskId, taskRunId, action.displayText())
+                },
+            ),
+        )
+    }
+    CompositionLocalProvider(LocalAiElementsRenderers provides taskRenderers) {
+        AgentTaskDetail(
+            task = task.asView(),
+            onToolDecision = { id, decision -> onToolDecision(taskId, taskRunId, id, decision) },
+            onInputResponse = { id, response -> onInputResponse(taskId, taskRunId, id, response) },
+            modifier = modifier,
+        )
     }
 }
 
