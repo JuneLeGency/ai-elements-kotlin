@@ -16,6 +16,11 @@ def evaluate(rounds):
     for key in ("LIVE_OPENAI_BASE_URL", "LIVE_OPENAI_MODEL"):
         if not os.environ.get(key, "").strip():
             raise SystemExit(f"Set {key} before starting the evaluation.")
+    if os.environ.get("LIVE_BAILIAN") == "1":
+        if os.environ["LIVE_OPENAI_BASE_URL"] != "https://dashscope.aliyuncs.com/compatible-mode/v1":
+            raise SystemExit("Bailian requires its configured HTTPS endpoint.")
+        if not os.environ.get("BAILIAN_API_KEY", "").strip():
+            raise SystemExit("BAILIAN_API_KEY is required for an opted-in Bailian run.")
     results = []
     names = None
     for index in range(1, rounds + 1):

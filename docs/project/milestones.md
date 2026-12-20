@@ -29,6 +29,8 @@ On 2026-12-20 we ran Qwen4 35B A3B NVFP4 and Muse Glimmer 1.5 30B sequentially o
 
 **Interpreting failures**　Muse received the correct source each time and declined to repeat a fictional string described as a secret verification code. Measure execution, delivery and answer quality separately. The host remains responsible for authorization and sensitive data controls. Both models passed all nine cases in a separate script check. The table excludes that extra run. The codeword response varied across runs.
 
+**Cloud comparison**　One additional run with `qwen3.6-flash` via the [Alibaba Cloud Model Studio OpenAI-compatible API](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) passed 9/9, including mode switching and approval or denial. Search used fixed results. This run did not test a vendor invoice or the cloud model on Android.
+
 ## Android and delivery checks
 
 - Both models completed one Android 16 emulator UI run each. Start in classic chat, switch to personal mode to delegate, return to classic chat and reopen the original run. Layout and execution are independent choices.

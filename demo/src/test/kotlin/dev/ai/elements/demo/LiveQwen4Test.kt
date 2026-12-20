@@ -72,6 +72,13 @@ class LiveQwen4Test {
         return baseUrl to model
     }
 
+    // A local or custom endpoint must never inherit the host's cloud credentials.
+    private fun keyFor(baseUrl: String): String {
+        if (System.getenv("LIVE_BAILIAN") != "1") return ""
+        require(baseUrl == "https://dashscope.aliyuncs.com/compatible-mode/v1")
+        return System.getenv("BAILIAN_API_KEY").orEmpty().trim().also { require(it.isNotEmpty()) }
+    }
+
     private fun profile(baseUrl: String, model: String) = ProviderProfile(
         id = "live-qwen4",
         name = "Live Qwen4",
@@ -84,7 +91,7 @@ class LiveQwen4Test {
     @Test fun calculateAndReturnTheToolResult() = runBlocking<Unit> {
         val (base, model) = env()
         val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
-            .model(profile(base, model), stillAuthorized = { true })
+            .model(profile(base, model), stillAuthorized = { true }, apiKey = { keyFor(base) })
         val events = withTimeout(120000) {
             AgentHarness(binding, capabilities = { listOf(StaticCapability(tools = listOf(CalculatorTool))) })
                 .backend { false }.stream(listOf(Message("u", Role.USER, listOf(TextPart("p",
@@ -105,7 +112,7 @@ class LiveQwen4Test {
     private fun checkSearch(allow: Boolean) = runBlocking<Unit> {
         val (base, model) = env()
         val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
-            .model(profile(base, model), stillAuthorized = { true })
+            .model(profile(base, model), stillAuthorized = { true }, apiKey = { keyFor(base) })
         var requests = 0
         var approvals = 0
         val search = WebSearch(WebSearchProvider { query ->
@@ -132,7 +139,7 @@ class LiveQwen4Test {
     @Test fun inlineToBackgroundToAutoAndBackKeepsOneChatAndOneApproval() = runBlocking<Unit> {
         val (base, model) = env()
         val binding = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
-            .model(profile(base, model), stillAuthorized = { true })
+            .model(profile(base, model), stillAuthorized = { true }, apiKey = { keyFor(base) })
         val lookup = KnowledgeSearch(LocalKnowledge(listOf(
             TextDocumentParser().parse(DocumentInput(
                 "Harbor permit code is Cedar-729.".toByteArray(), "text/plain", "harbor.txt",
@@ -210,7 +217,7 @@ class LiveQwen4Test {
             requiresApproval = true,
         )
         val router = ModelRouter(listOf(ModelCandidate(model, supportsTools = true, supportsImages = true)))
-        val binding = router.model(profile(baseUrl, model), stillAuthorized = { true })
+        val binding = router.model(profile(baseUrl, model), stillAuthorized = { true }, apiKey = { keyFor(baseUrl) })
         var approved = 0
         val events = withTimeout(120_000) {
             AgentHarness(binding, capabilities = { listOf(capability) })
@@ -265,13 +272,12 @@ class LiveQwen4Test {
                 canAfford = { spend.canAfford("consolidate", limits) },
                 isBudgetStop = FileTaskSpend::isLimit,
                 modelForTurn = { key, guard ->
-                    spend.singleRequest("consolidate", key, router, p, limits, prices, guard)
+                    spend.singleRequest("consolidate", key, router, p, limits, prices, guard, apiKey = { keyFor(baseUrl) })
                 },
             )
         }
         val state = review.state()
         val spendEntries = spend.entries("consolidate")
-        println("LIVE_CONSOLIDATOR report=$report pending=${state.pending.map { it.proposedText }} spendEntries=${spendEntries.size}")
         assertEquals(1, report.claimedTurns)
         assertEquals(0, report.failedTurns)
         assertFalse(report.stoppedByBudget)
@@ -283,7 +289,7 @@ class LiveQwen4Test {
     @Test fun historySummarizerProducesCompactSummaryWithoutTools() = runBlocking<Unit> {
         val (baseUrl, model) = env()
         val router = ModelRouter(listOf(ModelCandidate(model, supportsTools = true)))
-        val binding = router.model(profile(baseUrl, model), stillAuthorized = { true })
+        val binding = router.model(profile(baseUrl, model), stillAuthorized = { true }, apiKey = { keyFor(baseUrl) })
         val omitted = listOf(
             Message("u1", Role.USER, listOf(TextPart("p1", "We scheduled the Kyoto design review for October 14 with Maya."))),
             Message("a1", Role.ASSISTANT, listOf(TextPart("p2", "Got it, Kyoto design review on October 14 with Maya."))),
@@ -291,7 +297,6 @@ class LiveQwen4Test {
         val summary = withTimeout(90_000) {
             summarizeHistoryWithModel(omitted, binding, stillAuthorized = { true })
         }
-        println("LIVE_SUMMARY=${summary?.take(200)}")
         val summaryText = summary.orEmpty()
         assertTrue("Expected non-blank summary", summaryText.isNotBlank())
         assertTrue("Expected Kyoto in summary: $summaryText", "Kyoto" in summaryText)
@@ -316,7 +321,8 @@ class LiveQwen4Test {
         val ocr = OpenAiVisionOcr(
             baseUrl = baseUrl,
             model = model,
-            requireApiKey = false,
+            apiKey = { keyFor(baseUrl) },
+            requireApiKey = System.getenv("LIVE_BAILIAN") == "1",
             allowInsecureLocalhost = true,
             callTimeoutMs = 120_000L,
         )
@@ -324,7 +330,6 @@ class LiveQwen4Test {
             ocr.extractText(DocumentInput(pngBytes, "image/png", "receipt.png"))
         }
         val indexed = LocalKnowledge(listOf(parsed.toKnowledgeDocument()))
-        println("LIVE_OCR text=${parsed.text.replace("\n", " | ")}")
         assertTrue("Expected 7429 in OCR: ${parsed.text}", "7429" in parsed.text)
         assertTrue("Expected 58 in OCR: ${parsed.text}", "58" in parsed.text)
         assertEquals("receipt", indexed.search("7429", 1).single().title)

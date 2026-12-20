@@ -182,10 +182,28 @@ class PersonalTasksTest {
                 tap("detach-task")
                 compose.waitUntil(10_000) { !vm.chatState.value.isBusy }
                 val active = app.tasks.tasks.value.single { it.conversationId == parent && it.goal == "long report" && it.isActive }
-                tap("chat-run-${active.runId}")
-                compose.onNodeWithTag("agent-run-progress").assertExists()
-                compose.onNodeWithTag("task-followup").assertDoesNotExist()
-                tap("close-tasks")
+                // A live report emits every 18 ms. A slow renderer can legitimately have
+                // work on every frame. Drive the detail panel without waiting for stream idle.
+                compose.mainClock.autoAdvance = false
+                try {
+                    fun awaitFrame(tag: String) = compose.waitUntil(15_000) {
+                        compose.mainClock.advanceTimeByFrame()
+                        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size == 1
+                    }
+                    val row = "chat-run-${active.runId}"
+                    awaitFrame(row)
+                    compose.onNodeWithTag(row).performClick()
+                    awaitFrame("agent-run-progress")
+                    compose.onNodeWithTag("agent-run-progress").assertExists()
+                    compose.onNodeWithTag("task-followup").assertDoesNotExist()
+                    compose.onNodeWithTag("close-tasks").performClick()
+                    compose.waitUntil(15_000) {
+                        compose.mainClock.advanceTimeByFrame()
+                        compose.onAllNodesWithTag("close-tasks").fetchSemanticsNodes().isEmpty()
+                    }
+                } finally {
+                    compose.mainClock.autoAdvance = true
+                }
                 compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
                     !vm.chatState.value.isBusy && vm.chatState.value.messages.count { it.role == Role.ASSISTANT } == 2
