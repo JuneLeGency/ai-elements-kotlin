@@ -4,6 +4,16 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 个人助理后台任务的脱敏 Live Updates 投影
+
+新增[后台交互、生态联动与 Dive 基建蓝图](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md)，系统梳理任务内 A2UI 作用域绑定、Pydantic AI Harness 分层、Mika / OpenMinis / nanoMuse 吸收、沙箱审批与停止闭环、Android 16 Live Updates / 灵动岛宿主适配及 Dive 前置不变量（不提前引入 PhoneUse 模块）。已落地 P1：
+
+- **`ai-elements-ui`（`AgentProgress.kt`）**：新增 `AgentProgress.of(task: AgentTaskView, includeContent: Boolean = false)`，默认 `includeContent = false`（省略工具名/参数、计划标题、错误正文与回复文本，保留准确阶段、步骤计数及匿名 `ProgressStyle` 分段；区分 `WAITING_APPROVAL` 与 `WAITING_INPUT`）。
+- **`ai-elements-notifications`（`AgentRunNotifications.kt`）**：补充 4 语言 `ai_notif_approval_generic`，避免脱敏审批时出现尾随 `· `，并过滤空 `subText` 标签。同步更新双语 `docs/guides/notifications.md`。
+- **Demo（`PersonalTaskService.kt`）**：用 `AgentProgress.of(task.asView(), includeContent = false)` 替换原手工映射，并在任务运行期间实时刷新脱敏 `ProgressStyle` 通知。
+
+2026-12-20 · 本地 `0.6.2-local-live-updates`。`ai-elements-ui` 纯新增 API（`ai-elements-ui.api` +2 行，零删除、零新增依赖）。`ai-elements-ui` 单测 30/30 通过（0 失败，0 跳过）且 `lintDebug` 通过；`ai-elements-notifications` `lintDebug` 通过；`:demo` 单测 17 项通过（4 项在线跳过，0 失败）、`lintDebug` 与 `assembleDebug` 通过。在小米平板 6S Pro（`24018RPACC`，Android 16 / API 36）真机上，`AgentRunNotificationsTest` 4/4 通过（`0.059s`，含 Android 16 `ProgressStyle`、`shortCriticalText` 与脱敏匿名分段校验）。隔离发布消费校验（`0.6.2-local-live-updates`）通过 27 个库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用（含 R8 Release 构建）。双语文档 47 对页面校验通过。
+
 ## ✅ 记忆整理提示转义、账本落盘加固与 Dokka 清理
 
 加固 `MemoryConsolidator.buildPrompt`，对 `<current_memory>` 与 `<turn>` 中的 `<` / `>` 按仓库统一规范转义为 `\u003c` / `\u003e` 并避免截断 UTF-16 高代理字符（与 `HistoryCompaction`、`TaskFeedback` 和 `FileBackgroundToolResults` 一致）；将 `FileMemoryLedgerStore.write` 升级为 `fd.sync()` 加 `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`（与 `TaskMonitor` 一致），确保遗忘指纹和轮次认领断电安全；修复 `TaskSpend.kt` 与 `MemoryConsolidator.kt` 剩余两处 Dokka 链接告警。同步复核 `ScheduledRoute` 与 `TaskMonitor` 的锁、幂等游标与取消回收，未发现缺陷。

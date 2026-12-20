@@ -12,6 +12,16 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Redacted Live Updates projection for personal-agent tasks
+
+Added the [background interaction, ecosystem, and Dive blueprint](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md) covering task-scoped A2UI actions, Pydantic AI Harness layering, Mika/OpenMinis/nanoMuse absorption, sandbox lifecycle linkage, Android 16 Live Updates / optional vendor island adapters, and Dive-ready idempotency/resubscribe invariants without adding a PhoneUse module. Landed P1:
+
+- **`ai-elements-ui` (`AgentProgress.kt`)**: Added `AgentProgress.of(task: AgentTaskView, includeContent: Boolean = false)`. Defaults to `includeContent = false` (omitting tool names/args, plan labels, error bodies, and reply text while keeping exact `Phase`, step count, and anonymous `ProgressStyle` segments; distinguishes `WAITING_APPROVAL` from `WAITING_INPUT`).
+- **`ai-elements-notifications` (`AgentRunNotifications.kt`)**: Added 4-locale `ai_notif_approval_generic` fallback when `progress.tool` is redacted/omitted and suppressed empty `subText` labels. Updated bilingual `docs/guides/notifications.md`.
+- **Demo (`PersonalTaskService.kt`)**: Replaced the hand-rolled `when (task.status)` mapping with `AgentProgress.of(task.asView(), includeContent = false)` and added live `ProgressStyle` notification updates while tasks run.
+
+2026-12-20 · Local `0.6.2-local-live-updates`. Additive API only in `ai-elements-ui` (+2 lines in `ai-elements-ui.api`, zero removals, zero new dependencies). `ai-elements-ui` passed 30/30 unit tests (0 failures, 0 skipped) and `lintDebug`; `ai-elements-notifications` passed `lintDebug`; `:demo` passed 17 unit tests (4 live skips, 0 failures), `lintDebug`, and `assembleDebug`. On a physical Xiaomi Pad 6S Pro (`24018RPACC`, Android 16 / API 36), `AgentRunNotificationsTest` passed 4/4 (`0.059s`), including Android 16 `ProgressStyle`, `shortCriticalText`, and redacted anonymous plan segment checks. Isolated published consumer check (`0.6.2-local-live-updates`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps (including R8 Release builds). Bilingual docs checked across 47 page pairs.
+
 ## ✅ Memory consolidation escaping, durable ledger writes, and Dokka cleanup
 
 Hardened `MemoryConsolidator.buildPrompt` to escape angle brackets (`<` / `>`) as `\u003c` / `\u003e` and avoid splitting trailing UTF-16 high surrogates (matching `HistoryCompaction`, `TaskFeedback`, and `FileBackgroundToolResults`), upgraded `FileMemoryLedgerStore.write` to call `fd.sync()` and `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)` (matching `TaskMonitor`) so forgetting tombstones and turn claims survive crashes safely, and resolved the remaining Dokka link warnings in `TaskSpend.kt` and `MemoryConsolidator.kt`. Also audited `ScheduledRoute` and `TaskMonitor` concurrency, idempotency cursors, and cancellation cleanup (no defects found).

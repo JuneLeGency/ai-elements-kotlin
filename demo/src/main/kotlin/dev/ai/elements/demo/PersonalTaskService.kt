@@ -34,7 +34,6 @@ import kotlinx.coroutines.sync.withLock
 import java.time.ZonedDateTime
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -68,16 +67,36 @@ class PersonalTaskService : Service() {
         ServiceCompat.startForeground(
             this, RUNNING_ID,
             notifications.running(
-                AgentProgress(AgentProgress.Phase.WORKING),
+                first?.let { AgentProgress.of(it.asView()) } ?: AgentProgress(AgentProgress.Phase.WORKING),
                 getString(R.string.personal_running, running.size),
                 first?.let { openTask(it) },
             ),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
         // Promote before checking for completion, even if a fast backend finished during startup.
+        // Keep the Live Update notification synchronized with redacted task progress while active.
         scope.launch {
-            tasks.first { list -> list.none { it.status == AgentTaskStatus.RUNNING } }
-            stopSelf(startId)
+            tasks.map { list ->
+                val active = list.filter { it.status == AgentTaskStatus.RUNNING }
+                val head = active.firstOrNull()
+                Triple(active.size, head?.let { AgentProgress.of(it.asView()) }, head)
+            }.distinctUntilChanged { a, b ->
+                a.first == b.first && a.second == b.second && a.third?.id == b.third?.id && a.third?.runId == b.third?.runId
+            }.collect { (count, progress, head) ->
+                if (count == 0) {
+                    stopSelf(startId)
+                } else {
+                    notifications.post(
+                        RUNNING_ID,
+                        notifications.running(
+                            progress ?: AgentProgress(AgentProgress.Phase.WORKING),
+                            getString(R.string.personal_running, count),
+                            head?.let { openTask(it) },
+                            startedAtMs = head?.createdAt ?: System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }
         }
         return START_NOT_STICKY
     }
@@ -295,13 +314,12 @@ private fun DemoApplication.deliverAlert(
     }) return true
     // Keep prompts, tool arguments and generated content out of the system notification.
     val title = getString(R.string.personal_center)
-    val alert = when (task.status) {
-        AgentTaskStatus.WAITING_APPROVAL, AgentTaskStatus.WAITING_INPUT ->
-            notifications.running(AgentProgress(AgentProgress.Phase.NEEDS_INPUT), title, openTask(task))
-        AgentTaskStatus.COMPLETED ->
-            notifications.finished(AgentProgress(AgentProgress.Phase.DONE), title, openTask(task))
-        AgentTaskStatus.FAILED, AgentTaskStatus.INTERRUPTED ->
-            notifications.finished(AgentProgress(AgentProgress.Phase.FAILED), title, openTask(task))
+    val progress = AgentProgress.of(task.asView(), includeContent = false)
+    val alert = when {
+        task.needsAttention -> notifications.running(progress, title, openTask(task))
+        task.status == AgentTaskStatus.COMPLETED ||
+            task.status == AgentTaskStatus.FAILED ||
+            task.status == AgentTaskStatus.INTERRUPTED -> notifications.finished(progress, title, openTask(task))
         else -> return true
     }
     alert.extras.putString(DELIVERY_KEY, deliveryKey)
