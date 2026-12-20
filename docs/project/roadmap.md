@@ -12,6 +12,16 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ User profile review candidates and hash-only withdrawal ledger (`UserProfileReview`)
+
+Implemented the next `UserProfile` phase specified in [personal-agent-plan.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md#personal-context) inside `harness-core` (zero new dependencies, zero library permissions, zero `kotlin-serialization` plugin):
+
+- **`harness-core` (`UserProfileReview.kt`, `UserProfileReviewTest.kt`)**: Added `ProfileField` (matching `UserProfile` length/single-line rules and `valueOf`), `ProfileAction` (`SET`/`UPDATE`/`REMOVE`), `ProfileDecision`, `ProfileProposalStatus`, `ProfileSource` (redacted `toString`), `ProfileCandidate` (showing provenance, previous/proposed values, scope, expiry, and redacted `toString`), `ProfileAuditEntry`, `UserProfileLedger`, `UserProfileLedgerStore`, `FileUserProfileLedgerStore` (API 24-safe `fd.sync()` + rename, CAS on `revision`, fail-closed on corrupt storage), and `UserProfileReview` (`propose`, `confirm`, `reject`, `withdraw`, `pruneExpired`, `ledger`, `clear`). Rejected and withdrawn values are stored only as scoped SHA-256 fingerprints so old conversations cannot silently rebuild deleted profile details.
+- **Published consumer (`UserProfileConsumerTest.kt`)**: Added `profileReviewBlocksResurrectionThroughPublishedCoordinates`.
+- Also confirmed `MemoryReview.pruneExpired` is already implemented and invoked by Demo `PersonalMemory.reviewState`.
+
+2026-12-20 · Local `0.6.2-local-profile-review`. Additive API only in `harness-core` (zero public removals, zero Dokka link warnings). `harness-core` passed 75 unit tests (73 passed, 2 live skips, 0 failed), `lintDebug`, and `apiCheck`. Isolated published consumer verification (`tools/check-published-consumer.sh 0.6.2-local-profile-review`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps (`checkLayers`, Debug, R8 Release, lint, and **39/39** consumer tests, 0 failures / 0 skipped). Bilingual docs passed `check-docs.py` and `check-doc-parity.py`.
+
 ## ✅ Stage F durable vector index, scoped artifact store, and Demo tool-output compaction
 
 Closed three real gaps identified while auditing `GOAL.md`, `design/harness-plan.md`, and Demo end-to-end wiring — with zero new Maven artifacts, zero new dependencies, and zero library manifest permissions:

@@ -4,6 +4,16 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 用户资料候选审核与哈希遗忘账本（`UserProfileReview`）
+
+按 [personal-agent-plan.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md#personal-context) 的用户资料下一阶段规划，在 `harness-core` 落地候选审核与遗忘账本（零新增依赖、零库级权限、未引入序列化编译器插件）：
+
+- **`harness-core`（`UserProfileReview.kt`、`UserProfileReviewTest.kt`）**：新增 `ProfileField`（复用 `UserProfile` 的单行与长度约束并提供 `valueOf`）、`ProfileAction`（`SET`/`UPDATE`/`REMOVE`）、`ProfileDecision`、`ProfileProposalStatus`、`ProfileSource`（`toString` 脱敏）、`ProfileCandidate`（展示来源、原值、拟议值、作用域与有效期，`toString` 脱敏）、`ProfileAuditEntry`、`UserProfileLedger`、`UserProfileLedgerStore`、`FileUserProfileLedgerStore`（兼容 API 24 的 `fd.sync()` + 原子重命名、`revision` 乐观并发、损坏文件失败关闭）及 `UserProfileReview`（`propose`、`confirm`、`reject`、`withdraw`、`pruneExpired`、`ledger`、`clear`）。已拒绝与已撤回值仅存按 `(scope, field)` 隔离的 SHA-256 指纹，防止旧对话自动重建资料。
+- **独立发布消费（`UserProfileConsumerTest.kt`）**：新增 `profileReviewBlocksResurrectionThroughPublishedCoordinates`。
+- 另核实 `MemoryReview.pruneExpired` 已实现且已接入 Demo 的 `PersonalMemory.reviewState`。
+
+2026-12-20 · 本地 `0.6.2-local-profile-review`。`harness-core` 纯新增 API（零公开删除、零 Dokka 链接告警）。`harness-core` 通过 75 项单测（73 通过、2 跳过、0 失败）、`lintDebug` 与 `apiCheck`。隔离发布消费校验（`tools/check-published-consumer.sh 0.6.2-local-profile-review`）通过 27 个发布库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用（`checkLayers`、Debug、R8 Release、lint 及 **39/39** 消费端单测，0 失败 / 0 跳过）。双语文档通过 `check-docs.py` 与 `check-doc-parity.py`。
+
 ## ✅ 阶段 F 持久化向量索引、隔离生成物存储与 Demo 工具输出压缩接入
 
 基于 `GOAL.md`、`design/harness-plan.md` 与 Demo 端到端接线审计，在不新增 Maven 构件、依赖及库级权限的前提下补齐三项能力：
