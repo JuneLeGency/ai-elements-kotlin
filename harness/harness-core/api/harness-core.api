@@ -33,6 +33,54 @@ public final class dev/ai/elements/harness/AgentIdentityKt {
 	public static final fun withIdentity (Ldev/ai/elements/harness/LocalSubAgent;Ldev/ai/elements/harness/AgentIdentity;)Ldev/ai/elements/harness/LocalSubAgent;
 }
 
+public final class dev/ai/elements/harness/ArtifactHandle {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLjava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLjava/lang/String;)Ldev/ai/elements/harness/ArtifactHandle;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/ArtifactHandle;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JLjava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/ArtifactHandle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()J
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getSha256 ()Ljava/lang/String;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/ai/elements/harness/ArtifactStore {
+	public abstract fun clear (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun clear$default (Ldev/ai/elements/harness/ArtifactStore;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun delete (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun delete$default (Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun list (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun list$default (Ldev/ai/elements/harness/ArtifactStore;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun put ([BLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun put$default (Ldev/ai/elements/harness/ArtifactStore;[BLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun read (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun read$default (Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/ArtifactStore$DefaultImpls {
+	public static synthetic fun clear$default (Ldev/ai/elements/harness/ArtifactStore;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun delete$default (Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun list$default (Ldev/ai/elements/harness/ArtifactStore;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun put$default (Ldev/ai/elements/harness/ArtifactStore;[BLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun read$default (Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/ArtifactStoreKt {
+	public static final fun saveTo (Ldev/ai/elements/harness/GeneratedImage;Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun saveTo$default (Ldev/ai/elements/harness/GeneratedImage;Ldev/ai/elements/harness/ArtifactStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/ConversationSearch : dev/ai/elements/core/agent/Capability {
 	public static final field Companion Ldev/ai/elements/harness/ConversationSearch$Companion;
 	public static final field TOOL_NAME Ljava/lang/String;
@@ -44,6 +92,20 @@ public final class dev/ai/elements/harness/ConversationSearch : dev/ai/elements/
 }
 
 public final class dev/ai/elements/harness/ConversationSearch$Companion {
+}
+
+public final class dev/ai/elements/harness/FileArtifactStore : dev/ai/elements/harness/ArtifactStore {
+	public static final field Companion Ldev/ai/elements/harness/FileArtifactStore$Companion;
+	public fun <init> (Ljava/io/File;Ljava/lang/String;JJILkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/lang/String;JJILkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun clear (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun delete (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun list (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun put ([BLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun read (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/FileArtifactStore$Companion {
 }
 
 public final class dev/ai/elements/harness/GeneratedImage {
