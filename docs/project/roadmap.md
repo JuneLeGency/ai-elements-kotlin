@@ -22,6 +22,16 @@ Closed the `VoiceMode` vs `ChatScreen` dispatch seam tracked in [realtime-intera
 
 2026-12-20 · Local `0.6.2-local-voice-route`. Additive `VoiceMode` overload in `ai-elements-ui` (zero public removals, zero new dependencies). `ai-elements-ui` passed 31/31 unit tests (including `VoiceModeTest` and `LayeringTest`) and `lintDebug`; `harness-sandbox-proot` passed `lintDebug`; `:demo` passed 19 unit tests (4 live skips, 0 failures), `lintDebug`, and `assembleDebug`; `:apiCheck` passed. Isolated published consumer verification (`0.6.2-local-voice-route`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps. Bilingual docs checked across 47 page pairs.
 
+## ✅ Full CI-equivalent verification on `acf18e0`
+
+Ran the repository verification suite mirroring `.github/workflows/verify.yml` (`build` job) cleanly against `acf18e0`:
+
+- **Python & docs**: `python3 -m unittest discover -s tools -p "test_*.py"` passed 7/7 (`0.016s`), `python3 tools/build-component-docs.py --check` passed (68 components in 10 groups), `python3 tools/check-docs.py` passed (96 guide pages, 27 API modules), and `python3 tools/check-doc-parity.py` passed (47 English/Chinese page pairs). All 27 published libraries also build `dokkaGeneratePublicationHtml` with zero unresolved KDoc link warnings.
+- **Unit tests & standalone samples**: `./gradlew testDebugUnitTest :samples:pure-client:assembleDebug :samples:in-app-agent:assembleDebug :samples:personal-agent:assembleDebug --offline` succeeded (`43s`, 750 actionable tasks; 590 root JVM tests: 519 passed, 71 skipped, 0 failed).
+- **API baselines, lint & R8 release**: `./gradlew apiCheck lintDebug :demo:assembleRelease --offline` succeeded (`6m 2s`, 2258 actionable tasks: 535 executed, 89 from cache, 1634 up-to-date).
+
+Remaining open items tracked outside offline CI: external cloud-provider live credentials (including D2 Gemini/Anthropic native search), vendor long-duration keep-alive soak testing, Zensical site bundling (`zensical` not installed locally), and optional P4 host-side vendor island adapters.
+
 ## ✅ Task-scoped A2UI actions and prioritized Live Update `Stop` controls (P2 & P3)
 
 Completed P2 and P3 from the [background interaction, ecosystem, and Dive blueprint](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md) without coupling `ai-elements-genui` to `harness-runtime`:

@@ -14,6 +14,16 @@
 
 2026-12-20 · 本地 `0.6.2-local-voice-route`。`ai-elements-ui` 纯新增 `VoiceMode` 重载（零公开删除、零新增依赖）。`ai-elements-ui` 单测 31/31 通过（含 `VoiceModeTest` 与 `LayeringTest`）且 `lintDebug` 通过；`harness-sandbox-proot` `lintDebug` 通过；`:demo` 单测 19 项通过（4 项在线跳过，0 失败）、`lintDebug` 与 `assembleDebug` 通过；`:apiCheck` 通过。隔离发布消费校验（`0.6.2-local-voice-route`）通过 27 个库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用。双语文档 47 对页面校验通过。
 
+## ✅ `acf18e0` 全量等价 CI 验收
+
+在 `acf18e0` 上完整复跑了对应 `.github/workflows/verify.yml`（`build` 任务）的离线验收门禁：
+
+- **Python 与文档检查**：`python3 -m unittest discover -s tools -p "test_*.py"` 通过 7/7（`0.016s`），`python3 tools/build-component-docs.py --check` 通过（10 组 68 个组件），`python3 tools/check-docs.py` 通过（96 个指南页、27 个 API 模块），`python3 tools/check-doc-parity.py` 通过（47 对中英文页面）。27 个发布库的 `dokkaGeneratePublicationHtml` 均零未解析 KDoc 链接告警。
+- **全仓单测与独立示例**：`./gradlew testDebugUnitTest :samples:pure-client:assembleDebug :samples:in-app-agent:assembleDebug :samples:personal-agent:assembleDebug --offline` 通过（`43s`，750 个任务；根工程 JVM 单测 590 项：519 通过、71 跳过、0 失败）。
+- **API 基线、Lint 与 R8 Release**：`./gradlew apiCheck lintDebug :demo:assembleRelease --offline` 通过（`6m 2s`，2258 个任务：执行 535、缓存命中 89、最新 1634）。
+
+离线 CI 范围外的待办项包括：外部云端提供商真实凭证联调（含 D2 Gemini/Anthropic 原生搜索）、厂商长期保活压测、Zensical 静态站打包（本机未安装 `zensical`）以及可选的 P4 宿主侧厂商灵动岛适配器。
+
 ## ✅ 任务内 A2UI 作用域交互与多任务优先级/停止通知（P2 & P3）
 
 按[后台交互、生态联动与 Dive 基建蓝图](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md)完成 P2 与 P3，保持 `ai-elements-genui` 零耦合 `harness-runtime`：
