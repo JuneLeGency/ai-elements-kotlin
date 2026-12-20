@@ -358,11 +358,6 @@ private fun ChatPane(
     val appContext = LocalContext.current
     var talking by rememberSaveable { mutableStateOf(false) }
     val canTalk = remember { SpeechRecognizer.isRecognitionAvailable(appContext) }
-    if (talking) {
-        Dialog(onDismissRequest = { talking = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            VoiceMode(viewModel.controller, onClose = { talking = false })
-        }
-    }
     var attachments by files
     var providerSheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -410,6 +405,28 @@ private fun ChatPane(
         } else if (viewModel.send(text, attachments)) {
             input = ""
             attachments = emptyList()
+        }
+    }
+    fun submitVoice(text: String): Boolean {
+        if (routing.acceptCommands && viewModel.routeCommand(text)) {
+            talking = false
+            return false
+        }
+        maybeAskForNotifications()
+        return if (background) {
+            if (submittingTask != null || text.isBlank()) return false
+            submittingTask = text
+            viewModel.delegate(text) { submittingTask = null }
+            talking = false
+            false
+        } else {
+            // Never silently attach stale composer draft files to a voice utterance.
+            viewModel.send(text)
+        }
+    }
+    if (talking) {
+        Dialog(onDismissRequest = { talking = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            VoiceMode(viewModel.controller, onClose = { talking = false }, onSend = ::submitVoice)
         }
     }
 

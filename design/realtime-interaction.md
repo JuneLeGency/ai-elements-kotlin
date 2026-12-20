@@ -23,4 +23,4 @@
 3. 停止展示、关闭连接与取消任务分别处理。恢复后按原任务与轮次查询结果，不重放结果不明的写入，不恢复设备采集。
 4. 只有匹配原任务、轮次和请求的本人决定可以恢复等待。迟到输出不能替新轮次作答。
 
-后续接入时再处理 [VoiceMode](../ai-elements-ui/src/main/kotlin/dev/ai/elements/ui/voice/VoiceMode.kt) 直接发送与 [ChatScreen](../demo/src/main/kotlin/dev/ai/elements/demo/ui/ChatScreen.kt) 宿主派单路径的差异。该差异不要求通用运行时理解麦克风、窗口或音频播放状态。
+已通过新增 `VoiceMode(..., onSend = ...)` 重载并在 [ChatScreen](../demo/src/main/kotlin/dev/ai/elements/demo/ui/ChatScreen.kt) 复用 `submitVoice` 统一处理 [VoiceMode](../ai-elements-ui/src/main/kotlin/dev/ai/elements/ui/voice/VoiceMode.kt) 与键盘的宿主派单路径（任务命令、`BACKGROUND` 委派、`detach` 与 MCP App 上下文）；未提交草稿或宿主返回 `false` 时不会进入 `THINKING`。通用运行时仍无需理解麦克风、窗口或音频播放状态。

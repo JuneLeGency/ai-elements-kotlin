@@ -4,6 +4,16 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ `VoiceMode` 宿主统一派单与沙箱硬链接路径校验
+
+收口 [realtime-interaction.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) 登记的 `VoiceMode` 与 `ChatScreen` 派单差异，并加固 `harness-sandbox-proot` tar 硬链接解压检查：
+
+- **`ai-elements-ui`（`VoiceMode.kt`）**：保留原 6 参数 `VoiceMode` 签名，新增 `VoiceMode(..., onSend: (String) -> Boolean, ...)` 重载与纯函数 `commitVoiceUtterance`；未提交草稿、空文本与非监听阶段不会触发提交，宿主返回 `false` 时留在 `LISTENING` 而非卡死在 `THINKING`。
+- **Demo（`ChatScreen.kt`）**：将 `VoiceMode` 接入 `submitVoice`，与键盘共享任务命令、`BACKGROUND` 委派、`runtime.detach` 与 MCP App 上下文且不静默带上旧草稿附件。
+- **`harness-sandbox-proot`（`AlpineSandbox.kt`）**：在 `extract(...)` 中为 tar 硬链接来源（`entry.isLink`）补齐 `canonicalPath` 防穿越校验。
+
+2026-12-20 · 本地 `0.6.2-local-voice-route`。`ai-elements-ui` 纯新增 `VoiceMode` 重载（零公开删除、零新增依赖）。`ai-elements-ui` 单测 31/31 通过（含 `VoiceModeTest` 与 `LayeringTest`）且 `lintDebug` 通过；`harness-sandbox-proot` `lintDebug` 通过；`:demo` 单测 19 项通过（4 项在线跳过，0 失败）、`lintDebug` 与 `assembleDebug` 通过；`:apiCheck` 通过。隔离发布消费校验（`0.6.2-local-voice-route`）通过 27 个库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用。双语文档 47 对页面校验通过。
+
 ## ✅ 任务内 A2UI 作用域交互与多任务优先级/停止通知（P2 & P3）
 
 按[后台交互、生态联动与 Dive 基建蓝图](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md)完成 P2 与 P3，保持 `ai-elements-genui` 零耦合 `harness-runtime`：

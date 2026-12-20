@@ -12,6 +12,16 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Host-routed `VoiceMode` submission and sandbox hard-link validation
+
+Closed the `VoiceMode` vs `ChatScreen` dispatch seam tracked in [realtime-interaction.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) and tightened tar hard-link extraction in `harness-sandbox-proot`:
+
+- **`ai-elements-ui` (`VoiceMode.kt`)**: Kept the existing 6-arg `VoiceMode` signature intact and added a host-routed `VoiceMode(..., onSend: (String) -> Boolean, ...)` overload plus pure `commitVoiceUtterance` so interim drafts, blank strings, and non-listening phases never submit, and returning `false` keeps voice mode in `LISTENING` instead of hanging in `THINKING`.
+- **Demo (`ChatScreen.kt`)**: Wired `VoiceMode` through `submitVoice` to share task commands, `BACKGROUND` delegation, `runtime.detach`, and MCP App context with keyboard input without attaching stale draft files.
+- **`harness-sandbox-proot` (`AlpineSandbox.kt`)**: Added canonical path validation on tar hard-link targets (`entry.isLink`) inside `extract(...)`.
+
+2026-12-20 · Local `0.6.2-local-voice-route`. Additive `VoiceMode` overload in `ai-elements-ui` (zero public removals, zero new dependencies). `ai-elements-ui` passed 31/31 unit tests (including `VoiceModeTest` and `LayeringTest`) and `lintDebug`; `harness-sandbox-proot` passed `lintDebug`; `:demo` passed 19 unit tests (4 live skips, 0 failures), `lintDebug`, and `assembleDebug`; `:apiCheck` passed. Isolated published consumer verification (`0.6.2-local-voice-route`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps. Bilingual docs checked across 47 page pairs.
+
 ## ✅ Task-scoped A2UI actions and prioritized Live Update `Stop` controls (P2 & P3)
 
 Completed P2 and P3 from the [background interaction, ecosystem, and Dive blueprint](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md) without coupling `ai-elements-genui` to `harness-runtime`:
