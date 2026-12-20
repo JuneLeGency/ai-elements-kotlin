@@ -1,3 +1,37 @@
+public final class dev/ai/elements/harness/planning/GoalPlan {
+	public fun <init> (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;)V
+	public final fun claim (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun complete (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun progress (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/planning/GoalStepProgress {
+	public fun <init> (Ldev/ai/elements/harness/planning/PlanItem;Ljava/lang/String;Ldev/ai/elements/harness/planning/GoalStepState;)V
+	public final fun component1 ()Ldev/ai/elements/harness/planning/PlanItem;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/harness/planning/GoalStepState;
+	public final fun copy (Ldev/ai/elements/harness/planning/PlanItem;Ljava/lang/String;Ldev/ai/elements/harness/planning/GoalStepState;)Ldev/ai/elements/harness/planning/GoalStepProgress;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/planning/GoalStepProgress;Ldev/ai/elements/harness/planning/PlanItem;Ljava/lang/String;Ldev/ai/elements/harness/planning/GoalStepState;ILjava/lang/Object;)Ldev/ai/elements/harness/planning/GoalStepProgress;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItem ()Ldev/ai/elements/harness/planning/PlanItem;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getState ()Ldev/ai/elements/harness/planning/GoalStepState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/planning/GoalStepState : java/lang/Enum {
+	public static final field BLOCKED Ldev/ai/elements/harness/planning/GoalStepState;
+	public static final field CANCELLED Ldev/ai/elements/harness/planning/GoalStepState;
+	public static final field NEEDS_REVIEW Ldev/ai/elements/harness/planning/GoalStepState;
+	public static final field READY Ldev/ai/elements/harness/planning/GoalStepState;
+	public static final field RUNNING Ldev/ai/elements/harness/planning/GoalStepState;
+	public static final field VERIFIED Ldev/ai/elements/harness/planning/GoalStepState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/planning/GoalStepState;
+	public static fun values ()[Ldev/ai/elements/harness/planning/GoalStepState;
+}
+
 public final class dev/ai/elements/harness/planning/InMemoryPlanStore : dev/ai/elements/harness/planning/PlanStore {
 	public fun <init> ()V
 	public fun get (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

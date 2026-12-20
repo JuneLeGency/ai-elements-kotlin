@@ -2,6 +2,10 @@ package dev.ai.elements.demo
 
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.demo.samples.checkpointStep
+import dev.ai.elements.demo.samples.startEvidenceReview
+import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.planning.PlanItem
 import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.harness.planning.TaskStatus
@@ -15,6 +19,26 @@ import org.junit.rules.TemporaryFolder
 
 class GoalProgressTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun reviewIsBlockedUntilBothIndependentReceiptsAreVerified() = runBlocking<Unit> {
+        val directory = temp.newFolder("verified")
+        val runtime = TaskRuntime(this, FileTaskStore(temp.root.resolve("work"))) { _, _ -> error("No implicit dispatch") }
+        val items = listOf(PlanItem("east", "Check east"), PlanItem("west", "Check west"),
+            PlanItem("review", "Compare both reports"))
+        fun store(run: String) = TaskPlanStore(directory, "garden", run)
+        fun valid(id: String, run: String, receipt: String) = run == "run-$id" && receipt == "proof-$id"
+        val plan = GoalPlan(items, mapOf("review" to setOf("east", "west")), ::valid)
+        store("seed").set(items)
+        suspend fun start() = startEvidenceReview(runtime, "home", directory, "garden", "seed", "run-review", ::valid)
+        for (id in listOf("west", "east")) {
+            assertFalse(start())
+            assertTrue(plan.claim(store("run-$id"), id, "seed"))
+            assertTrue(plan.complete(store("run-$id"), id, "proof-$id"))
+        }
+        assertTrue(start())
+        assertFalse(start())
+        assertTrue(runtime.tasks.value.isEmpty())
+    }
 
     @Test fun revokeAfterCommitThenReopenAndDeliverOnlyTheOriginalRun() = runBlocking<Unit> {
         val plans = temp.newFolder("plans")

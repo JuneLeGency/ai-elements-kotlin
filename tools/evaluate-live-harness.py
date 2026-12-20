@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 PERSONAL = {"reviewedProfileAcrossChats", "memoryCorrectionAndForgetting", "researchWhileChattingThenFollowUp",
             "personalizedBriefUsesOnlySelectedTopic", "hostFilteredBrief", "parallelRequestsKeepSeparateApprovals",
-            "resumeGoalAndDeliverWithoutReplayingWork"}
+            "resumeGoalAndDeliverWithoutReplayingWork", "parallelGoalRequiresVerifiedInputs"}
 
 
 def personal_metrics(root):

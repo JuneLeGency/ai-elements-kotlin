@@ -2,7 +2,11 @@ package dev.ai.elements.demo
 
 import dev.ai.elements.demo.samples.BriefItem
 import dev.ai.elements.demo.samples.checkpointStep
+import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
+import dev.ai.elements.core.agent.CalculatorTool
+import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.harness.planning.TaskStatus
 import dev.ai.elements.harness.runtime.TaskOutbox
@@ -380,6 +384,73 @@ class LivePersonalAgentTest {
             assertEquals(initialRun, plan("check").executionFor(first.id))
             assertEquals(next.runId, plan("check").executionFor(second.id))
             assertTrue(plan("check").get().all { it.status == TaskStatus.COMPLETED })
+        } finally {
+            owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
+        }
+    }
+
+    @Test fun parallelGoalRequiresVerifiedInputs() = scenario("parallelGoalRequiresVerifiedInputs") {
+        val steps = listOf(PlanItem("east", "12 * 4"), PlanItem("west", "7 * 5"), PlanItem("total", "Add the two counts"))
+        val expected = mapOf("east" to "48", "west" to "35", "total" to "83")
+        val directory = temp.newFolder("verified")
+        fun plan(run: String) = TaskPlanStore(directory, "garden", run)
+        val journal = temp.root.resolve("garden.json")
+        fun runtime() = TaskRuntime(this, FileTaskStore(journal), maxConcurrent = 2,
+            policy = { TaskPolicy(maxToolCalls = 1) }) { task, approver ->
+            val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
+            AgentHarness(binding, capabilities = {
+                selectedCapabilities(setOf("math"), mapOf("math" to { StaticCapability(tools = listOf(CalculatorTool)) }))
+            }).backend(approver)
+        }
+        var owner = runtime()
+        val assignments = steps.associate { it.id to "garden-worker-${it.id}" }
+        fun proof(id: String, worker: String, reference: String): String? {
+            if (assignments[id] != worker) return null
+            val task = owner.tasks.value.singleOrNull {
+                it.agent == worker && it.conversationId == "garden" && it.runId == reference
+            } ?: return null
+            val view = task.runSnapshot(reference) ?: return null
+            if (view.status != AgentTaskStatus.COMPLETED) return null
+            val tool = view.messages.single().parts.filterIsInstance<ToolPart>().singleOrNull() ?: return null
+            return tool.output?.takeIf { tool.name == "calculate" && tool.state == ToolState.OUTPUT_AVAILABLE &&
+                !tool.preliminary && it == expected[id] }
+        }
+        fun graph() = GoalPlan(steps, mapOf("total" to setOf("east", "west"))) { id, worker, reference ->
+            proof(id, worker, reference) != null
+        }
+        suspend fun launch(id: String, expression: String): String {
+            val worker = assignments.getValue(id)
+            assertTrue(graph().claim(plan(worker), id, "seed"))
+            return owner.submitOnce("garden", worker,
+                "Use calculate exactly once for $expression. Return the resulting integer only.", "garden-$id")
+        }
+        suspend fun collect(id: String, taskId: String): AgentTask {
+            val run = owner.tasks.value.single { it.id == taskId }.runId
+            val result = requireNotNull(owner.await(taskId, run))
+            assertTrue("CHECK_GOAL_EVIDENCE", graph().complete(plan(assignments.getValue(id)), id, result.runId))
+            return result
+        }
+        try {
+            owner.setConversationLimit("garden", 2)
+            plan("seed").set(steps)
+            val east = launch("east", steps[0].content)
+            val west = launch("west", steps[1].content)
+            val a = collect("east", east)
+            assertFalse(graph().claim(plan("early"), "total", "seed"))
+            assertFalse(graph().complete(plan(assignments.getValue("west")), "west", a.runId))
+            val b = collect("west", west)
+            owner = runtime()
+            owner.setConversationLimit("garden", 2)
+            owner.restore()
+            assertEquals(listOf("total"), graph().progress(plan("read"))
+                .filter { it.state == GoalStepState.READY }.map { it.item.id })
+            val x = requireNotNull(proof("east", a.agent, a.runId))
+            val y = requireNotNull(proof("west", b.agent, b.runId))
+            val total = collect("total", launch("total", "$x + $y"))
+            assertTrue("CHECK_GOAL_ANSWER", "83" in total.messages.last().text)
+            assertTrue(graph().progress(plan("read")).all { it.state == GoalStepState.VERIFIED })
+            assertEquals(3, owner.tasks.value.size)
+            assertEquals(6, spend.entries().size)
         } finally {
             owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
         }

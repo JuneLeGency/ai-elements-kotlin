@@ -91,14 +91,42 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
         }
     }
 
-    private data class Step(val item: PlanItem, val runId: String)
+    internal data class Step(
+        val item: PlanItem, val runId: String,
+        val inputs: Map<String, String>? = null,
+        val evidence: String? = null,
+        val stamp: String? = null,
+    ) {
+        init {
+            require((evidence == null) == (stamp == null))
+            if (inputs != null) {
+                require(inputs.all { it.key.isNotBlank() && it.value.isNotBlank() })
+                require(item.status == if (stamp == null) TaskStatus.IN_PROGRESS else TaskStatus.COMPLETED)
+            }
+            if (stamp != null) require(inputs != null && stamp.isNotBlank() && !evidence.isNullOrBlank())
+        }
+    }
+
+    /** Read and optionally replace a single step under the same lock as ordinary plan edits. */
+    internal suspend fun <T> evaluate(block: (List<Step>, String) -> Pair<Step?, T>): T = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val original = read()
+            val (replacement, result) = block(original, runId)
+            if (replacement != null) write(original.map { if (it.item.id == replacement.item.id) replacement else it })
+            result
+        }
+    }
 
     private fun read(): List<Step> {
         if (Files.notExists(file.toPath())) return emptyList()
         return Json.parseToJsonElement(file.readText()).jsonArray.map { entry ->
             val record = entry.jsonObject
             fun text(name: String) = record.getValue(name).jsonPrimitive.also { require(it.isString) }.content
-            Step(PlanItem(text("id"), text("content"), TaskStatus.parse(text("status")), text("activeForm")), text("runId"))
+            val inputs = record["inputs"]?.jsonObject?.mapValues { (_, value) ->
+                value.jsonPrimitive.also { require(it.isString) }.content
+            }
+            Step(PlanItem(text("id"), text("content"), TaskStatus.parse(text("status")), text("activeForm")),
+                text("runId"), inputs, record["evidence"]?.let { text("evidence") }, record["stamp"]?.let { text("stamp") })
         }.also { steps ->
             require(steps.all { it.item.id.isNotBlank() && it.runId.isNotBlank() } &&
                 steps.distinctBy { it.item.id }.size == steps.size) { "Invalid stored plan steps" }
@@ -113,6 +141,11 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
                 put("status", step.item.status.wire)
                 put("activeForm", step.item.activeForm)
                 put("runId", step.runId)
+                step.inputs?.let { inputs ->
+                    put("inputs", buildJsonObject { inputs.forEach { (id, stamp) -> put(id, stamp) } })
+                }
+                step.evidence?.let { put("evidence", it) }
+                step.stamp?.let { put("stamp", it) }
             }
         })
         val directory = requireNotNull(file.parentFile)
