@@ -188,7 +188,11 @@ class AlpineSandbox(
                     when {
                         entry.isDirectory -> out.mkdirs()
                         entry.isSymbolicLink -> { out.parentFile?.mkdirs(); out.delete(); Os.symlink(entry.linkName, out.path) }
-                        entry.isLink -> hardLinks += out to File(target, entry.linkName)
+                        entry.isLink -> {
+                            val source = File(target, entry.linkName)
+                            check(source.canonicalPath.startsWith(root)) { "Unsafe link ${entry.linkName}" }
+                            hardLinks += out to source
+                        }
                         entry.isFile -> {
                             out.parentFile?.mkdirs()
                             out.outputStream().use { tar.copyTo(it) }
