@@ -17,6 +17,27 @@ import org.junit.rules.TemporaryFolder
 class TaskPlanStoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun aLateWorkerCannotOverwriteAnotherRunEvenIfTheStatusCyclesBack() = runBlocking<Unit> {
+        fun plan(run: String) = TaskPlanStore(tmp.root, "goal", run)
+        val first = PlanItem("a", "collect")
+        val second = PlanItem("b", "summarize")
+        plan("seed").set(listOf(first, second))
+        val winners = (1..8).map { n ->
+            async(Dispatchers.Default) { plan("run-$n").commitStatus(first, "seed", TaskStatus.IN_PROGRESS) }
+        }.awaitAll()
+        assertEquals(1, winners.count { it })
+        val original = requireNotNull(plan("check").executionFor("a"))
+        assertTrue(plan(original).commitStatus(first, "seed", TaskStatus.IN_PROGRESS))
+        assertFalse(plan("another").commitStatus(first, "seed", TaskStatus.IN_PROGRESS))
+        val writer = requireNotNull(plan("check").executionFor("a"))
+        assertTrue(plan("reset").commitStatus(first.copy(status = TaskStatus.IN_PROGRESS), writer, TaskStatus.PENDING))
+        assertFalse(plan("late").commitStatus(first, "seed", TaskStatus.COMPLETED))
+        assertFalse(plan("late").commitStatus(first.copy(content = "changed"), "reset", TaskStatus.COMPLETED))
+        assertTrue(plan("other").commitStatus(second, "seed", TaskStatus.COMPLETED))
+        assertEquals("reset", plan("check").executionFor("a"))
+        assertEquals(first, plan("check").get().first())
+    }
+
     @Test
     fun followUpInheritsPlanAndAssociatesOnlyChangedStepsWithNewRun() = runBlocking<Unit> {
         val first = TaskPlanStore(tmp.root, "../first", "one")

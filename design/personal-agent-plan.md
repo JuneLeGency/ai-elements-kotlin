@@ -2,9 +2,15 @@
 
 基线为 2026-12-10 的 `dc27aef`。目标由 [GOAL.md](../GOAL.md) 定义，验收进度记录在 [roadmap](../docs/project/roadmap.md)。版本由发布流程另行确定。
 
+## 阶段恢复与交付 · 开发版
+
+- 同目录文件笔记与审核账本先落盘确认意图，再替换笔记，最后完成审核和遗忘记录。标记只描述候选、前后版本、时间和审计上限，复用原候选内容。重开时按实际版本恢复，禁止自动重写笔记。无关版本保留现场并报冲突。此保证仅覆盖同进程的文件审核确认与进程退出，不扩展到任意外部写入、掉电或多进程并发。
+- 两阶段目标由宿主保留步骤与轮次对应关系。通过 `TaskRuntime.submitOnce` 去重，通过 `TaskPlanStore.commitStatus` 比较步骤与原执行者，再按授权进入 `TaskOutbox`。按照[宿主示例](../demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt)在下一轮前核对未送达报告。接收端用稳定回执去重，不承诺远端恰好执行一次。
+- 此次测试覆盖阶段结束后重开任务库、丢失投递确认、重复派单和过期回调。没有实现全天候自主拆解目标，也没有把模型判断视作用户授权。
+
 ## 个人助理场景评测
 
-[开发版评测命令](../docs/zh/develop/testing.md#personal-eval)覆盖六个场景。评测分开核对获准上下文、模型输出、实际工具调用、原任务状态和计费记录。模型遵从偏好只能作为质量指标。限制信息范围时由宿主在发送前选择条目，并在展示前重新核验，示例见 [SelectedBrief](../demo/src/main/kotlin/dev/ai/elements/demo/samples/SelectedBrief.kt)。
+[开发版评测命令](../docs/zh/develop/testing.md#personal-eval)覆盖七个场景。评测分开核对获准上下文、模型输出、实际工具调用、原任务状态和计费记录。模型遵从偏好只能作为质量指标。限制信息范围时由宿主在发送前选择条目，并在展示前重新核验，示例见 [SelectedBrief](../demo/src/main/kotlin/dev/ai/elements/demo/samples/SelectedBrief.kt)。
 
 已复现同一审核账本的两个实例先后写入外部状态与决定发生冲突，以及重复处理原始轮次导致旧称呼再次进入待审。文件审核在进程内按路径协调。下一步单独验收外部状态写入成功而账本落盘失败的恢复，跨端审批归属和多日计划的持久化推进。
 

@@ -6,6 +6,14 @@
 
 0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
+## 开发版 · 阶段恢复和主动交付 { #goal-progress }
+
+宿主先记录原步骤和最后修改它的轮次。使用同一目录和任务标识、当前执行轮次打开 `TaskPlanStore`。调用 `commitStatus(expected, expectedRunId, status)`，仅在内容和原轮次仍匹配时更新。相同轮次重试相同结果返回成功。其他轮次已改写、删除或重置步骤时，旧回调返回失败。
+
+完成后先核对原任务、轮次及投递授权，再调用 `TaskOutbox.enqueue`。进程重开后先核对上次完成的阶段，再开始追问。保留任务和回执直到恢复结束。接收方按 `TaskDelivery.key` 去重，确认丢失可能重投。参见[宿主示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt)。
+
+同进程的 `FileBackgroundToolResults.bind` 不会让两个并发回合同时携带相同结果。空流、错误或取消后仍可再投。重复登记必须匹配原工具和授权版本。主动简报仍应由一个宿主持有，交接期间共享同一文件的实例会串行认领。
+
 ## 在交付前复核授权 { #delivery-check }
 
 0.6.1 中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。

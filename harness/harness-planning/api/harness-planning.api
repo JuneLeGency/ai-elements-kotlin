@@ -54,6 +54,7 @@ public final class dev/ai/elements/harness/planning/Planning$Companion {
 public final class dev/ai/elements/harness/planning/TaskPlanStore : dev/ai/elements/harness/planning/PlanStore {
 	public fun <init> (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun commitStatus (Ldev/ai/elements/harness/planning/PlanItem;Ljava/lang/String;Ldev/ai/elements/harness/planning/TaskStatus;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun executionFor (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun get (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun set (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -2,6 +2,7 @@ package dev.ai.elements.harness.planning
 
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +41,32 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
         read().firstOrNull { it.item.id == stepId }?.runId
     }
 
+    /**
+     * Change only [expected] if its complete contents and last writer still match.
+     * Repeating the same result from the same run succeeds without writing. Returns
+     * false on a stale callback, missing step or invalid no-op. The caller owns allowed
+     * transitions and must use a distinct run ID for each execution.
+     * Serialized across handles in one process, without locking unrelated task steps
+     * during model or tool work.
+     */
+    suspend fun commitStatus(
+        expected: PlanItem,
+        expectedRunId: String,
+        status: TaskStatus,
+    ): Boolean = lock.withLock {
+        require(expectedRunId.isNotBlank() && expected.id.isNotBlank())
+        withContext(Dispatchers.IO) {
+            val steps = read()
+            val current = steps.singleOrNull { it.item.id == expected.id } ?: return@withContext false
+            if (expected.status == status) return@withContext false
+            val target = Step(expected.copy(status = status), runId)
+            if (current == target) return@withContext true
+            if (current.item != expected || current.runId != expectedRunId) return@withContext false
+            write(steps.map { if (it === current) target else it })
+            true
+        }
+    }
+
     /** Remove a finished task's plan as part of the host's history retention policy. */
     suspend fun clear() = lock.withLock {
         withContext(Dispatchers.IO) {
@@ -67,11 +94,14 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
     private data class Step(val item: PlanItem, val runId: String)
 
     private fun read(): List<Step> {
-        if (!file.exists()) return emptyList()
+        if (Files.notExists(file.toPath())) return emptyList()
         return Json.parseToJsonElement(file.readText()).jsonArray.map { entry ->
             val record = entry.jsonObject
-            fun text(name: String) = record.getValue(name).jsonPrimitive.content
+            fun text(name: String) = record.getValue(name).jsonPrimitive.also { require(it.isString) }.content
             Step(PlanItem(text("id"), text("content"), TaskStatus.parse(text("status")), text("activeForm")), text("runId"))
+        }.also { steps ->
+            require(steps.all { it.item.id.isNotBlank() && it.runId.isNotBlank() } &&
+                steps.distinctBy { it.item.id }.size == steps.size) { "Invalid stored plan steps" }
         }
     }
 

@@ -471,6 +471,8 @@ The model is a `ModelBinding`: `ProviderProfile.model(apiKey = …)` for the bui
 
 ## Concurrent reviews in development builds
 
+Place `FileMemoryStore` and `FileMemoryLedgerStore` in the same private directory or use matching `scoped` arguments. If the process exits during confirmation, the next ledger access checks the note version. An applied change completes its audit and forgetting records. An unchanged note keeps the suggestion pending under a fresh revision. A third version raises `MemoryConflictException` and preserves both files for review. Recovery never rewrites the note. Temporary ledger version 2 returns to version 1 after resolution. Resolve before downgrading. Hosts coordinate custom stores and separate directories.
+
 Profile reviewers for the same file share an in-process lock. Memory reviewers do the same for their ledger path. Avoid re-entering the same reviewer from a host callback. Coordinate custom storage and separate processes in the host. Candidate changes and audit records persist separately. Apply changes idempotently by candidate ID and reconcile actual state after a crash.
 
 Submit all profile suggestions from one turn to `UserProfileReview.propose` together with a stable `processedTurnKey`. The processed-turn window suppresses replay. Beyond it, recheck consent, provenance and withdrawals. Sources with a run ID but no task ID now retain an empty task slot. Verify provenance before migrating any such old keys stored by the host.

@@ -49,7 +49,7 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 
 ## Personal agent evaluation { #personal-eval }
 
-Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs six independent cases and can incur model charges.
+Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs seven independent cases and can incur model charges.
 
 ```bash
 python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
@@ -61,6 +61,7 @@ python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
 4. Select one itinerary item for a personalized brief. This tests content choice. The preceding section exercises scheduling separately.
 5. Compare host-side filtering. The model sees only two train entries and returns an ID. Recheck authorization and render the original entry. Reject invalid IDs and extra text.
 6. Pause two tasks for approval. Deny one and approve the other through the test host. Check execution count, tool results and model answers.
+7. Complete one step of a two-step goal, reopen the task store and delivery queue and lose an acknowledgement. Verify the same delivery key on retry and exactly two model requests overall.
 
 Reports include case, trial, elapsed time, request counts, token usage and unconfirmed charges. Some assertions include fixed failure labels. Reports omit raw replies. Synthetic limits do not measure vendor invoices. Failures, skips and incomplete evidence return a nonzero exit status.
 

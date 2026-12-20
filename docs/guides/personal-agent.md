@@ -6,6 +6,14 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Development build · Goal progress and delivery { #goal-progress }
+
+Retain the expected step and its last writer. Open `TaskPlanStore` with the same directory and task ID and the current run ID. Call `commitStatus(expected, expectedRunId, status)` to change only the matching step. The same run can safely repeat the same outcome. A stale callback fails after another run changes, deletes or resets the step.
+
+Check the task, run and delivery grant before calling `TaskOutbox.enqueue`. On restart reconcile the completed step before accepting a follow-up. Keep task and delivery records until recovery ends. Deduplicate by `TaskDelivery.key` at the destination because a lost acknowledgement can cause redelivery. See the [host example](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt).
+
+Within one process, overlapping `FileBackgroundToolResults.bind` streams cannot carry the same batch concurrently. Empty, failed or cancelled streams retain it. Repeated registration must match the original tool and grant. Keep one proactive update owner. During handoff, instances using the same file serialize their claims.
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision

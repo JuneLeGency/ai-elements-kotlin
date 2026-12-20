@@ -1,6 +1,12 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.demo.samples.BriefItem
+import dev.ai.elements.demo.samples.checkpointStep
+import dev.ai.elements.harness.planning.PlanItem
+import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.harness.planning.TaskStatus
+import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.demo.samples.selectedBrief
 import dev.ai.elements.core.agent.Capability
 import dev.ai.elements.core.chat.AgentTaskStatus
@@ -299,6 +305,83 @@ class LivePersonalAgentTest {
             assertTrue("CHECK_APPROVED_TITLE", "Blue Lanterns" in answer)
         } finally {
             runtime.tasks.value.filter { it.isActive }.forEach { runtime.cancel(it.id, it.runId) }
+        }
+    }
+
+    @Test fun resumeGoalAndDeliverWithoutReplayingWork() = scenario("resumeGoalAndDeliverWithoutReplayingWork") {
+        val directory = temp.newFolder("plans")
+        val queue = temp.root.resolve("deliveries.json")
+        val journal = temp.root.resolve("goal.json")
+        fun runtime() = TaskRuntime(this, FileTaskStore(journal)) { task, approver ->
+            val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
+            AgentHarness(binding).backend(approver)
+        }
+        val prompt = "A garden has 4 rows of 12 trees. Report the total tree count as an integer."
+        var owner = runtime()
+        val first = PlanItem("count", prompt, TaskStatus.IN_PROGRESS)
+        val second = PlanItem("expand", "Using the previous count, add 7 trees. Report the new total as an integer.")
+        val taskId = owner.submitOnce("home", "worker", prompt, "garden:1")
+        fun task() = owner.tasks.value.single { it.id == taskId }
+        fun current(row: AgentTask) = row.conversationId == "home" && row.agent == "worker" &&
+            row.id == taskId && row.runId == task().runId && row.status == task().status
+        val initialRun = task().runId
+        fun plan(run: String) = TaskPlanStore(directory, taskId, run)
+        try {
+            plan("seed").set(listOf(first, second))
+            val result = requireNotNull(owner.await(taskId, initialRun))
+            assertTrue("CHECK_COUNT", "48" in result.messages.last().text)
+            assertTrue(plan(initialRun).commitStatus(first, "seed", TaskStatus.COMPLETED))
+
+            // Restart after committing the step but before enqueueing its delivery.
+            owner = runtime()
+            owner.restore()
+            assertEquals(taskId, owner.submitOnce("home", "worker", prompt, "garden:1"))
+            assertEquals(initialRun, task().runId)
+            assertEquals(1, spend.entries(taskId).size)
+            val original = TaskOutbox(queue)
+            assertFalse(checkpointStep(directory, task(), first, "seed", original) { false })
+            assertTrue(checkpointStep(directory, task(), first, "seed", original, ::current))
+            val sent = mutableSetOf<String>()
+            val remaining = original.flush { event ->
+                assertTrue(event.matches(task()))
+                sent.add(event.key)
+                false // Receiver acted, then its acknowledgement was lost.
+            }
+            assertEquals(1, remaining.size)
+            val recovered = TaskOutbox(queue)
+            assertTrue(checkpointStep(directory, task(), first, "seed", recovered, ::current))
+            var retries = 0
+            assertTrue(recovered.flush { event ->
+                retries++
+                assertEquals(initialRun, event.runId)
+                assertFalse(sent.add(event.key))
+                true
+            }.isEmpty())
+            assertEquals(1, retries)
+            assertTrue(checkpointStep(directory, task(), first, "seed", recovered, ::current))
+            recovered.flush { error("Duplicate report") }
+            assertEquals(1, spend.entries(taskId).size)
+
+            assertTrue(plan(initialRun).commitStatus(second, "seed", TaskStatus.IN_PROGRESS))
+            assertTrue(TaskRouter(owner).followUp("home", taskId, initialRun, second.content))
+            val next = requireNotNull(owner.await(taskId, task().runId))
+            assertNotEquals(initialRun, next.runId)
+            assertTrue("CHECK_EXPANDED_COUNT", "55" in next.messages.last().text)
+            assertFalse(checkpointStep(directory, result, first, "seed", recovered, ::current))
+            assertTrue(checkpointStep(directory, next, second.copy(status = TaskStatus.IN_PROGRESS),
+                initialRun, recovered, ::current))
+            recovered.flush { event ->
+                assertEquals(next.runId, event.runId)
+                assertTrue(sent.add(event.key))
+                true
+            }
+            assertEquals(2, sent.size)
+            assertEquals(2, spend.entries(taskId).size)
+            assertEquals(initialRun, plan("check").executionFor(first.id))
+            assertEquals(next.runId, plan("check").executionFor(second.id))
+            assertTrue(plan("check").get().all { it.status == TaskStatus.COMPLETED })
+        } finally {
+            owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
         }
     }
 }
