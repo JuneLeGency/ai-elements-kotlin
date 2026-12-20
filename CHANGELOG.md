@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-memory` (`FileMemoryStore`) now enforces `Memory.normalize` and canonical-path containment on direct `read`/`write`/`delete` calls (filtering escaping symlinks in `list`) and writes atomically with `File.createTempFile`, `fd.sync()`, and `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`. `harness-runtime` (`TaskWakeups`) now fails closed on unexpected tool-call or approval-request events during zero-tool status brief generation, consuming the claim without saving partial text.
+
 - Hardened `AlpineSandbox.extract` (`harness-sandbox-proot`) to re-check canonical paths, `isFile`, and non-symlink destinations at copy time (blocking deferred-symlink tar hard-link escapes) and to reject non-directory entries targeting the rootfs root, with 5 new JVM tests (`AlpineSandboxExtractTest`). The Demo moves notification `Stop` cancellations to `DemoApplication.cancelTask` (process scope) and stops a settled `PersonalTaskService` immediately when no task is `RUNNING`. Bilingual `docs/guides/notifications.md` documents the P4 host-side vendor island / focus-notification adapter pattern driven by redacted `AgentProgress`.
 
 - `ai-elements-ui` adds a host-routed `VoiceMode(..., onSend: (String) -> Boolean, ...)` overload (preserving the 6-parameter signature) so voice utterances share composer routing (`detach`, task commands, `BACKGROUND` handoff, context payloads), never submit interim drafts, and stay in `LISTENING` when `onSend` returns `false`. `harness-sandbox-proot` validates canonical tar hard-link target paths in `AlpineSandbox.extract`. The Demo routes `VoiceMode` through `ChatScreen.submitVoice` without attaching stale draft files.

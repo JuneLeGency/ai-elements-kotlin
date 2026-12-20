@@ -4,6 +4,15 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ `FileMemoryStore` 落盘与路径边界加固及 `TaskWakeups` 零工具拦截
+
+在不改动任何公开 API 签名与依赖的前提下，修复 `harness-memory` 与 `harness-runtime` 的两处存储与零工具安全边界：
+
+- **`harness-memory`（`Memory.kt`、`MemoryTest.kt`）**：为 `FileMemoryStore` 新增 `resolveNote`，在直接调用 `read`/`write`/`delete` 时强制校验 `name == Memory.normalize(name)` 与 `canonicalPath` 边界（并在 `list` 中过滤越界软链接）；将 `FileMemoryStore.write` 升级为 `File.createTempFile` + `fd.sync()` + `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)`（与 `FileMemoryLedgerStore` 对齐）；新增 `store_rejectsTraversalNonNormalizedNamesAndEscapingSymlinks`。
+- **`harness-runtime`（`TaskWakeups.kt`、`TaskWakeupsTest.kt`）**：在零工具简报流中遇到 `ToolInputStart`、`ToolInputDelta`、`ToolInputAvailable` 或 `ToolApprovalRequest` 时立即失败并消耗原认领而不落盘任何简报（与 `MemoryConsolidator` 和 `HistoryCompaction` 一致）；新增 `unexpectedToolEventProducesNoBriefAndConsumesClaim`。
+
+2026-12-20 · 本地 `0.6.2-local-durability`。公开 API 与依赖零变更（`apiCheck` 通过）。`harness-memory` 通过 27 项单测（26 通过、1 跳过、0 失败）与 `lintDebug`；`harness-runtime` 通过 136 项单测（127 通过、9 跳过、0 失败）与 `lintDebug`。隔离发布消费校验（`tools/check-published-consumer.sh 0.6.2-local-durability`）通过全部 27 个发布库、2 个 Maven 组、2 个 BOM 与 15 个消费应用（`checkLayers`、Debug、R8 Release、lint 及 37 项消费端单测，0 失败 / 0 跳过；`:memory:testDebugUnitTest` 与 `:personal-agent:testDebugUnitTest` 均对新 AAR 实跑通过）。双语文档通过 `check-docs.py`（96 个指南页、27 个 API 模块）与 `check-doc-parity.py`（47 对页面）。
+
 ## ✅ 沙箱硬链接拷贝期复核、通知停止生命周期加固与 P4 厂商界面指南
 
 在不改动任何公开 API 签名与库依赖的前提下，完成三处聚焦加固：

@@ -12,6 +12,15 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ `FileMemoryStore` durability/path guards and `TaskWakeups` zero-tool fail-closed check
+
+Closed two remaining storage and zero-tool safety gaps in `harness-memory` and `harness-runtime` with zero public API signature or dependency changes:
+
+- **`harness-memory` (`Memory.kt`, `MemoryTest.kt`)**: Added `resolveNote` inside `FileMemoryStore` to enforce `name == Memory.normalize(name)` and `canonicalPath` containment on direct `read`/`write`/`delete` calls (and filter escaping symlinks in `list`), upgraded `FileMemoryStore.write` to `File.createTempFile` + `fd.sync()` + `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)` (matching `FileMemoryLedgerStore`), and added `store_rejectsTraversalNonNormalizedNamesAndEscapingSymlinks`.
+- **`harness-runtime` (`TaskWakeups.kt`, `TaskWakeupsTest.kt`)**: Failed closed on unexpected `ToolInputStart`, `ToolInputDelta`, `ToolInputAvailable`, and `ToolApprovalRequest` events inside the zero-tool brief stream (consuming the claim without saving any brief, matching `MemoryConsolidator` and `HistoryCompaction`), and added `unexpectedToolEventProducesNoBriefAndConsumesClaim`.
+
+2026-12-20 · Local `0.6.2-local-durability`. Zero public API or dependency changes (`apiCheck` passed). `harness-memory` passed 27 unit tests (26 passed, 1 live skip, 0 failed) and `lintDebug`; `harness-runtime` passed 136 unit tests (127 passed, 9 environment skips, 0 failed) and `lintDebug`. Isolated published consumer verification (`tools/check-published-consumer.sh 0.6.2-local-durability`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps (`checkLayers`, Debug, R8 Release, lint, and 37 consumer tests, 0 failures / 0 skipped; `:memory:testDebugUnitTest` and `:personal-agent:testDebugUnitTest` executed cleanly against the new AARs). Bilingual docs passed `check-docs.py` (96 guide pages, 27 API modules) and `check-doc-parity.py` (47 page pairs).
+
 ## ✅ Sandbox hard-link copy-time guard, `PersonalTaskService` cancel lifetime, and P4 vendor surface guide
 
 Hardened three focused boundaries across `harness-sandbox-proot`, `demo`, and the bilingual notification guide without changing any public API signatures or library dependencies:
