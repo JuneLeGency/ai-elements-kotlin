@@ -4,6 +4,15 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ Demo 接入工具计费（`FileToolSpend`）、跨账本对账与 `RunLimit` 原因保留
+
+在 `harness-runtime` 保留具体 `RunLimit` 拒绝原因，并将按次工具计费与跨账本对账端到端接入 Demo：
+
+- **`harness-runtime`（`ToolBilling.kt`、`ToolBillingTest.kt`）**：在 `FileToolSpend.reserve` 中显式放行 `RunLimit`，避免具体限额/重复调用/撤权原因被笼统改写为 `"Tool spend ledger unavailable."`；在 `ToolBillingTest` 中补齐 `"Duplicate"` 与 `"limit reached"` 精确断言。
+- **Demo（`TaskSpendSettings.kt`、`AgentRuntime.kt`、`TaskSpendRow.kt`、4 语言 `task_spend.xml`、`ToolSpendSettingsTest.kt`）**：为 `TaskSpendSettings` 新增向后兼容的可选 `toolPerCall`、`toolTask`、`toolAccount` 字段（与 `toolLimits()` / `toolPrices()`，覆盖 `web_search` 与 `web_fetch`），独立保存至 `tool-spending/<account>.json`，在任务能力组装中通过 `FileToolSpend.wrap` 计量联网搜索与网页抓取，新增合并模型与工具记录的 `reconcileAccountUsage`，并在「任务模型预算」弹窗补充可选工具费用输入与 `ToolSpendSummary`。
+
+2026-12-20 · 公开 API 签名与依赖零变更（`apiCheck` 通过）。`harness-runtime` 通过 136 项单测（127 通过、9 跳过、0 失败）与 `lintDebug`；`:demo` 通过 29 项单测（25 通过、4 跳过、0 失败，含 `ToolSpendSettingsTest`）、`lintDebug` 与 `assembleDebug`。双语文档通过 `check-docs.py` 与 `check-doc-parity.py`。
+
 ## ✅ 用户资料候选审核与哈希遗忘账本（`UserProfileReview`）
 
 按 [personal-agent-plan.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md#personal-context) 的用户资料下一阶段规划，在 `harness-core` 落地候选审核与遗忘账本（零新增依赖、零库级权限、未引入序列化编译器插件）：

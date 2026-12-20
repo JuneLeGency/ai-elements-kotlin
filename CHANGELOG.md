@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- `harness-runtime` (`FileToolSpend.reserve`) now preserves specific `RunLimit` messages (duplicate call, limit reached, revoked authorization) instead of masking them as ledger unavailability. The Demo wires optional flat-rate `web_search`/`web_fetch` billing (`tool-spending/<account>.json`), `ToolSpendSummary`, and cross-ledger `reconcileAccountUsage` into **Task model budget** (backward-compatible with existing `TaskSpendSettings` JSON).
+
 - `harness-core` adds `UserProfileReview`, `FileUserProfileLedgerStore`, `ProfileCandidate`, `ProfileSource`, `ProfileField`, `ProfileAction`, `ProfileDecision`, `ProfileProposalStatus`, and `ProfileAuditEntry` for explicit per-item user-profile candidate review with provenance, scope isolation, CAS revision checks, and hash-only rejection/withdrawal tombstones (API 24 compatible, zero new dependencies or permissions).
 
 - `harness-core` adds `ArtifactHandle`, `ArtifactStore`, `GeneratedImage.saveTo`, and `FileArtifactStore` for scoped, quota-bounded, SHA-256-verified local artifact storage (API 24 compatible, zero new dependencies or permissions). `harness-knowledge` adds durable `FileVectorIndex` implementing `KnowledgeProvider` with scope/model/dimension headers, incremental updates, atomic writes, and SHA-256 integrity checks. The Demo wires `withHistoryCompaction` / `ToolOutputCompaction` into **Settings → In-app agent → Compact older tool outputs** (default off, request-only).

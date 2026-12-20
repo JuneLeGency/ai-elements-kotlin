@@ -12,6 +12,15 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Demo `FileToolSpend` metering, cross-ledger reconciliation, and `RunLimit` preservation
+
+Wired flat-rate tool billing and cross-ledger reconciliation into Demo while preserving exact `RunLimit` failure reasons in `harness-runtime`:
+
+- **`harness-runtime` (`ToolBilling.kt`, `ToolBillingTest.kt`)**: Re-threw `RunLimit` inside `FileToolSpend.reserve` instead of swallowing it into `"Tool spend ledger unavailable."`, and asserted exact `"Duplicate"` and `"limit reached"` reasons in `ToolBillingTest`.
+- **Demo (`TaskSpendSettings.kt`, `AgentRuntime.kt`, `TaskSpendRow.kt`, 4-locale `task_spend.xml`, `ToolSpendSettingsTest.kt`)**: Added backward-compatible optional `toolPerCall`, `toolTask`, and `toolAccount` fields (plus `toolLimits()`/`toolPrices()` for `web_search` and `web_fetch`), kept the flat-rate ledger in `tool-spending/<account>.json` separate from token-based `spending/<account>.json`, wrapped `search` and `reading` task capabilities with `FileToolSpend.wrap`, exposed `reconcileAccountUsage` combining `MODEL` and `TOOL` records via `reconcileUsage`, and added optional tool-fee inputs plus `ToolSpendSummary` to the existing **Task model budget** dialog.
+
+2026-12-20 · Zero public API signature or dependency changes (`apiCheck` passed). `harness-runtime` passed 136 unit tests (127 passed, 9 environment skips, 0 failed) and `lintDebug`; `:demo` passed 29 unit tests (25 passed, 4 live skips, 0 failed, including `ToolSpendSettingsTest`), `lintDebug`, and `assembleDebug`. Bilingual docs passed `check-docs.py` and `check-doc-parity.py`.
+
 ## ✅ User profile review candidates and hash-only withdrawal ledger (`UserProfileReview`)
 
 Implemented the next `UserProfile` phase specified in [personal-agent-plan.md](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/personal-agent-plan.md#personal-context) inside `harness-core` (zero new dependencies, zero library permissions, zero `kotlin-serialization` plugin):

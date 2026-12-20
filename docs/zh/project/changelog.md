@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-runtime`（`FileToolSpend.reserve`）现保留具体的 `RunLimit` 拒绝原因（重复调用、超额、撤权），不再被覆盖为账本不可用。Demo 将可选的 `web_search`/`web_fetch` 按次计费（`tool-spending/<account>.json`）、`ToolSpendSummary` 与跨账本 `reconcileAccountUsage` 接入「任务模型预算」（兼容原有 `TaskSpendSettings` JSON）。
+
 - `harness-core` 新增 `UserProfileReview`、`FileUserProfileLedgerStore`、`ProfileCandidate`、`ProfileSource`、`ProfileField`、`ProfileAction`、`ProfileDecision`、`ProfileProposalStatus` 与 `ProfileAuditEntry`，支持带来源、作用域隔离、乐观并发校验及仅存哈希的拒绝/撤回遗忘指纹的用户资料候选审核（兼容 API 24、零新增依赖与权限）。
 
 - `harness-core` 新增 `ArtifactHandle`、`ArtifactStore`、`GeneratedImage.saveTo` 与 `FileArtifactStore`，提供按作用域隔离、有配额且经 SHA-256 校验的本地生成物存储（兼容 API 24、零新增依赖与权限）。`harness-knowledge` 新增实现 `KnowledgeProvider` 的持久化 `FileVectorIndex`，支持作用域/模型/维度绑定、增量更新、原子落盘与 SHA-256 校验。Demo 将 `withHistoryCompaction` / `ToolOutputCompaction` 接入「设置 → 本机智能体 → 压缩较早的工具输出」（默认关闭，仅作用于出站请求）。
