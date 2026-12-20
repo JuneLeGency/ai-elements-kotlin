@@ -69,6 +69,6 @@ flowchart TD
 | 阶段 | 内容 | 最小消费方 | 完成标准 |
 |---|---|---|---|
 | **P1（本轮已落地）** | `AgentProgress.of(AgentTaskView, includeContent = false)` + `AgentRunNotifications` 脱敏审批文案/4 语言资源 + `PersonalTaskService` Live Update 实时刷新 | `ai-elements-ui`、`ai-elements-notifications`、`demo` | 单测、通知真机构建测试、`LayeringTest`、`apiCheck`、隔离消费者校验通过 |
-| **P2** | 任务内 A2UI / AI Elements 作用域绑定（`AgentTaskDetail` 可选任务作用域动作回调，保持 `genui` 仅依赖 `ui`） | `ai-elements-ui`、`ai-elements-genui`、`demo` | 验证任务内 A2UI 按钮不会串发到主会话，切会话/重开任务保持原 `(taskId, runId)` |
-| **P3** | `PersonalTaskService` 多任务优先级汇总与 `Stop` 通知动作（含沙箱 `Shell` 取消状态回显） | `demo`（可选宿主参考） | 模拟并发运行 + `WAITING_APPROVAL` 优先级切换，验证停止通知取消原任务且不误停其他任务 |
+| **P2（已落地）** | `A2uiAction.displayText()` + Demo `TaskScopedDetail` 按 `(taskId, runId)` 隔离的 `a2uiRenderer`（保持 `genui` 仅依赖 `ui`，动作走受控 `followUp`，历史视图只读） | `ai-elements-genui`、`demo` | 验证任务内 A2UI 按钮覆盖主会话渲染器、不串发主会话，且只读历史 `AgentRunProgress` 无交互按钮 |
+| **P3（已落地）** | `PersonalTaskService` 多任务优先级汇总（`WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED`）与绑定 `(taskId, runId)` 的通知栏 `Stop` 动作（单收集器防重、`latestStartId` 安全停止） | `demo`（可选宿主参考） | `PersonalTaskPriorityTest` 覆盖优先级与无 `RUNNING` 返回 `null`；等待与停止均绑定原 `(taskId, runId)` |
 | **P4（按需）** | 宿主可选厂商岛/焦点通知适配器示例，以及未来 Dive/PhoneUse 独立扩展模块评估 | 独立可选扩展 / 宿主 | 不影响 UI-only、经典 Agent、Personal Agent 与无界面调度的默认依赖图 |

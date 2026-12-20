@@ -4,6 +4,16 @@
 
 2026-12-19 [Dive 调研](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md)仅保留输入、授权及任务接续的分层约束。实时看屏和手机操作暂缓。
 
+## ✅ 任务内 A2UI 作用域交互与多任务优先级/停止通知（P2 & P3）
+
+按[后台交互、生态联动与 Dive 基建蓝图](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md)完成 P2 与 P3，保持 `ai-elements-genui` 零耦合 `harness-runtime`：
+
+- **`ai-elements-genui`（`A2uiChat.kt`）**：抽出公共 `A2uiAction.displayText()`，让主会话发送与任务内追问共用同一文案格式化逻辑（优先非空 `userMessage`，否则格式化 camelCase/snake_case `name`）。
+- **Demo P2（`PersonalTasks.kt`）**：抽离 `TaskScopedDetail`，使用按 `(taskId, runId)` 隔离的 `a2uiRenderer`（`A2uiPresentationCatalog`）覆盖外层主会话 A2UI 渲染器、隔离表单会话，将卡片动作严格限定为经复核的 `runtime.followUp(taskId, runId, action.displayText())`（绝不触碰主 `ChatController` 或绕过审批），并保持 `RunDetails` 历史回看只读。
+- **Demo P3（`PersonalTaskService.kt`）**：新增 `prioritizeActiveTask`（仅在存在 `RUNNING` 任务时维持 `dataSync` 前台服务，按 `WAITING_APPROVAL > WAITING_INPUT > RUNNING > QUEUED` 挑选胶囊内容）、绑定精确 `(taskId, runId)` 的通知栏 `Stop` 动作，以及单收集器防重与 `latestStartId` 停止控制。
+
+2026-12-20 · 本地 `0.6.2-local-p2-p3`。`ai-elements-genui` 纯新增 API（`ai-elements-genui.api` +1 行，零删除、零新增依赖）。`ai-elements-genui` 单测 22/22 通过且 `lintDebug` 通过；`:demo` 单测 19 项通过（4 项在线跳过，0 失败，含 `PersonalTaskPriorityTest`）、`lintDebug` 与 APK 构建通过；`:apiCheck` 通过。在只读 `Pixel_9`（API 36）模拟器上，`PersonalTaskA2uiTest` 1/1 通过（`3.235s`），验证覆盖主会话渲染器、精确 `(taskId, runId)` 追问及只读 `AgentRunProgress` 无交互按钮。隔离发布消费校验（`0.6.2-local-p2-p3`）通过 27 个库、2 个 Maven 组、2 个 BOM 与全部 15 个消费应用。双语文档 47 对页面校验通过。
+
 ## ✅ 个人助理后台任务的脱敏 Live Updates 投影
 
 新增[后台交互、生态联动与 Dive 基建蓝图](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md)，系统梳理任务内 A2UI 作用域绑定、Pydantic AI Harness 分层、Mika / OpenMinis / nanoMuse 吸收、沙箱审批与停止闭环、Android 16 Live Updates / 灵动岛宿主适配及 Dive 前置不变量（不提前引入 PhoneUse 模块）。已落地 P1：

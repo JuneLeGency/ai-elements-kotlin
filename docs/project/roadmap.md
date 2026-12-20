@@ -12,6 +12,16 @@ The December upstream parity work includes device-tested question cards and stru
 
 The 2026-12-19 [Dive review](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/realtime-interaction.md) informs the separation of input, authorization and task lifetime. Live screen observation and phone control are deferred.
 
+## ✅ Task-scoped A2UI actions and prioritized Live Update `Stop` controls (P2 & P3)
+
+Completed P2 and P3 from the [background interaction, ecosystem, and Dive blueprint](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md) without coupling `ai-elements-genui` to `harness-runtime`:
+
+- **`ai-elements-genui` (`A2uiChat.kt`)**: Extracted `A2uiAction.displayText()` so chat sends and task-scoped follow-ups share identical label formatting (prefers non-blank `userMessage`, otherwise formats camelCase/snake_case `name`).
+- **Demo P2 (`PersonalTasks.kt`)**: Extracted `TaskScopedDetail` with a `remember(taskId, taskRunId)` `a2uiRenderer` (`A2uiPresentationCatalog`) that overrides any ambient main-chat A2UI renderer, isolates form sessions per `(taskId, runId)`, routes button actions strictly through guarded `runtime.followUp(taskId, taskRunId, action.displayText())` (never touching `ChatController` or bypassing approvals), and keeps historical `RunDetails` read-only.
+- **Demo P3 (`PersonalTaskService.kt`)**: Added `prioritizeActiveTask` (`WAITING_APPROVAL` > `WAITING_INPUT` > `RUNNING` > `QUEUED`, returning `null` when zero tasks are `RUNNING` so the `dataSync` service never lingers), added exact `(taskId, runId)`-bound `Stop` notification actions, and guarded single-collector observation with `latestStartId` stop handling.
+
+2026-12-20 · Local `0.6.2-local-p2-p3`. Additive API only in `ai-elements-genui` (+1 line in `ai-elements-genui.api`, zero removals, zero new dependencies). `ai-elements-genui` passed 22/22 unit tests and `lintDebug`; `:demo` passed 19 unit tests (4 live skips, 0 failures, including `PersonalTaskPriorityTest`), `lintDebug`, and APK builds; `:apiCheck` passed. On a read-only `Pixel_9` (API 36) emulator, `PersonalTaskA2uiTest` passed 1/1 (`3.235s`), verifying ambient main-chat renderer override, exact `(taskId, runId)` follow-up routing, and zero interactive buttons in read-only `AgentRunProgress`. Published consumer check (`0.6.2-local-p2-p3`) passed across 27 libraries, 2 Maven groups, 2 BOMs, and all 15 consumer apps. Bilingual docs checked across 47 page pairs.
+
 ## ✅ Redacted Live Updates projection for personal-agent tasks
 
 Added the [background interaction, ecosystem, and Dive blueprint](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/design/background-interaction-and-ecosystem.md) covering task-scoped A2UI actions, Pydantic AI Harness layering, Mika/OpenMinis/nanoMuse absorption, sandbox lifecycle linkage, Android 16 Live Updates / optional vendor island adapters, and Dive-ready idempotency/resubscribe invariants without adding a PhoneUse module. Landed P1:

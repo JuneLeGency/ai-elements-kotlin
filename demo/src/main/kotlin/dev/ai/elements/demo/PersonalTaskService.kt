@@ -20,6 +20,7 @@ import dev.ai.elements.notifications.AgentRunNotifications
 import dev.ai.elements.ui.chat.AgentProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,9 +39,40 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val RUNNING_ID = 4103
+private const val ACTION_STOP_PREFIX = "dev.ai.elements.demo.STOP_TASK."
 internal const val EXTRA_PERSONAL_CONVERSATION = "dev.ai.elements.demo.PERSONAL_CONVERSATION"
 internal const val EXTRA_PERSONAL_TASK = "dev.ai.elements.demo.PERSONAL_TASK"
 internal const val EXTRA_PERSONAL_RUN = "dev.ai.elements.demo.PERSONAL_RUN"
+
+/**
+ * Select the single highest-priority active task for the ongoing Live Update notification while
+ * at least one task is actively `RUNNING` (keeping the `dataSync` foreground service strictly
+ * scoped to executing work). Prioritizes `WAITING_APPROVAL` > `WAITING_INPUT` > `RUNNING` >
+ * `QUEUED` so a blocked decision is never hidden behind a background job.
+ */
+internal fun prioritizeActiveTask(tasks: List<AgentTask>): AgentTask? {
+    if (tasks.none { it.status == AgentTaskStatus.RUNNING }) return null
+    return tasks.filter { it.isActive }.minByOrNull { task ->
+        when (task.status) {
+            AgentTaskStatus.WAITING_APPROVAL -> 0
+            AgentTaskStatus.WAITING_INPUT -> 1
+            AgentTaskStatus.RUNNING -> 2
+            AgentTaskStatus.QUEUED -> 3
+            else -> 4
+        }
+    }
+}
+
+private fun Context.taskStopIntent(task: AgentTask): PendingIntent =
+    PendingIntent.getService(
+        this,
+        "$ACTION_STOP_PREFIX${task.id}:${task.runId}".hashCode(),
+        Intent(this, PersonalTaskService::class.java)
+            .setAction("$ACTION_STOP_PREFIX${task.id}.${task.runId}")
+            .putExtra(EXTRA_PERSONAL_TASK, task.id)
+            .putExtra(EXTRA_PERSONAL_RUN, task.runId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
 internal fun Context.taskNotificationIntent(task: AgentTask): Intent =
     Intent(this, MainActivity::class.java)
@@ -56,45 +88,61 @@ private fun Context.openTask(task: AgentTask): PendingIntent =
 /** The Application owns the runs. Only keep the service while work is actually executing. */
 class PersonalTaskService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var observer: Job? = null
+    @Volatile private var latestStartId: Int = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         val notifications = AgentRunNotifications(this).also { it.ensureChannel() }
-        val tasks = (application as DemoApplication).tasks.tasks
-        val running = tasks.value.filter { it.status == AgentTaskStatus.RUNNING }
-        val first = running.firstOrNull()
+        val runtime = (application as DemoApplication).tasks
+        val tasks = runtime.tasks
+        val runningCount = tasks.value.count { it.status == AgentTaskStatus.RUNNING }
+        val first = prioritizeActiveTask(tasks.value)
         ServiceCompat.startForeground(
             this, RUNNING_ID,
             notifications.running(
                 first?.let { AgentProgress.of(it.asView()) } ?: AgentProgress(AgentProgress.Phase.WORKING),
-                getString(R.string.personal_running, running.size),
+                getString(R.string.personal_running, runningCount),
                 first?.let { openTask(it) },
+                first?.let { taskStopIntent(it) },
+                startedAtMs = first?.createdAt ?: System.currentTimeMillis(),
             ),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
         )
+        if (intent?.action?.startsWith(ACTION_STOP_PREFIX) == true) {
+            val stopTaskId = intent.getStringExtra(EXTRA_PERSONAL_TASK)
+            val stopRunId = intent.getStringExtra(EXTRA_PERSONAL_RUN)
+            if (!stopTaskId.isNullOrBlank() && !stopRunId.isNullOrBlank()) {
+                scope.launch { runtime.cancel(stopTaskId, stopRunId) }
+            }
+        }
         // Promote before checking for completion, even if a fast backend finished during startup.
         // Keep the Live Update notification synchronized with redacted task progress while active.
-        scope.launch {
-            tasks.map { list ->
-                val active = list.filter { it.status == AgentTaskStatus.RUNNING }
-                val head = active.firstOrNull()
-                Triple(active.size, head?.let { AgentProgress.of(it.asView()) }, head)
-            }.distinctUntilChanged { a, b ->
-                a.first == b.first && a.second == b.second && a.third?.id == b.third?.id && a.third?.runId == b.third?.runId
-            }.collect { (count, progress, head) ->
-                if (count == 0) {
-                    stopSelf(startId)
-                } else {
-                    notifications.post(
-                        RUNNING_ID,
-                        notifications.running(
-                            progress ?: AgentProgress(AgentProgress.Phase.WORKING),
-                            getString(R.string.personal_running, count),
-                            head?.let { openTask(it) },
-                            startedAtMs = head?.createdAt ?: System.currentTimeMillis(),
-                        ),
-                    )
+        if (observer == null) {
+            observer = scope.launch {
+                tasks.map { list ->
+                    val count = list.count { it.status == AgentTaskStatus.RUNNING }
+                    val head = prioritizeActiveTask(list)
+                    Triple(count, head?.let { AgentProgress.of(it.asView()) }, head)
+                }.distinctUntilChanged { a, b ->
+                    a.first == b.first && a.second == b.second && a.third?.id == b.third?.id && a.third?.runId == b.third?.runId
+                }.collect { (count, progress, head) ->
+                    if (count == 0 || head == null) {
+                        stopSelf(latestStartId)
+                    } else {
+                        notifications.post(
+                            RUNNING_ID,
+                            notifications.running(
+                                progress ?: AgentProgress(AgentProgress.Phase.WORKING),
+                                getString(R.string.personal_running, count),
+                                openTask(head),
+                                taskStopIntent(head),
+                                startedAtMs = head.createdAt,
+                            ),
+                        )
+                    }
                 }
             }
         }
