@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** A host-approved model on one profile. Capabilities must be declared explicitly. */
@@ -124,7 +125,11 @@ class ModelRouter(candidates: List<ModelCandidate>, fallbackOn: Set<Int> = empty
                             if (!authorized(stillAuthorized)) throw RouteRevoked()
                             true
                         }
-                    val rejection = attempt(backend, history, route.index, onAttempt) ?: return@flow
+                    val rejection = try {
+                        attempt(backend, history, route.index, onAttempt)
+                    } finally {
+                        transport.client.connectionPool.evictAll()
+                    } ?: return@flow
                     if (position != 0 || eligible.size < 2 || !rejection.firstRequest ||
                         rejection.status !in rejections || rejection.waitRequired
                     ) throw rejection.safeFailure()
@@ -225,7 +230,10 @@ private class HttpRejection(val status: Int, val firstRequest: Boolean, val wait
 private class AttemptTransport(job: Job?, stillAuthorized: () -> Boolean) {
     private val requests = AtomicInteger()
 
+    // newBuilder() otherwise shares idle sockets with earlier runs. A delayed brief can
+    // race a peer's keep-alive timeout. Reuse within this attempt only, never replay a POST.
     val client = DefaultHttpClient.newBuilder()
+        .connectionPool(ConnectionPool())
         .retryOnConnectionFailure(false)
         .followRedirects(false)
         .addNetworkInterceptor { chain ->

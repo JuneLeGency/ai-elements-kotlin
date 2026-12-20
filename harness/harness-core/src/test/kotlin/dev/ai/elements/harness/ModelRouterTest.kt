@@ -48,6 +48,7 @@ class ModelRouterTest {
     private val replies = ConcurrentLinkedQueue<Reply>()
     private val models = CopyOnWriteArrayList<String>()
     private val requests = CopyOnWriteArrayList<JsonObject>()
+    private val connections = CopyOnWriteArrayList<Int>()
     private val attempts = mutableListOf<ModelAttempt>()
     private val called = CompletableDeferred<Unit>()
     private val release = CountDownLatch(1)
@@ -67,6 +68,7 @@ class ModelRouterTest {
         server.createContext("/") { exchange ->
             exchange.use {
                 val body = Json.parseToJsonElement(it.requestBody.bufferedReader().use { reader -> reader.readText() }).jsonObject
+                connections += it.remoteAddress.port
                 requests += body
                 models += body["model"]?.jsonPrimitive?.content
                     ?: it.requestURI.path.substringAfter("/models/").substringBefore(":")
@@ -108,6 +110,14 @@ class ModelRouterTest {
         assertNull(ex!!.cause)
         assertFalse(ex.stackTraceToString().contains("private-"))
         return ex as ChatBackendException
+    }
+
+    @Test fun aLaterTurnDoesNotInheritThePreviousTurnsIdleSocket() = runBlocking<Unit> {
+        val binding = router.model(profile, { true })
+        replies.addAll(listOf(Reply(200, finish), Reply(200, finish)))
+        repeat(2) { assertEquals(ChatEvent.Finish, binding.run().toList().last()) }
+        assertEquals(2, requests.size)
+        assertEquals(2, connections.distinct().size)
     }
 
     @Test fun firstRejectionSwitchesOnceWithoutRetryingAnEndpointOrReadingTheKeyTwice() = runBlocking<Unit> {
