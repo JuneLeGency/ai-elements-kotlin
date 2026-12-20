@@ -108,6 +108,19 @@ public final class dev/ai/elements/harness/FileArtifactStore : dev/ai/elements/h
 public final class dev/ai/elements/harness/FileArtifactStore$Companion {
 }
 
+public final class dev/ai/elements/harness/FileUserProfileLedgerStore : dev/ai/elements/harness/UserProfileLedgerStore {
+	public static final field Companion Ldev/ai/elements/harness/FileUserProfileLedgerStore$Companion;
+	public static final field FILENAME Ljava/lang/String;
+	public fun <init> (Ljava/io/File;)V
+	public fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun write (Ldev/ai/elements/harness/UserProfileLedger;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/FileUserProfileLedgerStore$Companion {
+	public final fun scoped (Ljava/io/File;Ljava/lang/String;)Ldev/ai/elements/harness/FileUserProfileLedgerStore;
+}
+
 public final class dev/ai/elements/harness/GeneratedImage {
 	public fun <init> ()V
 	public fun <init> ([BLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
@@ -247,6 +260,154 @@ public final class dev/ai/elements/harness/OpenAiImageGeneration : dev/ai/elemen
 	public fun generate (Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/ProfileAction : java/lang/Enum {
+	public static final field REMOVE Ldev/ai/elements/harness/ProfileAction;
+	public static final field SET Ldev/ai/elements/harness/ProfileAction;
+	public static final field UPDATE Ldev/ai/elements/harness/ProfileAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ProfileAction;
+	public static fun values ()[Ldev/ai/elements/harness/ProfileAction;
+}
+
+public final class dev/ai/elements/harness/ProfileAuditEntry {
+	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ldev/ai/elements/harness/ProfileAction;Ldev/ai/elements/harness/ProfileDecision;Ljava/lang/String;Ljava/lang/String;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ldev/ai/elements/harness/ProfileAction;Ldev/ai/elements/harness/ProfileDecision;Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/ai/elements/harness/ProfileField;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ldev/ai/elements/harness/ProfileAction;
+	public final fun component5 ()Ldev/ai/elements/harness/ProfileDecision;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()J
+	public final fun copy (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ldev/ai/elements/harness/ProfileAction;Ldev/ai/elements/harness/ProfileDecision;Ljava/lang/String;Ljava/lang/String;J)Ldev/ai/elements/harness/ProfileAuditEntry;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/ProfileAuditEntry;Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ldev/ai/elements/harness/ProfileAction;Ldev/ai/elements/harness/ProfileDecision;Ljava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Ldev/ai/elements/harness/ProfileAuditEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Ldev/ai/elements/harness/ProfileAction;
+	public final fun getDecidedAt ()J
+	public final fun getDecision ()Ldev/ai/elements/harness/ProfileDecision;
+	public final fun getField ()Ldev/ai/elements/harness/ProfileField;
+	public final fun getFingerprint ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getScope ()Ljava/lang/String;
+	public final fun getSourceTurnKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/ProfileCandidate {
+	public static final field Companion Ldev/ai/elements/harness/ProfileCandidate$Companion;
+	public static final field MAX_ID_CHARS I
+	public static final field MAX_REASON_CHARS I
+	public static final field MAX_SCOPE_CHARS I
+	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ldev/ai/elements/harness/ProfileAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ProfileSource;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ldev/ai/elements/harness/ProfileAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ProfileSource;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/ai/elements/harness/ProfileField;
+	public final fun component3 ()Ldev/ai/elements/harness/ProfileAction;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ldev/ai/elements/harness/ProfileSource;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ldev/ai/elements/harness/ProfileAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ProfileSource;Ljava/lang/Long;Ljava/lang/String;)Ldev/ai/elements/harness/ProfileCandidate;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/ProfileCandidate;Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ldev/ai/elements/harness/ProfileAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/ProfileSource;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/ProfileCandidate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Ldev/ai/elements/harness/ProfileAction;
+	public final fun getExpiresAt ()Ljava/lang/Long;
+	public final fun getField ()Ldev/ai/elements/harness/ProfileField;
+	public final fun getFingerprint ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPreviousValue ()Ljava/lang/String;
+	public final fun getProposedValue ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getScope ()Ljava/lang/String;
+	public final fun getSource ()Ldev/ai/elements/harness/ProfileSource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/ProfileCandidate$Companion {
+}
+
+public final class dev/ai/elements/harness/ProfileDecision : java/lang/Enum {
+	public static final field ACCEPTED Ldev/ai/elements/harness/ProfileDecision;
+	public static final field REJECTED Ldev/ai/elements/harness/ProfileDecision;
+	public static final field WITHDRAWN Ldev/ai/elements/harness/ProfileDecision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ProfileDecision;
+	public static fun values ()[Ldev/ai/elements/harness/ProfileDecision;
+}
+
+public final class dev/ai/elements/harness/ProfileField : java/lang/Enum {
+	public static final field HABITS Ldev/ai/elements/harness/ProfileField;
+	public static final field LANGUAGE Ldev/ai/elements/harness/ProfileField;
+	public static final field PREFERENCES Ldev/ai/elements/harness/ProfileField;
+	public static final field PREFERRED_NAME Ldev/ai/elements/harness/ProfileField;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMaxChars ()I
+	public final fun valueOf (Ldev/ai/elements/harness/UserProfile;)Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ProfileField;
+	public static fun values ()[Ldev/ai/elements/harness/ProfileField;
+}
+
+public final class dev/ai/elements/harness/ProfileProposalOutcome {
+	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileProposalStatus;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/ProfileProposalStatus;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/ai/elements/harness/ProfileProposalStatus;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ldev/ai/elements/harness/ProfileProposalStatus;Ljava/lang/String;)Ldev/ai/elements/harness/ProfileProposalOutcome;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/ProfileProposalOutcome;Ljava/lang/String;Ldev/ai/elements/harness/ProfileProposalStatus;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/ProfileProposalOutcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCandidateId ()Ljava/lang/String;
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getStatus ()Ldev/ai/elements/harness/ProfileProposalStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/ProfileProposalStatus : java/lang/Enum {
+	public static final field CONFLICT Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static final field DUPLICATE Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static final field EXPIRED Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static final field QUEUED Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static final field SUPPRESSED_REJECTED Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static final field SUPPRESSED_WITHDRAWN Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/ProfileProposalStatus;
+	public static fun values ()[Ldev/ai/elements/harness/ProfileProposalStatus;
+}
+
+public final class dev/ai/elements/harness/ProfileSource {
+	public static final field Companion Ldev/ai/elements/harness/ProfileSource$Companion;
+	public static final field MAX_EXCERPT_CHARS I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;J)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;J)Ldev/ai/elements/harness/ProfileSource;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/ProfileSource;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Ldev/ai/elements/harness/ProfileSource;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getExcerpt ()Ljava/lang/String;
+	public final fun getRecordedAt ()J
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getTurnId ()Ljava/lang/String;
+	public final fun getTurnKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/ProfileSource$Companion {
+}
+
 public final class dev/ai/elements/harness/ProviderBinaryResponse {
 	public fun <init> ([BLjava/lang/String;)V
 	public final fun getBytes ()[B
@@ -361,5 +522,58 @@ public final class dev/ai/elements/harness/UserProfile {
 	public final fun getLanguage ()Ljava/lang/String;
 	public final fun getPreferences ()Ljava/lang/String;
 	public final fun getPreferredName ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/UserProfileLedger {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun component5 ()Ljava/util/Set;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;)Ldev/ai/elements/harness/UserProfileLedger;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/UserProfileLedger;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/List;ILjava/lang/Object;)Ldev/ai/elements/harness/UserProfileLedger;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudit ()Ljava/util/List;
+	public final fun getPending ()Ljava/util/List;
+	public final fun getProcessedTurns ()Ljava/util/Set;
+	public final fun getRejectedFingerprints ()Ljava/util/Set;
+	public final fun getRevision ()Ljava/lang/String;
+	public final fun getWithdrawnFingerprints ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/ai/elements/harness/UserProfileLedgerStore {
+	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Ldev/ai/elements/harness/UserProfileLedger;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/UserProfileReview {
+	public static final field Companion Ldev/ai/elements/harness/UserProfileReview$Companion;
+	public fun <init> (Ldev/ai/elements/harness/UserProfileLedgerStore;III)V
+	public synthetic fun <init> (Ldev/ai/elements/harness/UserProfileLedgerStore;IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun clear$default (Ldev/ai/elements/harness/UserProfileReview;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun confirm (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun confirm$default (Ldev/ai/elements/harness/UserProfileReview;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun ledger (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun ledger$default (Ldev/ai/elements/harness/UserProfileReview;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun propose (Ljava/util/List;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun propose$default (Ldev/ai/elements/harness/UserProfileReview;Ljava/util/List;Lkotlin/jvm/functions/Function2;JLkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun pruneExpired (JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun pruneExpired$default (Ldev/ai/elements/harness/UserProfileReview;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun reject (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun reject$default (Ldev/ai/elements/harness/UserProfileReview;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun withdraw (Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun withdraw$default (Ldev/ai/elements/harness/UserProfileReview;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/UserProfileReview$Companion {
+	public final fun fingerprint (Ljava/lang/String;Ldev/ai/elements/harness/ProfileField;Ljava/lang/String;)Ljava/lang/String;
 }
 
