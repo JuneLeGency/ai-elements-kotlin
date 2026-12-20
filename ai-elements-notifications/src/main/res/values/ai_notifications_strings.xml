@@ -5,6 +5,7 @@
     <string name="ai_notif_thinking">Thinking…</string>
     <string name="ai_notif_writing">Writing the reply</string>
     <string name="ai_notif_approval">Waiting for your approval · %1$s</string>
+    <string name="ai_notif_approval_generic">Waiting for your approval</string>
     <string name="ai_notif_input">The agent has a question for you</string>
     <string name="ai_notif_done">Reply ready</string>
     <string name="ai_notif_failed">The run stopped</string>

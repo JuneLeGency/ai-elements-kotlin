@@ -5,6 +5,7 @@
     <string name="ai_notif_thinking">思考中…</string>
     <string name="ai_notif_writing">正在撰写回复</string>
     <string name="ai_notif_approval">等待你确认 · %1$s</string>
+    <string name="ai_notif_approval_generic">等待你确认</string>
     <string name="ai_notif_input">智能体有问题需要你回答</string>
     <string name="ai_notif_done">回复已就绪</string>
     <string name="ai_notif_failed">运行已停止</string>

@@ -5,6 +5,7 @@
     <string name="ai_notif_thinking">考えています…</string>
     <string name="ai_notif_writing">返信を書いています</string>
     <string name="ai_notif_approval">承認待ち · %1$s</string>
+    <string name="ai_notif_approval_generic">承認待ち</string>
     <string name="ai_notif_input">エージェントから質問があります</string>
     <string name="ai_notif_done">返信の準備ができました</string>
     <string name="ai_notif_failed">実行が止まりました</string>

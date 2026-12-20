@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.model.ChatStatus
 import dev.ai.elements.core.model.DataPart
@@ -68,5 +70,27 @@ class AgentRunNotificationsTest {
         assertEquals("All tests pass now.", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertTrue(n.flags and Notification.FLAG_AUTO_CANCEL != 0)
         assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT == 0)
+    }
+
+    @Test fun redactedTaskView_usesGenericApprovalTextAndAnonymousPlanSegments() {
+        val secretPlan = DataPart(
+            "p", "plan",
+            Json.parseToJsonElement("""{"steps":[{"label":"Private read","status":"complete"},{"label":"Private write","status":"active"},{"label":"Verify"}]}"""),
+        )
+        val secretTool = ToolPart("c2", "run_command", ToolState.APPROVAL_REQUESTED, """{"command":"echo token"}""", title = "Secret shell")
+        val view = AgentTaskView(
+            id = "t1", conversationId = "c1", runId = "r1", goal = "Private goal",
+            createdAt = 1L, status = AgentTaskStatus.WAITING_APPROVAL,
+            messages = listOf(user, Message("a", Role.ASSISTANT, listOf(secretPlan, secretTool))),
+        )
+        val progress = AgentProgress.of(view)
+        val n = notifications.running(progress, "Personal assistant", open, open)
+        assertEquals(s(R.string.ai_notif_approval_generic), n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertTrue(n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).isNullOrEmpty())
+        assertEquals(listOf(s(R.string.ai_notif_review), s(R.string.ai_notif_stop)), n.actions.map { it.title.toString() })
+        if (Build.VERSION.SDK_INT >= 36) {
+            assertEquals(1, n.extras.getInt(Notification.EXTRA_PROGRESS))
+            assertEquals(s(R.string.ai_notif_chip_waiting), n.shortCriticalText)
+        }
     }
 }

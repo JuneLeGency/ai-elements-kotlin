@@ -20,6 +20,8 @@ Agent 可能运行数分钟。用户离开应用后仍应能看到进度，并�
 
 `plan` 来自 `plan` 数据 part 或共享状态中的 `plan`（Pydantic AI Harness `Planning`、AG-UI state）；`steps` 统计工具调用，`reply` 是当前回复文本。也可用于 widget 或手表 tile。`ToolPart.activityLabel(resources)` 在 composition 外提供步骤文本。
 
+针对个人助理后台任务，请使用 `AgentProgress.of(taskView, includeContent = false)`。默认 `includeContent = false`，确保锁屏与状态栏胶囊不会泄漏提示词、工具参数、工具名、计划标题、错误正文或回复原文，同时保留准确阶段（区分 `NEEDS_APPROVAL` 与 `NEEDS_INPUT`）、步骤计数及无标签的匿名 `ProgressStyle` 分段；仅在允许展示任务内容的界面显式传入 `includeContent = true`。未提供 `progress.tool` 时，`AgentRunNotifications` 自动使用通用审批文案。
+
 ## 通知接入
 
 可选模块 `ai-elements-notifications` 的 `AgentRunNotifications` 根据 `AgentProgress` 构建通知：

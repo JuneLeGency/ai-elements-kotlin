@@ -39,6 +39,14 @@ Harness `Planning`, AG-UI state). `steps` counts the tool calls, and `reply` is 
 it for your own surfaces too, such as a widget or a watch tile. `ToolPart.activityLabel(resources)`
 gives the step's text outside composition.
 
+For background personal-agent tasks, use `AgentProgress.of(taskView, includeContent = false)`. It
+defaults to `includeContent = false` so lock screens and status-bar chips never leak prompts, tool
+arguments, tool names, plan labels, error bodies, or reply text, while keeping the exact phase
+(distinguishing `NEEDS_APPROVAL` from `NEEDS_INPUT`), tool step count, and anonymous `ProgressStyle`
+segments. Pass `includeContent = true` only on surfaces approved to show task content. When
+`progress.tool` is omitted, `AgentRunNotifications` falls back to a generic approval prompt without
+exposing the tool name.
+
 ## Notifications
 
 `AgentRunNotifications`, in the optional `ai-elements-notifications` artifact, builds the

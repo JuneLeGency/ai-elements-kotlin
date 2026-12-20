@@ -51,7 +51,11 @@ class AgentRunNotifications(
         val text = when (progress.phase) {
             AgentProgress.Phase.THINKING -> res.getString(R.string.ai_notif_thinking)
             AgentProgress.Phase.WRITING -> res.getString(R.string.ai_notif_writing)
-            AgentProgress.Phase.NEEDS_APPROVAL -> res.getString(R.string.ai_notif_approval, progress.tool?.displayName.orEmpty())
+            AgentProgress.Phase.NEEDS_APPROVAL -> {
+                val name = progress.tool?.displayName?.takeIf { it.isNotBlank() }
+                if (name == null) res.getString(R.string.ai_notif_approval_generic)
+                else res.getString(R.string.ai_notif_approval, name)
+            }
             AgentProgress.Phase.NEEDS_INPUT -> res.getString(R.string.ai_notif_input)
             else -> progress.tool?.activityLabel(res) ?: res.getString(R.string.ai_notif_thinking)
         }
@@ -75,7 +79,7 @@ class AgentRunNotifications(
             .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText(progress.plan.firstOrNull { it.status == StepStatus.ACTIVE }?.label)
+            .setSubText(progress.plan.firstOrNull { it.status == StepStatus.ACTIVE }?.label?.takeIf { it.isNotBlank() })
             .setStyle(style)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
