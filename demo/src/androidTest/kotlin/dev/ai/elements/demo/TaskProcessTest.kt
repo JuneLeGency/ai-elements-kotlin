@@ -9,6 +9,16 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.harness.ModelBinding
+import dev.ai.elements.harness.memory.FileMemoryLedgerStore
+import dev.ai.elements.harness.memory.FileMemoryStore
+import dev.ai.elements.harness.memory.Memory
+import dev.ai.elements.harness.memory.MemoryAction
+import dev.ai.elements.harness.memory.MemoryCandidate
+import dev.ai.elements.harness.memory.MemoryDecision
+import dev.ai.elements.harness.memory.MemoryReview
+import dev.ai.elements.harness.memory.MemorySource
+import dev.ai.elements.harness.memory.ProposalStatus
+import java.io.IOException
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskWakeups
 import kotlinx.coroutines.flow.flowOf
@@ -29,6 +39,50 @@ import java.util.UUID
 /** Invoke in two separate instrumentations with a force-stop between them on an isolated emulator. */
 @RunWith(AndroidJUnit4::class)
 class TaskProcessTest {
+    @Test fun completedNoteSurvivesMissingFinalLedgerWrite() = runBlocking<Unit> {
+        val phase = InstrumentationRegistry.getArguments().getString("processPhase")
+        assumeTrue(phase == "prepare" || phase == "recover")
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        val state = app.getSharedPreferences("memory-restart-test", Context.MODE_PRIVATE)
+        val directory = app.filesDir.resolve("memory-restart-test")
+        val notes = FileMemoryStore(directory)
+        val file = directory.resolve(FileMemoryLedgerStore.FILENAME)
+        val ledger = FileMemoryLedgerStore(file)
+        val review = MemoryReview(notes, ledger)
+        val item = MemoryCandidate("tea", Memory.MAIN, MemoryAction.ADD, proposedText = "Jasmine",
+            source = MemorySource("chat", "one", excerpt = "Tea", recordedAt = 1))
+        if (phase == "prepare") {
+            ledger.clear()
+            notes.read(Memory.MAIN, 128)?.let { notes.delete(it.name, it.version) }
+            assertEquals(ProposalStatus.QUEUED, review.propose(item, 10).status)
+            val rev = review.state().revision
+            // Fail only the final ledger replacement. Leave the actual interrupted state on disk.
+            val failure = runCatching {
+                review.confirm(item.id, rev, 20) {
+                    if ("\"version\":2" in file.readText()) check(directory.resolve(".${file.name}.tmp").mkdir())
+                    true
+                }
+            }
+            assertTrue(failure.exceptionOrNull() is IOException)
+            assertEquals("Jasmine\n", notes.read(Memory.MAIN, 128)?.content)
+            check(state.edit().putString("rev", rev).putInt("pid", android.os.Process.myPid()).commit())
+        } else {
+            assertNotEquals(state.getInt("pid", -1), android.os.Process.myPid())
+            val rev = requireNotNull(state.getString("rev", null))
+            val restored = review.state()
+            assertTrue(restored.pending.isEmpty())
+            assertEquals(MemoryDecision.ACCEPTED, restored.audit.single().decision)
+            assertTrue(runCatching { review.confirm(item.id, rev, 30) { true } }.isFailure)
+            val note = requireNotNull(notes.read(Memory.MAIN, 128))
+            assertEquals("Jasmine\n", note.content)
+            assertEquals(note.version, restored.audit.single().resultingVersion)
+            assertFalse("Jasmine" in file.readText())
+            notes.delete(note.name, note.version)
+            ledger.clear()
+            state.edit().clear().commit()
+        }
+    }
+
     @Test fun pendingDecisionAfterProcessLoss() {
         val phase = InstrumentationRegistry.getArguments().getString("processPhase")
         assumeTrue(phase == "prepare" || phase == "recover")

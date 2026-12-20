@@ -210,6 +210,10 @@ interface MemoryLedgerStore {
 
 /**
  * File-backed atomic [MemoryLedgerStore] using temp file + rename and striped mutex locks.
+ * Pair with [FileMemoryStore] in the same directory for recoverable candidate confirmation.
+ * On reopen, an interrupted confirmation checks the actual note version under the note lock.
+ * A third version raises [MemoryConflictException] without overwriting either file.
+ * The host must serialize access across processes.
  */
 class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
     private val path = file.canonicalPath
@@ -234,20 +238,49 @@ class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
             }
             val nextRevision = UUID.randomUUID().toString()
             val stored = ledger.copy(revision = nextRevision)
-            val parent = file.parentFile ?: error("Ledger file has no parent directory.")
-            if (!parent.exists()) check(parent.mkdirs()) { "Could not create ledger directory." }
-            val tmp = File(parent, ".${file.name}.tmp")
-            try {
-                FileOutputStream(tmp).use { output ->
-                    output.write(encodeLedger(stored).toByteArray(Charsets.UTF_8))
-                    output.fd.sync()
-                }
-                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } finally {
-                tmp.delete()
-            }
+            replaceLedger(encodeLedger(stored))
             nextRevision
         }
+    }
+
+    private fun replaceLedger(text: String) {
+        val parent = requireNotNull(file.absoluteFile.parentFile)
+        if (!parent.exists()) check(parent.mkdirs()) { "Could not create ledger directory." }
+        val tmp = File(parent, ".${file.name}.tmp")
+        try {
+            FileOutputStream(tmp).use { output ->
+                output.write(text.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    internal fun pairedWith(notes: FileMemoryStore) = notes.sharesDirectory(requireNotNull(file.absoluteFile.parentFile))
+
+    internal suspend fun commit(
+        notes: FileMemoryStore, ledger: MemoryLedger, candidate: MemoryCandidate, content: String?,
+        before: String?, now: Long, limit: Int, verify: () -> Unit,
+    ): MemoryAuditEntry = lock.withLock {
+        check(pairedWith(notes))
+        require(candidate.normalizedFile != file.name) { "Ledger and note must be distinct files." }
+        val current = withContext(Dispatchers.IO) { readUnlocked() }
+        if (current.revision != ledger.revision) throw MemoryConflictException("Review state changed.")
+        val change = NoteCommit(candidate.id, before, content?.let(FileMemoryStore::version), now, limit)
+        val accepted = change.accepted(ledger)
+        val context = currentCoroutineContext()
+        notes.change(candidate.normalizedFile, content, before, prepare = {
+            verify()
+            context.ensureActive()
+            replaceLedger(encodeLedger(ledger, change))
+            verify()
+            context.ensureActive()
+        }, finish = {
+            replaceLedger(encodeLedger(accepted))
+        })
+        accepted.audit.last()
     }
 
     override suspend fun clear() = lock.withLock {
@@ -257,14 +290,34 @@ class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
         }
     }
 
-    private fun readUnlocked(): MemoryLedger {
-        if (!file.exists()) return MemoryLedger()
+    private suspend fun readUnlocked(): MemoryLedger {
+        if (Files.notExists(file.toPath())) return MemoryLedger()
         val text = file.readText()
         if (text.isBlank()) throw IllegalStateException("Memory review ledger is empty or corrupt.")
-        return decodeLedger(text)
+        val root = Json.parseToJsonElement(text).jsonObject
+        if (root["version"]?.jsonPrimitive?.content == "1") {
+            require("commit" !in root)
+            return decodeLedger(root)
+        }
+        // A prepared ledger is deliberately unreadable by older versions. Never replay
+        // an action on recovery. Only the two exact observed states can be reconciled.
+        require(root["version"]?.jsonPrimitive?.content == "2") { "Unsupported memory review ledger version." }
+        val ledger = decodeLedger(root)
+        val change = NoteCommit.decode(root.getValue("commit").jsonObject)
+        val candidate = ledger.pending.single { it.id == change.id }
+        val notes = FileMemoryStore(requireNotNull(file.absoluteFile.parentFile))
+        return notes.inspect(candidate.normalizedFile) { version ->
+            val resolved = when (version) {
+                change.after -> change.accepted(ledger)
+                change.before -> ledger.copy(revision = UUID.randomUUID().toString())
+                else -> throw MemoryConflictException("Note changed during recovery. Review the note and ledger together.")
+            }
+            replaceLedger(encodeLedger(resolved))
+            resolved
+        }
     }
 
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
     companion object {
         const val FILENAME = ".memory-review.json"
@@ -467,7 +520,7 @@ class MemoryReview(
         checkBaseVersion(candidate, existing)
 
         val currentContent = existing?.content
-        val resultingVersion: String? = when (candidate.action) {
+        val content: String? = when (candidate.action) {
             MemoryAction.ADD -> {
                 val text = requireNotNull(candidate.proposedText).trimEnd()
                 if (currentContent != null && containsNormalized(currentContent, text)) {
@@ -477,8 +530,7 @@ class MemoryReview(
                 if (next.length > maxMemorySize) {
                     throw IllegalArgumentException("${candidate.normalizedFile} would exceed maxMemorySize ($maxMemorySize characters).")
                 }
-                authorize(stillAuthorized)
-                store.write(candidate.normalizedFile, next, existing?.version)
+                next
             }
             MemoryAction.UPDATE -> {
                 val previous = requireNotNull(candidate.previousText)
@@ -494,8 +546,7 @@ class MemoryReview(
                 if (next.length > maxMemorySize) {
                     throw IllegalArgumentException("${candidate.normalizedFile} would exceed maxMemorySize ($maxMemorySize characters).")
                 }
-                authorize(stillAuthorized)
-                store.write(candidate.normalizedFile, next, existing.version)
+                next
             }
             MemoryAction.REMOVE -> {
                 val previous = requireNotNull(candidate.previousText)
@@ -507,39 +558,24 @@ class MemoryReview(
                     throw MemoryConflictException("Target passage must occur exactly once in ${candidate.normalizedFile} (found $count).")
                 }
                 val next = removePassage(currentContent, previous)
-                authorize(stillAuthorized)
-                if (next.isBlank() && candidate.normalizedFile != Memory.MAIN) {
-                    store.delete(candidate.normalizedFile, existing.version)
-                    null
-                } else {
-                    store.write(candidate.normalizedFile, next, existing.version)
-                }
+                next.takeUnless { it.isBlank() && candidate.normalizedFile != Memory.MAIN }
             }
         }
 
-        val entry = MemoryAuditEntry(
-            id = candidate.id,
-            file = candidate.normalizedFile,
-            action = candidate.action,
-            decision = MemoryDecision.ACCEPTED,
-            fingerprint = fp,
-            resultingVersion = resultingVersion,
-            sourceTurnKey = candidate.source.turnKey,
-            decidedAt = now,
-        )
-        val nextForgotten = if (candidate.action == MemoryAction.REMOVE) {
-            ledger.forgottenFingerprints + fp
-        } else ledger.forgottenFingerprints
-        val nextPending = ledger.pending.filterNot {
-            it.id == candidate.id || (candidate.action == MemoryAction.REMOVE && (it.fingerprint == fp || it.previousFingerprint == fp))
+        if (store is FileMemoryStore && ledgerStore is FileMemoryLedgerStore && ledgerStore.pairedWith(store)) {
+            return@withLock ledgerStore.commit(store, ledger, candidate, content, existing?.version, now, maxAuditEntries) {
+                check(stillAuthorized()) { "Memory access revoked before commit." }
+            }
         }
-        val nextLedger = ledger.copy(
-            pending = nextPending,
-            forgottenFingerprints = nextForgotten,
-            audit = boundList(ledger.audit + entry, maxAuditEntries),
-        )
-        ledgerStore.write(nextLedger, ledger.revision)
-        entry
+        // Custom stores own their transaction protocol and version representation.
+        authorize(stillAuthorized)
+        val result = if (content == null) {
+            store.delete(candidate.normalizedFile, requireNotNull(existing).version)
+            null
+        } else store.write(candidate.normalizedFile, content, existing?.version)
+        val updated = acceptedLedger(ledger, candidate, result, now, maxAuditEntries)
+        ledgerStore.write(updated, ledger.revision)
+        updated.audit.last()
     }
 
     /**
@@ -779,8 +815,62 @@ internal fun Message.hasIncompleteWork(): Boolean = parts.any { part ->
 
 // --- JSON encoding / decoding without adding the serialization compiler plugin ---
 
-private fun encodeLedger(ledger: MemoryLedger): String = buildJsonObject {
-    put("version", 1)
+private data class NoteCommit(
+    val id: String, val before: String?, val after: String?, val now: Long, val limit: Int,
+) {
+    init {
+        require(before != after && id.isNotBlank() && now > 0 && limit > 0)
+        require(listOfNotNull(before, after).all { it.matches(Regex("[a-f0-9]{16}")) })
+    }
+
+    fun accepted(ledger: MemoryLedger): MemoryLedger {
+        val candidate = ledger.pending.single { it.id == id }
+        require(before != null || candidate.action == MemoryAction.ADD)
+        require(after != null || candidate.action == MemoryAction.REMOVE && candidate.normalizedFile != Memory.MAIN)
+        return acceptedLedger(ledger, candidate, after, now, limit).copy(revision = UUID.randomUUID().toString())
+    }
+
+    fun encode() = buildJsonObject {
+        put("id", id)
+        put("before", before?.let(::JsonPrimitive) ?: JsonNull)
+        put("after", after?.let(::JsonPrimitive) ?: JsonNull)
+        put("now", now)
+        put("limit", limit)
+    }
+
+    companion object {
+        fun decode(obj: JsonObject) = NoteCommit(
+            obj.getValue("id").jsonPrimitive.content,
+            obj.getValue("before").jsonPrimitive.contentOrNull,
+            obj.getValue("after").jsonPrimitive.contentOrNull,
+            obj.getValue("now").jsonPrimitive.content.toLong(),
+            obj.getValue("limit").jsonPrimitive.content.toInt(),
+        )
+    }
+}
+
+private fun acceptedLedger(
+    ledger: MemoryLedger, candidate: MemoryCandidate, result: String?, now: Long, limit: Int,
+): MemoryLedger {
+    val fp = candidate.fingerprint
+    val entry = MemoryAuditEntry(
+        id = candidate.id, file = candidate.normalizedFile, action = candidate.action,
+        decision = MemoryDecision.ACCEPTED, fingerprint = fp, resultingVersion = result,
+        sourceTurnKey = candidate.source.turnKey, decidedAt = now,
+    )
+    val removing = candidate.action == MemoryAction.REMOVE
+    return ledger.copy(
+        pending = ledger.pending.filterNot {
+            it.id == candidate.id || (removing && (it.fingerprint == fp || it.previousFingerprint == fp))
+        },
+        forgottenFingerprints = if (removing) ledger.forgottenFingerprints + fp else ledger.forgottenFingerprints,
+        audit = (ledger.audit + entry).takeLast(limit),
+    )
+}
+
+private fun encodeLedger(ledger: MemoryLedger, change: NoteCommit? = null): String = buildJsonObject {
+    put("version", if (change == null) 1 else 2)
+    if (change != null) put("commit", change.encode())
     put("revision", ledger.revision)
     putJsonArray("pending") {
         ledger.pending.forEach { c ->
@@ -823,10 +913,7 @@ private fun encodeLedger(ledger: MemoryLedger): String = buildJsonObject {
     }
 }.toString()
 
-private fun decodeLedger(raw: String): MemoryLedger {
-    val root = Json.parseToJsonElement(raw).jsonObject
-    val version = root["version"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
-    require(version == 1) { "Unsupported memory review ledger version: $version" }
+private fun decodeLedger(root: JsonObject): MemoryLedger {
     val revision = root["revision"]?.jsonPrimitive?.contentOrNull ?: error("Missing ledger revision.")
     val pending = root.getValue("pending").jsonArray.map { element ->
         val obj = element.jsonObject

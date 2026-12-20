@@ -99,37 +99,54 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
         }.map { it.name }.sorted().take(limit)
     }
 
-    override suspend fun write(name: String, content: String, expectedVersion: String?): String = lock.withLock {
-        io {
-            val file = resolveNote(name)
-            val current = file.takeIf { it.isFile }?.readText()?.let(::version)
-            if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being written; read it again.")
-            val tmp = File.createTempFile(".memory-", ".tmp", directory)
-            try {
-                FileOutputStream(tmp).use { output ->
-                    output.write(content.toByteArray(Charsets.UTF_8))
-                    output.fd.sync()
-                }
-                Files.move(
-                    tmp.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            } finally {
-                tmp.delete()
-            }
-            version(content)
-        }
+    override suspend fun write(name: String, content: String, expectedVersion: String?): String =
+        checkNotNull(change(name, content, expectedVersion))
+
+    override suspend fun delete(name: String, expectedVersion: String) {
+        change(name, null, expectedVersion)
     }
 
-    override suspend fun delete(name: String, expectedVersion: String) = lock.withLock {
+    internal fun sharesDirectory(parent: File) = directory.canonicalFile == parent.canonicalFile
+
+    private fun currentVersion(file: File): String? {
+        if (Files.notExists(file.toPath())) return null
+        check(file.isFile) { "Unreadable memory target." }
+        return version(file.readText())
+    }
+
+    internal suspend fun <T> inspect(name: String, resolve: (String?) -> T): T = lock.withLock {
+        io { resolve(currentVersion(resolveNote(name))) }
+    }
+
+    /** Keep both ledger transitions inside the same critical section as the note CAS. */
+    internal suspend fun change(
+        name: String, content: String?, expectedVersion: String?,
+        prepare: () -> Unit = {}, finish: () -> Unit = {},
+    ): String? = lock.withLock {
         io {
             val file = resolveNote(name)
-            val current = file.takeIf { it.isFile }?.readText()?.let(::version)
-            if (current != expectedVersion) throw MemoryConflictException("$name changed while it was being deleted; read it again.")
-            check(file.delete()) { "Could not delete $name" }
-            Unit
+            if (currentVersion(file) != expectedVersion) {
+                throw MemoryConflictException("$name changed while it was being edited; read it again.")
+            }
+            if (content == null) {
+                requireNotNull(expectedVersion)
+                prepare()
+                check(file.delete()) { "Could not delete $name" }
+            } else {
+                val tmp = File.createTempFile(".memory-", ".tmp", directory)
+                try {
+                    FileOutputStream(tmp).use { output ->
+                        output.write(content.toByteArray(Charsets.UTF_8))
+                        output.fd.sync()
+                    }
+                    prepare()
+                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    tmp.delete()
+                }
+            }
+            finish()
+            content?.let(::version)
         }
     }
 
