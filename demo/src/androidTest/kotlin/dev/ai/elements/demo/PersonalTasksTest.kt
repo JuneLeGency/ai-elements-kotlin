@@ -1,6 +1,10 @@
 package dev.ai.elements.demo
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -309,8 +313,13 @@ class PersonalTasksTest {
                 compose.waitUntil(10_000) {
                     compose.onAllNodesWithTag("deny", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
                 }
+                // The queued follow-up can move the approval row under the keyboard.
+                // Locate it after layout and dispatch the action on that exact node.
+                scenario.hideKeyboard()
+                val deny = compose.onNodeWithTag("deny", useUnmergedTree = true)
+                    .performScrollTo().assertIsDisplayed().assertIsEnabled()
                 closeStreamingPanel {
-                    compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
+                    deny.performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
                     compose.waitUntil(15_000) {
                         compose.mainClock.advanceTimeByFrame()
                         tasks().single { it.id == first.id }.approvalId == null
