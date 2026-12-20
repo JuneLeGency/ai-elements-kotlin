@@ -53,7 +53,13 @@ class TaskWakeups(
     private val allowed: (AgentTask) -> Boolean,
     private val model: (AgentTask, () -> Boolean) -> ModelBinding,
 ) {
-    private val lock = Mutex()
+    // A replacement host and its retiring worker can briefly coexist. Hold this lock
+    // only for ledger operations. Model inference always runs outside the critical section.
+    private val lock = locks[file.canonicalPath.hashCode().and(Int.MAX_VALUE) % locks.size]
+
+    private companion object {
+        val locks = Array(64) { Mutex() }
+    }
 
     private fun AgentTask.event(): TaskDelivery? {
         if (inlinePending || reportedInline || status == AgentTaskStatus.CANCELLED) return null

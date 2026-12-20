@@ -6,6 +6,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.harness.ModelBinding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -36,6 +37,14 @@ class TaskWakeupsTest {
                 emit(ChatEvent.TextDelta("a", "update"))
             } }
         }
+    }
+
+    @Test fun overlappingOwnersCanOnlyClaimThePaidBriefOnce() = runTest {
+        val attempts = List(8) { async { owner().runNext(6000) { true } } }.awaitAll()
+        assertEquals(1, attempts.count { it })
+        assertEquals(1, calls.size)
+        assertEquals(1, owner().reports().size)
+        assertNull(owner().nextAt())
     }
 
     @Test fun priorityMergeIsolationAndDurableReceipts() = runTest {
