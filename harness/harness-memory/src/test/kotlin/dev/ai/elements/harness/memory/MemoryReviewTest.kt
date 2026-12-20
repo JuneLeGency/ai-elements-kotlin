@@ -8,7 +8,10 @@ import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -63,6 +66,42 @@ class MemoryReviewTest {
         user = Message(id = "u-$assistantId", role = Role.USER, parts = listOf(TextPart("pu-$assistantId", userText))),
         assistant = Message(id = assistantId, role = Role.ASSISTANT, parts = assistantParts),
     )
+
+    @Test fun distinguishesAStandaloneRunFromATaskWithTheSameId() {
+        assertFalse(source(taskId = "same").turnKey == source(runId = "same").turnKey)
+    }
+
+    @Test fun rejectionCannotCommitBetweenAnotherReviewersReadAndNoteWrite() = runBlocking<Unit> {
+        val root = dir.newFolder("parallel")
+        val notes = FileMemoryStore.scoped(root, "owner")
+        fun ledger() = FileMemoryLedgerStore.scoped(root, "owner")
+        val other = MemoryReview(notes, ledger())
+        val draft = addCandidate()
+        other.propose(draft, now = 2000L)
+        val version = other.state().revision
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val slow = object : MemoryStore by notes {
+            override suspend fun read(name: String, maxChars: Int): MemoryFile? {
+                val value = notes.read(name, maxChars)
+                entered.complete(Unit)
+                release.await()
+                return value
+            }
+        }
+        val first = MemoryReview(slow, ledger())
+        withTimeout(5000) {
+            val accepted = async { runCatching { first.confirm(draft.id, version, 2100L) { true } } }
+            entered.await()
+            val rejected = async { runCatching { other.reject(draft.id, version, 2200L) } }
+            delay(200)
+            release.complete(Unit)
+            val written = accepted.await().isSuccess
+            assertEquals(!written, rejected.await().isSuccess)
+            assertEquals(written, notes.read(Memory.MAIN, 500) != null)
+            assertEquals(written, other.state().audit.single().decision == MemoryDecision.ACCEPTED)
+        }
+    }
 
     @Test fun forgettingAnOldValueDropsPendingEditsAndRequiresTombstonesOnReload() = runBlocking<Unit> {
         val file = File(dir.root, "ledger")

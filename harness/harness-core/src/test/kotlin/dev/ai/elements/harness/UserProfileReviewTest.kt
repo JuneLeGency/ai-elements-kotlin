@@ -1,7 +1,12 @@
 package dev.ai.elements.harness
 
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,6 +23,85 @@ class UserProfileReviewTest {
         excerpt = excerpt,
         recordedAt = 100L,
     )
+
+    @Test fun accessRevokedDuringLedgerReadDoesNotExposePendingValues() = runTest {
+        var granted = true
+        val store = object : UserProfileLedgerStore by FileUserProfileLedgerStore(File(temp.root, "ledger")) {
+            override suspend fun read(): UserProfileLedger {
+                granted = false
+                return UserProfileLedger()
+            }
+        }
+        val review = UserProfileReview(store)
+        assertTrue(runCatching { review.ledger { granted } }.exceptionOrNull() is IllegalStateException)
+        granted = true
+        var called = false
+        val candidate = ProfileCandidate("c", ProfileField.PREFERRED_NAME, ProfileAction.SET,
+            "home", proposedValue = "Lin", source = source())
+        assertTrue(runCatching {
+            review.propose(listOf(candidate), { _, _ -> called = true; null }, 200, { granted })
+        }.isFailure)
+        assertFalse(called)
+    }
+
+    @Test fun runAndTaskSourcesHaveDifferentReplayKeys() {
+        val record = source()
+        assertEquals("home:t1", record.turnKey)
+        assertEquals("home:id:t1", record.copy(taskId = "id").turnKey)
+        assertFalse(record.copy(taskId = "id").turnKey == record.copy(runId = "id").turnKey)
+    }
+
+    @Test fun concurrentReviewersMustNotApplyTheSameDecisionTwice() = runBlocking<Unit> {
+        val file = File(temp.root, "profile.json")
+        fun open() = UserProfileReview(FileUserProfileLedgerStore(file))
+        val a = open()
+        val b = open()
+        val candidate = ProfileCandidate("c", ProfileField.PREFERRED_NAME, ProfileAction.SET,
+            "home", proposedValue = "Lin", source = source())
+        a.propose(listOf(candidate), { _, _ -> null }, 200)
+        val revision = a.ledger().revision
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var writes = 0
+        suspend fun confirm(reviewer: UserProfileReview) = runCatching {
+            reviewer.confirm("c", revision, { _, _ -> null }, {
+                writes++
+                entered.complete(Unit)
+                release.await()
+            }, 300)
+        }
+        withTimeout(5000) {
+            val first = async { confirm(a) }
+            entered.await()
+            val second = async { confirm(b) }
+            delay(200)
+            release.complete(Unit)
+            assertTrue(first.await().isSuccess)
+            assertTrue(second.await().exceptionOrNull() is IllegalStateException)
+            assertEquals(1, writes)
+        }
+    }
+
+    @Test fun aProcessedTurnCannotReintroduceThePreviousNameAfterCorrectionAndRemoval() = runTest {
+        val review = UserProfileReview(FileUserProfileLedgerStore(File(temp.root, "ledger")))
+        var name: String? = null
+        suspend fun propose(item: ProfileCandidate) = review.propose(listOf(item), { _, _ -> name },
+            200, processedTurnKey = item.source.turnKey).single().status
+        suspend fun accept(item: ProfileCandidate) {
+            assertEquals(ProfileProposalStatus.QUEUED, propose(item))
+            review.confirm(item.id, review.ledger().revision, { _, _ -> name }, { name = it.proposedValue }, 300)
+        }
+        val first = ProfileCandidate("one", ProfileField.PREFERRED_NAME, ProfileAction.SET,
+            "home", proposedValue = "Lin", source = source())
+        accept(first)
+        accept(first.copy(id = "two", action = ProfileAction.UPDATE, previousValue = "Lin", proposedValue = "Bo",
+            source = source("t2", "Use Bo")))
+        accept(first.copy(id = "three", action = ProfileAction.REMOVE, previousValue = "Bo", proposedValue = null,
+            source = source("t3", "Remove Bo")))
+        assertEquals(ProfileProposalStatus.DUPLICATE, propose(first.copy(id = "retry")))
+        assertTrue(review.ledger().pending.isEmpty())
+        assertEquals(ProfileProposalStatus.QUEUED, propose(first.copy(id = "new", source = source("t4"))))
+    }
 
     @Test fun withdrawalPurgesPendingReplacementAndMissingTombstonesFailClosed() = runTest {
         val file = File(temp.root, "ledger")

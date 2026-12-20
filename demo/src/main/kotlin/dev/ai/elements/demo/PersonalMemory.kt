@@ -163,7 +163,7 @@ internal class PersonalMemory(
     suspend fun reviewState(owner: String): MemoryLedger = withContext(Dispatchers.IO) {
         val reviewer = review(owner)
         reviewer.pruneExpired(System.currentTimeMillis())
-        reviewer.state()
+        reviewer.state().also { check(stillOwned(owner)) { "Notebook owner changed." } }
     }
 
     suspend fun proposeCandidate(owner: String, candidate: MemoryCandidate, now: Long = System.currentTimeMillis()): ProposalOutcome =

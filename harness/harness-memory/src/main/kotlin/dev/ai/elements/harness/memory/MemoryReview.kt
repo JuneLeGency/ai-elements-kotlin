@@ -7,6 +7,7 @@ import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
 import java.io.File
 import java.io.FileOutputStream
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -63,7 +64,7 @@ data class MemorySource(
 
     /** Stable opaque identifier for the source turn, including task/run scope when present. */
     val turnKey: String
-        get() = listOfNotNull(conversationId, taskId, runId, turnId).joinToString(":") {
+        get() = listOfNotNull(conversationId, if (runId == null) taskId else taskId.orEmpty(), runId, turnId).joinToString(":") {
             it.replace("%", "%25").replace(":", "%3A")
         }
 
@@ -211,7 +212,15 @@ interface MemoryLedgerStore {
  * File-backed atomic [MemoryLedgerStore] using temp file + rename and striped mutex locks.
  */
 class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
-    private val lock = locks[file.canonicalPath.hashCode().and(Int.MAX_VALUE) % locks.size]
+    private val path = file.canonicalPath
+    private val lock = locks[path.hashCode().and(Int.MAX_VALUE) % locks.size]
+
+    // Serialize a note mutation and its review decision across all in-process reviewers.
+    // This must be separate from the IO mutex acquired inside read() and write().
+    internal val reviewGate = synchronized(gates) {
+        gates.entries.removeAll { it.value.get() == null }
+        gates[path]?.get() ?: Mutex().also { gates[path] = WeakReference(it) }
+    }
 
     override suspend fun read(): MemoryLedger = lock.withLock {
         io { readUnlocked() }
@@ -260,6 +269,7 @@ class FileMemoryLedgerStore(private val file: File) : MemoryLedgerStore {
     companion object {
         const val FILENAME = ".memory-review.json"
         private val locks = Array(64) { Mutex() }
+        private val gates = mutableMapOf<String, WeakReference<Mutex>>()
 
         /**
          * Open the review ledger belonging to the exact same scope as [FileMemoryStore.scoped].
@@ -303,7 +313,7 @@ class MemoryReview(
         require(maxMemorySize > 0 && maxPending > 0 && maxAuditEntries > 0 && maxProcessedTurns > 0)
     }
 
-    private val mutex = Mutex()
+    private val mutex = (ledgerStore as? FileMemoryLedgerStore)?.reviewGate ?: Mutex()
 
     /** Read the current review ledger (pending candidates, tombstones, processed turns, audit). */
     suspend fun state(): MemoryLedger = ledgerStore.read()

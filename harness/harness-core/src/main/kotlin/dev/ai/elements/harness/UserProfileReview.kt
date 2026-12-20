@@ -3,6 +3,7 @@ package dev.ai.elements.harness
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +85,7 @@ data class ProfileSource(
 
     /** Stable opaque identifier for the source turn, including task/run scope when present. */
     val turnKey: String
-        get() = listOfNotNull(conversationId, taskId, runId, turnId).joinToString(":") {
+        get() = listOfNotNull(conversationId, if (runId == null) taskId else taskId.orEmpty(), runId, turnId).joinToString(":") {
             it.replace("%", "%25").replace(":", "%3A")
         }
 
@@ -216,7 +217,15 @@ interface UserProfileLedgerStore {
  * and striped mutex locks. Keeps zero new dependencies and zero library manifest permissions.
  */
 class FileUserProfileLedgerStore(private val file: File) : UserProfileLedgerStore {
-    private val lock = locks[file.canonicalPath.hashCode().and(Int.MAX_VALUE) % locks.size]
+    private val path = file.canonicalPath
+    private val lock = locks[path.hashCode().and(Int.MAX_VALUE) % locks.size]
+
+    // File CAS detects a race only after the host callback. Coordinate the whole review
+    // within this process, without holding an IO stripe while calling application code.
+    internal val reviewGate = synchronized(gates) {
+        gates.entries.removeAll { it.value.get() == null }
+        gates[path]?.get() ?: Mutex().also { gates[path] = WeakReference(it) }
+    }
 
     override suspend fun read(): UserProfileLedger = lock.withLock {
         withContext(Dispatchers.IO) { readUnlocked() }
@@ -267,6 +276,7 @@ class FileUserProfileLedgerStore(private val file: File) : UserProfileLedgerStor
     companion object {
         const val FILENAME = ".user-profile-review.json"
         private val locks = Array(64) { Mutex() }
+        private val gates = mutableMapOf<String, WeakReference<Mutex>>()
 
         /** Open a ledger isolated by an opaque host [scopeId] (hashed into a subdirectory name). */
         fun scoped(root: File, scopeId: String): FileUserProfileLedgerStore {
@@ -294,16 +304,17 @@ class UserProfileReview(
         require(maxPending > 0 && maxAuditEntries > 0 && maxProcessedTurns > 0)
     }
 
-    private val mutex = Mutex()
+    private val mutex = (ledgerStore as? FileUserProfileLedgerStore)?.reviewGate ?: Mutex()
 
     /** Read the current review ledger after checking `stillAuthorized`. */
     suspend fun ledger(stillAuthorized: () -> Boolean = { true }): UserProfileLedger = mutex.withLock {
-        authorize(stillAuthorized)
-        ledgerStore.read()
+        readAuthorized(stillAuthorized)
     }
 
     /**
      * Evaluate and queue [candidates] without modifying the active [UserProfile].
+     * Pass all suggestions for a turn together. While [processedTurnKey] is retained,
+     * another batch for that key cannot reintroduce an older value.
      * Suppresses expired, duplicate, rejected, and withdrawn values (by SHA-256 fingerprint) and
      * flags stale `previousValue` snapshots or conflicting pending items for the same `(scope, field)`.
      */
@@ -315,13 +326,13 @@ class UserProfileReview(
         processedTurnKey: String? = null,
     ): List<ProfileProposalOutcome> = mutex.withLock {
         require(now > 0) { "now must be positive." }
-        authorize(stillAuthorized)
-        val ledger = ledgerStore.read()
+        val ledger = readAuthorized(stillAuthorized)
         val pending = ledger.pending.toMutableList()
         val activePending = pending.filter { it.expiresAt == null || now < it.expiresAt }.toMutableList()
         val outcomes = mutableListOf<ProfileProposalOutcome>()
         var changed = activePending.size != pending.size
 
+        val replay = !processedTurnKey.isNullOrBlank() && processedTurnKey in ledger.processedTurns
         for (candidate in candidates) {
             if (candidate.expiresAt != null && now >= candidate.expiresAt) {
                 outcomes += ProfileProposalOutcome(candidate.id, ProfileProposalStatus.EXPIRED, "Candidate expired.")
@@ -336,8 +347,8 @@ class UserProfileReview(
                 outcomes += ProfileProposalOutcome(candidate.id, ProfileProposalStatus.SUPPRESSED_REJECTED, "Candidate was previously rejected.")
                 continue
             }
-            if (activePending.any { it.id == candidate.id || it.fingerprint == fp }) {
-                outcomes += ProfileProposalOutcome(candidate.id, ProfileProposalStatus.DUPLICATE, "Already pending review.")
+            if (replay || activePending.any { it.id == candidate.id || it.fingerprint == fp }) {
+                outcomes += ProfileProposalOutcome(candidate.id, ProfileProposalStatus.DUPLICATE, "Already processed or pending review.")
                 continue
             }
             val existing = currentValue(candidate.field, candidate.scope)?.trim()?.ifEmpty { null }
@@ -384,6 +395,8 @@ class UserProfileReview(
     /**
      * Confirm one pending candidate bound to [expectedRevision] and a live `stillAuthorized` check.
      * Verifies the host's live value still matches `previousValue` before calling [apply].
+     * Hosts should apply idempotently by candidate ID. A host write and a ledger update
+     * are separate operations, including if the process dies between them.
      * Confirming a [ProfileAction.REMOVE] records a hash-only withdrawal tombstone.
      */
     suspend fun confirm(
@@ -395,8 +408,7 @@ class UserProfileReview(
         stillAuthorized: () -> Boolean = { true },
     ): ProfileAuditEntry = mutex.withLock {
         require(now > 0) { "now must be positive." }
-        authorize(stillAuthorized)
-        val ledger = ledgerStore.read()
+        val ledger = readAuthorized(stillAuthorized)
         if (ledger.revision != expectedRevision) {
             throw IllegalStateException("User profile review ledger changed; reload before confirming.")
         }
@@ -451,8 +463,7 @@ class UserProfileReview(
         stillAuthorized: () -> Boolean = { true },
     ): ProfileAuditEntry = mutex.withLock {
         require(now > 0) { "now must be positive." }
-        authorize(stillAuthorized)
-        val ledger = ledgerStore.read()
+        val ledger = readAuthorized(stillAuthorized)
         if (ledger.revision != expectedRevision) {
             throw IllegalStateException("User profile review ledger changed; reload before rejecting.")
         }
@@ -493,9 +504,8 @@ class UserProfileReview(
     ): ProfileAuditEntry = mutex.withLock {
         require(now > 0) { "now must be positive." }
         require(scope.isNotBlank() && value.isNotBlank()) { "scope and value must not be blank." }
-        authorize(stillAuthorized)
+        val ledger = readAuthorized(stillAuthorized)
         val fp = fingerprint(scope, field, value)
-        val ledger = ledgerStore.read()
         val entry = ProfileAuditEntry(
             id = UUID.randomUUID().toString(),
             field = field,
@@ -520,8 +530,7 @@ class UserProfileReview(
     /** Remove expired pending candidates from the ledger. Returns how many were removed. */
     suspend fun pruneExpired(now: Long, stillAuthorized: () -> Boolean = { true }): Int = mutex.withLock {
         require(now > 0) { "now must be positive." }
-        authorize(stillAuthorized)
-        val ledger = ledgerStore.read()
+        val ledger = readAuthorized(stillAuthorized)
         val kept = ledger.pending.filter { it.expiresAt == null || now < it.expiresAt }
         val removed = ledger.pending.size - kept.size
         if (removed > 0) {
@@ -534,6 +543,11 @@ class UserProfileReview(
     suspend fun clear(stillAuthorized: () -> Boolean = { true }) = mutex.withLock {
         authorize(stillAuthorized)
         ledgerStore.clear()
+    }
+
+    private suspend fun readAuthorized(stillAuthorized: () -> Boolean): UserProfileLedger {
+        authorize(stillAuthorized)
+        return ledgerStore.read().also { authorize(stillAuthorized) }
     }
 
     private fun authorize(stillAuthorized: () -> Boolean) {
