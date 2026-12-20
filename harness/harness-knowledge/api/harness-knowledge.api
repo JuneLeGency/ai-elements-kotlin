@@ -19,6 +19,26 @@ public abstract interface class dev/ai/elements/harness/knowledge/EmbeddingProvi
 	public abstract fun embed (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/knowledge/FileVectorIndex : dev/ai/elements/harness/knowledge/KnowledgeProvider {
+	public static final field Companion Ldev/ai/elements/harness/knowledge/FileVectorIndex$Companion;
+	public fun <init> (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/knowledge/EmbeddingProvider;IIJ)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/knowledge/EmbeddingProvider;IIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun clear (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun clear$default (Ldev/ai/elements/harness/knowledge/FileVectorIndex;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun index (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun index$default (Ldev/ai/elements/harness/knowledge/FileVectorIndex;Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun remove (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun remove$default (Ldev/ai/elements/harness/knowledge/FileVectorIndex;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun search (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun search (Ljava/lang/String;ILkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun size (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun upsert (Ljava/lang/String;Ldev/ai/elements/harness/knowledge/KnowledgeDocument;[FLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun upsert$default (Ldev/ai/elements/harness/knowledge/FileVectorIndex;Ljava/lang/String;Ldev/ai/elements/harness/knowledge/KnowledgeDocument;[FLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/knowledge/FileVectorIndex$Companion {
+}
+
 public final class dev/ai/elements/harness/knowledge/HttpReranker : dev/ai/elements/harness/knowledge/RerankProvider {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;Ljava/lang/String;IJZ)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLokhttp3/OkHttpClient;Ljava/lang/String;IJZILkotlin/jvm/internal/DefaultConstructorMarker;)V
