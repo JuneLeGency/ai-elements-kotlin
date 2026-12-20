@@ -112,6 +112,9 @@ class FileVectorIndex(
             val texts = toEmbed.map { (_, doc) ->
                 listOf(doc.title, doc.text).filter(String::isNotBlank).joinToString("\n")
             }
+            // Reject a foreign or damaged index before sending text to a paid provider.
+            size()
+            authorize(stillAuthorized)
             val result = embedder.embed(texts)
             require(result.size == toEmbed.size) { "Embedding count mismatch." }
             toEmbed.mapIndexed { idx, (id, _) -> id to result[idx].copyOf() }.toMap()
@@ -163,6 +166,8 @@ class FileVectorIndex(
     suspend fun clear(stillAuthorized: () -> Boolean = { true }) {
         lock.withLock {
             withContext(Dispatchers.IO) {
+                authorize(stillAuthorized)
+                readState()
                 authorize(stillAuthorized)
                 if (file.exists() && !file.delete()) {
                     throw IOException("Cannot delete vector index.")

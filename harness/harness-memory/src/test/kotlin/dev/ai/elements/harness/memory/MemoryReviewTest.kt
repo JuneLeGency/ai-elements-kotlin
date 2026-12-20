@@ -64,6 +64,21 @@ class MemoryReviewTest {
         assistant = Message(id = assistantId, role = Role.ASSISTANT, parts = assistantParts),
     )
 
+    @Test fun forgettingAnOldValueDropsPendingEditsAndRequiresTombstonesOnReload() = runBlocking<Unit> {
+        val file = File(dir.root, "ledger")
+        val store = FileMemoryStore.scoped(dir.root, "owner")
+        val review = MemoryReview(store, FileMemoryLedgerStore(file))
+        val v = store.write(Memory.MAIN, "- old value", null)
+        val edit = MemoryCandidate("edit", Memory.MAIN, MemoryAction.UPDATE, "- old value",
+            "- new value", source(), baseVersion = v)
+        assertEquals(ProposalStatus.QUEUED, review.propose(edit, 2000).status)
+        review.forget(Memory.MAIN, "- old value", 3000)
+        assertTrue(review.state().pending.isEmpty())
+        assertFalse("old value" in file.readText())
+        file.writeText(file.readText().replace("forgottenFingerprints", "missing"))
+        assertTrue(runCatching { review.state() }.isFailure)
+    }
+
     @Test fun confirmAddsNoteAndRecordsAuditWithoutExposingTextInToString() = runBlocking<Unit> {
         val root = dir.newFolder("confirm")
         val store = FileMemoryStore.scoped(root, "user-a")

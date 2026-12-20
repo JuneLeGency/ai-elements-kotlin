@@ -74,7 +74,7 @@ data class UsageRecord(
 ) {
     init {
         require(matchKey.isNotBlank()) { "matchKey must not be blank." }
-        require(expectedUsd.validToolAmount()) { "Invalid expectedUsd." }
+        require(expectedUsd.signum() >= 0 && expectedUsd.scale() in -18..24 && expectedUsd.precision() <= 100) { "Invalid expectedUsd." }
     }
 }
 
@@ -126,56 +126,33 @@ fun reconcileUsage(
 
     val uniqueVendor = vendorCharges.filter { it.ref !in duplicates }
     val vendorByKey = uniqueVendor.groupBy { it.kind to it.matchKey }
-    val matchedVendorRefs = mutableSetOf<String>()
+    val localByKey = localRecords.groupBy { it.kind to it.matchKey }
+    val estimatedTotal = localRecords.fold(BigDecimal.ZERO) { sum, row -> sum + row.expectedUsd }
+    val billedTotal = uniqueVendor.fold(BigDecimal.ZERO) { sum, row -> sum + row.billedUsd }
     var matchedCount = 0
     var unconfirmedLocalCount = 0
-    var estimatedTotal = BigDecimal.ZERO
-    var billedTotal = BigDecimal.ZERO
-
-    for (local in localRecords) {
-        estimatedTotal += local.expectedUsd
-        val matches = vendorByKey[local.kind to local.matchKey].orEmpty()
-        when {
-            matches.isEmpty() -> {
-                if (!local.confirmed) unconfirmedLocalCount++
-                discrepancies += ReconciliationDiscrepancy(
-                    local.matchKey, DiscrepancyReason.MISSING_VENDOR, local.expectedUsd, null,
-                )
-            }
-            matches.size > 1 -> {
-                matches.forEach { matchedVendorRefs += it.ref }
-                val sum = matches.fold(BigDecimal.ZERO) { acc, item -> acc + item.billedUsd }
-                billedTotal += sum
-                discrepancies += ReconciliationDiscrepancy(
-                    local.matchKey, DiscrepancyReason.CONFLICT, local.expectedUsd, sum,
-                )
-            }
+    for (key in localByKey.keys + vendorByKey.keys) {
+        val local = localByKey[key].orEmpty()
+        val vendor = vendorByKey[key].orEmpty()
+        val expected = local.takeIf { it.isNotEmpty() }?.sumOf { it.expectedUsd }
+        val billed = vendor.takeIf { it.isNotEmpty() }?.sumOf { it.billedUsd }
+        val reason = when {
+            local.size > 1 || vendor.size > 1 -> DiscrepancyReason.CONFLICT
+            expected == null -> DiscrepancyReason.MISSING_LOCAL
+            billed == null -> DiscrepancyReason.MISSING_VENDOR
             else -> {
-                val vendor = matches.single()
-                matchedVendorRefs += vendor.ref
-                billedTotal += vendor.billedUsd
                 matchedCount++
-                val cmp = vendor.billedUsd.compareTo(local.expectedUsd)
-                if (cmp > 0) {
-                    discrepancies += ReconciliationDiscrepancy(
-                        local.matchKey, DiscrepancyReason.OVERCHARGED, local.expectedUsd, vendor.billedUsd,
-                    )
-                } else if (cmp < 0) {
-                    discrepancies += ReconciliationDiscrepancy(
-                        local.matchKey, DiscrepancyReason.UNDERCHARGED, local.expectedUsd, vendor.billedUsd,
-                    )
+                when {
+                    billed > expected -> DiscrepancyReason.OVERCHARGED
+                    billed < expected -> DiscrepancyReason.UNDERCHARGED
+                    else -> continue
                 }
             }
         }
-    }
-
-    for (vendor in uniqueVendor) {
-        if (vendor.ref !in matchedVendorRefs) {
-            billedTotal += vendor.billedUsd
-            discrepancies += ReconciliationDiscrepancy(
-                vendor.matchKey, DiscrepancyReason.MISSING_LOCAL, null, vendor.billedUsd,
-            )
+        if (reason == DiscrepancyReason.CONFLICT || reason == DiscrepancyReason.MISSING_VENDOR) {
+            unconfirmedLocalCount += local.count { !it.confirmed }
         }
+        discrepancies += ReconciliationDiscrepancy(key.second, reason, expected, billed)
     }
 
     return ReconciliationReport(
@@ -250,6 +227,8 @@ class FileToolSpend(private val file: File, private val accountId: String) {
                     ?: UUID.randomUUID().toString()
                 val charge = reserve(task.id, task.runId, tool.name, callId, price, limits, now(), stillAuthorized)
                 val output = try {
+                    currentCoroutineContext().ensureActive()
+                    if (!safeAuthorized(stillAuthorized)) stop("Tool billing authorization revoked.")
                     tool.execute(arguments)
                 } catch (e: Throwable) {
                     markUnconfirmed(charge.id)
@@ -291,18 +270,10 @@ class FileToolSpend(private val file: File, private val accountId: String) {
                 var changed = false
 
                 val byCallId = rows.withIndex().groupBy { it.value.callId }
-                for (charge in toolCharges) {
-                    val matches = byCallId[charge.matchKey].orEmpty()
-                    if (matches.size > 1) {
-                        extraDiscrepancies += ReconciliationDiscrepancy(
-                            key = charge.matchKey,
-                            reason = DiscrepancyReason.CONFLICT,
-                            localUsd = matches.fold(BigDecimal.ZERO) { acc, item -> acc + item.value.toEntry().effectiveUsd },
-                            vendorUsd = charge.billedUsd,
-                        )
-                        continue
-                    }
-                    val indexed = matches.singleOrNull() ?: continue
+                for ((key, charges) in toolCharges.groupBy { it.matchKey }) {
+                    // Ambiguous groups are already reported above. Never change a hold for them.
+                    val charge = charges.singleOrNull() ?: continue
+                    val indexed = byCallId[key]?.singleOrNull() ?: continue
                     val row = indexed.value
                     if (row.status == ToolSpendStatus.RECONCILED) {
                         val sameRef = row.vendorRef == charge.ref
@@ -385,36 +356,23 @@ class FileToolSpend(private val file: File, private val accountId: String) {
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: RunLimit) {
-        throw e
     } catch (_: Exception) {
         stop("Tool spend ledger unavailable.")
     }
 
-    private suspend fun settle(id: String, estimate: BigDecimal) {
-        lock.withLock {
-            withContext(Dispatchers.IO + NonCancellable) {
-                val rows = readUnlocked()
-                val updated = rows.map { row ->
-                    if (row.id == id && row.status == ToolSpendStatus.RESERVED) {
-                        row.copy(status = ToolSpendStatus.SETTLED, estimate = estimate.toPlainString())
-                    } else row
-                }
-                writeUnlocked(updated)
-            }
-        }
-    }
+    private suspend fun settle(id: String, estimate: BigDecimal) =
+        finalizeCharge(id) { it.copy(status = ToolSpendStatus.SETTLED, estimate = estimate.toPlainString()) }
 
-    private suspend fun markUnconfirmed(id: String) {
-        lock.withLock {
-            withContext(Dispatchers.IO + NonCancellable) {
+    private suspend fun markUnconfirmed(id: String) =
+        finalizeCharge(id) { it.copy(status = ToolSpendStatus.UNCONFIRMED) }
+
+    private suspend fun finalizeCharge(id: String, update: (Charge) -> Charge) {
+        withContext(Dispatchers.IO + NonCancellable) {
+            lock.withLock {
                 val rows = readUnlocked()
-                val updated = rows.map { row ->
-                    if (row.id == id && row.status == ToolSpendStatus.RESERVED) {
-                        row.copy(status = ToolSpendStatus.UNCONFIRMED)
-                    } else row
-                }
-                writeUnlocked(updated)
+                writeUnlocked(rows.map { row ->
+                    if (row.id == id && row.status == ToolSpendStatus.RESERVED) update(row) else row
+                })
             }
         }
     }
@@ -443,7 +401,11 @@ class FileToolSpend(private val file: File, private val accountId: String) {
             estimate?.let { require(it.toBigDecimal().validToolAmount()) }
             billed?.let { require(it.toBigDecimal().validToolAmount()) }
             require(recordedAt > 0 && (reconciledAt == null || reconciledAt > 0))
-            if (status == ToolSpendStatus.RECONCILED) {
+            if (estimate != null) require(estimate.toBigDecimal().compareTo(hold.toBigDecimal()) == 0)
+            if (status != ToolSpendStatus.RECONCILED) {
+                require(billed == null && vendorRef == null && reconciledAt == null)
+                require((status == ToolSpendStatus.SETTLED) == (estimate != null))
+            } else {
                 require(billed != null && vendorRef != null && vendorRef.isNotBlank() && reconciledAt != null)
             }
         }
@@ -480,6 +442,8 @@ class FileToolSpend(private val file: File, private val accountId: String) {
         check(snapshot.rows.distinctBy { Triple(it.task, it.run, it.callId) }.size == snapshot.rows.size) {
             "Duplicate tool call entry."
         }
+        val references = snapshot.rows.mapNotNull { it.vendorRef }
+        check(references.distinct().size == references.size) { "Duplicate reconciled reference." }
         return snapshot.rows
     }
 

@@ -126,6 +126,9 @@ data class MemoryCandidate(
         }
     }
 
+    internal val previousFingerprint: String?
+        get() = previousText?.let { MemoryReview.fingerprint(normalizedFile, it) }
+
     /** Normalized SHA-256 fingerprint representing the target fact of this candidate. */
     val fingerprint: String
         get() = MemoryReview.fingerprint(
@@ -440,7 +443,7 @@ class MemoryReview(
             throw MemoryConflictException("Candidate has expired.")
         }
         val fp = candidate.fingerprint
-        if (fp in ledger.forgottenFingerprints) {
+        if (fp in ledger.forgottenFingerprints || candidate.previousFingerprint in ledger.forgottenFingerprints) {
             throw MemoryConflictException("This fact was forgotten and cannot be restored from a candidate.")
         }
         if (candidate.action != MemoryAction.REMOVE && fp in ledger.rejectedFingerprints) {
@@ -518,7 +521,7 @@ class MemoryReview(
             ledger.forgottenFingerprints + fp
         } else ledger.forgottenFingerprints
         val nextPending = ledger.pending.filterNot {
-            it.id == candidate.id || (candidate.action == MemoryAction.REMOVE && it.fingerprint == fp)
+            it.id == candidate.id || (candidate.action == MemoryAction.REMOVE && (it.fingerprint == fp || it.previousFingerprint == fp))
         }
         val nextLedger = ledger.copy(
             pending = nextPending,
@@ -594,7 +597,7 @@ class MemoryReview(
             decidedAt = now,
         )
         val nextLedger = ledger.copy(
-            pending = ledger.pending.filterNot { it.fingerprint == fp },
+            pending = ledger.pending.filterNot { it.fingerprint == fp || it.previousFingerprint == fp },
             forgottenFingerprints = ledger.forgottenFingerprints + fp,
             audit = boundList(ledger.audit + entry, maxAuditEntries),
         )
@@ -628,7 +631,7 @@ class MemoryReview(
             return ProposalOutcome(candidate.id, ProposalStatus.EXPIRED, "expired") to ledger
         }
         val fp = candidate.fingerprint
-        if (fp in ledger.forgottenFingerprints && candidate.action != MemoryAction.REMOVE) {
+        if (fp in ledger.forgottenFingerprints || candidate.previousFingerprint in ledger.forgottenFingerprints) {
             return ProposalOutcome(candidate.id, ProposalStatus.SUPPRESSED_FORGOTTEN, "forgotten") to ledger
         }
         if (fp in ledger.rejectedFingerprints && candidate.action != MemoryAction.REMOVE) {
@@ -815,7 +818,7 @@ private fun decodeLedger(raw: String): MemoryLedger {
     val version = root["version"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
     require(version == 1) { "Unsupported memory review ledger version: $version" }
     val revision = root["revision"]?.jsonPrimitive?.contentOrNull ?: error("Missing ledger revision.")
-    val pending = root["pending"]?.jsonArray.orEmpty().map { element ->
+    val pending = root.getValue("pending").jsonArray.map { element ->
         val obj = element.jsonObject
         val src = obj.getValue("source").jsonObject
         MemoryCandidate(
@@ -837,10 +840,10 @@ private fun decodeLedger(raw: String): MemoryLedger {
             reason = obj.optStr("reason").orEmpty(),
         )
     }
-    val rejected = root["rejectedFingerprints"]?.jsonArray.orEmpty().mapTo(linkedSetOf()) { it.jsonPrimitive.content }
-    val forgotten = root["forgottenFingerprints"]?.jsonArray.orEmpty().mapTo(linkedSetOf()) { it.jsonPrimitive.content }
-    val processed = root["processedTurns"]?.jsonArray.orEmpty().mapTo(linkedSetOf()) { it.jsonPrimitive.content }
-    val audit = root["audit"]?.jsonArray.orEmpty().map { element ->
+    val rejected = root.getValue("rejectedFingerprints").jsonArray.mapTo(linkedSetOf()) { it.jsonPrimitive.content }
+    val forgotten = root.getValue("forgottenFingerprints").jsonArray.mapTo(linkedSetOf()) { it.jsonPrimitive.content }
+    val processed = root.getValue("processedTurns").jsonArray.mapTo(linkedSetOf()) { it.jsonPrimitive.content }
+    val audit = root.getValue("audit").jsonArray.map { element ->
         val obj = element.jsonObject
         MemoryAuditEntry(
             id = obj.getValue("id").jsonPrimitive.content,

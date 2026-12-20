@@ -19,6 +19,19 @@ class UserProfileReviewTest {
         recordedAt = 100L,
     )
 
+    @Test fun withdrawalPurgesPendingReplacementAndMissingTombstonesFailClosed() = runTest {
+        val file = File(temp.root, "ledger")
+        val review = UserProfileReview(FileUserProfileLedgerStore(file))
+        val edit = ProfileCandidate("edit", ProfileField.PREFERRED_NAME, ProfileAction.UPDATE,
+            "chat", "old value", "new value", source())
+        assertEquals(ProfileProposalStatus.QUEUED, review.propose(listOf(edit), { _, _ -> "old value" }, 200).single().status)
+        review.withdraw(edit.field, edit.scope, "old value", 300)
+        assertTrue(review.ledger().pending.isEmpty())
+        assertFalse("old value" in file.readText())
+        file.writeText(file.readText().replace("withdrawnFingerprints", "missing"))
+        assertTrue(runCatching { review.ledger() }.isFailure)
+    }
+
     @Test fun confirmUpdateRejectAndWithdrawRespectCasAndHashOnlyTombstones() = runTest {
         val values = mutableMapOf<Pair<ProfileField, String>, String>()
         val store = FileUserProfileLedgerStore.scoped(temp.newFolder("profile"), "acct-1")

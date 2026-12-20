@@ -38,6 +38,42 @@ class ToolBillingTest {
         override suspend fun execute(arguments: JsonObject) = block()
     }
 
+    @Test fun duplicateKeysNeverMultiplyVendorTotalsOrChangeTheLedger() = runBlocking<Unit> {
+        val file = File(dir.root, "ambiguous")
+        val ledger = FileToolSpend(file, "a")
+        val limits = ToolSpendLimits(BigDecimal.TEN, BigDecimal.TEN)
+        suspend fun invoke(run: String) {
+            ledger.wrap(task(runId = run), tool("tool") { "ok" }, limits,
+                mapOf("tool" to ToolPrice(BigDecimal.ONE)), { true }) { "same" }.execute(JsonObject(emptyMap()))
+        }
+        invoke("one")
+        val charge = VendorCharge("ref", "same", UsageKind.TOOL, BigDecimal.ZERO)
+        val original = file.readText()
+        val conflict = ledger.reconcile(listOf(charge, charge.copy(ref = "other", billedUsd = BigDecimal.TEN)), 2)
+        assertEquals(DiscrepancyReason.CONFLICT, conflict.discrepancies.single().reason)
+        assertEquals(original, file.readText())
+        invoke("two")
+        val report = ledger.reconcile(listOf(charge.copy(billedUsd = BigDecimal.ONE)), 3)
+        assertEquals(0, report.matchedCount)
+        assertEquals(BigDecimal.ONE, report.billedTotalUsd)
+        assertEquals(DiscrepancyReason.CONFLICT, report.discrepancies.single().reason)
+        assertTrue(ledger.entries().all { it.status == ToolSpendStatus.SETTLED })
+        file.writeText(original.replace(",\"estimate\":\"1\"", ""))
+        assertTrue(runCatching { ledger.entries() }.isFailure)
+    }
+
+    @Test fun revokedDuringReservationDoesNotRunTool() = runBlocking<Unit> {
+        val ledger = FileToolSpend(File(dir.root, "grant"), "a")
+        val checks = AtomicInteger()
+        val calls = AtomicInteger()
+        val wrapper = ledger.wrap(task(), tool("tool") { calls.incrementAndGet(); "bad" },
+            ToolSpendLimits(BigDecimal.ONE, BigDecimal.ONE), mapOf("tool" to ToolPrice(BigDecimal.ONE)),
+            { checks.incrementAndGet() < 3 })
+        assertTrue(runCatching { wrapper.execute(JsonObject(emptyMap())) }.isFailure)
+        assertEquals(0, calls.get())
+        assertEquals(ToolSpendStatus.UNCONFIRMED, ledger.entries().single().status)
+    }
+
     @Test fun reservesSettlesHoldsFailuresBlocksReplaysAndStoresNoPayloads() = runBlocking<Unit> {
         val file = File(dir.root, "tools.json")
         val ledger = FileToolSpend(file, "acct-a")

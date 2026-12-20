@@ -137,6 +137,9 @@ data class ProfileCandidate(
         }
     }
 
+    internal val previousFingerprint: String?
+        get() = previousValue?.let { UserProfileReview.fingerprint(scope, this.field, it) }
+
     /** Normalized SHA-256 fingerprint for the target value of this candidate within its [scope] and [field]. */
     val fingerprint: String
         get() = UserProfileReview.fingerprint(
@@ -325,7 +328,7 @@ class UserProfileReview(
                 continue
             }
             val fp = candidate.fingerprint
-            if (fp in ledger.withdrawnFingerprints) {
+            if (fp in ledger.withdrawnFingerprints || candidate.previousFingerprint in ledger.withdrawnFingerprints) {
                 outcomes += ProfileProposalOutcome(candidate.id, ProfileProposalStatus.SUPPRESSED_WITHDRAWN, "Value was withdrawn.")
                 continue
             }
@@ -403,7 +406,7 @@ class UserProfileReview(
             throw IllegalStateException("Profile candidate expired.")
         }
         val fp = candidate.fingerprint
-        if (fp in ledger.withdrawnFingerprints) {
+        if (fp in ledger.withdrawnFingerprints || candidate.previousFingerprint in ledger.withdrawnFingerprints) {
             throw IllegalStateException("Profile value was withdrawn; cannot apply old suggestion.")
         }
         val existing = currentValue(candidate.field, candidate.scope)?.trim()?.ifEmpty { null }
@@ -427,7 +430,7 @@ class UserProfileReview(
             ledger.withdrawnFingerprints + fp
         } else ledger.withdrawnFingerprints
         val nextPending = ledger.pending.filterNot {
-            it.id == candidate.id || (candidate.action == ProfileAction.REMOVE && it.fingerprint == fp)
+            it.id == candidate.id || (candidate.action == ProfileAction.REMOVE && (it.fingerprint == fp || it.previousFingerprint == fp))
         }
         ledgerStore.write(
             ledger.copy(
@@ -505,7 +508,7 @@ class UserProfileReview(
         )
         ledgerStore.write(
             ledger.copy(
-                pending = ledger.pending.filterNot { it.fingerprint == fp },
+                pending = ledger.pending.filterNot { it.fingerprint == fp || it.previousFingerprint == fp },
                 withdrawnFingerprints = ledger.withdrawnFingerprints + fp,
                 audit = (ledger.audit + entry).takeLast(maxAuditEntries),
             ),
@@ -604,7 +607,7 @@ private fun decodeLedger(raw: String): UserProfileLedger {
     val version = root["version"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
     check(version == 1) { "Unsupported user profile review ledger version: $version" }
     val revision = root.reqString("revision")
-    val pending = root["pending"]?.jsonArray.orEmpty().map { item ->
+    val pending = root.getValue("pending").jsonArray.map { item ->
         val obj = item.jsonObject
         val src = obj["source"]?.jsonObject ?: error("Missing candidate source.")
         ProfileCandidate(
@@ -626,10 +629,10 @@ private fun decodeLedger(raw: String): UserProfileLedger {
             ),
         )
     }
-    val rejected = root["rejectedFingerprints"]?.jsonArray.orEmpty().mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
-    val withdrawn = root["withdrawnFingerprints"]?.jsonArray.orEmpty().mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
-    val processed = root["processedTurns"]?.jsonArray.orEmpty().mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
-    val audit = root["audit"]?.jsonArray.orEmpty().map { item ->
+    val rejected = root.getValue("rejectedFingerprints").jsonArray.mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
+    val withdrawn = root.getValue("withdrawnFingerprints").jsonArray.mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
+    val processed = root.getValue("processedTurns").jsonArray.mapTo(LinkedHashSet()) { it.jsonPrimitive.content }
+    val audit = root.getValue("audit").jsonArray.map { item ->
         val obj = item.jsonObject
         ProfileAuditEntry(
             id = obj.reqString("id"),

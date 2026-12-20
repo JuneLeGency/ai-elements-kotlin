@@ -75,8 +75,6 @@ import dev.ai.elements.harness.runtime.FileToolSteps
 import dev.ai.elements.harness.runtime.ReconciliationReport
 import dev.ai.elements.harness.runtime.TaskSpendEntry
 import dev.ai.elements.harness.runtime.ToolSpendEntry
-import dev.ai.elements.harness.runtime.UsageKind
-import dev.ai.elements.harness.runtime.UsageRecord
 import dev.ai.elements.harness.runtime.VendorCharge
 import dev.ai.elements.harness.runtime.reconcileUsage
 import dev.ai.elements.demo.data.canRouteModels
@@ -426,16 +424,9 @@ class AgentRuntime(
         vendorCharges: List<VendorCharge>,
     ): ReconciliationReport {
         val account = spendAccount(profile)
-        val modelRecords = spendLedger(account).entries().mapIndexedNotNull { index, entry ->
-            val usd = entry.estimatedUsd ?: entry.reservedUsd.takeIf { it.signum() > 0 } ?: return@mapIndexedNotNull null
-            UsageRecord(
-                matchKey = "${entry.taskId}:${entry.runId}:${entry.model}:$index",
-                kind = UsageKind.MODEL,
-                expectedUsd = usd,
-                confirmed = entry.estimatedUsd != null,
-            )
-        }
+        val modelRecords = spendLedger(account).usageRecords()
         val toolRecords = toolSpendLedger(account).usageRecords()
+        check(profile in providers.profiles.value && account == spendAccount(profile)) { "Billing account changed." }
         return reconcileUsage(modelRecords + toolRecords, vendorCharges)
     }
 
@@ -1054,6 +1045,7 @@ class AgentRuntime(
                         stillAuthorized = {
                             val current = agents.settings.value
                             providers.profiles.value.any { it == worker.profile } &&
+                                spendAccount(worker.profile) == task.agent.substringAfter("/spend:").substringBefore(':') &&
                                 current.spending[worker.profile.id] == assignment.spend &&
                                 current.search == snapshot.search &&
                                 current.research == snapshot.research

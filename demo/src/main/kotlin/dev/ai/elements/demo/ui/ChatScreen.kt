@@ -408,12 +408,13 @@ private fun ChatPane(
         }
     }
     fun submitVoice(text: String): Boolean {
-        if (routing.acceptCommands && viewModel.routeCommand(text)) {
+        val voice = ChatRouting(personal, execution, canDelegate, true, canDetach)
+        if (voice.acceptCommands && viewModel.routeCommand(text)) {
             talking = false
             return false
         }
         maybeAskForNotifications()
-        return if (background) {
+        return if (voice.primary == SendTarget.TASK) {
             if (submittingTask != null || text.isBlank()) return false
             submittingTask = text
             viewModel.delegate(text) { submittingTask = null }

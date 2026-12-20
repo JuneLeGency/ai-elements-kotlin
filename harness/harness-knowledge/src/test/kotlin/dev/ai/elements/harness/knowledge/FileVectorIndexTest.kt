@@ -71,7 +71,12 @@ class FileVectorIndexTest {
         val index = FileVectorIndex(file, "scope-a", "model-1", embedder)
         index.upsert("d1", KnowledgeDocument("A", "alpha"))
 
-        val wrongScope = FileVectorIndex(file, "scope-b", "model-1", embedder)
+        val calls = AtomicInteger()
+        val wrongScope = FileVectorIndex(file, "scope-b", "model-1", fixedEmbedder(emptyMap(), calls))
+        assertTrue(runCatching { wrongScope.upsert("other", KnowledgeDocument("A", "alpha")) }.isFailure)
+        assertEquals(0, calls.get())
+        assertTrue(runCatching { wrongScope.clear() }.isFailure)
+        assertEquals(1, index.size())
         val scopeErr = runCatching { wrongScope.size() }.exceptionOrNull()
         assertTrue(scopeErr is IllegalStateException)
 

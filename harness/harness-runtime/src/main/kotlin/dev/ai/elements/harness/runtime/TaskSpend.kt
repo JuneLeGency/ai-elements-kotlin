@@ -75,6 +75,11 @@ class TaskSpendEntry internal constructor(
 class FileTaskSpend(private val file: File, private val accountId: String) {
     init { require(accountId.isNotBlank()) }
 
+    /** Stable local charge IDs for joining an account statement without relying on list positions. */
+    suspend fun usageRecords(): List<UsageRecord> = read { rows ->
+        rows.map { UsageRecord(it.id, UsageKind.MODEL, it.amount(), it.estimate != null) }
+    }
+
     /** Read this account in reservation order, optionally for one task. Reject foreign or damaged data. */
     suspend fun entries(taskId: String? = null): List<TaskSpendEntry> = read { rows ->
         rows.filter { taskId == null || it.task == taskId }.map { it.entry() }
