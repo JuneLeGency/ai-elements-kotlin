@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role as UiRole
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -49,6 +51,7 @@ import dev.ai.elements.ui.chat.rememberChat
 import dev.ai.elements.ui.theme.AiElementsTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +100,7 @@ class AgentTasksTest {
     }
 
     @Test fun personalChatRetainsEditsDuringDispatchAndOpensTheUnreadReport() {
+        val submitted = CompletableDeferred<String>()
         val accepted = CompletableDeferred<Boolean>()
         val report = task.copy(status = AgentTaskStatus.COMPLETED, unread = true)
         val prompts = mutableListOf<String>()
@@ -106,7 +110,7 @@ class AgentTasksTest {
                 PersonalAgentChat(
                     controller = rememberChat { ChatBackend { emptyFlow() } },
                     tasks = listOf(report),
-                    onDelegate = { prompts += it; accepted.await() },
+                    onDelegate = { prompts += it; submitted.complete(it); accepted.await() },
                     onOpenTasks = {},
                     onOpenTask = { opened = it },
                 )
@@ -114,7 +118,13 @@ class AgentTasksTest {
         }
         compose.onNodeWithTag("agent-task-first").performClick()
         compose.onNodeWithTag("prompt-input").performTextReplacement("Make a list")
-        compose.onNodeWithTag("delegate-task").performClick().assertIsNotEnabled()
+        // Text replacement can move the IME and button between pointer down and up.
+        // Exercise the button action, then synchronize with the suspended host callback.
+        compose.onNodeWithTag("prompt-input").assertTextContains("Make a list")
+        val delegate = compose.onNodeWithTag("delegate-task").assertIsDisplayed().assertIsEnabled()
+        delegate.performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
+        compose.waitUntil(10_000) { submitted.isCompleted }
+        delegate.assertIsNotEnabled()
         compose.onNodeWithTag("send-button").assertIsNotEnabled()
         compose.onNodeWithTag("prompt-input").performTextReplacement("Keep this edit")
         compose.onNodeWithTag("send-button").assertIsEnabled()
