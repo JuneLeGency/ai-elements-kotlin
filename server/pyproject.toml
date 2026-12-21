@@ -7,12 +7,12 @@ requires-python = ">=3.12"
 dependencies = [
     "a2a-sdk[http-server]>=1.4.1",
     "ag-ui-protocol>=1.0.0",
-    "fastapi>=0.167.0",
+    "fastapi>=0.168.3",
     "httpx>=0.28.1",
-    "openai>=3.66.0",
-    "pydantic-ai>=2.80.0",
-    "pydantic-ai-harness[acp,skills]>=0.80.0",
-    "uvicorn[standard]>=0.56.0",
+    "openai>=3.74.0",
+    "pydantic-ai>=2.82.0",
+    "pydantic-ai-harness[acp,skills]>=0.82.0",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [dependency-groups]
