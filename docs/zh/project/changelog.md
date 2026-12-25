@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-runtime` 新增只读 `TaskRuntime.queueStatus()`、`QueuedTaskInfo` 与 `QueueBlockReason`（`QueueStatus.kt`、`TaskRuntime.kt`），按 `nextReady` 相同的先进先出与防饥饿预留语义返回排队位次、阻塞原因、等待资源键与不透明阻塞任务 ID；并在 Demo `PersonalTaskPanel` 接入 `QueueStatusBanner`、`TaskQueueStatusNotice` 与 4 语言 `personal_automation.xml` 文案。修复 `harness-core` 的 `withHistoryCompaction`（`HistoryCompaction.kt`）：改为先执行 `ToolOutputCompaction` 再做 `HistoryWindow.select`，使 `failOnOverflow` 与保留轮次按压缩后体积计算，并补齐验证固定首轮规则与 `pin` 用户纠正保持原文的回归测试（`HistoryCompactionTest`、`QueueStatusTest`、`TaskDiagnosticsTest`）。
+
 - 在 Demo 透出双模式状态徽章、受阻投递与 `BudgetWatch` 预算预警（零库层改动）：`TaskModeMenu`（`PersonalTasks.kt`、`TaskDiagnostics.kt`）新增 Material 3 `BadgedBox` 与含当前模式/计数的 TalkBack 描述；`PersonalTaskPanel` 新增 `DeliveryFailuresBanner`、`TaskDeliveryFailureNotice` 与 `TaskBudgetWarningNotice`（通过 `evaluateTaskBudget` 聚合多轮尝试用量并在 80% 阈值预警），补齐 4 语言 `personal_automation.xml` 文案与 `TaskDiagnosticsTest`。
 
 - 在 Demo 宿主接入 `TaskOutbox.flushClassified`、`reviewBeforeDelivery` 与 `diagnoseInterruptedTail`（零库层改动）：`PersonalTaskService.kt`（`TaskAlertDelivery`、`classifyChatDelivery`）在交付已完成的 `CHAT` 报告前复核授权与未确认写操作（保留 `FAILED`/`INTERRUPTED` 状态通知），在 `previousReport` 中隔离后续轮次的 `followUps`/`historyStart`，并暴露 `failures: StateFlow<List<DeliveryFailure>>`；`TaskHistory.kt`（`recoveryGuidance`、`RecoveryActions`）与 4 语言 `personal_routes.xml` 按中断类型展示提示、不透明待确认调用 ID 与写操作二次确认文案。新增 `TaskDeliveryAndRecoveryTest`。
