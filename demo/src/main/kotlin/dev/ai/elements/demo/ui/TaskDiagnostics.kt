@@ -8,6 +8,7 @@ import dev.ai.elements.harness.runtime.BudgetResource
 import dev.ai.elements.harness.runtime.BudgetWarning
 import dev.ai.elements.harness.runtime.BudgetWatch
 import dev.ai.elements.harness.runtime.DeliveryOutcome
+import dev.ai.elements.harness.runtime.QueueBlockReason
 import dev.ai.elements.harness.runtime.TaskPolicy
 
 internal data class TaskBudgetStatus(
@@ -74,6 +75,15 @@ internal fun deliveryFailureReasonRes(reason: DeliveryOutcome): Int = when (reas
     DeliveryOutcome.PARENT_BUSY -> R.string.delivery_reason_busy
     DeliveryOutcome.TRANSIENT_FAILURE -> R.string.delivery_reason_retries
     DeliveryOutcome.ACCEPTED -> R.string.delivery_reason_blocked
+}
+
+internal fun queueReasonLabelRes(reason: QueueBlockReason): Int = when (reason) {
+    QueueBlockReason.READY -> R.string.queue_reason_ready
+    QueueBlockReason.GLOBAL_CAPACITY -> R.string.queue_reason_global
+    QueueBlockReason.CONVERSATION_LIMIT -> R.string.queue_reason_conversation
+    QueueBlockReason.RESOURCE_BUSY -> R.string.queue_reason_resource
+    QueueBlockReason.STOPPING_REMOTE -> R.string.queue_reason_stopping
+    QueueBlockReason.POLICY_ERROR -> R.string.queue_reason_policy
 }
 
 internal fun modeBadgeState(

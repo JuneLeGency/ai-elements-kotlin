@@ -48,4 +48,14 @@
     <string name="budget_resource_time">耗时（毫秒）</string>
     <string name="budget_resource_tools">工具调用</string>
     <string name="budget_resource_tokens">词元</string>
+    <string name="queue_waiting_count">排队等待中 · %1$d 项</string>
+    <string name="queue_position_reason">第 %1$d 位 · %2$s</string>
+    <string name="queue_reason_ready">等待调度启动</string>
+    <string name="queue_reason_global">等待全局执行名额</string>
+    <string name="queue_reason_conversation">当前对话已达并发上限</string>
+    <string name="queue_reason_resource">等待独占资源释放</string>
+    <string name="queue_reason_stopping">等待远端确认取消</string>
+    <string name="queue_reason_policy">任务策略校验失败</string>
+    <string name="queue_waiting_resources">等待资源：%1$s</string>
+    <string name="queue_blocked_by">占用任务 ID：%1$s</string>
 </resources>

@@ -6,9 +6,11 @@ import dev.ai.elements.demo.ui.budgetResourceLabelRes
 import dev.ai.elements.demo.ui.deliveryFailureReasonRes
 import dev.ai.elements.demo.ui.evaluateTaskBudget
 import dev.ai.elements.demo.ui.modeBadgeState
+import dev.ai.elements.demo.ui.queueReasonLabelRes
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.BudgetResource
 import dev.ai.elements.harness.runtime.DeliveryOutcome
+import dev.ai.elements.harness.runtime.QueueBlockReason
 import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.harness.runtime.TaskPolicy
 import org.junit.Assert.assertEquals
@@ -77,5 +79,11 @@ class TaskDiagnosticsTest {
         assertEquals(R.string.delivery_reason_blocked, deliveryFailureReasonRes(DeliveryOutcome.PERMANENT_FAILURE))
         assertEquals(R.string.delivery_reason_busy, deliveryFailureReasonRes(DeliveryOutcome.PARENT_BUSY))
         assertEquals(R.string.delivery_reason_retries, deliveryFailureReasonRes(DeliveryOutcome.TRANSIENT_FAILURE))
+        assertEquals(R.string.queue_reason_ready, queueReasonLabelRes(QueueBlockReason.READY))
+        assertEquals(R.string.queue_reason_global, queueReasonLabelRes(QueueBlockReason.GLOBAL_CAPACITY))
+        assertEquals(R.string.queue_reason_conversation, queueReasonLabelRes(QueueBlockReason.CONVERSATION_LIMIT))
+        assertEquals(R.string.queue_reason_resource, queueReasonLabelRes(QueueBlockReason.RESOURCE_BUSY))
+        assertEquals(R.string.queue_reason_stopping, queueReasonLabelRes(QueueBlockReason.STOPPING_REMOTE))
+        assertEquals(R.string.queue_reason_policy, queueReasonLabelRes(QueueBlockReason.POLICY_ERROR))
     }
 }

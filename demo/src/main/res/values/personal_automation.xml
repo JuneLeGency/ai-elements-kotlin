@@ -48,4 +48,14 @@
     <string name="budget_resource_time">Time (ms)</string>
     <string name="budget_resource_tools">Tool calls</string>
     <string name="budget_resource_tokens">Tokens</string>
+    <string name="queue_waiting_count">Queued tasks waiting · %1$d</string>
+    <string name="queue_position_reason">Queue #%1$d · %2$s</string>
+    <string name="queue_reason_ready">Ready to start</string>
+    <string name="queue_reason_global">Waiting for a free execution slot</string>
+    <string name="queue_reason_conversation">Conversation concurrency limit reached</string>
+    <string name="queue_reason_resource">Waiting for exclusive resources</string>
+    <string name="queue_reason_stopping">Waiting for remote cancellation confirmation</string>
+    <string name="queue_reason_policy">Policy evaluation failed</string>
+    <string name="queue_waiting_resources">Resources: %1$s</string>
+    <string name="queue_blocked_by">Held by task IDs: %1$s</string>
 </resources>

@@ -35,6 +35,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.BudgetWarning
 import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.QueueBlockReason
+import dev.ai.elements.harness.runtime.QueuedTaskInfo
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.ui.chat.AgentRunProgress
@@ -269,6 +272,13 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val rawTasks by runtime.tasks.collectAsStateWithLifecycle()
     val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
     val deliveryFailures by viewModel.automation.alerts.failures.collectAsStateWithLifecycle()
+    val queueEntries by produceState<List<QueuedTaskInfo>>(emptyList(), rawTasks, runtime) {
+        value = if (rawTasks.none { it.status == AgentTaskStatus.QUEUED }) {
+            emptyList()
+        } else {
+            runCatching { runtime.queueStatus() }.getOrDefault(emptyList())
+        }
+    }
     val tasks = policy.forDisplay(rawTasks)
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
     val task = target.resolve(tasks)
@@ -357,6 +367,16 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 onOpenTask = { viewModel.openTasks(it) },
                             )
                         }
+                        val blockedQueue = remember(queueEntries) {
+                            queueEntries.filter { it.reason != QueueBlockReason.READY }
+                        }
+                        if (blockedQueue.isNotEmpty()) {
+                            QueueStatusBanner(
+                                entries = blockedQueue,
+                                tasks = tasks,
+                                onOpenTask = { viewModel.openTasks(it) },
+                            )
+                        }
                         AgentTaskList(tasks.asReversed().map { it.asView() }, onOpen = { viewModel.openTasks(it.id) }, modifier = Modifier.weight(1f))
                     } else {
                         LaunchedEffect(task.id, task.runId, task.unread) {
@@ -365,12 +385,18 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         val taskFailures = remember(deliveryFailures, task.id) {
                             deliveryFailures.filter { it.taskId == task.id }
                         }
+                        val taskQueue = remember(queueEntries, task.id, task.runId) {
+                            queueEntries.firstOrNull { it.taskId == task.id && it.runId == task.runId }
+                        }
                         val budgetStatus = remember(task) {
                             runCatching { viewModel.runtime.taskPolicy(task) }.getOrNull()
                                 ?.let { evaluateTaskBudget(task, it) }
                         }
                         if (taskFailures.isNotEmpty()) {
                             TaskDeliveryFailureNotice(taskFailures)
+                        }
+                        if (taskQueue != null) {
+                            TaskQueueStatusNotice(taskQueue)
                         }
                         if (budgetStatus != null && budgetStatus.warnings.isNotEmpty()) {
                             TaskBudgetWarningNotice(budgetStatus.warnings)
@@ -473,6 +499,83 @@ private fun TaskDeliveryFailureNotice(failures: List<DeliveryFailure>) {
                         failure.runId,
                     ),
                     style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueStatusBanner(
+    entries: List<QueuedTaskInfo>,
+    tasks: List<AgentTask>,
+    onOpenTask: (String) -> Unit,
+) {
+    val taskIds = remember(tasks) { tasks.mapTo(mutableSetOf()) { it.id } }
+    val first = entries.first()
+    val firstOpenable = entries.firstOrNull { it.taskId in taskIds }?.taskId
+    Surface(
+        onClick = { firstOpenable?.let(onOpenTask) },
+        enabled = firstOpenable != null,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("queue-status-banner"),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(DemoIcons.Schedule, null)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.queue_waiting_count, entries.size),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    stringResource(
+                        R.string.queue_position_reason,
+                        first.position,
+                        stringResource(queueReasonLabelRes(first.reason)),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
+    val isError = info.reason == QueueBlockReason.POLICY_ERROR
+    Surface(
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("task-queue-status"),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(
+                    R.string.queue_position_reason,
+                    info.position,
+                    stringResource(queueReasonLabelRes(info.reason)),
+                ),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            if (info.waitingForResources.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.queue_waiting_resources, info.waitingForResources.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (info.blockedByTaskIds.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.queue_blocked_by, info.blockedByTaskIds.joinToString(", ")),
+                    style = MaterialTheme.typography.labelSmall,
                 )
             }
         }

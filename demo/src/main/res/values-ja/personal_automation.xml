@@ -48,4 +48,14 @@
     <string name="budget_resource_time">経過時間（ms）</string>
     <string name="budget_resource_tools">ツール呼び出し</string>
     <string name="budget_resource_tokens">トークン</string>
+    <string name="queue_waiting_count">実行待ちのタスク · %1$d 件</string>
+    <string name="queue_position_reason">待機 #%1$d · %2$s</string>
+    <string name="queue_reason_ready">開始準備完了</string>
+    <string name="queue_reason_global">実行枠の空きを待機中</string>
+    <string name="queue_reason_conversation">この会話の同時実行上限に達しました</string>
+    <string name="queue_reason_resource">排他リソースの解放を待機中</string>
+    <string name="queue_reason_stopping">リモートキャンセルの確認待ち</string>
+    <string name="queue_reason_policy">ポリシーの評価に失敗しました</string>
+    <string name="queue_waiting_resources">対象リソース: %1$s</string>
+    <string name="queue_blocked_by">保持中のタスク ID: %1$s</string>
 </resources>
