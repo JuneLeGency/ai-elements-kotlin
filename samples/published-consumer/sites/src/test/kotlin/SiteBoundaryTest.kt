@@ -3,9 +3,17 @@ package dev.ai.elements.samples.sites
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.scheduler.EventSignal
+import dev.ai.elements.harness.scheduler.EventTriageRule
+import dev.ai.elements.harness.scheduler.ExecutionWindow
+import dev.ai.elements.harness.scheduler.MissedWindowPolicy
 import dev.ai.elements.harness.scheduler.ScheduledRoute
 import dev.ai.elements.harness.scheduler.ScheduledTask
+import dev.ai.elements.harness.scheduler.WindowAction
+import dev.ai.elements.harness.scheduler.evaluateEventTriage
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -107,5 +115,20 @@ class SiteBoundaryTest {
         assertEquals("POLICY", host.runtime.tasks.value.single().attempts.last().failure)
         assertTrue(host.modelInputs.isEmpty())
         assertFalse(registry.requests.contains("B-ref"))
+    }
+
+    @Test fun executionWindowAndEventTriageWorkThroughPublishedCoordinates() {
+        val zone = ZoneId.of("UTC")
+        val scheduled = ZonedDateTime.parse("2026-12-25T09:00:00Z").toInstant().toEpochMilli()
+        val lateOpen = ZonedDateTime.parse("2026-12-25T11:30:00Z").toInstant().toEpochMilli()
+        val window = ExecutionWindow(9, 18, maxLatenessMillis = 3_600_000L, missedPolicy = MissedWindowPolicy.RUN_ONCE_COALESCE)
+        val decision = window.evaluate(scheduled, lateOpen, zone, "site-check")
+        assertEquals(WindowAction.RUN_NOW, decision.action)
+        assertEquals("site-check:coalesced", decision.occurrenceId)
+
+        val rule = EventTriageRule("site-rule", sources = setOf("site"), categories = setOf("status"), minIntervalMillis = 60_000L)
+        val signal = EventSignal("site", "status", 1L, "fp-1", observedAtMs = 200_000L)
+        assertTrue(evaluateEventTriage(rule, signal, emptyList()))
+        assertFalse(evaluateEventTriage(rule, signal, listOf(180_000L)))
     }
 }
