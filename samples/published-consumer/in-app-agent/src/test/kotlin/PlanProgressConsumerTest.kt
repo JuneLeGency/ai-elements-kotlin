@@ -37,4 +37,31 @@ class PlanProgressConsumerTest {
         assertFalse(plan("late").commitStatus(item, "start", TaskStatus.CANCELLED))
         assertEquals("result", plan("check").executionFor(item.id))
     }
+
+    @Test fun replanPreservesVerifiedWorkAndRejectsActiveConflicts() = runBlocking<Unit> {
+        val v1 = listOf(PlanItem("read", "read notes"), PlanItem("write", "prepare draft"))
+        val deps1 = mapOf("write" to setOf("read"))
+        val facts = mutableSetOf<Triple<String, String, String>>()
+        val goal = GoalPlan(v1, deps1) { s, r, ref -> Triple(s, r, ref) in facts }
+        fun plan(run: String) = TaskPlanStore(files.root, "replan-goal", run)
+        plan("seed").set(v1)
+        assertTrue(goal.claim(plan("r1"), "read", "seed"))
+        facts.add(Triple("read", "r1", "ok"))
+        assertTrue(goal.complete(plan("r1"), "read", "ok"))
+        assertTrue(goal.claim(plan("w1"), "write", "seed"))
+
+        val v2 = listOf(PlanItem("read", "read notes"), PlanItem("write", "revise draft"), PlanItem("send", "send draft"))
+        val deps2 = mapOf("write" to setOf("read"), "send" to setOf("write"))
+        val blocked = goal.replan(plan("replan-1"), v2, deps2)
+        assertFalse(blocked.applied)
+        assertEquals(listOf("write"), blocked.activeConflictIds)
+
+        facts.add(Triple("write", "w1", "ok"))
+        assertTrue(goal.complete(plan("w1"), "write", "ok"))
+        val applied = goal.replan(plan("replan-2"), v2, deps2)
+        assertTrue(applied.applied)
+        assertEquals(listOf("read"), applied.preservedStepIds)
+        assertEquals(listOf("write"), applied.invalidatedStepIds)
+        assertEquals(listOf("send"), applied.addedStepIds)
+    }
 }

@@ -97,4 +97,103 @@ class GoalPlanTest {
         store("edit").set(plan.map { if (it.id == "left") it.copy(content = "different") else it })
         assertTrue(runCatching { graph().claim(store("w"), "left", "edit") }.isFailure)
     }
+
+    @Test fun replanPreservesVerifiedIndependentWorkAndRefusesActiveConflicts() = runBlocking<Unit> {
+        store("seed").set(plan)
+        finish("left", "day1-left")
+        finish("right", "day1-right")
+        finish("join", "day1-join")
+        // Leave publish IN_PROGRESS to confirm conflicting edits are refused without mutating disk.
+        assertTrue(graph().claim(store("day1-publish"), "publish", "seed"))
+
+        val revisedSteps = listOf(
+            PlanItem("left", "do left"),
+            PlanItem("join", "do revised join"),
+            PlanItem("publish", "do publish"),
+            PlanItem("notify", "do notify"),
+        )
+        val revisedDeps = mapOf("join" to setOf("left"), "publish" to setOf("join"), "notify" to setOf("publish"))
+
+        val conflict = graph().replan(store("day2-conflict"), revisedSteps, revisedDeps)
+        assertFalse(conflict.applied)
+        assertEquals(listOf("publish"), conflict.activeConflictIds)
+        // Original plan on disk remains intact.
+        assertEquals(GoalStepState.RUNNING, states()["publish"])
+
+        // Complete publish first, then replan: left stays VERIFIED, right is removed, join/publish reset, notify added.
+        facts.add(Triple("publish", "day1-publish", "ref"))
+        assertTrue(graph().complete(store("day1-publish"), "publish", "ref"))
+
+        val applied = graph().replan(store("day2-replan"), revisedSteps, revisedDeps)
+        assertTrue(applied.applied)
+        assertEquals(listOf("left"), applied.preservedStepIds)
+        assertEquals(listOf("join", "publish"), applied.invalidatedStepIds)
+        assertEquals(listOf("notify"), applied.addedStepIds)
+        assertEquals(listOf("right"), applied.removedStepIds)
+        assertTrue(applied.activeConflictIds.isEmpty())
+
+        val day2 = GoalPlan(revisedSteps, revisedDeps) { id, run, ref -> Triple(id, run, ref) in facts }
+        val day2States = day2.progress(store("observer")).associate { it.item.id to it.state }
+        assertEquals(GoalStepState.VERIFIED, day2States["left"])
+        assertEquals(GoalStepState.READY, day2States["join"])
+        assertEquals(GoalStepState.BLOCKED, day2States["publish"])
+        assertEquals(GoalStepState.BLOCKED, day2States["notify"])
+        assertEquals("day1-left", store("observer").executionFor("left"))
+
+        // Stricter revisedVerify invalidates stale COMPLETED evidence instead of preserving it.
+        val stricter = day2.replan(store("day3-revoke"), revisedSteps, revisedDeps) { _, _, _ -> false }
+        assertTrue(stricter.applied)
+        assertTrue(stricter.preservedStepIds.isEmpty())
+        assertEquals(listOf("left"), stricter.invalidatedStepIds)
+        assertEquals(GoalStepState.READY, day2.progress(store("observer")).first { it.item.id == "left" }.state)
+        assertEquals("day3-revoke", store("observer").executionFor("left"))
+    }
+
+    @Test fun replanRefusesRemovalAndInvalidationOfActiveStepsAndPreservesIntactCancelled() = runBlocking<Unit> {
+        store("seed").set(plan)
+        finish("left", "run-left")
+        assertTrue(graph().claim(store("run-right"), "right", "seed"))
+
+        // Removing an IN_PROGRESS step must fail closed with activeConflictIds.
+        val withoutRight = plan.filterNot { it.id == "right" }
+        val removeConflict = graph().replan(store("remove-right"), withoutRight, mapOf("publish" to setOf("join"), "join" to setOf("left")))
+        assertFalse(removeConflict.applied)
+        assertEquals(listOf("right"), removeConflict.activeConflictIds)
+        assertEquals(GoalStepState.RUNNING, states()["right"])
+
+        // Invalidating an upstream COMPLETED step while a downstream step is IN_PROGRESS must refuse.
+        val rightDone = graph().also {
+            facts.add(Triple("right", "run-right", "ref"))
+            assertTrue(it.complete(store("run-right"), "right", "ref"))
+        }
+        assertTrue(rightDone.claim(store("run-join"), "join", "seed"))
+        val upstreamConflict = graph().replan(store("revoke-left"), plan, inputs) { id, run, ref ->
+            id != "left" && Triple(id, run, ref) in facts
+        }
+        assertFalse(upstreamConflict.applied)
+        assertEquals(listOf("join"), upstreamConflict.activeConflictIds)
+        assertEquals(GoalStepState.RUNNING, states()["join"])
+
+        // Complete join, cancel publish, and confirm unchanged CANCELLED survives replan with intact PENDING/COMPLETED upstream.
+        val cancelSteps = plan + PlanItem("side", "optional side task")
+        val cancelDeps = inputs + ("side" to setOf("left"))
+        val seedStore = TaskPlanStore(files.root, "cancel-goal", "seed")
+        seedStore.set(cancelSteps)
+        val cancelFacts = mutableSetOf<Triple<String, String, String>>()
+        val cancelGraph = GoalPlan(cancelSteps, cancelDeps) { id, run, ref -> Triple(id, run, ref) in cancelFacts }
+        assertTrue(cancelGraph.claim(TaskPlanStore(files.root, "cancel-goal", "cl"), "left", "seed"))
+        cancelFacts.add(Triple("left", "cl", "ref"))
+        assertTrue(cancelGraph.complete(TaskPlanStore(files.root, "cancel-goal", "cl"), "left", "ref"))
+        val sideItem = seedStore.get().single { it.id == "side" }
+        assertTrue(TaskPlanStore(files.root, "cancel-goal", "cancel-side").commitStatus(sideItem, "seed", TaskStatus.CANCELLED))
+        val keepCancelled = cancelGraph.replan(
+            TaskPlanStore(files.root, "cancel-goal", "replan-side"),
+            cancelSteps + PlanItem("extra", "extra work"),
+            cancelDeps,
+        )
+        assertTrue(keepCancelled.applied)
+        assertEquals(listOf("left", "side"), keepCancelled.preservedStepIds)
+        assertTrue(keepCancelled.invalidatedStepIds.isEmpty())
+        assertEquals("seed", TaskPlanStore(files.root, "cancel-goal", "obs").executionFor("right"))
+    }
 }

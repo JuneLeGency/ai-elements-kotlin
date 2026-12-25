@@ -117,6 +117,16 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
         }
     }
 
+    /** Atomically inspect and optionally replace the entire step list under the same plan lock. */
+    internal suspend fun <T> replaceAll(block: (List<Step>, String) -> Pair<List<Step>?, T>): T = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val original = read()
+            val (replacement, result) = block(original, runId)
+            if (replacement != null) write(replacement)
+            result
+        }
+    }
+
     private fun read(): List<Step> {
         if (Files.notExists(file.toPath())) return emptyList()
         return Json.parseToJsonElement(file.readText()).jsonArray.map { entry ->

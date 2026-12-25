@@ -9,6 +9,16 @@ enum class GoalStepState { BLOCKED, READY, RUNNING, VERIFIED, NEEDS_REVIEW, CANC
 /** A local view. A model's [PlanItem.status] alone cannot make a step [GoalStepState.VERIFIED]. */
 data class GoalStepProgress(val item: PlanItem, val runId: String, val state: GoalStepState)
 
+/** Payload-free outcome of [GoalPlan.replan]. No step contents, evidence, or secrets are retained. */
+data class GoalReplanResult(
+    val applied: Boolean,
+    val preservedStepIds: List<String>,
+    val invalidatedStepIds: List<String>,
+    val addedStepIds: List<String>,
+    val removedStepIds: List<String>,
+    val activeConflictIds: List<String>,
+)
+
 /**
  * Host-approved dependencies for a [TaskPlanStore]. Seed the store with [steps] once and
  * supply the same approved definition on restart. Keep approval data outside model tools.
@@ -116,5 +126,96 @@ class GoalPlan(
             states[id] = step to state
         }
         return states
+    }
+
+    /**
+     * Safely evolve an approved plan across multi-day goal changes:
+     * - Validates [revisedSteps] and [revisedPrerequisites] as an acyclic graph before touching disk.
+     * - Preserves unchanged `COMPLETED` steps whose [revisedVerify] evidence still holds and whose
+     *   prerequisites and stamps are unchanged, unchanged `IN_PROGRESS` steps whose prerequisite
+     *   stamps still hold, and unchanged `CANCELLED` steps whose upstream graph is intact.
+     * - Unchanged `PENDING` steps with intact upstream keep their prior writer without being reported
+     *   in [GoalReplanResult.preservedStepIds] or [GoalReplanResult.invalidatedStepIds].
+     * - Resets modified, upstream-invalidated, or unverified steps to `PENDING` (clearing old stamps).
+     * - Refuses to apply (leaving [store] untouched) if any `IN_PROGRESS` step would be modified,
+     *   removed, or invalidated; those opaque IDs are returned in [GoalReplanResult.activeConflictIds].
+     */
+    suspend fun replan(
+        store: TaskPlanStore,
+        revisedSteps: List<PlanItem>,
+        revisedPrerequisites: Map<String, Set<String>>,
+        revisedVerify: (stepId: String, runId: String, reference: String) -> Boolean = verify,
+    ): GoalReplanResult {
+        val candidate = GoalPlan(revisedSteps, revisedPrerequisites, revisedVerify)
+        return store.replaceAll { rows, revisionRun ->
+            val oldById = rows.associateBy { it.item.id }
+            check(oldById.keys == approved.keys && rows.all { it.item.copy(status = TaskStatus.PENDING) == approved[it.item.id] }) {
+                "The plan changed. Review the current steps before continuing."
+            }
+            val newById = candidate.approved
+            val removedIds = approved.keys.filter { it !in newById }
+            val addedIds = newById.keys.filter { it !in approved }
+            val preserved = linkedSetOf<String>()
+            val intact = mutableSetOf<String>()
+            val invalidated = mutableListOf<String>()
+            val conflicts = linkedSetOf<String>()
+
+            for (id in removedIds) {
+                if (oldById.getValue(id).item.status == TaskStatus.IN_PROGRESS) conflicts += id
+            }
+
+            val nextSteps = mutableMapOf<String, Step>()
+            for (id in candidate.order) {
+                val targetItem = newById.getValue(id)
+                val old = oldById[id]
+                if (old == null) {
+                    nextSteps[id] = Step(targetItem, revisionRun)
+                    continue
+                }
+                val oldDeps = parents[id].orEmpty()
+                val newDeps = candidate.parents.getValue(id)
+                val sameDef = old.item.content == targetItem.content &&
+                    old.item.activeForm == targetItem.activeForm &&
+                    oldDeps == newDeps
+                val upstreamIntact = newDeps.all { it in intact }
+                val inputsMatch = old.inputs != null &&
+                    old.inputs.keys == oldDeps &&
+                    newDeps.all { dep ->
+                        val parentStamp = oldById[dep]?.stamp
+                        dep in preserved && parentStamp != null && old.inputs[dep] == parentStamp
+                    }
+                val canKeep = sameDef && when (old.item.status) {
+                    TaskStatus.COMPLETED -> inputsMatch &&
+                        old.evidence != null && old.stamp != null &&
+                        revisedVerify(id, old.runId, old.evidence)
+                    TaskStatus.IN_PROGRESS -> inputsMatch
+                    TaskStatus.CANCELLED -> upstreamIntact
+                    TaskStatus.PENDING -> false
+                }
+                if (canKeep) {
+                    preserved += id
+                    intact += id
+                    nextSteps[id] = old
+                } else if (old.item.status == TaskStatus.PENDING && sameDef && upstreamIntact) {
+                    intact += id
+                    nextSteps[id] = old
+                } else {
+                    if (old.item.status == TaskStatus.IN_PROGRESS) conflicts += id
+                    if (old.item.status != TaskStatus.PENDING || !sameDef) invalidated += id
+                    nextSteps[id] = Step(targetItem, revisionRun)
+                }
+            }
+
+            val summary = GoalReplanResult(
+                applied = conflicts.isEmpty(),
+                preservedStepIds = preserved.toList(),
+                invalidatedStepIds = invalidated,
+                addedStepIds = addedIds,
+                removedStepIds = removedIds,
+                activeConflictIds = conflicts.toList(),
+            )
+            if (conflicts.isNotEmpty()) null to summary
+            else revisedSteps.map { nextSteps.getValue(it.id) } to summary
+        }
     }
 }
