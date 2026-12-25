@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+Demo 任务中心进一步接入 `detectQueueWaitCycle`（`detectResourceWaitCycle`）等待环高亮与 `TaskRuntime.setConversationPriority` 普通/优先（`0`/`1`）切换（`TaskDiagnostics.kt`、`PersonalTasks.kt`、4 语言 `personal_automation.xml`、`TaskDiagnosticsTest`；`:demo` 21 份 XML **38 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
+
 在 `ai-elements-genui` 新增 `validatePresentationHierarchy`（`A2uiPresentationValidator.kt`，纯新增 `.api` 更新），按 `docs/catalogs/presentation/v1/catalog.json` 校验 `TaskProgress`/`TaskStep` 父子规则并接入 Demo `A2uiPlayground.kt`（`PresentationCatalogSchemaTest`，`ai-elements-genui` 4 份 XML **26/26**）。同时修复 `UiMessageStreamBackend`（v5/v6 metadata 与 v4 finish 分块）及 `AgUiBackend`（`RUN_FINISHED.usage`）在空 `usage: {}` / `usage: [{}]` 时发出伪造 `ChatEvent.Usage(0, 0)` 的问题并保留显式 `0`（`MoreProtocolsTest`，`ai-elements-core` 32 份 XML **128 通过 / 32 跳过 / 0 失败**）。已通过 `apiCheck`、`lintDebug`、`:demo`（21 份 XML **37 通过 / 20 跳过 / 0 失败**）、`:demo:assembleDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-hierarchy`。
 
 在 `ai-elements-genui` 新增 `validatePresentationComponent`（`A2uiPresentationValidator.kt`，纯新增 `.api` 更新）并接入 Demo 的 `A2uiPlayground.kt`（`PresentationCatalogSchemaTest`，`ai-elements-genui` 4 份 XML **25/25**，`:demo` 21 份 XML **37 通过 / 20 跳过 / 0 失败**，`apiCheck`、`lintDebug` 与 `:demo:assembleDebug` 通过），并通过 `tools/check-published-consumer.sh 0.7.1-local-validator`（27 个发布库、2 个 Maven 组、2 个 BOM、15 个应用 Debug/R8 Release/lint/`checkLayers` 及 **46/46** 消费端单测）。已在 `Pixel_9` API 36（`emulator-5554`）复跑 Demo 预算/窗口/资料审核与 A2UI 严格校验改动：**15 通过**（`TaskAlertsTest` 1、`PersonalAutomationTest` 6、`ToolStepsFlowTest` 2、`UserProfileFlowTest` 5、`PersonalTaskA2uiTest` 1），**1 跳过**（`PlaygroundImportTest`，需 `playgroundImport=true`），耗时 `38.551s`（结束后已安全关闭模拟器）。
