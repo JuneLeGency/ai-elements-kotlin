@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+已在双语 `personal-agent.md` 指南补充 `GoalPlanDraft`、`GoalPlan.replan`、`queueStatus`、`setConversationPriority`、`detectResourceWaitCycle`、`setCoalesceFollowUps`/`resumeFollowUpsCoalesced`、`verifyPostWriteObservation`、`BudgetWatch` 与 `ExecutionWindow`/`evaluateEventTriage`。在 `Pixel_9` API 36（`emulator-5554`）复跑 Demo 优先级/等待环/合并追问/写后复核开关改动：**18 通过**（`TaskAlertsTest` 1、`PersonalAutomationTest` 6、`ToolStepsFlowTest` 2、`UserProfileFlowTest` 5、`PersonalTaskA2uiTest` 1、`RunHistoryFlowTest` 3），**2 跳过**（`TaskProcessTest`，需两阶段 `processPhase=prepare`/`recover`），耗时 `69.708s`（结束后已安全关闭模拟器）。
+
 Demo 主动助理设置新增可选 `requirePostWriteObservation` 开关（默认 `false`），在 `PersonalTaskService.kt` 的 `reviewBeforeDelivery` 中按需调用 `verifyPostWriteObservation`（`PersonalAutomation.kt`、`AutomationSettings.kt`、4 语言 `personal_automation.xml`），并在 `GoalProgress.kt` 补充 `approveAndReplanFromDraft` 示例（`AutomationWindowAndProfileReviewTest`，`:demo` 22 份 XML **41 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
 
 在 `harness-planning` 新增 `GoalPlanDraft` 与 `GoalDraftStep`（`GoalPlanDraft.kt`、`GoalPlanDraftTest.kt`，纯新增 `.api` 更新）：严格解析有界 JSON DAG 草案（`parseJson`），忽略模型自填的 `status`/`approved`/`evidence`/`stamp`，构造期立即校验无环，并要求显式 `approvedByHost = true` 才能通过 `approve` 与 `replanApproved` 生效。已通过 `harness-planning`（4 份 XML **15/15**）、`apiCheck`、`lintDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-draft`（27 库、2 组、双 BOM、15 应用及 17 份 XML **48/48** 消费端测试，含 `PlanProgressConsumerTest`）。
