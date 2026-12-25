@@ -242,4 +242,49 @@ class HistoryCompactionTest {
         assertEquals(DataPart.MODEL_CONTEXT, summaryPart.name)
         assertTrue("Older filler omitted." in (summaryPart.data as JsonObject).getValue("value").jsonPrimitive.content)
     }
+
+    @Test fun rebudgetsInjectedSummaryByTrimmingOrDroppingWhenEstimatorCountsDataPart() = runBlocking<Unit> {
+        val seen = mutableListOf<Pair<String, List<Message>>>()
+        val main = ModelBinding { _, instructions, _ ->
+            ChatBackend { history ->
+                seen += instructions to history
+                flow { emit(ChatEvent.Finish) }
+            }
+        }
+        fun tokenCost(message: Message): Int = message.parts.sumOf { part ->
+            when (part) {
+                is TextPart -> part.text.length
+                is DataPart -> part.data.toString().length
+                else -> 0
+            }
+        }
+        val history = listOf(
+            msg("u1", Role.USER, "Old filler " + "A".repeat(120)),
+            msg("a1", Role.ASSISTANT, "Old reply " + "B".repeat(120)),
+            msg("u2", Role.USER, "Short question"),
+        )
+        // Base message cost is 14 chars; budget 240 leaves room for a trimmed summary DataPart.
+        val windowTrim = HistoryWindow.tokens(maxTokens = 240, preserveFirstTurn = false, estimate = ::tokenCost)
+        val trimmedBound = main.withHistoryCompaction(
+            window = windowTrim,
+            summarize = { _, _, _ -> "Key fact: " + "S".repeat(300) },
+        )
+        trimmedBound.backend(emptyList(), "SYS", ToolApprover { false }).stream(history).collect { }
+        val trimmedMessages = seen.last().second
+        assertTrue(trimmedMessages.sumOf(::tokenCost) <= 240)
+        val trimmedSummary = trimmedMessages.last().parts.filterIsInstance<DataPart>().single()
+        val trimmedValue = (trimmedSummary.data as JsonObject).getValue("value").jsonPrimitive.content
+        assertTrue(trimmedValue.startsWith("Key fact:") && trimmedValue.endsWith("…"))
+
+        // When even the smallest framed summary overflows, drop it and fall back to the omission notice.
+        val windowTight = HistoryWindow.tokens(maxTokens = 60, preserveFirstTurn = false, estimate = ::tokenCost)
+        val tightBound = main.withHistoryCompaction(
+            window = windowTight,
+            summarize = { _, _, _ -> "S".repeat(120) },
+        )
+        tightBound.backend(emptyList(), "SYS", ToolApprover { false }).stream(history).collect { }
+        val tight = seen.last()
+        assertTrue(tight.second.last().parts.none { it is DataPart })
+        assertTrue("2 earlier messages were omitted" in tight.first)
+    }
 }

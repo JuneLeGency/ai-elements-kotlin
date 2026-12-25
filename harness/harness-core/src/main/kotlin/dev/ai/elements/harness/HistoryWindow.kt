@@ -33,6 +33,10 @@ class HistoryWindow private constructor(
         require(limit > 0) { "History limit must be positive." }
     }
 
+    internal val budgetLimit: Int get() = limit
+
+    internal fun cost(messages: List<Message>): Long = messages.sumOf { costOf(it) }
+
     /** Count messages, including the current request. A pin retains the entire containing turn. */
     constructor(
         maxMessages: Int,
