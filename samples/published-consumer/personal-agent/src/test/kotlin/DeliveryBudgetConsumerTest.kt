@@ -23,7 +23,10 @@ import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.TaskStore
 import dev.ai.elements.harness.runtime.detectResourceWaitCycle
 import dev.ai.elements.harness.runtime.diagnoseInterruptedTail
+import dev.ai.elements.harness.runtime.formatCoalescedFollowUps
+import dev.ai.elements.harness.runtime.planFollowUpRecheck
 import dev.ai.elements.harness.runtime.reviewBeforeDelivery
+import dev.ai.elements.harness.runtime.verifyPostWriteObservation
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import kotlinx.coroutines.CompletableDeferred
@@ -137,6 +140,60 @@ class DeliveryBudgetConsumerTest {
             assertEquals(listOf("blocker", "high", "low"), order)
         } finally {
             release.complete(Unit)
+            scope.cancel()
+        }
+    }
+
+    @Test fun postWriteEvidenceAndCoalescedFollowUpRecheckWorkThroughPublishedCoordinates() = runBlocking<Unit> {
+        val write = ToolPart(id = "w1", name = "edit_file", input = "{}", output = "ok", state = ToolState.OUTPUT_AVAILABLE, category = ToolCategory.EDIT, location = "/app.txt")
+        val read = ToolPart(id = "r1", name = "read_file", input = "{}", output = "ok", state = ToolState.OUTPUT_AVAILABLE, category = ToolCategory.READ, location = "/app.txt")
+        val unverified = AgentTask(
+            id = "ev-1", conversationId = "c1", runId = "r1", agent = "assistant", goal = "Edit",
+            createdAt = 1L, status = AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m1", Role.ASSISTANT, listOf(write))),
+        )
+        assertFalse(verifyPostWriteObservation(unverified).verified)
+        val verified = unverified.copy(messages = listOf(Message("m1", Role.ASSISTANT, listOf(write, read))))
+        assertTrue(verifyPostWriteObservation(verified).verified)
+
+        val pending = unverified.copy(followUps = listOf("Check <edge>", "Keep short"))
+        val plan = requireNotNull(planFollowUpRecheck(pending, currentGrant = { true }))
+        assertEquals(2, plan.mergedFollowUps.size)
+        assertTrue(plan.prompt.contains("&lt;edge&gt;"))
+        assertTrue(formatCoalescedFollowUps(listOf("One")) == "One")
+
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val seen = mutableListOf<String>()
+        val store = object : TaskStore {
+            private var saved: List<AgentTask> = listOf(
+                AgentTask(
+                    id = "co-1", conversationId = "c2", runId = "old", agent = "assistant", goal = "Draft",
+                    createdAt = 1L, status = AgentTaskStatus.INTERRUPTED,
+                    messages = listOf(Message("u", Role.USER, listOf(TextPart("t", "Start")))),
+                    followUps = listOf("Bullet list", "Concise"),
+                ),
+            )
+            override suspend fun load(): List<AgentTask> = saved
+            override suspend fun save(tasks: List<AgentTask>) { saved = tasks }
+        }
+        try {
+            val rt = TaskRuntime(scope, store, maxConcurrent = 1) { _, _ ->
+                ChatBackend { history ->
+                    flow {
+                        synchronized(seen) { seen += history.lastOrNull()?.text.orEmpty() }
+                        emit(ChatEvent.TextDelta("t", "ok"))
+                        emit(ChatEvent.Finish)
+                    }
+                }
+            }
+            rt.setCoalesceFollowUps(true)
+            rt.restore()
+            assertTrue(rt.resumeFollowUpsCoalesced("co-1", "old"))
+            val run = rt.tasks.value.single { it.id == "co-1" }.runId
+            assertEquals(AgentTaskStatus.COMPLETED, rt.await("co-1", run)?.status)
+            assertEquals(1, seen.size)
+            assertTrue("Bullet list" in seen.single() && "Concise" in seen.single())
+        } finally {
             scope.cancel()
         }
     }
