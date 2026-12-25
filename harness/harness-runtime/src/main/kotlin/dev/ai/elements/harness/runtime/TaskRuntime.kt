@@ -116,6 +116,85 @@ class TaskRuntime(
         }
     }
 
+    /**
+     * Read-only FIFO snapshot explaining each `QUEUED` task's queue position and current blocker
+     * (global capacity, per-conversation cap, exclusive resource contention, remote cancellation,
+     * or policy failure). Payload-free and mirrors [nextReady] reservation semantics without
+     * mutating state or triggering admission.
+     */
+    suspend fun queueStatus(): List<QueuedTaskInfo> = lock.withLock {
+        val reservedBy = mutableMapOf<String, MutableList<String>>()
+        for ((id, run) in active) {
+            for (resource in run.limits.resources) {
+                reservedBy.getOrPut(resource) { mutableListOf() }.add(id)
+            }
+        }
+        val activePerConv = active.values.groupingBy { it.conversationId }.eachCount()
+        val globalFull = active.size >= maxConcurrent
+        val result = mutableListOf<QueuedTaskInfo>()
+        var position = 0
+        for (task in snapshots.value) {
+            if (task.status != AgentTaskStatus.QUEUED) continue
+            position += 1
+            if ((task.id to task.runId) in stoppingRemote) {
+                result += QueuedTaskInfo(
+                    taskId = task.id,
+                    runId = task.runId,
+                    conversationId = task.conversationId,
+                    position = position,
+                    reason = QueueBlockReason.STOPPING_REMOTE,
+                    blockedByTaskIds = emptyList(),
+                    waitingForResources = emptyList(),
+                )
+                continue
+            }
+            val limits = runCatching { policy(task) }.getOrNull()
+            if (limits == null) {
+                result += QueuedTaskInfo(
+                    taskId = task.id,
+                    runId = task.runId,
+                    conversationId = task.conversationId,
+                    position = position,
+                    reason = QueueBlockReason.POLICY_ERROR,
+                    blockedByTaskIds = emptyList(),
+                    waitingForResources = emptyList(),
+                )
+                continue
+            }
+            val convLimit = conversationLimits[task.conversationId]?.active
+            val convCount = activePerConv[task.conversationId] ?: 0
+            val convFull = convLimit != null && convCount >= convLimit
+            val conflictingResources = limits.resources.filter { it in reservedBy }.sorted()
+            val blockers = conflictingResources.flatMap { reservedBy.getValue(it) }.distinct()
+            val reason = when {
+                convFull -> QueueBlockReason.CONVERSATION_LIMIT
+                conflictingResources.isNotEmpty() || task.id in active -> QueueBlockReason.RESOURCE_BUSY
+                globalFull -> QueueBlockReason.GLOBAL_CAPACITY
+                else -> QueueBlockReason.READY
+            }
+            result += QueuedTaskInfo(
+                taskId = task.id,
+                runId = task.runId,
+                conversationId = task.conversationId,
+                position = position,
+                reason = reason,
+                blockedByTaskIds = when {
+                    reason == QueueBlockReason.RESOURCE_BUSY && blockers.isNotEmpty() -> blockers
+                    reason == QueueBlockReason.RESOURCE_BUSY -> listOf(task.id)
+                    else -> emptyList()
+                },
+                waitingForResources = if (reason == QueueBlockReason.RESOURCE_BUSY) conflictingResources else emptyList(),
+            )
+            // Mirror nextReady(): only non-conversation-capped tasks reserve resources ahead of later work.
+            if (!convFull) {
+                for (resource in limits.resources) {
+                    reservedBy.getOrPut(resource) { mutableListOf() }.add(task.id)
+                }
+            }
+        }
+        result
+    }
+
     /** Returns the durable task ID. The agent's response arrives separately in [tasks]. */
     suspend fun submit(conversationId: String, agent: String, goal: String): String =
         command { enqueue(newId(), conversationId, agent, goal).id }

@@ -452,6 +452,41 @@ public final class dev/ai/elements/harness/runtime/ModelPrice {
 	public final fun getOutputPerMillion ()Ljava/math/BigDecimal;
 }
 
+public final class dev/ai/elements/harness/runtime/QueueBlockReason : java/lang/Enum {
+	public static final field CONVERSATION_LIMIT Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static final field GLOBAL_CAPACITY Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static final field POLICY_ERROR Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static final field READY Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static final field RESOURCE_BUSY Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static final field STOPPING_REMOTE Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/QueueBlockReason;
+}
+
+public final class dev/ai/elements/harness/runtime/QueuedTaskInfo {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/QueueBlockReason;Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/QueueBlockReason;Ljava/util/List;Ljava/util/List;)Ldev/ai/elements/harness/runtime/QueuedTaskInfo;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/QueuedTaskInfo;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/QueueBlockReason;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/QueuedTaskInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockedByTaskIds ()Ljava/util/List;
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getPosition ()I
+	public final fun getReason ()Ldev/ai/elements/harness/runtime/QueueBlockReason;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getWaitingForResources ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/runtime/ReconciliationDiscrepancy {
 	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/runtime/DiscrepancyReason;Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -845,6 +880,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun getStorageError ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getTasks ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun markRead (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun queueStatus (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun reconnect (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restart (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
