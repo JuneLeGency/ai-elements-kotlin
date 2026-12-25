@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 在 `ai-elements-genui` 新增 `validatePresentationHierarchy`（`A2uiPresentationValidator.kt`，纯新增 `.api` 更新），按 `docs/catalogs/presentation/v1/catalog.json` 校验 `allowedChildren`/`allowedParents`（`TaskProgress` 仅允许 `TaskStep` 子节点，`TaskStep` 仅能挂在 `TaskProgress` 下，流式未挂载节点允许先行到达），并由 Demo `A2uiPlayground.kt` 维护会话级组件表接入校验（`PresentationCatalogSchemaTest`，`ai-elements-genui` **26/26**）。修复 `UiMessageStreamBackend`（v5/v6 metadata 与 v4 finish 分块）和 `AgUiBackend`（`RUN_FINISHED.usage`）在空 `usage: {}` / `usage: [{}]` 时发出伪造 `ChatEvent.Usage(0, 0)` 的问题，同时保留显式 `0`（`MoreProtocolsTest`，`ai-elements-core` **128 通过 / 32 跳过 / 0 失败**）。已通过 `apiCheck`、`lintDebug`、`:demo`（**37 通过 / 20 跳过 / 0 失败**）与 `tools/check-published-consumer.sh 0.7.1-local-hierarchy`。
+
 - 在 `ai-elements-genui` 新增 `validatePresentationComponent`（`A2uiPresentationValidator.kt`，纯新增 `.api` 更新，零新增依赖），并接入 Demo 的 `A2uiPlayground.kt`，离线校验 `SourceList`、`AttachmentPreview`、`TaskProgress`、`TaskStep`、`TrendChart`、`Table` 与 `Carousel` 是否符合 `docs/catalogs/presentation/v1/catalog.json` 规则（必填项、枚举、`DataBinding`/`ChildList` 与数组/单元格类型）。通过 `PresentationCatalogSchemaTest`（`ai-elements-genui` **25/25**）、`:demo`（**37 通过 / 20 跳过 / 0 失败**）、`apiCheck`、`lintDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-validator`（**46/46** 消费端测试）。并在 `Pixel_9` API 36（`emulator-5554`）复跑 Demo 预算/窗口/资料审核与 A2UI 严格校验改动：**15 通过**（`TaskAlertsTest` 1、`PersonalAutomationTest` 6、`ToolStepsFlowTest` 2、`UserProfileFlowTest` 5、`PersonalTaskA2uiTest` 1），**1 跳过**（`PlaygroundImportTest`，需 `playgroundImport=true`），耗时 `38.551s`。
 
 - 在 `ai-elements-core` 新增 `ModelUsage` 与 `ModelRequestObserver.detailed(...)`（纯新增 API，`ai-elements-chat` 零改动，`apiCheck` 通过），并在 `ai-elements-genui` 启用 A2UI v1.0 `strictMode` / `validate` 一致性规则：
