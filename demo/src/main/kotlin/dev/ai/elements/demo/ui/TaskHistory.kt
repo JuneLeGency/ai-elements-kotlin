@@ -33,9 +33,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.InterruptedTailKind
+import dev.ai.elements.harness.runtime.InterruptedTailReport
 import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.harness.runtime.TaskHumanFeedback
 import dev.ai.elements.harness.runtime.TaskSpendEntry
+import dev.ai.elements.harness.runtime.diagnoseInterruptedTail
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.model.Message
@@ -234,14 +237,87 @@ private fun decisionLabel(outcome: String) = when (outcome) {
     else -> R.string.route_recorded
 }
 
+internal data class RecoveryGuidance(
+    val report: InterruptedTailReport,
+    val hintRes: Int,
+    val confirmRes: Int,
+    val isWarning: Boolean,
+)
+
+internal fun recoveryGuidance(task: AgentTask): RecoveryGuidance {
+    val report = diagnoseInterruptedTail(task)
+    val confirm = if (report.hasMutatingCalls) R.string.route_restart_mutating_confirm else R.string.route_restart_confirm
+    return when (report.kind) {
+        InterruptedTailKind.TOOL_UNCONFIRMED -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_unconfirmed,
+            confirmRes = R.string.route_restart_mutating_confirm,
+            isWarning = true,
+        )
+        InterruptedTailKind.TOOL_AWAITING_APPROVAL -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_awaiting_approval,
+            confirmRes = confirm,
+            isWarning = report.hasMutatingCalls,
+        )
+        InterruptedTailKind.TOOL_PROPOSED_NOT_EXECUTED -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_not_executed,
+            confirmRes = confirm,
+            isWarning = report.hasMutatingCalls,
+        )
+        InterruptedTailKind.TOOLS_FINISHED_AWAITING_ANSWER -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_tools_finished,
+            confirmRes = confirm,
+            isWarning = report.hasMutatingCalls,
+        )
+        InterruptedTailKind.PARTIAL_FINAL_RESPONSE -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_partial,
+            confirmRes = confirm,
+            isWarning = report.hasMutatingCalls,
+        )
+        InterruptedTailKind.BEFORE_FIRST_OUTPUT -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_before_output,
+            confirmRes = R.string.route_restart_confirm,
+            isWarning = false,
+        )
+        InterruptedTailKind.NONE -> RecoveryGuidance(
+            report = report,
+            hintRes = R.string.route_recovery_hint,
+            confirmRes = R.string.route_restart_confirm,
+            isWarning = false,
+        )
+    }
+}
+
 @Composable
 internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
     val scope = rememberCoroutineScope()
     val runtime = viewModel.taskRuntime
     val reconnect = viewModel.runtime.canReconnect(task)
+    val guidance = remember(task) { recoveryGuidance(task) }
     var prompt by remember(task.id, task.runId) { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Text(stringResource(R.string.route_recovery_hint), style = MaterialTheme.typography.bodySmall)
+        Text(
+            stringResource(guidance.hintRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("recovery-diagnosis-${guidance.report.kind.name}"),
+        )
+        if (guidance.report.pendingToolCallIds.isNotEmpty()) {
+            Text(
+                stringResource(
+                    R.string.route_recovery_pending_calls,
+                    guidance.report.pendingToolCallIds.joinToString(", "),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("recovery-pending-calls"),
+            )
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (reconnect) {
                 FilledTonalButton(
@@ -268,7 +344,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
             onDismissRequest = { prompt = null },
             title = { Text(stringResource(action)) },
             text = {
-                Text(stringResource(if (restart) R.string.route_restart_confirm else R.string.route_resume_confirm))
+                Text(stringResource(if (restart) guidance.confirmRes else R.string.route_resume_confirm))
             },
             dismissButton = { TextButton({ prompt = null }) { Text(stringResource(R.string.cancel)) } },
             confirmButton = {

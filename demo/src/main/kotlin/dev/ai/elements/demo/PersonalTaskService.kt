@@ -12,10 +12,15 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.DeliveryBlockReason
+import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.DeliveryOutcome
+import dev.ai.elements.harness.runtime.DeliveryVerdict
+import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.reviewBeforeDelivery
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.core.chat.AgentTaskStatus
-import dev.ai.elements.harness.runtime.DeliveryChannel
-import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.notifications.AgentRunNotifications
 import dev.ai.elements.ui.chat.AgentProgress
 import kotlinx.coroutines.CancellationException
@@ -204,7 +209,29 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
         post = { task, retry, key -> deliverAlert(task, retry, key, notifications, manager) },
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
         bind = personalAutomation::bindResult, briefDeadline = personalAutomation::refreshBriefs,
+        reviewDelivery = { task ->
+            reviewBeforeDelivery(
+                task = task,
+                currentGrant = { DeliveryChannel.CHAT in personalAutomation.policy.value.channels },
+            )
+        },
     )
+}
+
+/** Map [reviewBeforeDelivery] verdicts on completed chat reports to retry/stop outcomes. */
+internal fun classifyChatDelivery(task: AgentTask, review: (AgentTask) -> DeliveryVerdict): DeliveryOutcome {
+    // Non-completed terminal reports (FAILED / INTERRUPTED) still surface honestly in chat.
+    if (task.status != AgentTaskStatus.COMPLETED) return DeliveryOutcome.ACCEPTED
+    val verdict = review(task)
+    if (verdict.mayDeliver) return DeliveryOutcome.ACCEPTED
+    return when {
+        DeliveryBlockReason.AUTHORIZATION_CHANGED in verdict.reasons -> DeliveryOutcome.AUTHORIZATION_REVOKED
+        DeliveryBlockReason.WRITE_UNCONFIRMED in verdict.reasons ||
+            DeliveryBlockReason.EXECUTION_INCOMPLETE in verdict.reasons ||
+            DeliveryBlockReason.EVIDENCE_UNVERIFIED in verdict.reasons -> DeliveryOutcome.PERMANENT_FAILURE
+        DeliveryBlockReason.FOLLOW_UP_PENDING in verdict.reasons -> DeliveryOutcome.PARENT_BUSY
+        else -> DeliveryOutcome.TRANSIENT_FAILURE
+    }
 }
 
 /** One owner for task changes, Android resume signals and WorkManager deadline wake-ups. */
@@ -220,10 +247,17 @@ internal class TaskAlertDelivery(
     private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel> = { _, requested -> requested },
     private val briefDeadline: suspend () -> Long? = { null },
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+    private val reviewDelivery: (AgentTask) -> DeliveryVerdict = { task ->
+        reviewBeforeDelivery(task, currentGrant = { true })
+    },
+    private val retryDelayMillis: Long = 0L,
+    private val maxDeliveryAttempts: Int = 5,
 ) {
     private val lock = Mutex()
     private val outstanding = MutableStateFlow(0)
     val pending = outstanding.asStateFlow()
+    private val blocked = MutableStateFlow<List<DeliveryFailure>>(emptyList())
+    val failures: StateFlow<List<DeliveryFailure>> = blocked.asStateFlow()
     private var previous = emptyMap<String, AgentTask>()
     private var lastPolicy: DeliveryPreferences? = null
     private var scheduledWake: Long? = null
@@ -284,35 +318,48 @@ internal class TaskAlertDelivery(
             outbox.enqueue(task, channels, quietUntil)
         }
         var crossedIntoQuietHours = 0L
-        val left = outbox.flush(millis) { item ->
+        val left = outbox.flushClassified(
+            nowMs = millis,
+            maxAttempts = maxDeliveryAttempts,
+            retryDelayMillis = retryDelayMillis,
+            busyDelayMillis = 0L,
+        ) { item ->
             currentCoroutineContext().ensureActive()
             // A stale request can be answered or removed while the file write suspends.
-            val owner = snapshots.value.firstOrNull { it.id == item.taskId } ?: return@flush true
+            val owner = snapshots.value.firstOrNull { it.id == item.taskId } ?: return@flushClassified DeliveryOutcome.ACCEPTED
             val task = when {
                 item.matches(owner) -> owner
                 item.channel == DeliveryChannel.CHAT -> owner.previousReport(item.runId)?.takeIf(item::matches)
                 else -> null
-            } ?: return@flush true
-            if (item.channel !in policy.value.destinations(task)) return@flush true
+            } ?: return@flushClassified DeliveryOutcome.ACCEPTED
+            if (item.channel !in policy.value.destinations(task)) return@flushClassified DeliveryOutcome.ACCEPTED
             when (item.channel) {
                 DeliveryChannel.CHAT -> {
                     // The task link exposes all files. The host does not copy them into the chat.
-                    if (item.attachmentId == null) report(task)
-                    true
+                    if (item.attachmentId != null) {
+                        DeliveryOutcome.ACCEPTED
+                    } else {
+                        val outcome = classifyChatDelivery(task, reviewDelivery)
+                        if (outcome == DeliveryOutcome.ACCEPTED) report(task)
+                        outcome
+                    }
                 }
-                DeliveryChannel.INBOX -> true // The persisted unread flag is the inbox item.
+                DeliveryChannel.INBOX -> DeliveryOutcome.ACCEPTED // The persisted unread flag is the inbox item.
                 else -> {
                     // A file write or a long batch may have crossed the start of quiet hours.
                     val until = policy.value.quietUntil(clock())
                     if (until > 0) {
                         crossedIntoQuietHours = until
-                        false
+                        DeliveryOutcome.TRANSIENT_FAILURE
+                    } else if (post(task, previous[task.id] == task || item.notBeforeMs > 0, item.key)) {
+                        DeliveryOutcome.ACCEPTED
                     } else {
-                        post(task, previous[task.id] == task || item.notBeforeMs > 0, item.key)
+                        DeliveryOutcome.TRANSIENT_FAILURE
                     }
                 }
             }
         }
+        blocked.value = outbox.failures()
         if (crossedIntoQuietHours > 0) outbox.rescheduleAlerts(crossedIntoQuietHours)
         outstanding.value = left.size
         val alertDeadline = crossedIntoQuietHours.takeIf { it > 0 }
@@ -349,6 +396,7 @@ internal class TaskAlertDelivery(
         val reply = runSnapshot(previousRun)?.messages?.single() ?: return null
         return copy(
             runId = previousRun, status = attempt.status, finishedAt = attempt.finishedAt, messages = listOf(reply),
+            historyStart = 0, followUps = emptyList(),
             unread = false, approvalId = null, input = null, error = null, inlinePending = false, reportedInline = false,
         )
     }

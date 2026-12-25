@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +51,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.BudgetWarning
+import dev.ai.elements.harness.runtime.DeliveryFailure
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.ui.chat.AgentRunProgress
@@ -75,6 +79,29 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
     val personal by settings.personalMode.collectAsStateWithLifecycle()
     val single by settings.singleChat.collectAsStateWithLifecycle()
     val execution by settings.executionMode.collectAsStateWithLifecycle()
+    val rawTasks by viewModel.taskRuntime.tasks.collectAsStateWithLifecycle()
+    val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
+    val failures by viewModel.automation.alerts.failures.collectAsStateWithLifecycle()
+    val badge = remember(personal, execution, rawTasks, policy, failures) {
+        modeBadgeState(personal, execution, policy.forDisplay(rawTasks), failures.size)
+    }
+    val modeLabel = if (!personal) {
+        stringResource(R.string.classic_mode)
+    } else {
+        val routeLabel = stringResource(
+            when (execution) {
+                ExecutionMode.INLINE -> R.string.personal_inline
+                ExecutionMode.BACKGROUND -> R.string.personal_background
+                ExecutionMode.AUTO -> R.string.personal_auto
+            },
+        )
+        "${stringResource(R.string.personal_mode)} · $routeLabel"
+    }
+    val modeDescription = if (badge.urgentCount > 0) {
+        stringResource(R.string.mode_badge_summary, modeLabel, badge.attentionCount, badge.blockedCount)
+    } else {
+        modeLabel
+    }
     var expanded by remember { mutableStateOf(false) }
     var devices by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
@@ -87,12 +114,43 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
     )
     Box {
         IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("chat-mode")) {
-            Icon(if (personal) DemoIcons.Person else DemoIcons.Chat, stringResource(R.string.personal_mode_menu))
+            BadgedBox(
+                badge = {
+                    if (badge.urgentCount > 0) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.testTag("chat-mode-badge"),
+                        ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
+                    } else if (badge.showDot) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("chat-mode-dot"),
+                        )
+                    }
+                },
+            ) {
+                Icon(if (personal) DemoIcons.Person else DemoIcons.Chat, modeDescription)
+            }
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.personal_center)) },
                 leadingIcon = { Icon(DemoIcons.Checklist, null) },
+                trailingIcon = when {
+                    badge.urgentCount > 0 -> {
+                        {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
+                        }
+                    }
+                    badge.activeCount > 0 -> {
+                        { Text(badge.activeCount.toString(), style = MaterialTheme.typography.labelMedium) }
+                    }
+                    else -> null
+                },
                 onClick = {
                     expanded = false
                     viewModel.openTasks()
@@ -210,6 +268,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val runtime = viewModel.taskRuntime
     val rawTasks by runtime.tasks.collectAsStateWithLifecycle()
     val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
+    val deliveryFailures by viewModel.automation.alerts.failures.collectAsStateWithLifecycle()
     val tasks = policy.forDisplay(rawTasks)
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
     val task = target.resolve(tasks)
@@ -291,10 +350,30 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                     }
                     if (task == null) {
                         AutomationSettingsButton(viewModel)
+                        if (deliveryFailures.isNotEmpty()) {
+                            DeliveryFailuresBanner(
+                                failures = deliveryFailures,
+                                tasks = tasks,
+                                onOpenTask = { viewModel.openTasks(it) },
+                            )
+                        }
                         AgentTaskList(tasks.asReversed().map { it.asView() }, onOpen = { viewModel.openTasks(it.id) }, modifier = Modifier.weight(1f))
                     } else {
                         LaunchedEffect(task.id, task.runId, task.unread) {
                             if (task.unread) viewModel.taskAction { runtime.markRead(task.id, task.runId) }
+                        }
+                        val taskFailures = remember(deliveryFailures, task.id) {
+                            deliveryFailures.filter { it.taskId == task.id }
+                        }
+                        val budgetStatus = remember(task) {
+                            runCatching { viewModel.runtime.taskPolicy(task) }.getOrNull()
+                                ?.let { evaluateTaskBudget(task, it) }
+                        }
+                        if (taskFailures.isNotEmpty()) {
+                            TaskDeliveryFailureNotice(taskFailures)
+                        }
+                        if (budgetStatus != null && budgetStatus.warnings.isNotEmpty()) {
+                            TaskBudgetWarningNotice(budgetStatus.warnings)
                         }
                         TaskScopedDetail(
                             task = task,
@@ -325,6 +404,103 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeliveryFailuresBanner(
+    failures: List<DeliveryFailure>,
+    tasks: List<AgentTask>,
+    onOpenTask: (String) -> Unit,
+) {
+    val taskIds = remember(tasks) { tasks.mapTo(mutableSetOf()) { it.id } }
+    val firstOpenable = failures.firstOrNull { it.taskId in taskIds }?.taskId
+    Surface(
+        onClick = { firstOpenable?.let(onOpenTask) },
+        enabled = firstOpenable != null,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("delivery-failures-banner"),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(DemoIcons.ErrorOutline, null)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.delivery_blocked_count, failures.size),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                val first = failures.first()
+                Text(
+                    stringResource(
+                        R.string.delivery_blocked_item,
+                        first.channel.name,
+                        stringResource(deliveryFailureReasonRes(first.reason)),
+                        first.attempts,
+                        first.runId,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskDeliveryFailureNotice(failures: List<DeliveryFailure>) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("task-delivery-failure"),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            failures.forEach { failure ->
+                Text(
+                    stringResource(
+                        R.string.delivery_blocked_item,
+                        failure.channel.name,
+                        stringResource(deliveryFailureReasonRes(failure.reason)),
+                        failure.attempts,
+                        failure.runId,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskBudgetWarningNotice(warnings: List<BudgetWarning>) {
+    val exhausted = warnings.any { it.remaining == 0L }
+    Surface(
+        color = if (exhausted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = if (exhausted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("task-budget-warning"),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.budget_warning_title), style = MaterialTheme.typography.labelLarge)
+            warnings.forEach { warning ->
+                Text(
+                    stringResource(
+                        R.string.budget_warning_item,
+                        stringResource(budgetResourceLabelRes(warning.resource)),
+                        warning.used,
+                        warning.limit,
+                        warning.remaining,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

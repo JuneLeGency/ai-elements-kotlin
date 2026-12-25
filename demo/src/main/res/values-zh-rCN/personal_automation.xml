@@ -36,4 +36,16 @@
     <string name="automation_briefs">允许当前模型主动汇报</string>
     <string name="automation_briefs_hint">需直连模型和任务预算。新派单可发送状态和数量，每批最多额外调用一次模型，计入优先级最高的任务。遵守静默时段。</string>
     <string name="automation_brief_title">助理汇报</string>
+    <string name="mode_badge_summary">%1$s · %2$d 项待处理，%3$d 项投递被拦截</string>
+    <string name="delivery_blocked_count">已拦截或失败的投递 · %1$d 项</string>
+    <string name="delivery_blocked_item">%1$s · %2$s · 已尝试 %3$d 次 · 轮次 %4$s</string>
+    <string name="delivery_reason_auth">授权已变更</string>
+    <string name="delivery_reason_blocked">已拦截待核对（写操作未确认或证据不足）</string>
+    <string name="delivery_reason_busy">原对话繁忙</string>
+    <string name="delivery_reason_retries">已达重试上限</string>
+    <string name="budget_warning_title">任务预算预警</string>
+    <string name="budget_warning_item">%1$s：已用 %2$d / %3$d（剩余 %4$d）</string>
+    <string name="budget_resource_time">耗时（毫秒）</string>
+    <string name="budget_resource_tools">工具调用</string>
+    <string name="budget_resource_tokens">词元</string>
 </resources>

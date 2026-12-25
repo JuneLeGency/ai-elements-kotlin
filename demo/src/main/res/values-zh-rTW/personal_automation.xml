@@ -36,4 +36,16 @@
     <string name="automation_briefs">允許目前模型主動回報</string>
     <string name="automation_briefs_hint">需直連模型和任務預算。新任務可傳送狀態和數量，每批最多額外呼叫一次模型，計入優先順序最高的任務。遵守靜默時段。</string>
     <string name="automation_brief_title">助理回報</string>
+    <string name="mode_badge_summary">%1$s · %2$d 項待處理，%3$d 項傳送被攔截</string>
+    <string name="delivery_blocked_count">已攔截或失敗的傳送 · %1$d 項</string>
+    <string name="delivery_blocked_item">%1$s · %2$s · 已嘗試 %3$d 次 · 輪次 %4$s</string>
+    <string name="delivery_reason_auth">授權已變更</string>
+    <string name="delivery_reason_blocked">已攔截待核對（寫入未確認或證據不足）</string>
+    <string name="delivery_reason_busy">原對話忙碌</string>
+    <string name="delivery_reason_retries">已達重試上限</string>
+    <string name="budget_warning_title">任務預算預警</string>
+    <string name="budget_warning_item">%1$s：已用 %2$d / %3$d（剩餘 %4$d）</string>
+    <string name="budget_resource_time">耗時（毫秒）</string>
+    <string name="budget_resource_tools">工具呼叫</string>
+    <string name="budget_resource_tokens">詞元</string>
 </resources>

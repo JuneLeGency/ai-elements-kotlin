@@ -21,9 +21,17 @@
     <string name="route_dismissed">回答をキャンセル</string>
     <string name="route_recorded">回答を記録しました</string>
     <string name="route_recovery_hint">続行前に実行済みの操作を確認してください。</string>
+    <string name="route_recovery_before_output">出力前に中断されました。再試行できます。</string>
+    <string name="route_recovery_not_executed">ツールの呼び出しが提案されましたが未実行です。確認してから再試行してください。</string>
+    <string name="route_recovery_awaiting_approval">ツール承認待ちの間に中断されました。内容を確認してから再試行してください。</string>
+    <string name="route_recovery_unconfirmed">未確認の書き込みまたは未完了のツール呼び出しがあります。再試行前に結果を確認してください。</string>
+    <string name="route_recovery_tools_finished">ツール呼び出しは完了しましたが、最終回答が未完了です。結果を確認してから再試行してください。</string>
+    <string name="route_recovery_partial">最終回答の生成中に中断されました。一部出力を確認してから再試行してください。</string>
+    <string name="route_recovery_pending_calls">未確認の呼び出し ID: %1$s</string>
     <string name="route_restart">直前の指示を再試行</string>
     <string name="route_resume">待機中の指示を実行</string>
     <string name="route_restart_confirm">直前の指示を再試行します。新しい承認要求があれば確認してください。</string>
+    <string name="route_restart_mutating_confirm">これまでの書き込み操作が既に反映されている可能性があります。結果を確認してから再試行してください。</string>
     <string name="route_resume_confirm">新しいコンテキストで待機中の指示のみ実行します。</string>
     <string name="route_next_turn">現在の処理後に指示を実行</string>
     <string name="route_open_run">この実行の詳細を見る</string>

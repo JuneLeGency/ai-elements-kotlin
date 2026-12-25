@@ -1,0 +1,187 @@
+package dev.ai.elements.demo
+
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolCategory
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.demo.ui.recoveryGuidance
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.DeliveryOutcome
+import dev.ai.elements.harness.runtime.InterruptedTailKind
+import dev.ai.elements.harness.runtime.TaskAttempt
+import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.reviewBeforeDelivery
+import java.io.File
+import java.time.ZonedDateTime
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class TaskDeliveryAndRecoveryTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    @Test fun classifyChatDeliveryBlocksUnverifiedCompletedReportsAndPassesFailuresThrough() {
+        val erroredWrite = ToolPart(
+            id = "call-err",
+            name = "delete_file",
+            state = ToolState.OUTPUT_ERROR,
+            category = ToolCategory.DELETE,
+            errorText = "timeout",
+        )
+        val completedWithWriteError = AgentTask(
+            id = "t1",
+            conversationId = "c1",
+            runId = "r1",
+            agent = "local",
+            goal = "Clean folder",
+            createdAt = 1L,
+            status = AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m1", Role.ASSISTANT, listOf(erroredWrite))),
+        )
+        assertEquals(
+            DeliveryOutcome.PERMANENT_FAILURE,
+            classifyChatDelivery(completedWithWriteError) { reviewBeforeDelivery(it, currentGrant = { true }) },
+        )
+        assertEquals(
+            DeliveryOutcome.AUTHORIZATION_REVOKED,
+            classifyChatDelivery(completedWithWriteError) { reviewBeforeDelivery(it, currentGrant = { false }) },
+        )
+
+        val failedTask = completedWithWriteError.copy(status = AgentTaskStatus.FAILED)
+        assertEquals(
+            DeliveryOutcome.ACCEPTED,
+            classifyChatDelivery(failedTask) { reviewBeforeDelivery(it, currentGrant = { false }) },
+        )
+        val interruptedTask = completedWithWriteError.copy(status = AgentTaskStatus.INTERRUPTED)
+        assertEquals(
+            DeliveryOutcome.ACCEPTED,
+            classifyChatDelivery(interruptedTask) { reviewBeforeDelivery(it, currentGrant = { true }) },
+        )
+    }
+
+    @Test fun alertDeliveryRecordsBlockedCompletedReportAndAllowsHistoricalReportWithoutFollowUpLeak() = runBlocking<Unit> {
+        val outboxFile = File(temp.root, "alerts.json")
+        val erroredWrite = ToolPart(
+            id = "call-w1",
+            name = "write_file",
+            state = ToolState.OUTPUT_ERROR,
+            category = ToolCategory.EDIT,
+            input = "secret-body",
+        )
+        val blockedTask = AgentTask(
+            id = "t-blocked",
+            conversationId = "c1",
+            runId = "r-blocked",
+            agent = "local",
+            goal = "Update config",
+            createdAt = 1L,
+            status = AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m1", Role.ASSISTANT, listOf(erroredWrite))),
+        )
+        val tasks = MutableStateFlow(listOf(blockedTask))
+        val reports = mutableListOf<String>()
+        val delivery = TaskAlertDelivery(
+            snapshots = tasks,
+            outbox = TaskOutbox(outboxFile),
+            policy = MutableStateFlow(DeliveryPreferences(setOf(DeliveryChannel.CHAT))),
+            cancel = {},
+            post = { _, _, _ -> true },
+            report = { reports += it.runId },
+            forget = {},
+            wake = {},
+            clock = { ZonedDateTime.parse("2026-12-25T12:00:00+08:00[Asia/Shanghai]") },
+            reviewDelivery = { reviewBeforeDelivery(it, currentGrant = { true }) },
+        )
+
+        delivery.reconcile()
+        assertTrue(reports.isEmpty())
+        assertEquals(0, delivery.pending.value)
+        assertEquals(1, delivery.failures.value.size)
+        assertEquals(DeliveryOutcome.PERMANENT_FAILURE, delivery.failures.value.single().reason)
+        assertEquals("r-blocked", delivery.failures.value.single().runId)
+
+        // A historical COMPLETED attempt must not be blocked by the next run's followUps.
+        val done = TaskAttempt("old-run", AgentTaskStatus.COMPLETED, 1L, finishedAt = 2L, reportMessageId = "hist-1")
+        val continued = AgentTask(
+            id = "t-hist",
+            conversationId = "c1",
+            runId = "new-run",
+            agent = "local",
+            goal = "Draft",
+            createdAt = 1L,
+            status = AgentTaskStatus.RUNNING,
+            attempts = listOf(done),
+            messages = listOf(Message("hist-1", Role.ASSISTANT, listOf(TextPart("p1", "done")))),
+            followUps = listOf("add summary"),
+            historyStart = 1,
+        )
+        tasks.value = listOf(blockedTask, continued)
+        delivery.reconcile()
+        assertEquals(listOf("old-run"), reports)
+    }
+
+    @Test fun recoveryGuidanceReflectsInterruptedTailSafetyAndMutatingCalls() {
+        val base = AgentTask(
+            id = "t1",
+            conversationId = "c1",
+            runId = "r1",
+            agent = "local",
+            goal = "Do work",
+            createdAt = 1L,
+            status = AgentTaskStatus.INTERRUPTED,
+        )
+
+        val beforeOutput = recoveryGuidance(base)
+        assertEquals(InterruptedTailKind.BEFORE_FIRST_OUTPUT, beforeOutput.report.kind)
+        assertEquals(R.string.route_recovery_before_output, beforeOutput.hintRes)
+        assertEquals(R.string.route_restart_confirm, beforeOutput.confirmRes)
+        assertFalse(beforeOutput.isWarning)
+
+        val unconfirmed = recoveryGuidance(
+            base.copy(
+                messages = listOf(
+                    Message(
+                        "m1",
+                        Role.ASSISTANT,
+                        listOf(ToolPart("exec-1", "run_command", ToolState.OUTPUT_ERROR, category = ToolCategory.EXECUTE)),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(InterruptedTailKind.TOOL_UNCONFIRMED, unconfirmed.report.kind)
+        assertEquals(listOf("exec-1"), unconfirmed.report.pendingToolCallIds)
+        assertEquals(R.string.route_recovery_unconfirmed, unconfirmed.hintRes)
+        assertEquals(R.string.route_restart_mutating_confirm, unconfirmed.confirmRes)
+        assertTrue(unconfirmed.isWarning)
+
+        val finishedTools = recoveryGuidance(
+            base.copy(
+                messages = listOf(
+                    Message(
+                        "m1",
+                        Role.ASSISTANT,
+                        listOf(ToolPart("read-1", "read_file", ToolState.OUTPUT_AVAILABLE, category = ToolCategory.READ)),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(InterruptedTailKind.TOOLS_FINISHED_AWAITING_ANSWER, finishedTools.report.kind)
+        assertEquals(R.string.route_recovery_tools_finished, finishedTools.hintRes)
+        assertEquals(R.string.route_restart_confirm, finishedTools.confirmRes)
+        assertFalse(finishedTools.isWarning)
+
+        val failed = recoveryGuidance(base.copy(status = AgentTaskStatus.FAILED))
+        assertEquals(InterruptedTailKind.NONE, failed.report.kind)
+        assertEquals(R.string.route_recovery_hint, failed.hintRes)
+        assertFalse(failed.isWarning)
+    }
+}

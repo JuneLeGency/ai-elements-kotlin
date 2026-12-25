@@ -21,9 +21,17 @@
     <string name="route_dismissed">Question dismissed</string>
     <string name="route_recorded">Decision recorded</string>
     <string name="route_recovery_hint">Check what was done before continuing.</string>
+    <string name="route_recovery_before_output">Stopped before any output was produced. Safe to retry.</string>
+    <string name="route_recovery_not_executed">Stopped before proposed tool calls executed. Review before retrying.</string>
+    <string name="route_recovery_awaiting_approval">Stopped while waiting for tool approval. Review the request before retrying.</string>
+    <string name="route_recovery_unconfirmed">One or more mutating or unfinished tool calls are unconfirmed. Verify external changes before retrying.</string>
+    <string name="route_recovery_tools_finished">Tool calls finished before the final answer completed. Review results before retrying.</string>
+    <string name="route_recovery_partial">The final answer stopped mid-stream. Review partial output before retrying.</string>
+    <string name="route_recovery_pending_calls">Pending call IDs: %1$s</string>
     <string name="route_restart">Retry last instruction</string>
     <string name="route_resume">Run queued instructions</string>
     <string name="route_restart_confirm">This starts a new attempt. Review any new approval requests.</string>
+    <string name="route_restart_mutating_confirm">Mutating tool calls may already have taken effect. Verify their results before starting a new attempt.</string>
     <string name="route_resume_confirm">Only the queued instructions will run, starting with a fresh context.</string>
     <string name="route_next_turn">Add to the next turn</string>
     <string name="route_open_run">View run details</string>

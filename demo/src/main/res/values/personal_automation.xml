@@ -36,4 +36,16 @@
     <string name="automation_briefs">Proactive chat updates for this model</string>
     <string name="automation_briefs_hint">Requires a direct model and a task budget. New chat assignments can send status counts for one paid summary per batch. The highest priority task pays. Quiet hours apply.</string>
     <string name="automation_brief_title">Assistant update</string>
+    <string name="mode_badge_summary">%1$s · %2$d awaiting action, %3$d blocked deliveries</string>
+    <string name="delivery_blocked_count">Held or failed deliveries · %1$d</string>
+    <string name="delivery_blocked_item">%1$s · %2$s · %3$d attempts · run %4$s</string>
+    <string name="delivery_reason_auth">Authorization changed</string>
+    <string name="delivery_reason_blocked">Held for review (unconfirmed write or missing evidence)</string>
+    <string name="delivery_reason_busy">Parent conversation busy</string>
+    <string name="delivery_reason_retries">Retry limit reached</string>
+    <string name="budget_warning_title">Task budget warning</string>
+    <string name="budget_warning_item">%1$s: %2$d / %3$d used (%4$d remaining)</string>
+    <string name="budget_resource_time">Time (ms)</string>
+    <string name="budget_resource_tools">Tool calls</string>
+    <string name="budget_resource_tokens">Tokens</string>
 </resources>

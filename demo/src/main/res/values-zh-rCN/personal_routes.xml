@@ -21,9 +21,17 @@
     <string name="route_dismissed">已取消回答</string>
     <string name="route_recorded">决定已记录</string>
     <string name="route_recovery_hint">继续前请核对已完成的操作。</string>
+    <string name="route_recovery_before_output">在产生任何输出前已中断，可重新执行。</string>
+    <string name="route_recovery_not_executed">已提出工具调用但尚未执行，请核对后再重试。</string>
+    <string name="route_recovery_awaiting_approval">在等待工具审批期间中断，请核对请求后再重试。</string>
+    <string name="route_recovery_unconfirmed">存在未确认的写操作或未完成工具调用，请先核实外部结果再决定是否重试。</string>
+    <string name="route_recovery_tools_finished">工具调用已完成，但最终答复未生成完毕，请先查看结果再重试。</string>
+    <string name="route_recovery_partial">最终答复在生成途中中断，请核对已有内容再重试。</string>
+    <string name="route_recovery_pending_calls">待确认调用 ID：%1$s</string>
     <string name="route_restart">重试上一条指令</string>
     <string name="route_resume">执行排队中的要求</string>
     <string name="route_restart_confirm">将重新执行上一条指令。如收到新的审批请求，请重新核对。</string>
+    <string name="route_restart_mutating_confirm">此前的写操作可能已生效。请先核实外部结果，再决定是否启动新尝试。</string>
     <string name="route_resume_confirm">仅执行尚未处理的追加要求，使用新的上下文。</string>
     <string name="route_next_turn">追加要求，当前轮次结束后执行</string>
     <string name="route_open_run">查看本轮详情</string>
