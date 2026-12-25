@@ -1,3 +1,21 @@
+public final class dev/ai/elements/harness/planning/GoalDraftStep {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;)Ldev/ai/elements/harness/planning/GoalDraftStep;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/planning/GoalDraftStep;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/planning/GoalDraftStep;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActiveForm ()Ljava/lang/String;
+	public final fun getContent ()Ljava/lang/String;
+	public final fun getDependsOn ()Ljava/util/Set;
+	public final fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/planning/GoalPlan {
 	public fun <init> (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;)V
 	public final fun claim (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -5,6 +23,30 @@ public final class dev/ai/elements/harness/planning/GoalPlan {
 	public final fun progress (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun replan (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun replan$default (Ldev/ai/elements/harness/planning/GoalPlan;Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/planning/GoalPlanDraft {
+	public static final field Companion Ldev/ai/elements/harness/planning/GoalPlanDraft$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun approve (ZLkotlin/jvm/functions/Function3;)Ldev/ai/elements/harness/planning/GoalPlan;
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;)Ldev/ai/elements/harness/planning/GoalPlanDraft;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/planning/GoalPlanDraft;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/planning/GoalPlanDraft;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getSteps ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun prerequisites ()Ljava/util/Map;
+	public final fun replanApproved (Ldev/ai/elements/harness/planning/GoalPlan;Ldev/ai/elements/harness/planning/TaskPlanStore;ZLkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun toPlanItems ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/planning/GoalPlanDraft$Companion {
+	public final fun parseJson (Ljava/lang/String;Ljava/lang/String;I)Ldev/ai/elements/harness/planning/GoalPlanDraft;
+	public static synthetic fun parseJson$default (Ldev/ai/elements/harness/planning/GoalPlanDraft$Companion;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Ldev/ai/elements/harness/planning/GoalPlanDraft;
 }
 
 public final class dev/ai/elements/harness/planning/GoalReplanResult {
