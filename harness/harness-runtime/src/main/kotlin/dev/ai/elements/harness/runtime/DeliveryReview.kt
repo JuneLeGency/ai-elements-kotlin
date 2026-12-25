@@ -51,6 +51,98 @@ val DEFAULT_WRITE_CATEGORIES: Set<ToolCategory> = setOf(
     ToolCategory.EXECUTE,
 )
 
+/** Tool categories treated as read-only observation steps for post-write verification. */
+val DEFAULT_OBSERVE_CATEGORIES: Set<ToolCategory> = setOf(
+    ToolCategory.READ,
+    ToolCategory.SEARCH,
+    ToolCategory.FETCH,
+)
+
+/**
+ * Payload-free outcome of [verifyPostWriteObservation]. Carries only opaque call IDs and tool
+ * names — never tool outputs, paths, or user text.
+ */
+data class EvidenceCheckResult(
+    val verified: Boolean,
+    val missingObservationCalls: List<String>,
+    val missingRequiredTools: List<String>,
+    val unconfirmedWriteCalls: List<String>,
+)
+
+/**
+ * Verify ordered post-write observation and required tool completion within the current attempt
+ * (`task.historyStart` onward). Plugs directly into [reviewBeforeDelivery]'s `verifyEvidence`.
+ *
+ * - Each completed mutating call (excluding `OUTPUT_DENIED`) must be followed by a later
+ *   non-mutating observation call (`OUTPUT_AVAILABLE`, not streaming or preliminary).
+ * - When [matchLocation] is `true` and a write declared a non-blank [ToolPart.location], only an
+ *   observation matching that exact trimmed location satisfies it.
+ * - Incomplete, streaming, preliminary, or errored writes populate [EvidenceCheckResult.unconfirmedWriteCalls].
+ */
+fun verifyPostWriteObservation(
+    task: AgentTask,
+    writeTools: Set<String> = emptySet(),
+    writeCategories: Set<ToolCategory> = DEFAULT_WRITE_CATEGORIES,
+    observeTools: Set<String> = emptySet(),
+    observeCategories: Set<ToolCategory> = DEFAULT_OBSERVE_CATEGORIES,
+    requiredTools: Set<String> = emptySet(),
+    matchLocation: Boolean = true,
+): EvidenceCheckResult {
+    val turnMessages = if (task.historyStart in 0..task.messages.size) {
+        task.messages.drop(task.historyStart)
+    } else {
+        task.messages
+    }
+    val unconfirmed = linkedSetOf<String>()
+    val pending = mutableListOf<Pair<String, String?>>()
+    val succeededTools = mutableSetOf<String>()
+
+    fun isMutating(part: ToolPart): Boolean =
+        part.name in writeTools || (part.category != null && part.category in writeCategories)
+
+    fun isObserver(part: ToolPart): Boolean =
+        part.name in observeTools || (part.category != null && part.category in observeCategories)
+
+    for (message in turnMessages) {
+        for (part in message.parts) {
+            if (part !is ToolPart) continue
+            val mutating = isMutating(part)
+            val completed = part.state == ToolState.OUTPUT_AVAILABLE && !part.isStreaming && !part.preliminary
+            if (mutating && part.state != ToolState.OUTPUT_DENIED) {
+                if (!completed) {
+                    unconfirmed += part.id
+                } else {
+                    val loc = part.location?.trim()?.takeIf { it.isNotEmpty() }
+                    pending += part.id to loc
+                }
+            }
+            if (completed) {
+                succeededTools += part.name
+                if (!mutating && isObserver(part)) {
+                    if (!matchLocation) {
+                        pending.clear()
+                    } else {
+                        val observedLoc = part.location?.trim()?.takeIf { it.isNotEmpty() }
+                        pending.removeAll { (_, writeLoc) ->
+                            writeLoc == null || (observedLoc != null && writeLoc == observedLoc)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val missingObs = pending.map { it.first }.distinct()
+    val missingRequired = requiredTools.filter { it !in succeededTools }.sorted()
+    val unconfirmedList = unconfirmed.toList()
+    return EvidenceCheckResult(
+        verified = unconfirmedList.isEmpty() && missingObs.isEmpty() && missingRequired.isEmpty(),
+        missingObservationCalls = missingObs,
+        missingRequiredTools = missingRequired,
+        unconfirmedWriteCalls = unconfirmedList,
+    )
+}
+
 /**
  * Check a task snapshot before delivering its final answer (e.g. inside `TaskOutbox.flush`
  * or before publishing to the parent conversation).

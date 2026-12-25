@@ -285,9 +285,12 @@ public final class dev/ai/elements/harness/runtime/DeliveryOutcome : java/lang/E
 }
 
 public final class dev/ai/elements/harness/runtime/DeliveryReviewKt {
+	public static final fun getDEFAULT_OBSERVE_CATEGORIES ()Ljava/util/Set;
 	public static final fun getDEFAULT_WRITE_CATEGORIES ()Ljava/util/Set;
 	public static final fun reviewBeforeDelivery (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function2;)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
 	public static synthetic fun reviewBeforeDelivery$default (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
+	public static final fun verifyPostWriteObservation (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Z)Ldev/ai/elements/harness/runtime/EvidenceCheckResult;
+	public static synthetic fun verifyPostWriteObservation$default (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;ZILjava/lang/Object;)Ldev/ai/elements/harness/runtime/EvidenceCheckResult;
 }
 
 public final class dev/ai/elements/harness/runtime/DeliveryVerdict {
@@ -325,6 +328,23 @@ public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DiscrepancyReason;
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DiscrepancyReason;
+}
+
+public final class dev/ai/elements/harness/runtime/EvidenceCheckResult {
+	public fun <init> (ZLjava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (ZLjava/util/List;Ljava/util/List;Ljava/util/List;)Ldev/ai/elements/harness/runtime/EvidenceCheckResult;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/EvidenceCheckResult;ZLjava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/EvidenceCheckResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMissingObservationCalls ()Ljava/util/List;
+	public final fun getMissingRequiredTools ()Ljava/util/List;
+	public final fun getUnconfirmedWriteCalls ()Ljava/util/List;
+	public final fun getVerified ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/runtime/ExecutionMode : java/lang/Enum {
@@ -403,6 +423,33 @@ public final class dev/ai/elements/harness/runtime/FileToolSteps {
 	public static synthetic fun bindBackground$default (Ldev/ai/elements/harness/runtime/FileToolSteps;Ldev/ai/elements/harness/runtime/AgentTask;Ldev/ai/elements/harness/ModelBinding;Ljava/util/Set;IJLkotlin/jvm/functions/Function0;ILjava/lang/Object;)Ldev/ai/elements/harness/ModelBinding;
 	public final fun clear (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun completedCalls (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/FollowUpRecheckKt {
+	public static final fun formatCoalescedFollowUps (Ljava/util/List;)Ljava/lang/String;
+	public static final fun planFollowUpRecheck (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
+	public static synthetic fun planFollowUpRecheck$default (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
+}
+
+public final class dev/ai/elements/harness/runtime/FollowUpRecheckPlan {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/util/List;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMergedFollowUps ()Ljava/util/List;
+	public final fun getPrompt ()Ljava/lang/String;
+	public final fun getRequiresUserConfirmation ()Z
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getUnconfirmedWriteCalls ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/runtime/InterruptedTailKind : java/lang/Enum {
@@ -889,6 +936,8 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun restart (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resumeFollowUps (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun resumeFollowUpsCoalesced (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setCoalesceFollowUps (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setConversationLimit (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun setConversationLimit$default (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun setConversationPriority (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;

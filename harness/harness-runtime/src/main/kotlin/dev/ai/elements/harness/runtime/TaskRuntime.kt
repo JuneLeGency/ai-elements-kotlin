@@ -81,6 +81,7 @@ class TaskRuntime(
     private class ConversationLimit(val active: Int?, val queued: Int?)
     private val conversationLimits = mutableMapOf<String, ConversationLimit>()
     private val conversationPriorities = mutableMapOf<String, Int>()
+    private var coalesceFollowUpsEnabled = false
     private val stoppingRemote = mutableSetOf<Pair<String, String>>()
     private val waiters = mutableMapOf<Pair<String, String>, CompletableDeferred<AgentTask>>()
     private var loaded = false
@@ -128,6 +129,17 @@ class TaskRuntime(
             if (priority == 0) conversationPriorities.remove(conversationId)
             else conversationPriorities[conversationId] = priority
             if (loaded) withContext(NonCancellable) { drain() }
+        }
+    }
+
+    /**
+     * When enabled, multiple pending [AgentTask.followUps] waiting when a turn completes are
+     * merged via [formatCoalescedFollowUps] into one single re-check turn instead of running
+     * separate sequential turns. Disabled by default to preserve existing per-message behavior.
+     */
+    suspend fun setCoalesceFollowUps(enabled: Boolean) {
+        lock.withLock {
+            coalesceFollowUpsEnabled = enabled
         }
     }
 
@@ -368,6 +380,27 @@ class TaskRuntime(
         } else {
             val isolated = task.copy(historyStart = task.messages.size)
             save(enqueueTurn(isolated, first, rest))
+        }
+        true
+    }
+
+    /**
+     * Like [resumeFollowUps], but merges multiple unconsumed follow-ups into one single re-check
+     * turn via [formatCoalescedFollowUps] when no unstarted follow-up prompt is already queued in
+     * `messages`.
+     */
+    suspend fun resumeFollowUpsCoalesced(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        if (!task.canResume || task.followUps.isEmpty()) return@command false
+        val first = task.followUps.first()
+        val rest = task.followUps.drop(1)
+        if (task.unstartedFollowUp() == first) {
+            save(atTail(task.nextAttempt().copy(followUps = rest)))
+        } else {
+            val pending = task.followUps.map(String::trim).filter(String::isNotEmpty)
+            if (pending.isEmpty()) return@command false
+            val isolated = task.copy(historyStart = task.messages.size)
+            save(enqueueTurn(isolated, formatCoalescedFollowUps(pending), emptyList()))
         }
         true
     }
@@ -838,7 +871,13 @@ class TaskRuntime(
                     val ended = current.accounted().ended(status, reason).copy(error = failure.takeUnless { interrupted })
                     terminal = status
                     val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
-                        enqueueTurn(ended, current.followUps.first(), current.followUps.drop(1))
+                        if (coalesceFollowUpsEnabled && current.followUps.size > 1) {
+                            val pending = current.followUps.map(String::trim).filter(String::isNotEmpty)
+                            if (pending.isEmpty()) replace(ended)
+                            else enqueueTurn(ended, formatCoalescedFollowUps(pending), emptyList())
+                        } else {
+                            enqueueTurn(ended, current.followUps.first(), current.followUps.drop(1))
+                        }
                     } else replace(ended)
                     checkpoint(next)
                     settle(ended)
