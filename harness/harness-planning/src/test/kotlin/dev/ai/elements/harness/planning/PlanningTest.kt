@@ -21,6 +21,8 @@ class PlanningTest {
     @Test
     fun writeReadAndUpdate_withHarnessTexts() = runBlocking<Unit> {
         assertNull(planning.context())
+        assertTrue(planning.instructions.contains("read_plan"))
+        assertTrue(planning.instructions.contains("final step"))
         val written = call("write_plan", buildJsonObject { put("items", JsonArray(listOf(step("Read", "completed", "a"), step("Search", "in_progress", "b"), step("Write", "pending", "c")))) })
         assertEquals("Plan updated: 3 step(s).\n\n1. [x] Read\n2. [~] Search\n3. [ ] Write\n(1/3 completed)", written)
         assertEquals("Current plan:\n1. [x] [a] Read\n2. [~] [b] Search\n3. [ ] [c] Write\n\nSummary: 1 completed, 1 in progress, 1 pending", call("read_plan"))
@@ -29,6 +31,8 @@ class PlanningTest {
         // A batch is all-or-nothing.
         val bad = call("update_task_statuses", buildJsonObject { put("updates", JsonArray(listOf(buildJsonObject { put("task_id", "b"); put("status", "completed") }, buildJsonObject { put("task_id", "zz"); put("status", "completed") }))) })
         assertEquals("No changes applied. Errors:\n- Step with id 'zz' not found.", bad)
+        val empty = call("update_task_statuses", buildJsonObject { put("task_id", "b"); put("status", "completed") })
+        assertTrue(empty.contains("update_task_status"))
         val ok = call("update_task_statuses", buildJsonObject { put("updates", JsonArray(listOf(buildJsonObject { put("task_id", "b"); put("status", "completed") }, buildJsonObject { put("task_id", "c"); put("status", "in_progress") }))) })
         assertEquals("Updated 2 step(s):\n- [b] Search -> completed\n- [c] Write -> in_progress", ok)
         call("update_task_status", buildJsonObject { put("task_id", "c"); put("status", "completed") })

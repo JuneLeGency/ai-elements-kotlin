@@ -1174,6 +1174,7 @@ class AgentRuntime(
             if (!serverSide) {
                 if (settings.workspaceFiles) add(fileSystem)
                 if (settings.sandboxShell) add(shell)
+                if (settings.workspaceFiles && settings.sandboxShell) add(StaticCapability(instructions = WORKSPACE_BRIDGE_INSTRUCTIONS))
                 if (settings.planning) add(planning)
                 if (settings.webBrowser) add(browser)
                 if (settings.deviceTools) add(device)
@@ -1195,6 +1196,8 @@ class AgentRuntime(
 internal const val HISTORY_MESSAGE_LIMIT = 25
 internal const val COMPACT_KEEP_RECENT_TOOL_OUTPUTS = 2
 internal const val COMPACT_MAX_HISTORICAL_TOOL_CHARS = 512
+internal const val WORKSPACE_BRIDGE_INSTRUCTIONS =
+    "File tools operate directly on the sandbox's /workspace directory. Use paths relative to it (e.g. 'site/index.html', not '/workspace/site/index.html')."
 
 /** Never trim remote resumption history. Keep local tool turns, including completed actions. */
 internal fun ModelBinding.withConfiguredHistory(profile: ProviderProfile, settings: CapabilitySettings): ModelBinding {

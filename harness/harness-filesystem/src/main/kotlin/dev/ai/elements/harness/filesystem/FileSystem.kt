@@ -82,7 +82,7 @@ class FileSystem(
         add(tool("file_info", "Get metadata about a file or directory.", "path" to str("File or directory path relative to `cwd`.")) { a -> fileInfo(a.s("path")) })
         if (!readOnly) {
             val hash = if (contentHashes) arrayOf("expected_hash" to str("If provided, the write is rejected when the file exists and its current hash doesn't match (optimistic concurrency).")) else emptyArray()
-            add(tool("write_file", "Create or overwrite a file with conflict detection.", "path" to str("File path relative to `cwd`."), "content" to str("The text content to write."), *hash, change = true, required = listOf("path", "content")) { a ->
+            add(tool("write_file", "Create or overwrite a file with conflict detection. Parent directory must already exist (call create_directory first).", "path" to str("File path relative to `cwd`."), "content" to str("The text content to write."), *hash, change = true, required = listOf("path", "content")) { a ->
                 writeFile(a.s("path"), a.s("content"), a.opt("expected_hash"))
             })
             add(tool(
@@ -126,7 +126,7 @@ class FileSystem(
         if (!Files.isDirectory(parent)) throw java.io.FileNotFoundException("Parent directory '${display(parent)}' does not exist. Use create_directory first.")
         if (expectedHash != null && Files.exists(file)) checkHash(path, Files.readAllBytes(file), expectedHash)
         val bytes = content.toByteArray(Charsets.UTF_8)
-        Files.write(file, bytes)
+        atomicWrite(file, bytes)
         "Wrote ${content.length} chars (${content.splitLinesKeepEnds().size} lines) to $path.${hashSuffix(bytes)}"
     }
 
@@ -134,7 +134,7 @@ class FileSystem(
         val file = resolve(path, write = true)
         if (!Files.isRegularFile(file)) throw java.io.FileNotFoundException("File not found: $path")
         val bytes = applyEdits(path, Files.readAllBytes(file), replacements, expectedHash)
-        Files.write(file, bytes)
+        atomicWrite(file, bytes)
         "Edited $path.${hashSuffix(bytes)}"
     }
 
@@ -436,14 +436,36 @@ class FileSystem(
             require(old.isNotEmpty()) { "old_text must not be empty." }
             val count = text.windowedCount(old)
             val which = if (replacements.size > 1) " (replacement ${i + 1})" else ""
-            require(count > 0) { "old_text$which not found in $path." }
-            require(count == 1) { "old_text$which appears $count times in $path; include more context to make it unique." }
+            require(count > 0) { "old_text$which not found in $path. Call read_file first to inspect the exact text." }
+            require(count == 1) { "old_text$which appears $count times in $path; include more surrounding context lines to make it unique." }
             text = text.replaceFirst(old, new)
         }
         return text.toByteArray(Charsets.UTF_8)
     }
 
     private fun hashSuffix(bytes: ByteArray) = if (contentHashes) " [hash:${hash(bytes)}]" else ""
+
+    private fun atomicWrite(target: Path, bytes: ByteArray) {
+        val dir = target.parent.toFile()
+        val temp = File.createTempFile(".ai-elements-", ".tmp", dir)
+        try {
+            java.io.FileOutputStream(temp).use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            try {
+                Files.move(
+                    temp.toPath(), target,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
 
     private fun formatLines(lines: List<String>, offset: Int, limit: Int): String {
         if (lines.isEmpty()) return "(empty file)\n"

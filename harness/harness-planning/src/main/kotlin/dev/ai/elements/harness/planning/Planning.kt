@@ -53,7 +53,9 @@ class InMemoryPlanStore : PlanStore {
 class Planning(private val store: PlanStore = InMemoryPlanStore(), private val title: String = "Plan") : Capability {
     private val lock = Mutex()
 
-    override val instructions: String = WRITE_PLAN_GUIDANCE + " " + GRANULAR_GUIDANCE
+    override val instructions: String = WRITE_PLAN_GUIDANCE + " " + GRANULAR_GUIDANCE +
+        " Step ids are opaque strings shown by `read_plan` (not list numbers); call `read_plan` before `update_task_status` or `update_task_statuses`." +
+        " Mark the final step `completed` before sending your final answer."
 
     override suspend fun context(): String? {
         val items = store.get()
@@ -83,7 +85,7 @@ class Planning(private val store: PlanStore = InMemoryPlanStore(), private val t
                 (items + item) to "Added step '${item.content}' with id: ${item.id}"
             }
         },
-        tool("update_task_status", UPDATE_TASK_STATUS, mapOf("task_id" to str("Id of the step to update."), "status" to statusSchema()), listOf("task_id", "status")) { args ->
+        tool("update_task_status", UPDATE_TASK_STATUS, mapOf("task_id" to str("Opaque id from read_plan (not a list number)."), "status" to statusSchema()), listOf("task_id", "status")) { args ->
             val status = TaskStatus.parse(args.s("status"))
             change { items ->
                 val id = args.s("task_id")
@@ -96,13 +98,13 @@ class Planning(private val store: PlanStore = InMemoryPlanStore(), private val t
             put("description", "The `{task_id, status}` entries to apply.")
             putJsonObject("items") {
                 put("type", "object")
-                putJsonObject("properties") { putJsonObject("task_id") { put("type", "string") }; put("status", statusSchema()) }
+                putJsonObject("properties") { putJsonObject("task_id") { put("type", "string"); put("description", "Opaque id from read_plan (not a list number).") }; put("status", statusSchema()) }
                 put("required", JsonArray(listOf(JsonPrimitive("task_id"), JsonPrimitive("status"))))
             }
         }), listOf("updates")) { args ->
-            val updates = (args["updates"] as? JsonArray).orEmpty().map { it.jsonObject }
+            val updates = (args["updates"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
             change { items ->
-                if (updates.isEmpty()) return@change items to "No updates provided."
+                if (updates.isEmpty()) return@change items to "No updates provided. Pass updates: [{task_id, status}, ...], or use update_task_status for a single step."
                 val errors = mutableListOf<String>()
                 var projected = items
                 val applied = mutableListOf<PlanItem>()

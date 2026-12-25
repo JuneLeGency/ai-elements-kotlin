@@ -84,7 +84,7 @@ class AlpineSandbox(
     private val nativeDir get() = File(context.applicationInfo.nativeLibraryDir)
     private val proot get() = File(nativeDir, "libproot.so")
 
-    override val description get() = "an ${image?.name ?: "Alpine Linux"} sandbox (BusyBox, `apk add` to install packages; working directory /workspace)"
+    override val description get() = "an ${image?.name ?: "Alpine Linux"} sandbox (minimal BusyBox without `httpd` or `python3` preinstalled; use `apk add --no-cache python3` or other packages when needed; working directory /workspace)"
     override val isolated = false
 
     override suspend fun prepare() = lock.withLock {
@@ -113,7 +113,7 @@ class AlpineSandbox(
             "-w", "/workspace",
             "/usr/bin/env", "-i",
             "HOME=/root", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "TERM=dumb", "LANG=C.UTF-8", "TMPDIR=/tmp",
+            "TERM=dumb", "LANG=C.UTF-8", "TMPDIR=/tmp", "PYTHONUNBUFFERED=1",
             "/bin/sh", "-c", command,
         )
         return ProcessBuilder(args).apply {

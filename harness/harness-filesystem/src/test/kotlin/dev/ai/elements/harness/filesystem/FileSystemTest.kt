@@ -41,10 +41,13 @@ class FileSystemTest {
         val hash = FileSystem.hash(File(root, "notes.md").readBytes())
         assertTrue(fs.editFile("notes.md", listOf("world" to "there"), expectedHash = hash).startsWith("Edited notes.md. [hash:"))
         assertEquals("hello\nthere\n", File(root, "notes.md").readText())
+        assertTrue(root.listFiles().orEmpty().none { it.name.startsWith(".ai-elements-") })
         // A stale hash is refused; an ambiguous or missing old_text is an error; batches apply in order.
         assertThrows(IllegalStateException::class.java) { runBlocking { fs.writeFile("notes.md", "x", expectedHash = hash) } }
         fs.writeFile("dup.txt", "a a")
         assertThrows(IllegalArgumentException::class.java) { runBlocking { fs.editFile("dup.txt", listOf("a" to "b")) } }
+        val missingErr = assertThrows(IllegalArgumentException::class.java) { runBlocking { fs.editFile("notes.md", listOf("nope" to "y")) } }
+        assertTrue(missingErr.message.orEmpty().contains("read_file"))
         fs.editFile("notes.md", listOf("hello" to "hi", "hi\nthere" to "hi there"))
         assertEquals("hi there\n", File(root, "notes.md").readText())
         assertThrows(java.io.FileNotFoundException::class.java) { runBlocking { fs.writeFile("missing/dir/x.txt", "x") } }
@@ -87,6 +90,7 @@ class FileSystemTest {
         val (fs, root) = fs()
         val tools = fs.tools().associateBy { it.name }
         assertEquals(setOf("read_file", "write_file", "edit_file", "list_directory", "search_files", "find_files", "create_directory", "file_info"), tools.keys)
+        assertTrue(tools.getValue("write_file").description.contains("create_directory"))
         assertTrue(tools.getValue("write_file").requiresApproval)
         assertFalse(tools.getValue("read_file").requiresApproval)
         tools.getValue("create_directory").execute(buildJsonObject { put("path", "a/b") })
