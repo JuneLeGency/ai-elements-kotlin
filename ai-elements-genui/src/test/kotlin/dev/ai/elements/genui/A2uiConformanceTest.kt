@@ -5,6 +5,7 @@ import dev.ai.elements.genui.a2ui.A2uiParseError
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.ExpressionParser
 import dev.ai.elements.genui.a2ui.testDataModel
+import dev.ai.elements.genui.a2ui.testScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -12,11 +13,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.yaml.snakeyaml.Yaml
 import java.io.File
 import java.math.BigDecimal
+import java.util.Locale
 
 /**
  * The official A2UI conformance suites (the YAML files of `conformance/core`) run against this renderer, as
@@ -50,6 +51,52 @@ class A2uiConformanceTest {
             ran++
         }
         assertEquals(39, ran)
+    }
+
+    @Test
+    fun expressionValidationCases() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            var ran = 0
+            cases("expressions.yaml").filter { it["action"] == "validate" }.forEach { case ->
+                val name = case["name"]
+                val state = A2uiState()
+                @Suppress("UNCHECKED_CAST")
+                val steps = case["steps"] as List<Map<String, Any?>>
+                steps.forEachIndexed { idx, step ->
+                    @Suppress("UNCHECKED_CAST")
+                    val payload = step["payload"] as List<*>
+                    val replies = payload.flatMap { state.process(json(it)) }
+                    assertTrue("$name step $idx unexpected errors: $replies", replies.none { "error" in it })
+                    val error = step["expectError"] as? Map<*, *>
+                    val target = state.surface("main") ?: error("$name step $idx missing surface main")
+                    if (error != null) {
+                        val template = (target.component("root")?.get("text") as? JsonObject)
+                            ?.let { it["args"] as? JsonObject }
+                            ?.let { (it["value"] as? JsonPrimitive)?.content }
+                            ?: error("$name step $idx missing formatString value")
+                        val thrown = runCatching { ExpressionParser.parse(template) }.exceptionOrNull()
+                        assertTrue(
+                            "$name step $idx expected ${error["message"]}, got $thrown",
+                            thrown is A2uiParseError && thrown.message!!.contains(error["message"] as String, ignoreCase = true),
+                        )
+                        // Runtime rendering fails safely by showing the raw template instead of crashing.
+                        assertEquals("$name step $idx runtime fallback", template, testScope(target).string("text"))
+                    } else {
+                        val actual = testScope(target).string("text")
+                        @Suppress("UNCHECKED_CAST")
+                        val expected = (((case["expect"] as Map<String, Any?>)["surfaces"] as Map<String, Any?>)["main"] as Map<String, Any?>)
+                            .let { (it["components"] as Map<String, Any?>)["root"] as Map<String, Any?> }["text"] as String
+                        assertEquals("$name step $idx", expected, actual)
+                    }
+                }
+                ran++
+            }
+            assertEquals(6, ran)
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
     }
 
     @Test
@@ -130,7 +177,7 @@ class A2uiConformanceTest {
                         expect["dataModel"]?.let { assertJson("$where dataModel", json(it), surface.dataModel) }
                         @Suppress("UNCHECKED_CAST")
                         (expect["components"] as? List<Map<String, Any?>>)?.forEach { c ->
-                            val actual = surface.component(c["id"] as String) ?: fail("$where: missing component ${c["id"]}") as Nothing
+                            val actual = surface.component(c["id"] as String) ?: error("$where: missing component ${c["id"]}")
                             c.forEach { (k, v) -> assertJson("$where component ${c["id"]}.$k", json(v), actual[k] ?: JsonNull) }
                         }
                     }
