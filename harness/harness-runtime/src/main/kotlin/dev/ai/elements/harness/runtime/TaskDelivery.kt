@@ -20,6 +20,36 @@ import kotlinx.serialization.json.Json
 /** Select any combination per run. An empty set means silent. */
 enum class DeliveryChannel { INBOX, CHAT, NOTIFY, REQUIRE_ATTENTION }
 
+/** Delivery attempt outcome used by [TaskOutbox.flushClassified] to choose retry vs stop. */
+enum class DeliveryOutcome {
+    /** Destination accepted (or host intentionally discarded) the item; stop retrying. */
+    ACCEPTED,
+
+    /** Parent conversation is temporarily busy; retry soon with the same idempotency key. */
+    PARENT_BUSY,
+
+    /** Temporary transport or storage failure; retry with bounded exponential backoff. */
+    TRANSIENT_FAILURE,
+
+    /** Grant or recipient authorization changed; stop retrying permanently and record reason. */
+    AUTHORIZATION_REVOKED,
+
+    /** Unrecoverable destination error; stop retrying permanently and record reason. */
+    PERMANENT_FAILURE,
+}
+
+/** Payload-free record of a delivery that stopped retrying. */
+@Serializable
+data class DeliveryFailure(
+    val key: String,
+    val taskId: String,
+    val runId: String,
+    val channel: DeliveryChannel,
+    val reason: DeliveryOutcome,
+    val attempts: Int,
+    val atMs: Long,
+)
+
 /**
  * Reference to a result or question in the host's task history. [attachmentId] identifies one
  * file in the final assistant message. A null ID identifies the main result or request.
@@ -58,6 +88,8 @@ private fun AgentTask.requestId(): String? = when (status) {
 private data class Receipts(
     val pending: Map<String, TaskDelivery> = emptyMap(),
     val delivered: Map<String, String> = emptyMap(), // idempotency key to task ID, for retention
+    val attempts: Map<String, Int> = emptyMap(),
+    val failed: Map<String, DeliveryFailure> = emptyMap(),
 )
 
 /**
@@ -101,7 +133,7 @@ class TaskOutbox(private val file: File) {
             val next = current.pending.toMutableMap()
             for (item in items) {
                 val key = item.key
-                if (key !in current.delivered && key !in next) next[key] = item
+                if (key !in current.delivered && key !in current.failed && key !in next) next[key] = item
             }
             if (next.size != current.pending.size) save(current.copy(pending = next))
         }
@@ -148,7 +180,13 @@ class TaskOutbox(private val file: File) {
                     lock.withLock {
                         val current = read()
                         if (key in current.pending) {
-                            save(Receipts(current.pending - key, current.delivered + (key to item.taskId)))
+                            save(
+                                current.copy(
+                                    pending = current.pending - key,
+                                    delivered = current.delivered + (key to item.taskId),
+                                    attempts = current.attempts - key,
+                                ),
+                            )
                         }
                     }
                 }
@@ -156,12 +194,99 @@ class TaskOutbox(private val file: File) {
             lock.withLock { read().pending.values.toList() }
         }
 
-    /** Remove pending items and receipts when the host deletes a task. */
+    /**
+     * Attempt each due item once using classified outcomes so permanent or authorization failures
+     * stop immediately, busy parents retry briefly, and transient errors back off within [maxAttempts].
+     * All non-accepted outcomes keep the original [TaskDelivery.key] for idempotency.
+     */
+    suspend fun flushClassified(
+        nowMs: Long = System.currentTimeMillis(),
+        maxAttempts: Int = 5,
+        retryDelayMillis: Long = 30_000L,
+        busyDelayMillis: Long = 5_000L,
+        deliver: suspend (TaskDelivery) -> DeliveryOutcome,
+    ): List<TaskDelivery> = flushing.withLock {
+        require(maxAttempts >= 1 && retryDelayMillis >= 0L && busyDelayMillis >= 0L)
+        val batch = lock.withLock { read().pending.keys }
+        for (key in batch) {
+            currentCoroutineContext().ensureActive()
+            val item = lock.withLock { read().pending[key] } ?: continue
+            if (item.notBeforeMs > nowMs) continue
+            val outcome = try {
+                deliver(item)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                DeliveryOutcome.TRANSIENT_FAILURE
+            }
+            withContext(NonCancellable) {
+                lock.withLock {
+                    val current = read()
+                    val live = current.pending[key] ?: return@withLock
+                    when (outcome) {
+                        DeliveryOutcome.ACCEPTED -> save(
+                            current.copy(
+                                pending = current.pending - key,
+                                delivered = current.delivered + (key to live.taskId),
+                                attempts = current.attempts - key,
+                            ),
+                        )
+                        DeliveryOutcome.AUTHORIZATION_REVOKED, DeliveryOutcome.PERMANENT_FAILURE -> {
+                            val count = (current.attempts[key] ?: 0) + 1
+                            save(
+                                current.copy(
+                                    pending = current.pending - key,
+                                    attempts = current.attempts - key,
+                                    failed = current.failed + (key to DeliveryFailure(key, live.taskId, live.runId, live.channel, outcome, count, nowMs)),
+                                ),
+                            )
+                        }
+                        DeliveryOutcome.PARENT_BUSY, DeliveryOutcome.TRANSIENT_FAILURE -> {
+                            val count = (current.attempts[key] ?: 0) + 1
+                            if (count >= maxAttempts) {
+                                save(
+                                    current.copy(
+                                        pending = current.pending - key,
+                                        attempts = current.attempts - key,
+                                        failed = current.failed + (key to DeliveryFailure(key, live.taskId, live.runId, live.channel, outcome, count, nowMs)),
+                                    ),
+                                )
+                            } else {
+                                val multiplier = 1L shl (count - 1).coerceAtMost(5)
+                                val delay = if (outcome == DeliveryOutcome.PARENT_BUSY) busyDelayMillis
+                                else if (retryDelayMillis > Long.MAX_VALUE / multiplier) Long.MAX_VALUE / 2
+                                else retryDelayMillis * multiplier
+                                val nextAt = maxOf(
+                                    live.notBeforeMs,
+                                    if (nowMs > Long.MAX_VALUE - delay) Long.MAX_VALUE else nowMs + delay,
+                                )
+                                save(
+                                    current.copy(
+                                        pending = current.pending + (key to live.copy(notBeforeMs = nextAt)),
+                                        attempts = current.attempts + (key to count),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        lock.withLock { read().pending.values.toList() }
+    }
+
+    /** Inspect deliveries that stopped retrying, together with their failure reason and attempt count. */
+    suspend fun failures(): List<DeliveryFailure> = lock.withLock { read().failed.values.toList() }
+
+    /** Remove pending items, retry counters, failures and receipts when the host deletes a task. */
     suspend fun forget(taskId: String) = lock.withLock {
         val current = read()
+        val removed = current.pending.filterValues { it.taskId == taskId }.keys
         val next = Receipts(
             current.pending.filterValues { it.taskId != taskId },
             current.delivered.filterValues { it != taskId },
+            current.attempts - removed,
+            current.failed.filterValues { it.taskId != taskId },
         )
         if (next != current) save(next)
     }
@@ -169,7 +294,7 @@ class TaskOutbox(private val file: File) {
     private suspend fun read(): Receipts = cached ?: withContext(Dispatchers.IO) {
         if (!file.exists()) return@withContext Receipts()
         Json.decodeFromString<Receipts>(file.readText()).also { state ->
-            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered }) {
+            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered && key !in state.failed }) {
                 "Inconsistent task delivery snapshot"
             }
         }

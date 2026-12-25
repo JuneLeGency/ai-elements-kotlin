@@ -95,6 +95,109 @@ public final class dev/ai/elements/harness/runtime/BackgroundToolStatus$Companio
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class dev/ai/elements/harness/runtime/BudgetExtensionDecision : java/lang/Enum {
+	public static final field APPROVED Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;
+	public static final field DENIED Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;
+	public static final field TIMED_OUT Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;
+}
+
+public final class dev/ai/elements/harness/runtime/BudgetLedgerState {
+	public static final field Companion Ldev/ai/elements/harness/runtime/BudgetLedgerState$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Long;JIJLjava/util/Set;ZI)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Long;JIJLjava/util/Set;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()I
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()J
+	public final fun component6 ()I
+	public final fun component7 ()J
+	public final fun component8 ()Ljava/util/Set;
+	public final fun component9 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Long;JIJLjava/util/Set;ZI)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/BudgetLedgerState;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Long;JIJLjava/util/Set;ZIILjava/lang/Object;)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddedTimeMillis ()J
+	public final fun getAddedTokens ()J
+	public final fun getAddedToolCalls ()I
+	public final fun getBaseTimeMillis ()Ljava/lang/Long;
+	public final fun getBaseTokens ()Ljava/lang/Long;
+	public final fun getBaseToolCalls ()Ljava/lang/Integer;
+	public final fun getEffectiveTimeMillis ()Ljava/lang/Long;
+	public final fun getEffectiveTokens ()Ljava/lang/Long;
+	public final fun getEffectiveToolCalls ()Ljava/lang/Integer;
+	public final fun getExtensionDecisions ()I
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getWarned ()Ljava/util/Set;
+	public final fun getWrapUpUsed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/harness/runtime/BudgetLedgerState$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/runtime/BudgetLedgerState$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/runtime/BudgetLedgerState;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/BudgetLedgerState$Companion {
+	public final fun from (Ljava/lang/String;Ldev/ai/elements/harness/runtime/TaskPolicy;)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/BudgetResource : java/lang/Enum {
+	public static final field TIME Ldev/ai/elements/harness/runtime/BudgetResource;
+	public static final field TOKENS Ldev/ai/elements/harness/runtime/BudgetResource;
+	public static final field TOOL_CALLS Ldev/ai/elements/harness/runtime/BudgetResource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/BudgetResource;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/BudgetResource;
+}
+
+public final class dev/ai/elements/harness/runtime/BudgetWarning {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/BudgetResource;JJJ)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/harness/runtime/BudgetResource;
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/BudgetResource;JJJ)Ldev/ai/elements/harness/runtime/BudgetWarning;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/BudgetWarning;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/BudgetResource;JJJILjava/lang/Object;)Ldev/ai/elements/harness/runtime/BudgetWarning;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLimit ()J
+	public final fun getRemaining ()J
+	public final fun getResource ()Ldev/ai/elements/harness/runtime/BudgetResource;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getUsed ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/BudgetWatch {
+	public fun <init> ()V
+	public fun <init> (DJIJ)V
+	public synthetic fun <init> (DJIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun applyExtension (Ldev/ai/elements/harness/runtime/BudgetLedgerState;Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;JIJ)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public static synthetic fun applyExtension$default (Ldev/ai/elements/harness/runtime/BudgetWatch;Ldev/ai/elements/harness/runtime/BudgetLedgerState;Ldev/ai/elements/harness/runtime/BudgetExtensionDecision;JIJILjava/lang/Object;)Ldev/ai/elements/harness/runtime/BudgetLedgerState;
+	public final fun claimWrapUp (Ldev/ai/elements/harness/runtime/BudgetLedgerState;Lkotlin/jvm/functions/Function0;)Lkotlin/Pair;
+	public final fun evaluate (Ldev/ai/elements/harness/runtime/BudgetLedgerState;Ljava/lang/String;JIJ)Lkotlin/Pair;
+	public final fun getMaxTimeExtensionMillis ()J
+	public final fun getMaxTokenExtension ()J
+	public final fun getMaxToolExtension ()I
+	public final fun getWarningFraction ()D
+}
+
 public final class dev/ai/elements/harness/runtime/ConversationRouting {
 	public fun <init> (ZLdev/ai/elements/harness/runtime/ExecutionMode;ZZZ)V
 	public final fun getAcceptCommands ()Z
@@ -109,6 +212,18 @@ public final class dev/ai/elements/harness/runtime/ConversationRoutingKt {
 	public static final fun resolveSendTarget (Ldev/ai/elements/harness/runtime/ExecutionMode;ZZ)Ldev/ai/elements/harness/runtime/SendTarget;
 }
 
+public final class dev/ai/elements/harness/runtime/DeliveryBlockReason : java/lang/Enum {
+	public static final field AUTHORIZATION_CHANGED Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static final field EVIDENCE_UNVERIFIED Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static final field EXECUTION_INCOMPLETE Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static final field FOLLOW_UP_PENDING Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static final field TASK_NOT_TERMINAL Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static final field WRITE_UNCONFIRMED Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryBlockReason;
+}
+
 public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/Enum {
 	public static final field CHAT Ldev/ai/elements/harness/runtime/DeliveryChannel;
 	public static final field INBOX Ldev/ai/elements/harness/runtime/DeliveryChannel;
@@ -117,6 +232,87 @@ public final class dev/ai/elements/harness/runtime/DeliveryChannel : java/lang/E
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DeliveryChannel;
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryChannel;
+}
+
+public final class dev/ai/elements/harness/runtime/DeliveryFailure {
+	public static final field Companion Ldev/ai/elements/harness/runtime/DeliveryFailure$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/DeliveryChannel;Ldev/ai/elements/harness/runtime/DeliveryOutcome;IJ)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ldev/ai/elements/harness/runtime/DeliveryChannel;
+	public final fun component5 ()Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public final fun component6 ()I
+	public final fun component7 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/DeliveryChannel;Ldev/ai/elements/harness/runtime/DeliveryOutcome;IJ)Ldev/ai/elements/harness/runtime/DeliveryFailure;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/DeliveryFailure;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/DeliveryChannel;Ldev/ai/elements/harness/runtime/DeliveryOutcome;IJILjava/lang/Object;)Ldev/ai/elements/harness/runtime/DeliveryFailure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMs ()J
+	public final fun getAttempts ()I
+	public final fun getChannel ()Ldev/ai/elements/harness/runtime/DeliveryChannel;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getReason ()Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/harness/runtime/DeliveryFailure$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/runtime/DeliveryFailure$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/runtime/DeliveryFailure;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/runtime/DeliveryFailure;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/DeliveryFailure$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/DeliveryOutcome : java/lang/Enum {
+	public static final field ACCEPTED Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static final field AUTHORIZATION_REVOKED Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static final field PARENT_BUSY Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static final field PERMANENT_FAILURE Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static final field TRANSIENT_FAILURE Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/DeliveryOutcome;
+}
+
+public final class dev/ai/elements/harness/runtime/DeliveryReviewKt {
+	public static final fun getDEFAULT_WRITE_CATEGORIES ()Ljava/util/Set;
+	public static final fun reviewBeforeDelivery (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function2;)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
+	public static synthetic fun reviewBeforeDelivery$default (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
+}
+
+public final class dev/ai/elements/harness/runtime/DeliveryVerdict {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/util/Set;Ljava/util/List;IZZ)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/util/Set;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()I
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ZLjava/util/Set;Ljava/util/List;IZZ)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/DeliveryVerdict;Ljava/lang/String;Ljava/lang/String;ZLjava/util/Set;Ljava/util/List;IZZILjava/lang/Object;)Ldev/ai/elements/harness/runtime/DeliveryVerdict;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMayDeliver ()Z
+	public final fun getNeedsUserConfirmation ()Z
+	public final fun getPendingFollowUpCount ()I
+	public final fun getReasons ()Ljava/util/Set;
+	public final fun getReplayAllowed ()Z
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public final fun getUnconfirmedCalls ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang/Enum {
@@ -519,8 +715,11 @@ public final class dev/ai/elements/harness/runtime/TaskOutbox {
 	public fun <init> (Ljava/io/File;)V
 	public final fun enqueue (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun enqueue$default (Ldev/ai/elements/harness/runtime/TaskOutbox;Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun failures (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun flush (JLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun flush$default (Ldev/ai/elements/harness/runtime/TaskOutbox;JLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun flushClassified (JIJJLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun flushClassified$default (Ldev/ai/elements/harness/runtime/TaskOutbox;JIJJLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun forget (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun rescheduleAlerts (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

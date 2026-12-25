@@ -184,4 +184,61 @@ class TaskDeliveryTest {
         TaskOutbox(file).flush { sent += it.channel; true }
         assertEquals(listOf(DeliveryChannel.INBOX, DeliveryChannel.NOTIFY), sent)
     }
+
+    @Test fun classifiedFlushSeparatesBusyTransientRevokedAndPermanentFailures() = runTest {
+        val outbox = TaskOutbox(file)
+        val tBusy = result.copy(id = "busy", runId = "r-busy")
+        val tTransient = result.copy(id = "transient", runId = "r-tr")
+        val tRevoked = result.copy(id = "revoked", runId = "r-rev")
+        val tPermanent = result.copy(id = "perm", runId = "r-perm")
+        outbox.enqueue(tBusy, setOf(DeliveryChannel.NOTIFY))
+        outbox.enqueue(tTransient, setOf(DeliveryChannel.NOTIFY))
+        outbox.enqueue(tRevoked, setOf(DeliveryChannel.NOTIFY))
+        outbox.enqueue(tPermanent, setOf(DeliveryChannel.NOTIFY))
+
+        val seenKeys = mutableMapOf<String, String>()
+        val afterFirst = outbox.flushClassified(nowMs = 1_000, maxAttempts = 2, retryDelayMillis = 100, busyDelayMillis = 20) { item ->
+            seenKeys[item.taskId] = item.key
+            when (item.taskId) {
+                "busy" -> DeliveryOutcome.PARENT_BUSY
+                "transient" -> throw IOException("timeout")
+                "revoked" -> DeliveryOutcome.AUTHORIZATION_REVOKED
+                else -> DeliveryOutcome.PERMANENT_FAILURE
+            }
+        }
+        assertEquals(setOf("busy", "transient"), afterFirst.map { it.taskId }.toSet())
+        assertEquals(1_020L, afterFirst.single { it.taskId == "busy" }.notBeforeMs)
+        assertEquals(1_100L, afterFirst.single { it.taskId == "transient" }.notBeforeMs)
+        val firstFailures = outbox.failures().associateBy { it.taskId }
+        assertEquals(DeliveryOutcome.AUTHORIZATION_REVOKED, firstFailures.getValue("revoked").reason)
+        assertEquals(DeliveryOutcome.PERMANENT_FAILURE, firstFailures.getValue("perm").reason)
+        assertEquals(1, firstFailures.getValue("revoked").attempts)
+
+        // Re-enqueuing terminally failed items must not resurrect them.
+        outbox.enqueue(tRevoked, setOf(DeliveryChannel.NOTIFY))
+        outbox.enqueue(tPermanent, setOf(DeliveryChannel.NOTIFY))
+
+        // At 1_020 only "busy" is due; succeeding preserves its original idempotency key.
+        val afterBusy = outbox.flushClassified(nowMs = 1_020, maxAttempts = 2, retryDelayMillis = 100, busyDelayMillis = 20) { item ->
+            assertEquals("busy", item.taskId)
+            assertEquals(seenKeys["busy"], item.key)
+            DeliveryOutcome.ACCEPTED
+        }
+        assertEquals(listOf("transient"), afterBusy.map { it.taskId })
+
+        // At 1_100 "transient" hits maxAttempts=2 and moves to inspectable failures.
+        val finalPending = outbox.flushClassified(nowMs = 1_100, maxAttempts = 2, retryDelayMillis = 100, busyDelayMillis = 20) {
+            DeliveryOutcome.TRANSIENT_FAILURE
+        }
+        assertTrue(finalPending.isEmpty())
+        val finalTransient = outbox.failures().single { it.taskId == "transient" }
+        assertEquals(DeliveryOutcome.TRANSIENT_FAILURE, finalTransient.reason)
+        assertEquals(2, finalTransient.attempts)
+
+        // Restart preserves failure records; forget removes them cleanly.
+        val restored = TaskOutbox(file)
+        assertEquals(3, restored.failures().size)
+        restored.forget("revoked")
+        assertEquals(2, restored.failures().size)
+    }
 }
