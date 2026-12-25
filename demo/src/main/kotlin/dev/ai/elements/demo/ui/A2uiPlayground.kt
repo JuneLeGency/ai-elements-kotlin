@@ -38,6 +38,7 @@ import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
 import dev.ai.elements.genui.a2ui.validatePresentationComponent
+import dev.ai.elements.genui.a2ui.validatePresentationHierarchy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,6 +194,7 @@ private fun parsePlaygroundMessages(source: String): List<JsonObject>? {
 
 private class PlaygroundSession(private val messages: List<JsonObject>) {
     val state = A2uiState(catalogs = playgroundCatalogs)
+    private val surfaceComponents = mutableMapOf<String, MutableMap<String, JsonObject>>()
     var position by mutableStateOf(0)
         private set
     val total: Int get() = messages.size
@@ -205,8 +207,19 @@ private class PlaygroundSession(private val messages: List<JsonObject>) {
                 (it["error"] as? JsonObject)?.text("message")
             }
             if (error != null) return "#$position · $error"
+            recordComponents(message)
         } while (applyAll && hasNext)
         return null
+    }
+
+    private fun recordComponents(message: JsonObject) {
+        (message["deleteSurface"] as? JsonObject)?.text("surfaceId")?.let { surfaceComponents.remove(it); return }
+        val body = (message["createSurface"] as? JsonObject) ?: (message["updateComponents"] as? JsonObject) ?: return
+        val id = body.text("surfaceId") ?: return
+        val target = surfaceComponents.getOrPut(id) { mutableMapOf() }
+        for (comp in (body["components"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) {
+            comp.text("id")?.let { target[it] = comp }
+        }
     }
 
     private fun catalogError(message: JsonObject): String? {
@@ -215,7 +228,8 @@ private class PlaygroundSession(private val messages: List<JsonObject>) {
         val catalogId = if (create != null) body.text("catalogId")
         else body.text("surfaceId")?.let { state.surface(it)?.catalogId }
         if (catalogId != null && catalogId !in catalogById) return "Unknown Catalog: $catalogId"
-        for (component in (body["components"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) {
+        val incoming = (body["components"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        for (component in incoming) {
             val type = component.text("component") ?: return "A component is missing its component type"
             val selected = component.text("@catalogId") ?: component.text("catalogId") ?: catalogId
             val actual = if (selected == null) A2uiCatalog.Basic else catalogById[selected]
@@ -224,7 +238,14 @@ private class PlaygroundSession(private val messages: List<JsonObject>) {
                 validatePresentationComponent(component)?.let { return it }
             }
         }
-        return null
+        val surfaceId = body.text("surfaceId")
+        val candidate = buildMap {
+            if (create == null && surfaceId != null) surfaceComponents[surfaceId]?.let(::putAll)
+            for (comp in incoming) {
+                comp.text("id")?.let { put(it, comp) }
+            }
+        }
+        return validatePresentationHierarchy(candidate)
     }
 }
 
