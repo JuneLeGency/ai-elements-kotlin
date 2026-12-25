@@ -1,0 +1,75 @@
+package dev.ai.elements.genui.a2ui
+
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Verifies docs/catalogs/presentation/v1/catalog.json stays in sync with [A2uiPresentationCatalog]. */
+class PresentationCatalogSchemaTest {
+    private fun catalogFile(): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".")
+        repeat(5) {
+            val candidate = dir?.resolve("docs/catalogs/presentation/v1/catalog.json")
+            if (candidate != null && candidate.isFile) return candidate
+            dir = dir?.parentFile
+        }
+        error("Could not locate docs/catalogs/presentation/v1/catalog.json from ${System.getProperty("user.dir")}")
+    }
+
+    @Test fun schemaMatchesRegisteredComponentsAndRequiredFields() {
+        val doc = Json.parseToJsonElement(catalogFile().readText()).jsonObject
+        assertEquals(A2uiPresentationCatalog.id, doc.getValue("\$id").jsonPrimitive.content)
+        assertEquals(A2uiPresentationCatalog.id, doc.getValue("catalogId").jsonPrimitive.content)
+        assertEquals("1.0", doc.getValue("protocolVersion").jsonPrimitive.content)
+
+        val schemaComponents = doc.getValue("components").jsonObject
+        assertEquals(A2uiPresentationCatalog.components.keys, schemaComponents.keys)
+
+        for ((name, raw) in schemaComponents) {
+            val spec = raw.jsonObject
+            assertEquals("object", spec.getValue("type").jsonPrimitive.content)
+            val props = spec.getValue("properties").jsonObject
+            assertEquals(name, props.getValue("component").jsonObject.getValue("const").jsonPrimitive.content)
+            val required = spec.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet()
+            assertTrue("$name must require 'component'", "component" in required)
+            assertTrue("$name required fields must exist in properties", props.keys.containsAll(required))
+        }
+
+        // Verify TaskStep enum values match renderer TaskPhase labels (case-insensitive).
+        val stepStatusValues = schemaComponents.getValue("TaskStep").jsonObject
+            .getValue("properties").jsonObject
+            .getValue("status").jsonObject
+            .getValue("oneOf").jsonArray
+            .first().jsonObject
+            .getValue("enum").jsonArray
+            .map { it.jsonPrimitive.content }
+            .toSet()
+        assertEquals(setOf("pending", "running", "waiting", "failed", "complete"), stepStatusValues)
+    }
+
+    @Test fun rendererPropertyReferencesStayDeclaredInCatalogSchema() {
+        val doc = Json.parseToJsonElement(catalogFile().readText()).jsonObject
+        val components = doc.getValue("components").jsonObject
+        val declared = components.mapValues { (_, raw) ->
+            raw.jsonObject.getValue("properties").jsonObject.keys
+        }
+        val expected = mapOf(
+            "SourceList" to setOf("sources"),
+            "AttachmentPreview" to setOf("url", "filename", "mediaType"),
+            "TaskProgress" to setOf("title", "children"),
+            "TaskStep" to setOf("label", "status", "detail", "action", "actionLabel"),
+            "TrendChart" to setOf("title", "summary", "unit", "emptyText", "labels", "values"),
+            "Table" to setOf("title", "columns", "rows", "emptyText"),
+            "Carousel" to setOf("children"),
+        )
+        assertEquals(expected.keys, declared.keys)
+        for ((name, used) in expected) {
+            assertTrue("$name schema missing renderer properties: ${used - declared.getValue(name)}", declared.getValue(name).containsAll(used))
+        }
+    }
+}
