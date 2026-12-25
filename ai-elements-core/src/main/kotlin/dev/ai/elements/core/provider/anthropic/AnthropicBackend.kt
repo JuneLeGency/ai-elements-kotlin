@@ -21,6 +21,7 @@ import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
+import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -129,11 +130,21 @@ class AnthropicBackend(
             val data = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
             val index = data.int("index") ?: -1
             when (data.str("type")) {
-                "message_start" -> data.obj("message")?.obj("usage")?.int("input_tokens")?.let {
-                    if (it > 0) emit(ChatEvent.Usage(it, 0))
+                "message_start" -> data.obj("message")?.obj("usage")?.let { usage ->
+                    val input = usage.int("input_tokens")
+                    val cacheRead = usage.int("cache_read_input_tokens")
+                    val cacheCreation = usage.int("cache_creation_input_tokens")
+                    recordUsage(
+                        inputTokens = input?.toLong(),
+                        cachedInputTokens = cacheRead?.toLong(),
+                        cacheCreationInputTokens = cacheCreation?.toLong(),
+                    )
+                    if (input != null) emit(ChatEvent.Usage(input, 0))
                 }
                 "message_delta" -> data.obj("usage")?.let { usage ->
-                    emit(ChatEvent.Usage(0, usage.int("output_tokens") ?: 0))
+                    val output = usage.int("output_tokens")
+                    recordUsage(outputTokens = output?.toLong())
+                    if (output != null) emit(ChatEvent.Usage(0, output))
                 }
                 "content_block_start" -> {
                     val cb = data["content_block"]?.jsonObject ?: return@collect

@@ -21,6 +21,7 @@ import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
+import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -158,8 +159,31 @@ class GeminiBackend(
         }
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))
         if (textOpen) emit(ChatEvent.TextEnd(textId))
-        usage?.let {
-            emit(ChatEvent.Usage(it.int("promptTokenCount") ?: 0, (it.int("candidatesTokenCount") ?: 0) + (it.int("thoughtsTokenCount") ?: 0)))
+        usage?.let { meta ->
+            val prompt = meta.int("promptTokenCount")
+            val candidates = meta.int("candidatesTokenCount")
+            val thoughts = meta.int("thoughtsTokenCount")
+            val cached = meta.int("cachedContentTokenCount")
+            recordUsage(
+                inputTokens = prompt?.toLong(),
+                outputTokens = candidates?.toLong(),
+                cachedInputTokens = cached?.toLong(),
+                reasoningTokens = thoughts?.toLong(),
+            )
+            if (thoughts != null) recordUsage(outputTokens = thoughts.toLong())
+            val hasNegativeOutput = (candidates != null && candidates < 0) || (thoughts != null && thoughts < 0)
+            val outputTotal = if (candidates != null || thoughts != null) {
+                if (hasNegativeOutput) -1L else (candidates?.toLong() ?: 0L) + (thoughts?.toLong() ?: 0L)
+            } else null
+            if (prompt != null || outputTotal != null) {
+                val eventOutput = when {
+                    outputTotal == null -> 0
+                    outputTotal > Int.MAX_VALUE -> Int.MAX_VALUE
+                    outputTotal < Int.MIN_VALUE -> Int.MIN_VALUE
+                    else -> outputTotal.toInt()
+                }
+                emit(ChatEvent.Usage(prompt ?: 0, eventOutput))
+            }
         }
         return parts
     }

@@ -20,6 +20,7 @@ import dev.ai.elements.core.provider.openai.toOpenAi
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
+import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -145,7 +146,12 @@ class OllamaBackend(
                 emit(ChatEvent.ToolInputStart(call.id, call.name))
             }
             if (chunk["done"] == JsonPrimitive(true)) {
-                emit(ChatEvent.Usage(chunk.int("prompt_eval_count") ?: 0, chunk.int("eval_count") ?: 0))
+                val input = chunk.int("prompt_eval_count")
+                val output = chunk.int("eval_count")
+                if (input != null || output != null) {
+                    recordUsage(inputTokens = input?.toLong(), outputTokens = output?.toLong())
+                    emit(ChatEvent.Usage(input ?: 0, output ?: 0))
+                }
             }
         }
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))

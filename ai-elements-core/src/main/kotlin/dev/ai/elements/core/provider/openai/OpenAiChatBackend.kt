@@ -21,6 +21,7 @@ import dev.ai.elements.core.model.inlineModelContext
 import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
+import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -135,7 +136,19 @@ class OpenAiChatBackend(
             val chunk = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
             chunk["error"]?.let { throw ChatBackendException(it.errorMessage()) }
             chunk.obj("usage")?.let { usage ->
-                emit(ChatEvent.Usage(usage.int("prompt_tokens") ?: 0, usage.int("completion_tokens") ?: 0))
+                val input = usage.int("prompt_tokens")
+                val output = usage.int("completion_tokens")
+                val cached = usage.obj("prompt_tokens_details")?.int("cached_tokens")
+                val reasoning = usage.obj("completion_tokens_details")?.int("reasoning_tokens")
+                recordUsage(
+                    inputTokens = input?.toLong(),
+                    outputTokens = output?.toLong(),
+                    cachedInputTokens = cached?.toLong(),
+                    reasoningTokens = reasoning?.toLong(),
+                )
+                if (input != null || output != null) {
+                    emit(ChatEvent.Usage(input ?: 0, output ?: 0))
+                }
             }
             val delta = (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject?.obj("delta") ?: return@collect
 
