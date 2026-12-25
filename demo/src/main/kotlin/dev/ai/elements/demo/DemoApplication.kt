@@ -36,6 +36,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     val agents by lazy { AgentsStore(this) }
     val settings by lazy { AppSettings(this) }
     internal val personalAutomation by lazy { PersonalAutomation(this) }
+    internal val taskBudgets by lazy { TaskBudgetStore(filesDir.resolve("task-budgets.json")) }
     val skills by lazy { SkillsRepository(this) }
     /** The chat's run, followed by [AgentRunService]'s notification. */
     val agentRuns = AgentRunTracker()
@@ -76,6 +77,15 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
         super.onCreate()
         taskScope.launch { observeTaskNotifications() }
         taskScope.launch { personalAutomation.start() }
+        taskScope.launch {
+            try {
+                taskBudgets.load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Keep chat and classic flows usable even if the optional budget ledger is unreadable.
+            }
+        }
         taskScope.launch {
             try {
                 tasks.restore()

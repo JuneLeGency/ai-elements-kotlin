@@ -37,6 +37,7 @@ internal data class ModeBadgeState(
 internal fun evaluateTaskBudget(
     task: AgentTask,
     policy: TaskPolicy,
+    ledger: BudgetLedgerState = BudgetLedgerState.from(task.id, policy),
     nowMs: Long = System.currentTimeMillis(),
     warningFraction: Double = 0.80,
 ): TaskBudgetStatus {
@@ -47,7 +48,6 @@ internal fun evaluateTaskBudget(
     }
     val toolCalls = task.attempts.sumOf { it.toolCalls.coerceAtLeast(0) }
     val tokens = task.attempts.sumOf { it.tokens.coerceAtLeast(0L) }
-    val ledger = BudgetLedgerState.from(task.id, policy)
     val (_, warnings) = BudgetWatch(warningFraction = warningFraction).evaluate(
         state = ledger,
         runId = task.runId,

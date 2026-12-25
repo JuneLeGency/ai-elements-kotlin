@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -52,6 +53,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.BudgetExtensionDecision
+import dev.ai.elements.harness.runtime.BudgetLedgerState
 import dev.ai.elements.harness.runtime.BudgetWarning
 import dev.ai.elements.harness.runtime.DeliveryFailure
 import dev.ai.elements.harness.runtime.QueueBlockReason
@@ -63,7 +66,9 @@ import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
+import dev.ai.elements.demo.TaskBudgetStore
 import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.a2uiRenderer
@@ -388,9 +393,18 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         val taskQueue = remember(queueEntries, task.id, task.runId) {
                             queueEntries.firstOrNull { it.taskId == task.id && it.runId == task.runId }
                         }
-                        val budgetStatus = remember(task) {
+                        val budgetStore = (LocalContext.current.applicationContext as DemoApplication).taskBudgets
+                        val budgetStates by budgetStore.states.collectAsStateWithLifecycle()
+                        val taskPolicy = remember(task) {
                             runCatching { viewModel.runtime.taskPolicy(task) }.getOrNull()
-                                ?.let { evaluateTaskBudget(task, it) }
+                        }
+                        val taskLedger = taskPolicy?.let { budgetStates[task.id] ?: BudgetLedgerState.from(task.id, it) }
+                        val budgetStatus = remember(task, taskPolicy, taskLedger) {
+                            if (taskPolicy != null && taskLedger != null) {
+                                evaluateTaskBudget(task, taskPolicy, taskLedger)
+                            } else {
+                                null
+                            }
                         }
                         if (taskFailures.isNotEmpty()) {
                             TaskDeliveryFailureNotice(taskFailures)
@@ -398,8 +412,29 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         if (taskQueue != null) {
                             TaskQueueStatusNotice(taskQueue)
                         }
-                        if (budgetStatus != null && budgetStatus.warnings.isNotEmpty()) {
-                            TaskBudgetWarningNotice(budgetStatus.warnings)
+                        if (budgetStatus != null && taskPolicy != null && taskLedger != null &&
+                            (budgetStatus.warnings.isNotEmpty() || taskLedger.extensionDecisions > 0 || taskLedger.wrapUpUsed)
+                        ) {
+                            TaskBudgetWarningNotice(
+                                warnings = budgetStatus.warnings,
+                                ledger = taskLedger,
+                                canExtend = budgetStore.canExtend(taskLedger),
+                                onDecision = { decision ->
+                                    scope.launch {
+                                        viewModel.taskAction {
+                                            budgetStore.decideExtension(task.id, taskPolicy, decision)
+                                            true
+                                        }
+                                    }
+                                },
+                                onClaimWrapUp = {
+                                    scope.launch {
+                                        viewModel.taskAction {
+                                            budgetStore.claimWrapUp(task.id, taskPolicy, authorized = true)
+                                        }
+                                    }
+                                },
+                            )
                         }
                         TaskScopedDetail(
                             task = task,
@@ -583,7 +618,15 @@ private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
 }
 
 @Composable
-private fun TaskBudgetWarningNotice(warnings: List<BudgetWarning>) {
+private fun TaskBudgetWarningNotice(
+    warnings: List<BudgetWarning>,
+    ledger: BudgetLedgerState,
+    canExtend: Boolean,
+    onDecision: (BudgetExtensionDecision) -> Unit,
+    onClaimWrapUp: () -> Unit,
+) {
+    var showExtend by remember(ledger.taskId) { mutableStateOf(false) }
+    var showWrapUp by remember(ledger.taskId) { mutableStateOf(false) }
     val exhausted = warnings.any { it.remaining == 0L }
     Surface(
         color = if (exhausted) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
@@ -605,7 +648,82 @@ private fun TaskBudgetWarningNotice(warnings: List<BudgetWarning>) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            if (ledger.extensionDecisions > 0 || ledger.wrapUpUsed) {
+                Text(
+                    stringResource(
+                        R.string.budget_ledger_summary,
+                        ledger.addedToolCalls,
+                        ledger.addedTokens,
+                        ledger.extensionDecisions,
+                        stringResource(if (ledger.wrapUpUsed) R.string.budget_wrapup_used else R.string.budget_wrapup_available),
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = { showExtend = true },
+                    enabled = canExtend,
+                    modifier = Modifier.testTag("budget-extend"),
+                ) { Text(stringResource(R.string.budget_extend_action)) }
+                TextButton(
+                    onClick = { showWrapUp = true },
+                    enabled = !ledger.wrapUpUsed,
+                    modifier = Modifier.testTag("budget-wrapup"),
+                ) { Text(stringResource(R.string.budget_wrapup_action)) }
+            }
         }
+    }
+    if (showExtend) {
+        AlertDialog(
+            onDismissRequest = { showExtend = false },
+            title = { Text(stringResource(R.string.budget_extend_action)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.budget_extend_confirm,
+                        TaskBudgetStore.DEFAULT_ADD_TOOLS,
+                        TaskBudgetStore.DEFAULT_ADD_TOKENS,
+                        TaskBudgetStore.MAX_ADD_TOOLS,
+                        TaskBudgetStore.MAX_ADD_TOKENS,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showExtend = false; onDecision(BudgetExtensionDecision.APPROVED) },
+                    modifier = Modifier.testTag("budget-extend-approve"),
+                ) { Text(stringResource(R.string.budget_extend_approve)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { showExtend = false; onDecision(BudgetExtensionDecision.DENIED) },
+                        modifier = Modifier.testTag("budget-extend-deny"),
+                    ) { Text(stringResource(R.string.route_denied)) }
+                    TextButton(
+                        onClick = { showExtend = false; onDecision(BudgetExtensionDecision.TIMED_OUT) },
+                        modifier = Modifier.testTag("budget-extend-timeout"),
+                    ) { Text(stringResource(R.string.budget_extend_timeout)) }
+                }
+            },
+        )
+    }
+    if (showWrapUp) {
+        AlertDialog(
+            onDismissRequest = { showWrapUp = false },
+            title = { Text(stringResource(R.string.budget_wrapup_action)) },
+            text = { Text(stringResource(R.string.budget_wrapup_confirm)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { showWrapUp = false; onClaimWrapUp() },
+                    modifier = Modifier.testTag("budget-wrapup-confirm"),
+                ) { Text(stringResource(R.string.budget_wrapup_authorize)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWrapUp = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 

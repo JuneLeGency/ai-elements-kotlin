@@ -276,6 +276,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
 
     suspend fun forget(taskId: String) = reportGate.withLock {
         wakeups.forget(taskId)
+        app.taskBudgets.forget(taskId)
         notes.update { list -> list.filterNot { it.taskId == taskId } }
         loadHistory()
         val retained = history.value.filterNot { it.taskId == taskId }

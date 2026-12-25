@@ -58,4 +58,14 @@
     <string name="queue_reason_policy">ポリシーの評価に失敗しました</string>
     <string name="queue_waiting_resources">対象リソース: %1$s</string>
     <string name="queue_blocked_by">保持中のタスク ID: %1$s</string>
+    <string name="budget_extend_action">予算を延長</string>
+    <string name="budget_extend_approve">承認する</string>
+    <string name="budget_extend_timeout">タイムアウト</string>
+    <string name="budget_extend_confirm">ツール呼び出し +%1$d 回、トークン +%2$d を上限内（最大 +%3$d 回 / +%4$d）で追加します。拒否・タイムアウト時は追加されません。実際の請求は上限を超える場合があります。</string>
+    <string name="budget_wrapup_action">ツールなし要約</string>
+    <string name="budget_wrapup_authorize">1回のみ承認</string>
+    <string name="budget_wrapup_confirm">このタスクにツールなしの最終要約を 1 回だけ許可します。追加のモデル料金が発生する可能性があり、再利用できません。</string>
+    <string name="budget_ledger_summary">延長済み: +%1$d 回、+%2$d トークン（判断 %3$d 回）· 要約: %4$s</string>
+    <string name="budget_wrapup_used">使用済み</string>
+    <string name="budget_wrapup_available">未使用</string>
 </resources>

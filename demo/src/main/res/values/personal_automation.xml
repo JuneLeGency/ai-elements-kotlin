@@ -58,4 +58,14 @@
     <string name="queue_reason_policy">Policy evaluation failed</string>
     <string name="queue_waiting_resources">Resources: %1$s</string>
     <string name="queue_blocked_by">Held by task IDs: %1$s</string>
+    <string name="budget_extend_action">Extend budget</string>
+    <string name="budget_extend_approve">Approve</string>
+    <string name="budget_extend_timeout">Timed out</string>
+    <string name="budget_extend_confirm">Add up to +%1$d tool calls and +%2$d tokens (host ceiling: +%3$d tools / +%4$d tokens). Denying or timing out adds zero. Actual provider bills may exceed app caps.</string>
+    <string name="budget_wrapup_action">Claim wrap-up</string>
+    <string name="budget_wrapup_authorize">Authorize once</string>
+    <string name="budget_wrapup_confirm">Authorize a single no-tool wrap-up turn for this task. This may incur extra model charges and cannot be repeated.</string>
+    <string name="budget_ledger_summary">Extensions: +%1$d tools, +%2$d tokens (%3$d decisions) · Wrap-up: %4$s</string>
+    <string name="budget_wrapup_used">used</string>
+    <string name="budget_wrapup_available">unused</string>
 </resources>

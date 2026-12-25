@@ -58,4 +58,14 @@
     <string name="queue_reason_policy">任務策略驗證失敗</string>
     <string name="queue_waiting_resources">等待資源：%1$s</string>
     <string name="queue_blocked_by">佔用任務 ID：%1$s</string>
+    <string name="budget_extend_action">延長預算</string>
+    <string name="budget_extend_approve">核准延長</string>
+    <string name="budget_extend_timeout">標記逾時</string>
+    <string name="budget_extend_confirm">最多增加 +%1$d 次工具呼叫與 +%2$d 詞元（宿主總上限：+%3$d 次 / +%4$d 詞元）。拒絕或逾時均不增加額度。實際服務商帳單可能高於應用上限。</string>
+    <string name="budget_wrapup_action">無工具收尾</string>
+    <string name="budget_wrapup_authorize">授權一次</string>
+    <string name="budget_wrapup_confirm">單獨授權本任務執行一次無工具收尾回覆。此操作可能產生額外模型費用且不可重複使用。</string>
+    <string name="budget_ledger_summary">已延長：+%1$d 次工具、+%2$d 詞元（%3$d 次決策）· 收尾：%4$s</string>
+    <string name="budget_wrapup_used">已使用</string>
+    <string name="budget_wrapup_available">未使用</string>
 </resources>
