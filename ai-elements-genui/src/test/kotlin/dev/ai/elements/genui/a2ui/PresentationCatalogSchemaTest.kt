@@ -6,6 +6,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,6 +72,37 @@ class PresentationCatalogSchemaTest {
         assertEquals(expected.keys, declared.keys)
         for ((name, used) in expected) {
             assertTrue("$name schema missing renderer properties: ${used - declared.getValue(name)}", declared.getValue(name).containsAll(used))
+        }
+    }
+
+    @Test fun validatorAcceptsValidAndDataBoundComponentsAndRejectsSchemaViolations() {
+        val valid = listOf(
+            """{"component":"SourceList","sources":[{"url":"https://example.com","title":"Docs"}]}""",
+            """{"component":"SourceList","sources":{"@path":"/sources"}}""",
+            """{"component":"AttachmentPreview","url":"https://example.com/a.pdf","mediaType":"application/pdf"}""",
+            """{"component":"TaskProgress","title":"Plan","children":["s1","s2"]}""",
+            """{"component":"TaskStep","label":"Run","status":"waiting","action":{"event":{"name":"go"}}}""",
+            """{"component":"TrendChart","values":[1,null,3.5],"labels":["a","b","c"]}""",
+            """{"component":"Table","columns":["A","B"],"rows":[["x",1],[null,true]]}""",
+            """{"component":"Carousel","children":{"componentId":"card","path":"/items"}}""",
+        )
+        valid.forEach { raw ->
+            assertNull(raw, validatePresentationComponent(Json.parseToJsonElement(raw).jsonObject))
+        }
+
+        val invalid = listOf(
+            """{"component":"SourceList","sources":[{"title":"No URL"}]}""",
+            """{"component":"AttachmentPreview","url":"https://example.com/x.exe","mediaType":"application/octet-stream"}""",
+            """{"component":"TaskProgress","title":"Missing children"}""",
+            """{"component":"TaskStep","label":"Bad","status":"unknown"}""",
+            """{"component":"TrendChart","values":["not-a-number"]}""",
+            """{"component":"Table","columns":[],"rows":[]}""",
+            """{"component":"Table","columns":["A"],"rows":[[{"nested":true}]]}""",
+            """{"component":"Carousel"}""",
+            """{"component":"UnknownCard"}""",
+        )
+        invalid.forEach { raw ->
+            assertNotNull(raw, validatePresentationComponent(Json.parseToJsonElement(raw).jsonObject))
         }
     }
 }

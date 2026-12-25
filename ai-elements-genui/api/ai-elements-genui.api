@@ -101,6 +101,10 @@ public final class dev/ai/elements/genui/a2ui/A2uiPresentationCatalogKt {
 	public static final fun getA2uiPresentationCatalog ()Ldev/ai/elements/genui/a2ui/A2uiCatalog;
 }
 
+public final class dev/ai/elements/genui/a2ui/A2uiPresentationValidatorKt {
+	public static final fun validatePresentationComponent (Lkotlinx/serialization/json/JsonObject;)Ljava/lang/String;
+}
+
 public final class dev/ai/elements/genui/a2ui/A2uiState {
 	public static final field $stable I
 	public fun <init> ()V
