@@ -1,6 +1,7 @@
 package dev.ai.elements.samples.inappagent
 
 import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
 import dev.ai.elements.harness.planning.TaskPlanStore
@@ -63,5 +64,28 @@ class PlanProgressConsumerTest {
         assertEquals(listOf("read"), applied.preservedStepIds)
         assertEquals(listOf("write"), applied.invalidatedStepIds)
         assertEquals(listOf("send"), applied.addedStepIds)
+    }
+
+    @Test fun draftPlanRequiresHostApprovalAndReplanApprovedWorks() = runBlocking<Unit> {
+        val draft = GoalPlanDraft.parseJson(
+            """{"steps":[{"id":"read","content":"Read"},{"id":"write","content":"Write","dependsOn":["read"],"status":"completed"}]}""",
+        )
+        assertTrue(draft.toPlanItems().all { it.status == TaskStatus.PENDING })
+        assertTrue(runCatching { draft.approve(approvedByHost = false) { _, _, _ -> true } }.isFailure)
+        val facts = mutableSetOf<Triple<String, String, String>>()
+        val verify = { s: String, r: String, ref: String -> Triple(s, r, ref) in facts }
+        val plan = draft.approve(approvedByHost = true, verify = verify)
+        val seed = TaskPlanStore(files.root, "draft-goal", "seed")
+        seed.set(draft.toPlanItems())
+        assertTrue(plan.claim(TaskPlanStore(files.root, "draft-goal", "r1"), "read", "seed"))
+        facts.add(Triple("read", "r1", "ok"))
+        assertTrue(plan.complete(TaskPlanStore(files.root, "draft-goal", "r1"), "read", "ok"))
+        val revised = GoalPlanDraft.parseJson(
+            """{"steps":[{"id":"read","content":"Read"},{"id":"write","content":"Write","dependsOn":["read"]},{"id":"review","content":"Review","dependsOn":["write"]}]}""",
+        )
+        val res = revised.replanApproved(plan, seed, approvedByHost = true, revisedVerify = verify)
+        assertTrue(res.applied)
+        assertEquals(listOf("read"), res.preservedStepIds)
+        assertEquals(listOf("review"), res.addedStepIds)
     }
 }
