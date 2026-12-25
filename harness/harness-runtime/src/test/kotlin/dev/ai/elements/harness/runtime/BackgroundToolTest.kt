@@ -237,7 +237,7 @@ class BackgroundToolTest {
         val failed = tasks.waitForTask()
         val other = FileToolSteps(dir.root.resolve("steps"), "other")
         assertTrue(runCatching { other.completedCalls(failed, failed.runId) }.isFailure)
-        val saved = dir.root.resolve("steps").listFiles()!!.single()
+        val saved = dir.root.resolve("steps").listFiles()!!.single { it.name.endsWith(".json") }
         val prior = saved.readText()
         assertTrue("read-0" in prior)
         saved.writeText(prior.replace("read-0", "changed"))

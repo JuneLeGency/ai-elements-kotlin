@@ -464,6 +464,10 @@ public final class dev/ai/elements/harness/runtime/QueueBlockReason : java/lang/
 	public static fun values ()[Ldev/ai/elements/harness/runtime/QueueBlockReason;
 }
 
+public final class dev/ai/elements/harness/runtime/QueueStatusKt {
+	public static final fun detectResourceWaitCycle (Ljava/util/Map;Ljava/util/Map;)Ljava/util/List;
+}
+
 public final class dev/ai/elements/harness/runtime/QueuedTaskInfo {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/QueueBlockReason;Ljava/util/List;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -887,6 +891,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun resumeFollowUps (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setConversationLimit (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun setConversationLimit$default (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun setConversationPriority (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submit (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submitOnce (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

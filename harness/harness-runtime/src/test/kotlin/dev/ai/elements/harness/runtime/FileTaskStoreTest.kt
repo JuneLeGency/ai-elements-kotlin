@@ -54,7 +54,7 @@ class FileTaskStoreTest {
         assertFalse(file.readText().contains("Proceed?"))
         reopened.save(listOf(completed))
         assertEquals(listOf(completed), store.load())
-        assertEquals(listOf("tasks.json"), file.parentFile!!.list()!!.toList())
+        assertEquals(listOf("tasks.json"), file.parentFile!!.list()!!.filterNot { it.endsWith(".lock") })
     }
 
     @Test
@@ -138,7 +138,7 @@ class FileTaskStoreTest {
         val error = runCatching { FileTaskStore(destination).save(listOf(queued)) }.exceptionOrNull()
         assertTrue(error is IOException)
         assertEquals("original", marker.readText())
-        assertEquals(listOf("tasks.json"), directory.list()!!.toList())
+        assertEquals(listOf("tasks.json"), directory.list()!!.filterNot { it.endsWith(".lock") })
         assertTrue(runCatching { FileTaskStore(destination).load() }.isFailure)
     }
 }

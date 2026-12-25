@@ -80,6 +80,7 @@ class TaskRuntime(
     private val active = mutableMapOf<String, Run>()
     private class ConversationLimit(val active: Int?, val queued: Int?)
     private val conversationLimits = mutableMapOf<String, ConversationLimit>()
+    private val conversationPriorities = mutableMapOf<String, Int>()
     private val stoppingRemote = mutableSetOf<Pair<String, String>>()
     private val waiters = mutableMapOf<Pair<String, String>, CompletableDeferred<AgentTask>>()
     private var loaded = false
@@ -117,6 +118,29 @@ class TaskRuntime(
     }
 
     /**
+     * Set a scheduling priority for [conversationId] (default `0`; higher runs first among
+     * ready queued tasks while keeping FIFO tie-breaking for equal priorities). Existing active
+     * runs are never preempted. Call before [restore] on startup when using custom priorities.
+     */
+    suspend fun setConversationPriority(conversationId: String, priority: Int) {
+        require(conversationId.isNotBlank())
+        lock.withLock {
+            if (priority == 0) conversationPriorities.remove(conversationId)
+            else conversationPriorities[conversationId] = priority
+            if (loaded) withContext(NonCancellable) { drain() }
+        }
+    }
+
+    private fun orderedQueued(): List<AgentTask> {
+        val queued = snapshots.value.filter { it.status == AgentTaskStatus.QUEUED }
+        if (conversationPriorities.isEmpty() || queued.size <= 1) return queued
+        return queued.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<AgentTask>> { conversationPriorities[it.value.conversationId] ?: 0 }
+                .thenBy { it.index })
+            .map { it.value }
+    }
+
+    /**
      * Read-only FIFO snapshot explaining each `QUEUED` task's queue position and current blocker
      * (global capacity, per-conversation cap, exclusive resource contention, remote cancellation,
      * or policy failure). Payload-free and mirrors [nextReady] reservation semantics without
@@ -133,8 +157,7 @@ class TaskRuntime(
         val globalFull = active.size >= maxConcurrent
         val result = mutableListOf<QueuedTaskInfo>()
         var position = 0
-        for (task in snapshots.value) {
-            if (task.status != AgentTaskStatus.QUEUED) continue
+        for (task in orderedQueued()) {
             position += 1
             if ((task.id to task.runId) in stoppingRemote) {
                 result += QueuedTaskInfo(
@@ -586,8 +609,8 @@ class TaskRuntime(
         val full = if (conversationLimits.isEmpty()) emptySet() else active.values
             .groupingBy { it.conversationId }.eachCount()
             .filter { (owner, count) -> count >= (conversationLimits[owner]?.active ?: maxConcurrent) }.keys
-        for (task in snapshots.value) {
-            if (task.status != AgentTaskStatus.QUEUED || (task.id to task.runId) in stoppingRemote) continue
+        for (task in orderedQueued()) {
+            if ((task.id to task.runId) in stoppingRemote) continue
             // A conversation without capacity must not reserve keys needed by other chats.
             if (task.conversationId in full) continue
             val limits = try {

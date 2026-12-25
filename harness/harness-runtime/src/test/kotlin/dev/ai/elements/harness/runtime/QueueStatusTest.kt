@@ -87,4 +87,64 @@ class QueueStatusTest {
             scope.cancel()
         }
     }
+
+    @Test fun conversationPriorityOrdersQueuedTasksAndMatchesQueueStatus() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val releaseBlocker = CompletableDeferred<Unit>()
+        val startedBlocker = CompletableDeferred<Unit>()
+        val startedOrder = mutableListOf<String>()
+        try {
+            val runtime = TaskRuntime(
+                scope = scope,
+                store = MemoryTaskStore(),
+                maxConcurrent = 1,
+                backend = { task, _ ->
+                    ChatBackend {
+                        flow {
+                            synchronized(startedOrder) { startedOrder += task.agent }
+                            if (task.agent == "blocker") {
+                                startedBlocker.complete(Unit)
+                                releaseBlocker.await()
+                            }
+                            emit(ChatEvent.TextDelta("t", "ok"))
+                            emit(ChatEvent.Finish)
+                        }
+                    }
+                },
+            )
+            runtime.setConversationPriority("vip", 10)
+            val blocker = runtime.submit("normal", "blocker", "First running")
+            startedBlocker.await()
+            val normal = runtime.submit("normal", "low-job", "Low")
+            val vip1 = runtime.submit("vip", "vip-1", "High 1")
+            val vip2 = runtime.submit("vip", "vip-2", "High 2")
+
+            val positions = runtime.queueStatus().map { it.taskId to it.position }
+            assertEquals(listOf(vip1 to 1, vip2 to 2, normal to 3), positions)
+
+            releaseBlocker.complete(Unit)
+            for (id in listOf(blocker, vip1, vip2, normal)) {
+                val runId = runtime.tasks.value.single { it.id == id }.runId
+                runtime.await(id, runId)
+            }
+            assertEquals(listOf("blocker", "vip-1", "vip-2", "low-job"), startedOrder)
+        } finally {
+            releaseBlocker.complete(Unit)
+            scope.cancel()
+        }
+    }
+
+    @Test fun detectResourceWaitCycleFindsDeadlockAndIgnoresAcyclicGraphs() {
+        val acyclic = detectResourceWaitCycle(
+            heldResources = mapOf("a" to setOf("r1"), "b" to setOf("r2")),
+            waitingResources = mapOf("b" to setOf("r1"), "c" to setOf("r2")),
+        )
+        assertTrue(acyclic.isEmpty())
+
+        val cycle = detectResourceWaitCycle(
+            heldResources = mapOf("a" to setOf("r1"), "b" to setOf("r2")),
+            waitingResources = mapOf("a" to setOf("r2"), "b" to setOf("r1")),
+        )
+        assertEquals(listOf("a", "b", "a"), cycle)
+    }
 }

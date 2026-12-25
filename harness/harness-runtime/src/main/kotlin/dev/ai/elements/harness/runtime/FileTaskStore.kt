@@ -5,6 +5,7 @@ import dev.ai.elements.core.model.Role
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -13,7 +14,9 @@ import kotlinx.serialization.json.Json
 /**
  * Single-owner task snapshots in an app-private file. Supply a distinct file for each account.
  * A missing file starts empty. An unreadable snapshot fails closed so recovery never overwrites
- * an unknown queue. The host controls retention and backup of transcripts and tool output.
+ * an unknown queue. File writes combine an in-process mutex with an advisory [java.nio.channels.FileLock]
+ * on a sidecar `.lock` file; keep one active [TaskRuntime] owner per queue for read-modify-write
+ * consistency. The host controls retention and backup of transcripts and tool output.
  */
 class FileTaskStore(private val file: File) : TaskStore {
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,18 +55,32 @@ class FileTaskStore(private val file: File) : TaskStore {
     }
 }
 
-/** Called on the IO dispatcher by both local task stores. */
+private val snapshotLocks = Array(64) { Any() }
+
+/** Called on the IO dispatcher by local task stores; guards both in-process and cross-process writes. */
 internal fun File.replaceSnapshot(content: String) {
-    val directory = requireNotNull(absoluteFile.parentFile)
+    val canonical = canonicalFile
+    val directory = requireNotNull(canonical.parentFile)
     if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) throw IOException("Cannot create task directory")
-    val pending = File.createTempFile("tasks-", ".tmp", directory)
-    try {
-        FileOutputStream(pending).use { stream ->
-            stream.write(content.toByteArray())
-            stream.fd.sync()
+    val lockFile = directory.resolve(".${canonical.name}.lock")
+    val stripe = snapshotLocks[canonical.path.hashCode().and(Int.MAX_VALUE) % snapshotLocks.size]
+    synchronized(stripe) {
+        RandomAccessFile(lockFile, "rw").use { raf ->
+            val fileLock = raf.channel.lock()
+            try {
+                val pending = File.createTempFile("tasks-", ".tmp", directory)
+                try {
+                    FileOutputStream(pending).use { stream ->
+                        stream.write(content.toByteArray())
+                        stream.fd.sync()
+                    }
+                    if (!pending.renameTo(canonical)) throw IOException("Cannot replace task snapshot")
+                } finally {
+                    pending.delete()
+                }
+            } finally {
+                fileLock.release()
+            }
         }
-        if (!pending.renameTo(this)) throw IOException("Cannot replace task snapshot")
-    } finally {
-        pending.delete()
     }
 }
