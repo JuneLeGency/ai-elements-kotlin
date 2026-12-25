@@ -185,4 +185,61 @@ class HistoryCompactionTest {
         assertTrue(runCatching { bound.backend(emptyList(), "", ToolApprover { false }).stream(history).collect { } }.isFailure)
         assertFalse(summarized)
     }
+
+    @Test fun compactsToolOutputsBeforeWindowSelectionSoProtectedTurnsFitAndPinsSurvive() = runBlocking<Unit> {
+        val seen = mutableListOf<List<Message>>()
+        val main = ModelBinding { _, _, _ ->
+            ChatBackend { history ->
+                seen += history
+                flow { emit(ChatEvent.Finish) }
+            }
+        }
+        val oversized = "X".repeat(400) + "END1"
+        val history = listOf(
+            msg("u1", Role.USER, "Rule: always cite files."),
+            toolMsg("a1", "t1", oversized),
+            msg("u2", Role.USER, "CORRECTION: never touch prod."),
+            msg("a2", Role.ASSISTANT, "Understood."),
+            msg("u3", Role.USER, "Old filler turn 1. " + "F".repeat(120)),
+            msg("a3", Role.ASSISTANT, "Filler reply 1. " + "G".repeat(120)),
+            msg("u4", Role.USER, "Latest request."),
+        )
+        // Raw total exceeds 260 chars because of a1 (404 chars), but after compacting a1 to 100 chars
+        // the protected first turn, pinned user correction, and latest turn fit inside 260 chars while
+        // the oversized filler turn is omitted and summarized.
+        val window = HistoryWindow.tokens(
+            maxTokens = 260,
+            preserveFirstTurn = true,
+            pin = { "CORRECTION:" in it.text },
+            estimate = { message ->
+                message.parts.sumOf { part ->
+                    when (part) {
+                        is TextPart -> part.text.length
+                        is ToolPart -> (part.output?.length ?: 0) + part.input.length
+                        else -> 0
+                    }
+                }
+            },
+        )
+        val bound = main.withHistoryCompaction(
+            window = window,
+            toolCompaction = ToolOutputCompaction(keepRecentOutputs = 0, maxHistoricalOutputChars = 100),
+            failOnOverflow = true,
+            summarize = { _, _, _ -> "Older filler omitted." },
+        )
+        bound.backend(emptyList(), "SYS", ToolApprover { false }).stream(history).collect { }
+
+        val sent = seen.single()
+        // Original transcript remains untouched.
+        assertEquals(oversized, (history[1].parts.single() as ToolPart).output)
+        // Protected first rule and pinned user correction survive verbatim; compacted tool output fits limit.
+        assertTrue(sent.any { it.id == "u1" && it.text == "Rule: always cite files." })
+        assertTrue(sent.any { it.id == "u2" && it.text == "CORRECTION: never touch prod." })
+        assertTrue((sent.first { it.id == "a1" }.parts.single() as ToolPart).output!!.length <= 100)
+        // Omitted filler turn was replaced with a MODEL_CONTEXT summary block.
+        assertFalse(sent.any { it.id == "u3" })
+        val summaryPart = sent.last().parts.filterIsInstance<DataPart>().single()
+        assertEquals(DataPart.MODEL_CONTEXT, summaryPart.name)
+        assertTrue("Older filler omitted." in (summaryPart.data as JsonObject).getValue("value").jsonPrimitive.content)
+    }
 }

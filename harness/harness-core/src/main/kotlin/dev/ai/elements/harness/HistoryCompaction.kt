@@ -147,16 +147,17 @@ fun ModelBinding.withHistoryCompaction(
     return ModelBinding { tools, instructions, approver ->
         ChatBackend { history ->
             flow {
-                val selection = window.select(history)
+                val effectiveHistory = if (toolCompaction == null) history else toolCompaction.compact(history)
+                val selection = window.select(effectiveHistory)
                 check(!failOnOverflow || !selection.exceedsLimit) { "Required history exceeds the configured limit." }
 
-                val compactedMessages = if (toolCompaction == null) selection.messages else toolCompaction.compact(selection.messages)
+                val compactedMessages = selection.messages
 
                 var summaryText: String? = null
                 if (selection.omittedMessages > 0 && summarize != null && safeAuthorized(stillAuthorized)) {
                     val keptRefs = IdentityHashMap<Message, Boolean>(selection.messages.size)
                     selection.messages.forEach { keptRefs[it] = true }
-                    val omitted = history.filter { !keptRefs.containsKey(it) }
+                    val omitted = effectiveHistory.filter { !keptRefs.containsKey(it) }
                     if (omitted.isNotEmpty()) {
                         val key = omittedPrefixKey(omitted)
                         val cached = if (cache != null && safeAuthorized(stillAuthorized)) cache.get(key) else null
