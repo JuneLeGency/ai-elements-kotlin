@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 在 `harness-planning` 新增 `GoalPlanDraft` 与 `GoalDraftStep`（`GoalPlanDraft.kt`、`GoalPlanDraftTest.kt`，纯新增 `.api` 更新，零新增依赖与权限）：严格解析候选 DAG JSON 草案（`parseJson`，支持剥离单层 Markdown JSON 围栏，校验步数上限、唯一性、未知依赖、自环与环路，忽略模型自填的 `status`/`approved`/`evidence`/`stamp` 字段），必须显式传入 `approvedByHost = true` 才能通过 `approve` 转为可执行 `GoalPlan` 或经 `replanApproved` 演进现有计划。已通过 `harness-planning`（**15/15**）、`apiCheck`、`lintDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-draft`（17 份 XML **48/48** 消费端测试，含 `PlanProgressConsumerTest`）。
+
 - 在 `harness-runtime` 新增写后重新观察证据校验与多条 `followUps` 合并单轮重检（纯新增 `.api` 更新，零新增依赖与权限）：
   - `DeliveryReview.kt`：新增 `DEFAULT_OBSERVE_CATEGORIES`、`EvidenceCheckResult` 与 `verifyPostWriteObservation`（按 `task.historyStart` 之后的有序工具调用校验每次写操作后存在非变更性重新观察、支持 `ToolPart.location` 精确匹配、`requiredTools` 完成校验，且仅返回不透明调用 ID，可直接传入 `reviewBeforeDelivery`）。
   - `FollowUpRecheck.kt` 与 `TaskRuntime.kt`：新增 `FollowUpRecheckPlan`、`formatCoalescedFollowUps`（单条原样返回、多条经 XML 转义包裹于 `<follow_up_constraints>`）、`planFollowUpRecheck`（撤权失败关闭、未确认写操作禁止重放）、`TaskRuntime.setCoalesceFollowUps(enabled)`（默认 `false` 保持兼容）及 `TaskRuntime.resumeFollowUpsCoalesced(taskId, runId)`。`DemoApplication.kt` 默认启用 `tasks.setCoalesceFollowUps(true)`。已通过 `FollowUpRecheckAndEvidenceTest`（`harness-runtime` **158 通过 / 9 跳过 / 0 失败**）、`:demo`（**40 通过 / 20 跳过 / 0 失败**）、`apiCheck`、`lintDebug`、`check-artifact-layers.py`（`0.7.1-local-followup`）与发布消费端 `:personal-agent`（**8/8**、`lintDebug` 与 R8 `assembleRelease`）。
