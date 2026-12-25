@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-core`（`HistoryWindow.kt`、`HistoryCompaction.kt`）新增摘要回注后的二次预算估算（超限时二分裁剪 `MODEL_CONTEXT` 摘要并保留完整字符，无空间时回退省略提示，零公开 API 变更）。`harness-runtime`（`QueueStatus.kt`、`TaskRuntime.kt`）新增 `TaskRuntime.setConversationPriority`（与 `queueStatus()` 顺序一致）和 `detectResourceWaitCycle` 等待环检测。为 `FileTaskStore.replaceSnapshot`、`TaskPlanStore` 与 `FileMemoryStore` 增加 `.lock` 侧车文件 `FileChannel.lock()` 协同锁（置于进程内互斥锁之内且不删除锁文件，同步调整 `FileTaskStoreTest`、`BackgroundToolTest` 与 `TaskPlanStoreTest` 断言）。Demo 新增持久化 `TaskBudgetStore`（`DemoApplication.kt`、`PersonalAutomation.kt`、`PersonalTasks.kt`、`TaskDiagnostics.kt`、4 语言 `personal_automation.xml`、`TaskBudgetStoreTest`），打通 `BudgetWatch` 批准/拒绝/超时延长与单次无工具收尾授权。
+
 - `harness-runtime` 新增只读 `TaskRuntime.queueStatus()`、`QueuedTaskInfo` 与 `QueueBlockReason`（`QueueStatus.kt`、`TaskRuntime.kt`），按 `nextReady` 相同的先进先出与防饥饿预留语义返回排队位次、阻塞原因、等待资源键与不透明阻塞任务 ID；并在 Demo `PersonalTaskPanel` 接入 `QueueStatusBanner`、`TaskQueueStatusNotice` 与 4 语言 `personal_automation.xml` 文案。修复 `harness-core` 的 `withHistoryCompaction`（`HistoryCompaction.kt`）：改为先执行 `ToolOutputCompaction` 再做 `HistoryWindow.select`，使 `failOnOverflow` 与保留轮次按压缩后体积计算，并补齐验证固定首轮规则与 `pin` 用户纠正保持原文的回归测试（`HistoryCompactionTest`、`QueueStatusTest`、`TaskDiagnosticsTest`）。
 
 - 在 Demo 透出双模式状态徽章、受阻投递与 `BudgetWatch` 预算预警（零库层改动）：`TaskModeMenu`（`PersonalTasks.kt`、`TaskDiagnostics.kt`）新增 Material 3 `BadgedBox` 与含当前模式/计数的 TalkBack 描述；`PersonalTaskPanel` 新增 `DeliveryFailuresBanner`、`TaskDeliveryFailureNotice` 与 `TaskBudgetWarningNotice`（通过 `evaluateTaskBudget` 聚合多轮尝试用量并在 80% 阈值预警），补齐 4 语言 `personal_automation.xml` 文案与 `TaskDiagnosticsTest`。
