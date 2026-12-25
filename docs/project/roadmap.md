@@ -22,7 +22,7 @@ The December upstream parity work includes device-tested question cards and stru
 
 ## Development build · Core Harness comparison
 
-The review of Mika goal evidence and OpenMinis parent scheduling led to [dependency checks and conversation limits](../guides/personal-agent.md#verified-goal). Next priorities are rechecking constraints and evidence before delivery, budget warnings, controlled wrap-up and delivery retries by failure reason. Phone control remains optional.
+The review of Mika goal evidence and OpenMinis parent scheduling led to [dependency checks and conversation limits](../guides/personal-agent.md#verified-goal). Added `reviewBeforeDelivery` (`DeliveryReview.kt`), `BudgetWatch` (`BudgetWatch.kt`, one-shot warnings, ceiling-bounded extensions, single independently authorized wrap-up), and `TaskOutbox.flushClassified` (`TaskDelivery.kt`, classified bounded retries and inspectable `failures()`) in `harness-runtime`. Remaining items include multi-day goal changes with safe replanning, interrupted-tail diagnostics, and host wiring for budget extension prompts. Phone control remains optional.
 
 ## Development build · Android sandbox service lifecycle fix
 

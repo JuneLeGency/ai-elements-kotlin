@@ -2,6 +2,10 @@
 
 ## 开发中
 
+- `harness-runtime` 新增 `BudgetWatch`、`BudgetLedgerState`、`BudgetResource`、`BudgetWarning` 与 `BudgetExtensionDecision`（`BudgetWatch.kt`），支持跨重启单次预算预警、带上限的用户延长审批（拒绝/超时不增加且不重置累计上限）以及须独立付费授权的单次无工具收尾认领。`TaskOutbox` 新增 `flushClassified`、`failures()`、`DeliveryOutcome` 与 `DeliveryFailure`（`TaskDelivery.kt`）：对 `AUTHORIZATION_REVOKED`/`PERMANENT_FAILURE` 立即停止并持久化原因，`PARENT_BUSY` 短间隔重试，`TRANSIENT_FAILURE` 有界指数退避重试，保留原幂等键与终态去重。
+
+- `harness-runtime` 新增 `reviewBeforeDelivery`、`DeliveryVerdict`、`DeliveryBlockReason` 与 `DEFAULT_WRITE_CATEGORIES`（`DeliveryReview.kt`），在最终答复交付前统一核对任务终态、授权代次、待处理 `followUps`、未完成/失败的写操作（已执行写操作禁止重放，仅返回不透明调用 ID）与宿主证据校验。
+
 - 将 5 个直连模型后端（`OpenAiChatBackend`、`OpenAiResponsesBackend`、`AnthropicBackend`、`GeminiBackend`、`OllamaBackend`）的默认 `maxSteps` 从 `8` 调整为 `40`，避免构建/测试/重启等长工具链在中途被截断。在 `AlpineSandbox.start()` 注入 `PYTHONUNBUFFERED=1`，使后台 Python 日志立即可被 `check_command` 读取。优化 `FileSystem`（临时文件 + `fd.sync()` + 原子替换写入、`create_directory` 前置说明、`edit_file` 失配提示先调 `read_file`）、`Shell`（每次新 shell 与 `&`/`nohup` 退出语义、`check_command` 与宿主 `127.0.0.1:<port>` 可达说明、`maxProcesses` 可执行报错）与 `Planning`（`task_id` schema 字段说明、空 `updates` 恢复提示、最终回复前将最后一步标为 `completed`）。Demo 在同时启用 `workspaceFiles` 与 `sandboxShell` 时注入宿主级 `WORKSPACE_BRIDGE_INSTRUCTIONS`，并新增显式启用的端到端评测 `SandboxWebsiteEvalTest`（`-e runWebsiteEval true`）。
 
 - 修复 `harness-shell`（`ProcessTree.kt`、`Shell.kt`）的 Android 子进程树清理逻辑：递归扫描 `/proc/<pid>/stat` 后代（先叶子后父级，防护环路、`selfPid`、`Z`/`X` 状态与基于 `starttime` 的 PID 复用），先发 `SIGTERM` 让 `proot --kill-on-exit` 和服务进程正常释放端口，再对存活后代及重挂载后代的晚生子进程补发 `SIGKILL`。更新 `AlpineSandbox.description`（`harness-sandbox-proot`），明确 Alpine minirootfs 未预装 `httpd` 与 `python3`（需执行 `apk add --no-cache python3`）。新增 `ProcessTreeTest`、`ShellBoundaryTest` 嵌套忽略 `SIGTERM` 孙进程回归测试及显式启用的 `SandboxServiceEvalTest`（`-e runSandboxServiceEval true`）。

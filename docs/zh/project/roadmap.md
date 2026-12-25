@@ -14,7 +14,7 @@
 
 ## 开发版 · 核心 Harness 对照
 
-对照 Mika 的目标证据与 OpenMinis 的父会话调度，加入[依赖检查与会话限额](../guides/personal-agent.md#verified-goal)。下一项为最终交付前的约束与证据复核，其后是超时预警、受控收尾和分类补投。手机操作仍为可选场景。
+对照 Mika 的目标证据与 OpenMinis 的父会话调度，加入[依赖检查与会话限额](../guides/personal-agent.md#verified-goal)。已在 `harness-runtime` 新增 `reviewBeforeDelivery`（`DeliveryReview.kt`）、`BudgetWatch`（`BudgetWatch.kt`：跨重启单次预警、上限受控延长与独立授权的单次收尾）以及 `TaskOutbox.flushClassified`（`TaskDelivery.kt`：分类有界补投与可查的 `failures()` 原因）。后续待办为多日目标变更与安全重规划、中断尾部诊断及宿主预算延长弹窗接线。手机操作仍为可选场景。
 
 ## 开发版 · Android 沙箱服务生命周期修复
 
