@@ -2,6 +2,10 @@
 
 ## 开发中
 
+- `harness-planning` 新增 `GoalPlan.replan` 与 `GoalReplanResult`（`GoalPlan.kt`、`TaskPlanStore.kt`），支持原子演进已批准的有向无环计划：落盘前先校验新图合法性，保留 `revisedVerify` 证据与前置版本未变的 `COMPLETED` 步骤（以及前置版本完好的未变 `IN_PROGRESS` 步骤和上游完好的未变 `CANCELLED` 步骤），将修改、失证或上游失效的步骤重置为 `PENDING`，并在任何 `IN_PROGRESS` 步骤会被修改、移除或失效时拒绝落盘并返回不透明冲突 ID。已在发布消费端 `PlanProgressConsumerTest` 中通过 Maven 坐标验证。
+
+- `harness-runtime` 新增 `diagnoseInterruptedTail`、`InterruptedTailReport` 与 `InterruptedTailKind`（`InterruptedTail.kt`），分类识别中断尾部（无输出、工具已提出未执行、待审批、未确认/失败写操作、工具完成待最终推理、部分答复），仅暴露不透明调用 ID 与 `replaySafe` 标记。在发布消费端新增 `DeliveryBudgetConsumerTest` 验证 `DeliveryReview`、`BudgetWatch`、`TaskOutbox.flushClassified` 与 `diagnoseInterruptedTail` 可通过 Maven 坐标独立接入。
+
 - `harness-runtime` 新增 `BudgetWatch`、`BudgetLedgerState`、`BudgetResource`、`BudgetWarning` 与 `BudgetExtensionDecision`（`BudgetWatch.kt`），支持跨重启单次预算预警、带上限的用户延长审批（拒绝/超时不增加且不重置累计上限）以及须独立付费授权的单次无工具收尾认领。`TaskOutbox` 新增 `flushClassified`、`failures()`、`DeliveryOutcome` 与 `DeliveryFailure`（`TaskDelivery.kt`）：对 `AUTHORIZATION_REVOKED`/`PERMANENT_FAILURE` 立即停止并持久化原因，`PARENT_BUSY` 短间隔重试，`TRANSIENT_FAILURE` 有界指数退避重试，保留原幂等键与终态去重。
 
 - `harness-runtime` 新增 `reviewBeforeDelivery`、`DeliveryVerdict`、`DeliveryBlockReason` 与 `DEFAULT_WRITE_CATEGORIES`（`DeliveryReview.kt`），在最终答复交付前统一核对任务终态、授权代次、待处理 `followUps`、未完成/失败的写操作（已执行写操作禁止重放，仅返回不透明调用 ID）与宿主证据校验。

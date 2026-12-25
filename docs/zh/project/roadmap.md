@@ -14,7 +14,7 @@
 
 ## 开发版 · 核心 Harness 对照
 
-对照 Mika 的目标证据与 OpenMinis 的父会话调度，加入[依赖检查与会话限额](../guides/personal-agent.md#verified-goal)。已在 `harness-runtime` 新增 `reviewBeforeDelivery`（`DeliveryReview.kt`）、`BudgetWatch`（`BudgetWatch.kt`：跨重启单次预警、上限受控延长与独立授权的单次收尾）以及 `TaskOutbox.flushClassified`（`TaskDelivery.kt`：分类有界补投与可查的 `failures()` 原因）。后续待办为多日目标变更与安全重规划、中断尾部诊断及宿主预算延长弹窗接线。手机操作仍为可选场景。
+对照 Mika 的目标证据与 OpenMinis 的父会话调度，加入[依赖检查与会话限额](../guides/personal-agent.md#verified-goal)。已在 `harness-runtime` 新增 `reviewBeforeDelivery`（`DeliveryReview.kt`）、`BudgetWatch`（`BudgetWatch.kt`：跨重启单次预警、上限受控延长与独立授权的单次收尾）、`TaskOutbox.flushClassified`（`TaskDelivery.kt`：分类有界补投与可查的 `failures()` 原因）及 `diagnoseInterruptedTail`（`InterruptedTail.kt`），并在 `harness-planning` 新增 `GoalPlan.replan` 与 `GoalReplanResult`（`GoalPlan.kt`：原子演进有向无环计划，保留已验证/完好工作并拒绝 `IN_PROGRESS` 冲突）。已通过独立发布消费校验（`tools/check-published-consumer.sh 0.7.1-local-planning`，17 份 XML 报告 **43/43** 项通过，含 `DeliveryBudgetConsumerTest` 与 `PlanProgressConsumerTest`）。后续待办为宿主接入交付复核、预算延长弹窗、分类重试与中断尾部 UI，以及跨进程存储协调。手机操作仍为可选场景。
 
 ## 开发版 · Android 沙箱服务生命周期修复
 
