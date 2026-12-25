@@ -2,6 +2,12 @@
 
 ## 开发中
 
+- 将 5 个直连模型后端（`OpenAiChatBackend`、`OpenAiResponsesBackend`、`AnthropicBackend`、`GeminiBackend`、`OllamaBackend`）的默认 `maxSteps` 从 `8` 调整为 `40`，避免构建/测试/重启等长工具链在中途被截断。在 `AlpineSandbox.start()` 注入 `PYTHONUNBUFFERED=1`，使后台 Python 日志立即可被 `check_command` 读取。优化 `FileSystem`（临时文件 + `fd.sync()` + 原子替换写入、`create_directory` 前置说明、`edit_file` 失配提示先调 `read_file`）、`Shell`（每次新 shell 与 `&`/`nohup` 退出语义、`check_command` 与宿主 `127.0.0.1:<port>` 可达说明、`maxProcesses` 可执行报错）与 `Planning`（`task_id` schema 字段说明、空 `updates` 恢复提示、最终回复前将最后一步标为 `completed`）。Demo 在同时启用 `workspaceFiles` 与 `sandboxShell` 时注入宿主级 `WORKSPACE_BRIDGE_INSTRUCTIONS`，并新增显式启用的端到端评测 `SandboxWebsiteEvalTest`（`-e runWebsiteEval true`）。
+
+- 修复 `harness-shell`（`ProcessTree.kt`、`Shell.kt`）的 Android 子进程树清理逻辑：递归扫描 `/proc/<pid>/stat` 后代（先叶子后父级，防护环路、`selfPid`、`Z`/`X` 状态与基于 `starttime` 的 PID 复用），先发 `SIGTERM` 让 `proot --kill-on-exit` 和服务进程正常释放端口，再对存活后代及重挂载后代的晚生子进程补发 `SIGKILL`。更新 `AlpineSandbox.description`（`harness-sandbox-proot`），明确 Alpine minirootfs 未预装 `httpd` 与 `python3`（需执行 `apk add --no-cache python3`）。新增 `ProcessTreeTest`、`ShellBoundaryTest` 嵌套忽略 `SIGTERM` 孙进程回归测试及显式启用的 `SandboxServiceEvalTest`（`-e runSandboxServiceEval true`）。
+
+- `Shell.runCommand` 超时时保留已产生的 `[stdout]`/`[stderr]` 输出（无输出时保持 `[Command timed out after Xs]`），并为非正或非有限的 `timeout_seconds` 提供明确报错。新增显式评测 `SandboxResilienceEvalTest`（`-e runResilienceEval true`），覆盖端口冲突不误杀与切换空闲端口、忽略 `SIGTERM` 超时加 `broken.py` 最小修复、`/workspace` 相对路径与大日志尾部截断，以及 `.env` 保护与拒批不重试。
+
 - `harness-runtime` 新增可选的会话并发与排队限制。`harness-planning` 的 `GoalPlan` 在解锁后续步骤前核对依赖和宿主证据。
 
 - 支持恢复同目录文件笔记的中断确认，按步骤和原轮次提交计划进度，避免并发重复投递后台结果与认领付费简报。

@@ -16,6 +16,20 @@
 
 对照 Mika 的目标证据与 OpenMinis 的父会话调度，加入[依赖检查与会话限额](../guides/personal-agent.md#verified-goal)。下一项为最终交付前的约束与证据复核，其后是超时预警、受控收尾和分类补投。手机操作仍为可选场景。
 
+## 开发版 · Android 沙箱服务生命周期修复
+
+复现并修复了在 `AlpineSandbox` 内停止或超时复合服务命令（如 `cd /workspace && python3 app.py`）导致会话 `Shell` 永久失效的问题：Android 原路径 `pkill -KILL -P $pid` 仅结束 `proot` 直接子进程（`/bin/sh`），孙进程（`python3`、`node`）继续占用管道与 TCP 端口，使 `RunningCommand` 将 `Shell` 置为 `UNCONFIRMED`。改为基于 `/proc/<pid>/stat` 的递归终止（`ProcessTree.kt`：先按叶子优先发 `SIGTERM`，以 `starttime` 与 `Z`/`X` 状态防护误杀与等待，再对存活后代及重挂载后代的晚生子进程补发 `SIGKILL`），并更新 `AlpineSandbox.description` 提示 Alpine minirootfs 未预装 `httpd` 和 `python3`。
+
+2026-12-25 · 公开 API 与依赖零变更（`apiCheck` 通过）。`harness-shell` 与 `harness-sandbox-proot` 通过 JVM 单测与 `lintDebug`。在 `Pixel_9` API 36 模拟器（`arm64-v8a`，隔离包名 `dev.ai.elements.demo.eval`）上，`ShellBoundaryTest`（2/2，含嵌套 `trap '' TERM` 孙进程停止与超时）、`SandboxTest`（1/1）及显式启用的 `SandboxServiceEvalTest`（`-e runSandboxServiceEval true`，覆盖 `apk add python3`、18811 端口重启、`apk add nodejs` 与 18812 HTTP 服务、忽略 `SIGTERM` 的 18813 Python 服务与 18814 `run_command` 超时）全部通过（`4/4`，`20.289s`，无 `UNCONFIRMED`，端口全部 `CLOSED`，`Shell` 保持可用）；未传开关时 `SandboxServiceEvalTest` 默认跳过（`0.017s`）。`AlpineSandbox.isolated` 仍保持 `false`。
+
+## 开发版 · 端到端沙箱建站评测
+
+在 `Pixel_9` API 36 模拟器上通过宿主机回环内存代理（密钥不进入模拟器）接入百炼 `qwen3.8-flash`，运行显式评测 `SandboxWebsiteEvalTest`（串联 `Planning` + `FileSystem` + `Shell(AlpineSandbox)`）。基线在 `write_file` 父目录缺失重试后停在 `Agent stopped after 8 steps`；将 5 个直连后端默认 `maxSteps` 调至 `24` 后虽可提供 `18880` `HTTP 200`，但因猜数字计划 ID 与在 `run_command` 中尝试 `nohup ... &` 仍停在第 24 步（`269,326` 输入 / `14,843` 输出 token，2 次工具错误）。补齐 `FileSystem.write_file`、`Planning.instructions` 与 `Shell.instructions`（保留 `write_plan` fixture 格式）后，整条端到端链路 **通过**（`91.254s`，`14` 轮模型调用、`18` 次工具调用、`0` 工具错误、`0` 流错误、`111,545` 输入 / `7,731` 输出 token，生成 `serve.py`、`demo-site/index.html`、`demo-site/style.css` 并返回 `HTTP 200`，`shell.close()` 后端口 `CLOSED`）。
+
+随后继续补齐 `AlpineSandbox` 的 `PYTHONUNBUFFERED=1`、`FileSystem` 原子 `fd.sync()` 写入与 `read_file` 恢复提示、`Shell` 工具与上限可执行说明、Demo 宿主级 `WORKSPACE_BRIDGE_INSTRUCTIONS`、`Planning` 的 `task_id` schema 说明与空 `updates` 提示，并将 5 个直连后端默认 `maxSteps` 调至 `40`。两轮更高难度 `qwen3.8-flash` 实测均实现 **0 工具错误 / 0 流错误** 且计划全部 `completed`：Python + SQLite `/api/todos` 增删查 + `edit_file` + `stop_command` + 同端口 `18881` 重启（`126.652s`，`23` 轮 / `27` 次调用，`252,743` 入 / `11,749` 出，退出后 `CLOSED`）；叠加 Android `WebBrowser` 的 31 工具交互计数器（`57.649s`，`24` 轮 / `23` 次调用，`166,267` 入 / `3,518` 出，`navigate` → `snapshot` → 两次 `click` → `get_text` = `2` 与 `screenshot`，退出后 `CLOSED`）。
+
+接着修复 `Shell.runCommand` 超时丢失部分 `[stdout]`/`[stderr]` 的问题（并明确 `timeout_seconds` 参数校验报错），新增显式评测 `SandboxResilienceEvalTest`（`-e runResilienceEval true`）。在 `Pixel_9` API 36 与 `qwen3.8-flash` 上 4 项全部通过：端口冲突保留无关 `18891` 服务并切换 `18892`（`41.2s`，`10` 轮 / `9` 次调用，`0` 错误）、`/workspace` 相对路径与 2,501 行大日志尾部保留（`10.0s`，`3` 轮 / `3` 次调用，`0` 错误）、忽略 `SIGTERM` 的 `hang.py` 超时返回 `HANG_BEFORE_LOOP` + 最小修复 `broken.py`（`12.5s`，`7` 轮 / `8` 次调用，`0` 错误，`NO_HANG`）、`.env` 保护与人工拒批 `echo DELETE_SENTINEL` 且零重试（修复测试审批器与 `flowOn` 同步后 `10.1s`，`3` 轮 / `3` 次调用，`denied=1`）。`ShellBoundaryTest`（2/2）与 `SandboxTest`（1/1）`3.005s` 通过。
+
 ## 开发版 · 两阶段目标恢复
 
 [阶段恢复](../guides/personal-agent.md#goal-progress)在三个模型上通过 7/7 次，每次两个阶段、两次模型请求。七场景整组 47/49，另两次失败均为仅靠模型筛选的简报带出了航班信息。宿主预筛选 7/7。文件审核已覆盖进程退出时的恢复，跨进程存储、多日自主运行和真实通知送达仍需独立验证。

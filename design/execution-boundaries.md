@@ -72,6 +72,8 @@
 
 追加的 Android 试验与多次 Linux 冷启动还复现了另一种竞态。请求停止后，Android 可中断正在等待的读取，JDK 可在两次读取之间关闭管道。两路读取都已结束且直接进程退出时保留超时或停止原因，未读到 EOF 的结果仍不能用于完整计算。主动停止前的读取异常、关闭失败、读取仍未结束或退出码缺失都保持 `UNCONFIRMED`。最终 16 个 Shell 用例在 10 个全新 Temurin 21 Ubuntu 容器中通过。原有 5 项契约另通过 35 轮。API 36 模拟器核对了超时、拒绝不完整计算和继续启动新命令。
 
+2026-12-25 补充：Android 复现了复合命令（`cd /workspace && python3 app.py`）停止或超时时 `pkill -KILL -P $pid` 仅杀掉 `proot` 直接子进程、留下孙进程占用管道与 TCP 端口并导致 `Shell` 进入 `UNCONFIRMED` 的问题。Android 现改用 [ProcessTree.kt](../harness/harness-shell/src/main/kotlin/dev/ai/elements/harness/shell/ProcessTree.kt) 递归扫描 `/proc/<pid>/stat`（先叶子后父级发 `SIGTERM`，以 `starttime` 与 `Z`/`X` 状态过滤，超时后补发 `SIGKILL` 给存活后代及已重挂载后代的晚生子进程）。`Pixel_9` API 36 上 `ShellBoundaryTest`（2/2）、`SandboxTest`（1/1）及显式 `SandboxServiceEvalTest`（Python、Node.js、忽略 `SIGTERM` 服务与超时，`4/4`，`20.289s`）均通过且端口全部释放。已脱离父链的双重 fork 孤儿仍不在 `/proc` 树遍历保证内，`AlpineSandbox.isolated` 保持 `false`。
+
 ## 通知和外部交付
 
 站点示例直接测试 `ScheduledRoute` 和合成收件箱。示例应用清单声明独立调度 worker 所需的通知权限，未请求或授予系统权限。Demo 的个人任务通知只含状态。独立 `ScheduledAgentWorker` 的无路由模式保留原有行为，会保存并可能通知标题、结果或错误文字。路由模式也会更新调度历史。敏感工作应走绑定路由，只返回可保存的摘要，另由宿主检查通知目标与锁屏策略。实际厂商推送、第三方导出和系统锁屏未作验证。
