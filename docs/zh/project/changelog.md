@@ -2,6 +2,10 @@
 
 ## 开发中
 
+- 在 `ai-elements-core` 新增 `ModelUsage` 与 `ModelRequestObserver.detailed(...)`（纯新增 API，`ai-elements-chat` 零改动，`apiCheck` 通过），并在 `ai-elements-genui` 启用 A2UI v1.0 `strictMode` / `validate` 一致性规则：
+  - `ai-elements-core`（`ModelRequestObserver.kt`、`OpenAiChatBackend.kt`、`OpenAiResponsesBackend.kt`、`AnthropicBackend.kt`、`GeminiBackend.kt`、`OllamaBackend.kt`、`ModelUsageObserverTest.kt`）：区分缺失用量（`usageReported = false`，计数为 `null`）与显式 `0`（`usageReported = true`，`0L`），独立透出 `cachedInputTokens`、`cacheCreationInputTokens` 与 `reasoningTokens`（不重复计入 `inputTokens`/`outputTokens`），保留 Anthropic 显式 `input_tokens: 0`，拦截被正向 `thoughtsTokenCount` 掩盖的负 `candidatesTokenCount`，停止 Ollama 在缺字段时发出伪造的 `ChatEvent.Usage(0, 0)`，并保持旧 `ModelRequestObserver(begin)` 构造器兼容（自定义后端继续经 `ChatEvent.Usage` 回退汇总）。已通过 Maven 坐标（`ModelRoutingConsumerTest`，`0.7.1-local-usage`）验证。
+  - `ai-elements-genui`（`A2uiState.kt`、`A2uiConformanceTest.kt`）：在同一批 `updateComponents`/`createSurface.components` 中原子拒绝重复组件 ID（不修改原 surface），将 `MAX_DEPTH` 对齐为 `50`，并启用全部 `strictMode: true` 与 `action: validate` 一致性用例（**25/25** 全部通过，含 3 条严格模式）。
+
 - 在 Demo 接入 `TaskBudgetStore` 延长执行与零工具收尾、`ExecutionWindow`/`evaluateEventTriage` 与 `UserProfileReview`，并补齐目录一致性及独立发布消费测试（零库生产代码与 `.api` 基线变更）：
   - Demo 预算执行与收尾（`TaskBudgetStore.kt`、`AgentRuntime.kt`、`DemoApplication.kt`、`PersonalTasks.kt`、`TaskBudgetStoreTest.kt`、4 语言 `personal_automation.xml`）：`applyBudgetExtension` 在 `taskPolicy(task)` 中带溢出保护地同时提升单轮与任务累计上限，`baseTaskPolicy(task)` 供预警评估避免重复计入；`generateBudgetWrapUp` 复核当前授权并复用 `summarizeHistoryWithModel` 生成单次无工具收尾摘要，经侧车 `.lock` 原子写入 `task-budgets-wrapups.json`（随 `forget` 清理）。
   - Demo 触发窗口与资料审核（`PersonalAutomation.kt`、`AutomationSettings.kt`、`AgentRuntime.kt`、`UserProfileSettings.kt`、`AutomationWindowAndProfileReviewTest.kt`、4 语言 `personal_automation.xml` 与 `user_profile.xml`）：`DeliveryPreferences` 新增向后兼容的 `windowEnabled`、`windowStartHour`、`windowEndHour`、`missedPolicy` 与 `minWatchIntervalMinutes`，通过 `ExecutionWindow.evaluate` 与 `evaluateEventTriage` 约束电量观察触发；`UserProfileSettings` 并行加载 `FileUserProfileLedgerStore.scoped`，修改/清空字段时记录 `review.withdraw(...)`，清空全部资料时同步擦除账本，并展示待审候选的确认/拒绝入口及已抑制指纹与审计计数。
