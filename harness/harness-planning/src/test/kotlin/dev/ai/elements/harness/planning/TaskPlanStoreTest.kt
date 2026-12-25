@@ -82,7 +82,7 @@ class TaskPlanStoreTest {
         store.set(listOf(step))
         assertTrue(runCatching { store.set(listOf(step, step)) }.isFailure)
         assertEquals(listOf(step), store.get())
-        val file = tmp.root.listFiles()!!.single()
+        val file = tmp.root.listFiles()!!.single { it.name.endsWith(".json") }
         file.writeText("[")
         assertTrue(runCatching { store.set(listOf(PlanItem("other", "oops"))) }.isFailure)
         assertEquals("[", file.readText())

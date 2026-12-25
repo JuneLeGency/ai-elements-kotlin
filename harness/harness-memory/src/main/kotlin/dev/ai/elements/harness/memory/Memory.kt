@@ -18,6 +18,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -115,7 +116,7 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
     }
 
     internal suspend fun <T> inspect(name: String, resolve: (String?) -> T): T = lock.withLock {
-        io { resolve(currentVersion(resolveNote(name))) }
+        io { withStoreLock { resolve(currentVersion(resolveNote(name))) } }
     }
 
     /** Keep both ledger transitions inside the same critical section as the note CAS. */
@@ -124,29 +125,43 @@ class FileMemoryStore(private val directory: File) : MemoryStore {
         prepare: () -> Unit = {}, finish: () -> Unit = {},
     ): String? = lock.withLock {
         io {
-            val file = resolveNote(name)
-            if (currentVersion(file) != expectedVersion) {
-                throw MemoryConflictException("$name changed while it was being edited; read it again.")
-            }
-            if (content == null) {
-                requireNotNull(expectedVersion)
-                prepare()
-                check(file.delete()) { "Could not delete $name" }
-            } else {
-                val tmp = File.createTempFile(".memory-", ".tmp", directory)
-                try {
-                    FileOutputStream(tmp).use { output ->
-                        output.write(content.toByteArray(Charsets.UTF_8))
-                        output.fd.sync()
-                    }
-                    prepare()
-                    Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                } finally {
-                    tmp.delete()
+            withStoreLock {
+                val file = resolveNote(name)
+                if (currentVersion(file) != expectedVersion) {
+                    throw MemoryConflictException("$name changed while it was being edited; read it again.")
                 }
+                if (content == null) {
+                    requireNotNull(expectedVersion)
+                    prepare()
+                    check(file.delete()) { "Could not delete $name" }
+                } else {
+                    val tmp = File.createTempFile(".memory-", ".tmp", directory)
+                    try {
+                        FileOutputStream(tmp).use { output ->
+                            output.write(content.toByteArray(Charsets.UTF_8))
+                            output.fd.sync()
+                        }
+                        prepare()
+                        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    } finally {
+                        tmp.delete()
+                    }
+                }
+                finish()
+                content?.let(::version)
             }
-            finish()
-            content?.let(::version)
+        }
+    }
+
+    private inline fun <T> withStoreLock(block: () -> T): T {
+        directory.mkdirs()
+        return RandomAccessFile(directory.resolve(".store.lock"), "rw").use { raf ->
+            val fileLock = raf.channel.lock()
+            try {
+                block()
+            } finally {
+                fileLock.release()
+            }
         }
     }
 

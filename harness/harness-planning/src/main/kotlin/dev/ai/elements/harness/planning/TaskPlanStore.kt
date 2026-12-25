@@ -2,6 +2,7 @@ package dev.ai.elements.harness.planning
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,8 @@ import kotlinx.serialization.json.put
 /**
  * A private, task-scoped plan. Reopen the same task on each follow-up with its new run ID.
  * [executionFor] traces each step to the last run that changed it. Multiple [Planning] instances
- * inside one process share the read-modify-write lock. Use a separate directory per account.
+ * share the read-modify-write lock (in-process mutex plus advisory `.lock` file lock across
+ * processes on the same filesystem). Use a separate directory per account.
  */
 class TaskPlanStore(directory: File, taskId: String, private val runId: String) : PlanStore {
     init {
@@ -28,7 +30,21 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
 
     private val key = MessageDigest.getInstance("SHA-256").digest(taskId.toByteArray()).joinToString("") { "%02x".format(it) }
     private val file = directory.resolve("$key.json")
+    private val lockFile = directory.resolve(".$key.lock")
     private val lock = locks[key.hashCode().and(Int.MAX_VALUE) % locks.size]
+
+    private inline fun <T> withFileLock(block: () -> T): T {
+        val dir = requireNotNull(lockFile.absoluteFile.parentFile)
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw java.io.IOException("Cannot create plan directory")
+        return RandomAccessFile(lockFile, "rw").use { raf ->
+            val fileLock = raf.channel.lock()
+            try {
+                block()
+            } finally {
+                fileLock.release()
+            }
+        }
+    }
 
     override suspend fun get(): List<PlanItem> = withContext(Dispatchers.IO) { read().map { it.item } }
 
@@ -56,21 +72,25 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
     ): Boolean = lock.withLock {
         require(expectedRunId.isNotBlank() && expected.id.isNotBlank())
         withContext(Dispatchers.IO) {
-            val steps = read()
-            val current = steps.singleOrNull { it.item.id == expected.id } ?: return@withContext false
-            if (expected.status == status) return@withContext false
-            val target = Step(expected.copy(status = status), runId)
-            if (current == target) return@withContext true
-            if (current.item != expected || current.runId != expectedRunId) return@withContext false
-            write(steps.map { if (it === current) target else it })
-            true
+            withFileLock {
+                val steps = read()
+                val current = steps.singleOrNull { it.item.id == expected.id } ?: return@withFileLock false
+                if (expected.status == status) return@withFileLock false
+                val target = Step(expected.copy(status = status), runId)
+                if (current == target) return@withFileLock true
+                if (current.item != expected || current.runId != expectedRunId) return@withFileLock false
+                write(steps.map { if (it === current) target else it })
+                true
+            }
         }
     }
 
     /** Remove a finished task's plan as part of the host's history retention policy. */
     suspend fun clear() = lock.withLock {
         withContext(Dispatchers.IO) {
-            check(!file.exists() || file.delete()) { "Cannot delete task plan" }
+            withFileLock {
+                check(!file.exists() || file.delete()) { "Cannot delete task plan" }
+            }
         }
     }
 
@@ -78,16 +98,18 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
         block: (List<PlanItem>) -> Pair<List<PlanItem>?, String>,
     ): Pair<List<PlanItem>?, String> = lock.withLock {
         withContext(Dispatchers.IO) {
-            val previous = read()
-            val items = previous.map { it.item }
-            val result = block(items)
-            val next = result.first
-            if (next != null && next != items) {
-                require(next.distinctBy { it.id }.size == next.size && next.none { it.id.isBlank() }) { "Invalid plan step IDs" }
-                val byId = previous.associateBy { it.item.id }
-                write(next.map { item -> byId[item.id]?.takeIf { it.item == item } ?: Step(item, runId) })
+            withFileLock {
+                val previous = read()
+                val items = previous.map { it.item }
+                val result = block(items)
+                val next = result.first
+                if (next != null && next != items) {
+                    require(next.distinctBy { it.id }.size == next.size && next.none { it.id.isBlank() }) { "Invalid plan step IDs" }
+                    val byId = previous.associateBy { it.item.id }
+                    write(next.map { item -> byId[item.id]?.takeIf { it.item == item } ?: Step(item, runId) })
+                }
+                result
             }
-            result
         }
     }
 
@@ -110,20 +132,24 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
     /** Read and optionally replace a single step under the same lock as ordinary plan edits. */
     internal suspend fun <T> evaluate(block: (List<Step>, String) -> Pair<Step?, T>): T = lock.withLock {
         withContext(Dispatchers.IO) {
-            val original = read()
-            val (replacement, result) = block(original, runId)
-            if (replacement != null) write(original.map { if (it.item.id == replacement.item.id) replacement else it })
-            result
+            withFileLock {
+                val original = read()
+                val (replacement, result) = block(original, runId)
+                if (replacement != null) write(original.map { if (it.item.id == replacement.item.id) replacement else it })
+                result
+            }
         }
     }
 
     /** Atomically inspect and optionally replace the entire step list under the same plan lock. */
     internal suspend fun <T> replaceAll(block: (List<Step>, String) -> Pair<List<Step>?, T>): T = lock.withLock {
         withContext(Dispatchers.IO) {
-            val original = read()
-            val (replacement, result) = block(original, runId)
-            if (replacement != null) write(replacement)
-            result
+            withFileLock {
+                val original = read()
+                val (replacement, result) = block(original, runId)
+                if (replacement != null) write(replacement)
+                result
+            }
         }
     }
 
