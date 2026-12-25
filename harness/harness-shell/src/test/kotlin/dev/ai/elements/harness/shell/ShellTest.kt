@@ -22,6 +22,10 @@ class ShellTest {
         assertEquals("[stdout]\nout\n\n[stderr]\nerr\n\n[exit code: 3]", shell.runCommand("echo out; echo err >&2; exit 3"))
         assertEquals("(no output)", shell.runCommand("true"))
         assertEquals("[Command timed out after 0.5s]", shell.runCommand("sleep 5", timeoutSeconds = 0.5))
+        val partialTimeout = shell.runCommand("echo HANG_START; echo HANG_ERR >&2; sleep 5", timeoutSeconds = 0.5)
+        assertTrue(partialTimeout, partialTimeout.contains("HANG_START") && partialTimeout.contains("HANG_ERR") && partialTimeout.endsWith("[Command timed out after 0.5s]"))
+        val badTimeout = runCatching { shell.runCommand("true", timeoutSeconds = -1.0) }.exceptionOrNull()
+        assertTrue(badTimeout is IllegalArgumentException && badTimeout.message.orEmpty().contains("positive"))
     }
 
     @Test
@@ -58,5 +62,9 @@ class ShellTest {
         val unsandboxed = Shell(AndroidShellRuntime(java.io.File("/tmp")))
         assertTrue(unsandboxed.tools().single { it.name == "run_command" }.requiresApproval)
         assertEquals(listOf("run_command", "start_command", "check_command", "stop_command"), shell.tools().map { it.name })
+        assertTrue(shell.instructions.contains("nohup"))
+        assertTrue(shell.instructions.contains("start_command"))
+        assertTrue(shell.tools().single { it.name == "run_command" }.description.contains("fresh shell"))
+        assertTrue(shell.tools().single { it.name == "start_command" }.description.contains("127.0.0.1:<port>"))
     }
 }

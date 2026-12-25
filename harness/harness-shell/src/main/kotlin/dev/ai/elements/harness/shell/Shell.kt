@@ -86,15 +86,15 @@ class Shell(
 
     override val instructions: String
         get() = "You can run shell commands in ${runtime.description} with `run_command`. " +
-            "Use `start_command` for long-running processes (servers, watchers), `check_command` to read their output, " +
-            "and always `stop_command` them when done."
+            "Use `start_command` for long-running processes (servers, watchers; background `&` or `nohup` processes in `run_command` exit when that command finishes), " +
+            "`check_command` to read their output, and always `stop_command` them when done."
 
     override suspend fun tools(): List<AgentTool> = listOf(
-        tool("run_command", "Execute a shell command and return its output.", mapOf(
+        tool("run_command", "Execute a short-lived shell command and return its combined [stdout]/[stderr] (tail-truncated if long) and [exit code: N] on failure. Each call starts in a fresh shell (cd/export changes do not persist). Background '&' or nohup processes exit when this command finishes; use `start_command` for servers.", mapOf(
             "command" to prop("string", "The shell command to run."),
             "timeout_seconds" to prop("number", "Maximum seconds to wait (default: ${defaultTimeoutSeconds.toInt()})."),
         ), listOf("command"), approval = approveCommands) { a -> runCommand(a.s("command")!!, (a["timeout_seconds"] as? JsonPrimitive)?.doubleOrNull) },
-        tool("start_command", "Start a long-running command in the background (e.g. a server or watcher).\n\nCallers MUST call `stop_command(command_id)` when done to terminate the process and clean up temporary output files.", mapOf(
+        tool("start_command", "Start a long-running command in the background (e.g. a server or watcher). Read startup logs and errors with `check_command(command_id)` (wait briefly if still starting). Servers listening on 127.0.0.1 or 0.0.0.0 are reachable from the host on 127.0.0.1:<port>.\n\nCallers MUST call `stop_command(command_id)` when done (unless the user asked to keep it running) to terminate the process tree and clean up.", mapOf(
             "command" to prop("string", "The shell command to run in the background."),
         ), listOf("command"), approval = approveCommands) { a -> startCommand(a.s("command")!!) },
         tool("check_command", "Check the status and recent output of a background command.", mapOf(
@@ -108,7 +108,11 @@ class Shell(
     suspend fun runCommand(command: String, timeoutSeconds: Double? = null): String {
         val timeout = timeoutSeconds ?: defaultTimeoutSeconds
         val result = capture(command, timeout)
-        if (result.reason == ShellExit.TIMED_OUT) return "[Command timed out after ${format(timeout)}s]"
+        if (result.reason == ShellExit.TIMED_OUT) {
+            val label = "[Command timed out after ${format(timeout)}s]"
+            return if (result.stdout.text.isEmpty() && result.stderr.text.isEmpty()) label
+            else display(result, "", "\n$label")
+        }
         val status = if (result.exitCode != null && result.exitCode != 0) "\n[exit code: ${result.exitCode}]" else ""
         return display(result, "(no output)", status)
     }
@@ -116,7 +120,7 @@ class Shell(
     /** Host entry point. Like [runCommand], this does not run the agent's approval policy. */
     suspend fun capture(command: String, timeoutSeconds: Double? = null): ShellResult {
         val timeout = timeoutSeconds ?: defaultTimeoutSeconds
-        require(timeout.isFinite() && timeout > 0)
+        require(timeout.isFinite() && timeout > 0) { "timeout_seconds must be a positive finite number." }
         val running = launch(command, null)
         try {
             if (withTimeoutOrNull((timeout * 1000).toLong().coerceAtLeast(1)) { running.done.await() } == null) {
@@ -139,7 +143,9 @@ class Shell(
     private suspend fun launch(command: String, id: String?): RunningCommand {
         synchronized(this) {
             check(!closed && !uncertain) { "Shell closed or cleanup unconfirmed" }
-            check(starting + active.size < limits.maxProcesses) { "Shell process limit reached" }
+            check(starting + active.size < limits.maxProcesses) {
+                "Shell process limit reached (${limits.maxProcesses}). Call `stop_command` on an unused background command first."
+            }
             starting++
         }
         var registered: RunningCommand? = null
@@ -296,9 +302,11 @@ class Shell(
         private fun JsonObject.s(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
         /**
-         * Stop pipe holders before the parent exits. The JDK returns only a snapshot
+         * Stop pipe holders across the entire process tree. The JDK returns only a snapshot
          * (Process.descendants), so the waiter must still verify exit and both reader completions.
-         * Android's Process API lacks ProcessHandle and uses a direct-child fallback.
+         * Android's Process API lacks ProcessHandle, so it snapshots `/proc` descendants recursively,
+         * sends SIGTERM first (allowing `proot --kill-on-exit` and servers to release sockets),
+         * and falls back to SIGKILL for any surviving descendants verified by start time.
          */
         internal fun Process.destroyTree() {
             bestEffortCleanup {
@@ -312,9 +320,10 @@ class Shell(
                     (descendants.invoke(this) as java.util.stream.Stream<*>).use { children ->
                         children.forEach { child -> bestEffortCleanup { stop.invoke(child) } }
                     }
-                } else if (isAlive) {
+                    if (isAlive) destroyForcibly()
+                } else {
                     val pid = javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(this)
-                    ProcessBuilder("/system/bin/sh", "-c", "pkill -KILL -P $pid").start().waitFor(2, TimeUnit.SECONDS)
+                    terminateAndroidProcessTree(this, pid)
                 }
             }
             if (isAlive) destroyForcibly()
