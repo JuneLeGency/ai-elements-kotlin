@@ -1,3 +1,72 @@
+public final class dev/ai/elements/harness/scheduler/EventSignal {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;J)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()J
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;J)Ldev/ai/elements/harness/scheduler/EventSignal;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/scheduler/EventSignal;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;JILjava/lang/Object;)Ldev/ai/elements/harness/scheduler/EventSignal;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategory ()Ljava/lang/String;
+	public final fun getFingerprint ()Ljava/lang/String;
+	public final fun getObservedAtMs ()J
+	public final fun getSequence ()J
+	public final fun getSource ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/scheduler/EventTriageRule {
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;JIJ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;JIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/Set;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun component4 ()J
+	public final fun component5 ()I
+	public final fun component6 ()J
+	public final fun copy (Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;JIJ)Ldev/ai/elements/harness/scheduler/EventTriageRule;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/scheduler/EventTriageRule;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;JIJILjava/lang/Object;)Ldev/ai/elements/harness/scheduler/EventTriageRule;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCategories ()Ljava/util/Set;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getMaxDispatchesPerWindow ()I
+	public final fun getMinIntervalMillis ()J
+	public final fun getSources ()Ljava/util/Set;
+	public final fun getWindowMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/scheduler/ExecutionWindow {
+	public fun <init> (IIJLdev/ai/elements/harness/scheduler/MissedWindowPolicy;)V
+	public synthetic fun <init> (IIJLdev/ai/elements/harness/scheduler/MissedWindowPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun evaluate (JJLjava/time/ZoneId;Ljava/lang/String;)Ldev/ai/elements/harness/scheduler/WindowDecision;
+	public static synthetic fun evaluate$default (Ldev/ai/elements/harness/scheduler/ExecutionWindow;JJLjava/time/ZoneId;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/scheduler/WindowDecision;
+	public final fun getAllowedEndHour ()I
+	public final fun getAllowedStartHour ()I
+	public final fun getMaxLatenessMillis ()J
+	public final fun getMissedPolicy ()Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+	public final fun isOpen (JLjava/time/ZoneId;)Z
+	public static synthetic fun isOpen$default (Ldev/ai/elements/harness/scheduler/ExecutionWindow;JLjava/time/ZoneId;ILjava/lang/Object;)Z
+	public final fun nextStartAtMs (JLjava/time/ZoneId;)J
+	public static synthetic fun nextStartAtMs$default (Ldev/ai/elements/harness/scheduler/ExecutionWindow;JLjava/time/ZoneId;ILjava/lang/Object;)J
+}
+
+public final class dev/ai/elements/harness/scheduler/ExecutionWindowKt {
+	public static final fun evaluateEventTriage (Ldev/ai/elements/harness/scheduler/EventTriageRule;Ldev/ai/elements/harness/scheduler/EventSignal;Ljava/util/List;)Z
+}
+
+public final class dev/ai/elements/harness/scheduler/MissedWindowPolicy : java/lang/Enum {
+	public static final field EXPIRE Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+	public static final field RUN_ONCE_COALESCE Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+	public static final field SKIP Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+	public static fun values ()[Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
+}
+
 public final class dev/ai/elements/harness/scheduler/ScheduledRoute : dev/ai/elements/harness/scheduler/ScheduledAgentRoute {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/String;)V
 	public fun execute (Ldev/ai/elements/harness/scheduler/ScheduledTask;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -65,5 +134,31 @@ public final synthetic class dev/ai/elements/harness/scheduler/TaskWatch$$serial
 
 public final class dev/ai/elements/harness/scheduler/TaskWatch$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/scheduler/WindowAction : java/lang/Enum {
+	public static final field DEFER Ldev/ai/elements/harness/scheduler/WindowAction;
+	public static final field EXPIRE Ldev/ai/elements/harness/scheduler/WindowAction;
+	public static final field RUN_NOW Ldev/ai/elements/harness/scheduler/WindowAction;
+	public static final field SKIP Ldev/ai/elements/harness/scheduler/WindowAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/scheduler/WindowAction;
+	public static fun values ()[Ldev/ai/elements/harness/scheduler/WindowAction;
+}
+
+public final class dev/ai/elements/harness/scheduler/WindowDecision {
+	public fun <init> (Ldev/ai/elements/harness/scheduler/WindowAction;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ldev/ai/elements/harness/scheduler/WindowAction;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ldev/ai/elements/harness/scheduler/WindowAction;
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ldev/ai/elements/harness/scheduler/WindowAction;Ljava/lang/Long;Ljava/lang/String;)Ldev/ai/elements/harness/scheduler/WindowDecision;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/scheduler/WindowDecision;Ldev/ai/elements/harness/scheduler/WindowAction;Ljava/lang/Long;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/scheduler/WindowDecision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Ldev/ai/elements/harness/scheduler/WindowAction;
+	public final fun getNextEligibleAtMs ()Ljava/lang/Long;
+	public final fun getOccurrenceId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

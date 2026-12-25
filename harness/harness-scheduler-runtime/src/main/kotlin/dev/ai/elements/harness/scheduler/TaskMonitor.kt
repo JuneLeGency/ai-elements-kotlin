@@ -3,6 +3,7 @@ package dev.ai.elements.harness.scheduler
 import dev.ai.elements.harness.runtime.TaskRuntime
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -157,18 +158,33 @@ class TaskMonitor(
     }
 
     private suspend fun write(watches: List<TaskWatch>) = withContext(Dispatchers.IO) {
-        val directory = requireNotNull(file.absoluteFile.parentFile)
+        val canonical = file.canonicalFile
+        val directory = requireNotNull(canonical.parentFile)
         Files.createDirectories(directory.toPath())
-        val temp = File.createTempFile("watches-", ".tmp", directory)
-        try {
-            FileOutputStream(temp).use { output ->
-                output.write(json.encodeToString(serializer, watches).toByteArray())
-                output.fd.sync()
+        val stripe = watchLocks[canonical.path.hashCode().and(Int.MAX_VALUE) % watchLocks.size]
+        synchronized(stripe) {
+            RandomAccessFile(directory.resolve(".${canonical.name}.lock"), "rw").use { raf ->
+                val fileLock = raf.channel.lock()
+                try {
+                    val temp = File.createTempFile("watches-", ".tmp", directory)
+                    try {
+                        FileOutputStream(temp).use { output ->
+                            output.write(json.encodeToString(serializer, watches).toByteArray())
+                            output.fd.sync()
+                        }
+                        Files.move(temp.toPath(), canonical.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    } finally {
+                        temp.delete()
+                    }
+                } finally {
+                    fileLock.release()
+                }
             }
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            temp.delete()
         }
         Unit
+    }
+
+    private companion object {
+        val watchLocks = Array(64) { Any() }
     }
 }
