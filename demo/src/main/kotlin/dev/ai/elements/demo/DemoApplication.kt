@@ -89,6 +89,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
         }
         taskScope.launch {
             try {
+                tasks.setCoalesceFollowUps(true)
                 tasks.restore()
             } catch (e: CancellationException) {
                 throw e
