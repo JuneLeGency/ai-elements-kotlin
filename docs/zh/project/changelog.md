@@ -2,6 +2,10 @@
 
 ## 开发中
 
+- 在 Demo 透出双模式状态徽章、受阻投递与 `BudgetWatch` 预算预警（零库层改动）：`TaskModeMenu`（`PersonalTasks.kt`、`TaskDiagnostics.kt`）新增 Material 3 `BadgedBox` 与含当前模式/计数的 TalkBack 描述；`PersonalTaskPanel` 新增 `DeliveryFailuresBanner`、`TaskDeliveryFailureNotice` 与 `TaskBudgetWarningNotice`（通过 `evaluateTaskBudget` 聚合多轮尝试用量并在 80% 阈值预警），补齐 4 语言 `personal_automation.xml` 文案与 `TaskDiagnosticsTest`。
+
+- 在 Demo 宿主接入 `TaskOutbox.flushClassified`、`reviewBeforeDelivery` 与 `diagnoseInterruptedTail`（零库层改动）：`PersonalTaskService.kt`（`TaskAlertDelivery`、`classifyChatDelivery`）在交付已完成的 `CHAT` 报告前复核授权与未确认写操作（保留 `FAILED`/`INTERRUPTED` 状态通知），在 `previousReport` 中隔离后续轮次的 `followUps`/`historyStart`，并暴露 `failures: StateFlow<List<DeliveryFailure>>`；`TaskHistory.kt`（`recoveryGuidance`、`RecoveryActions`）与 4 语言 `personal_routes.xml` 按中断类型展示提示、不透明待确认调用 ID 与写操作二次确认文案。新增 `TaskDeliveryAndRecoveryTest`。
+
 - `harness-planning` 新增 `GoalPlan.replan` 与 `GoalReplanResult`（`GoalPlan.kt`、`TaskPlanStore.kt`），支持原子演进已批准的有向无环计划：落盘前先校验新图合法性，保留 `revisedVerify` 证据与前置版本未变的 `COMPLETED` 步骤（以及前置版本完好的未变 `IN_PROGRESS` 步骤和上游完好的未变 `CANCELLED` 步骤），将修改、失证或上游失效的步骤重置为 `PENDING`，并在任何 `IN_PROGRESS` 步骤会被修改、移除或失效时拒绝落盘并返回不透明冲突 ID。已在发布消费端 `PlanProgressConsumerTest` 中通过 Maven 坐标验证。
 
 - `harness-runtime` 新增 `diagnoseInterruptedTail`、`InterruptedTailReport` 与 `InterruptedTailKind`（`InterruptedTail.kt`），分类识别中断尾部（无输出、工具已提出未执行、待审批、未确认/失败写操作、工具完成待最终推理、部分答复），仅暴露不透明调用 ID 与 `replaySafe` 标记。在发布消费端新增 `DeliveryBudgetConsumerTest` 验证 `DeliveryReview`、`BudgetWatch`、`TaskOutbox.flushClassified` 与 `diagnoseInterruptedTail` 可通过 Maven 坐标独立接入。
