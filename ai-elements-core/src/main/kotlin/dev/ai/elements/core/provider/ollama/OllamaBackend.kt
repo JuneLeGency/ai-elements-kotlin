@@ -49,7 +49,7 @@ class OllamaBackend(
     private val tools: List<AgentTool> = emptyList(),
     private val approver: ToolApprover = ToolApprover.AlwaysApprove,
     private val think: Boolean = true,
-    private val maxSteps: Int = 8,
+    private val maxSteps: Int = 40,
     private val client: OkHttpClient = DefaultHttpClient,
 ) : ChatBackend {
 

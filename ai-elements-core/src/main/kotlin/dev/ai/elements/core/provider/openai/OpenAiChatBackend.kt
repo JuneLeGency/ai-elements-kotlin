@@ -56,7 +56,7 @@ class OpenAiChatBackend(
     private val systemPrompt: String = "",
     private val tools: List<AgentTool> = emptyList(),
     private val approver: ToolApprover = ToolApprover.AlwaysApprove,
-    private val maxSteps: Int = 8,
+    private val maxSteps: Int = 40,
     private val client: OkHttpClient = DefaultHttpClient,
     /** Extra request headers (e.g. a signed-in provider's account header). */
     private val extraHeaders: Map<String, String> = emptyMap(),
