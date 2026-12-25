@@ -65,12 +65,38 @@ class TaskBudgetStoreTest {
         assertEquals(TaskBudgetStore.MAX_ADD_TOKENS, capped.addedTokens)
         assertFalse(reopened.canExtend(capped))
 
-        // Wrap-up requires explicit authorization and is single-use across restarts.
+        // Wrap-up requires explicit authorization, persists summary, and is single-use across restarts.
         assertFalse(reopened.claimWrapUp(task.id, policy, authorized = false))
         assertTrue(reopened.claimWrapUp(task.id, policy, authorized = true))
+        reopened.saveWrapUpResult(task.id, "Summary of progress")
+        assertEquals("Summary of progress", TaskBudgetStore(file).also { it.load() }.wrapUps.value[task.id])
         assertFalse(TaskBudgetStore(file).claimWrapUp(task.id, policy, authorized = true))
 
+        // applyBudgetExtension raises both per-run and per-task caps safely without overflowing.
+        val base = TaskPolicy(
+            timeoutMillis = 60_000L,
+            maxToolCalls = 10,
+            maxTokens = 1_000L,
+            maxTaskMillis = 120_000L,
+            maxTaskToolCalls = 20,
+            maxTaskTokens = 2_000L,
+        )
+        assertEquals(base, applyBudgetExtension(base, null))
+        val extended = applyBudgetExtension(base, approved)
+        assertEquals(26, extended.maxToolCalls)
+        assertEquals(36, extended.maxTaskToolCalls)
+        assertEquals(26_000L, extended.maxTokens)
+        assertEquals(27_000L, extended.maxTaskTokens)
+        val overflowSafe = applyBudgetExtension(
+            TaskPolicy(maxTaskTokens = Long.MAX_VALUE - 5, maxTaskToolCalls = Int.MAX_VALUE - 1),
+            approved,
+        )
+        assertEquals(Long.MAX_VALUE, overflowSafe.maxTaskTokens)
+        assertEquals(Int.MAX_VALUE, overflowSafe.maxTaskToolCalls)
+
         reopened.forget(task.id)
-        assertTrue(TaskBudgetStore(file).load().isEmpty())
+        val cleared = TaskBudgetStore(file)
+        assertTrue(cleared.load().isEmpty())
+        assertTrue(cleared.wrapUps.value.isEmpty())
     }
 }

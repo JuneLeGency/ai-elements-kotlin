@@ -395,8 +395,9 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                         val budgetStore = (LocalContext.current.applicationContext as DemoApplication).taskBudgets
                         val budgetStates by budgetStore.states.collectAsStateWithLifecycle()
+                        val wrapUpTexts by budgetStore.wrapUps.collectAsStateWithLifecycle()
                         val taskPolicy = remember(task) {
-                            runCatching { viewModel.runtime.taskPolicy(task) }.getOrNull()
+                            runCatching { viewModel.runtime.baseTaskPolicy(task) }.getOrNull()
                         }
                         val taskLedger = taskPolicy?.let { budgetStates[task.id] ?: BudgetLedgerState.from(task.id, it) }
                         val budgetStatus = remember(task, taskPolicy, taskLedger) {
@@ -418,6 +419,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             TaskBudgetWarningNotice(
                                 warnings = budgetStatus.warnings,
                                 ledger = taskLedger,
+                                wrapUpSummary = wrapUpTexts[task.id],
                                 canExtend = budgetStore.canExtend(taskLedger),
                                 onDecision = { decision ->
                                     scope.launch {
@@ -430,7 +432,14 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 onClaimWrapUp = {
                                     scope.launch {
                                         viewModel.taskAction {
-                                            budgetStore.claimWrapUp(task.id, taskPolicy, authorized = true)
+                                            val claimed = budgetStore.claimWrapUp(task.id, taskPolicy, authorized = true)
+                                            if (claimed) {
+                                                val summary = viewModel.runtime.generateBudgetWrapUp(task)
+                                                if (!summary.isNullOrBlank()) {
+                                                    budgetStore.saveWrapUpResult(task.id, summary)
+                                                }
+                                            }
+                                            claimed
                                         }
                                     }
                                 },
@@ -621,6 +630,7 @@ private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
 private fun TaskBudgetWarningNotice(
     warnings: List<BudgetWarning>,
     ledger: BudgetLedgerState,
+    wrapUpSummary: String?,
     canExtend: Boolean,
     onDecision: (BudgetExtensionDecision) -> Unit,
     onClaimWrapUp: () -> Unit,
@@ -658,6 +668,17 @@ private fun TaskBudgetWarningNotice(
                         stringResource(if (ledger.wrapUpUsed) R.string.budget_wrapup_used else R.string.budget_wrapup_available),
                     ),
                     style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            if (ledger.wrapUpUsed) {
+                Text(
+                    text = if (!wrapUpSummary.isNullOrBlank()) {
+                        stringResource(R.string.budget_wrapup_result, wrapUpSummary)
+                    } else {
+                        stringResource(R.string.budget_wrapup_unavailable)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("budget-wrapup-result"),
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

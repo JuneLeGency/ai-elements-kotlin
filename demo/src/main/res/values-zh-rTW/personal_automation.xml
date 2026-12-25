@@ -68,4 +68,13 @@
     <string name="budget_ledger_summary">已延長：+%1$d 次工具、+%2$d 詞元（%3$d 次決策）· 收尾：%4$s</string>
     <string name="budget_wrapup_used">已使用</string>
     <string name="budget_wrapup_available">未使用</string>
+    <string name="budget_wrapup_result">收尾摘要：%1$s</string>
+    <string name="budget_wrapup_unavailable">無工具收尾額度已消耗，未產生摘要（不會自動重試扣費）。</string>
+    <string name="automation_window">允許觸發時段</string>
+    <string name="automation_missed_policy">錯過視窗策略</string>
+    <string name="automation_missed_coalesce">合併補跑一次</string>
+    <string name="automation_missed_skip">略過</string>
+    <string name="automation_missed_expire">作廢</string>
+    <string name="automation_cooldown">觸發冷卻時間</string>
+    <string name="automation_cooldown_minutes">%1$d 分鐘</string>
 </resources>

@@ -19,8 +19,33 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Persists per-task [BudgetLedgerState] so cumulative caps, one-shot warnings, extension decisions,
- * and single-use wrap-up claims survive process restarts.
+ * Apply persisted [BudgetLedgerState] extensions to [base] with overflow protection.
+ * Raises both cumulative task caps and per-run caps when present so approved extensions take
+ * effect immediately on both follow-ups and long-running attempts.
+ */
+internal fun applyBudgetExtension(base: TaskPolicy, ledger: BudgetLedgerState?): TaskPolicy {
+    if (ledger == null) return base
+    if (ledger.addedTimeMillis <= 0L && ledger.addedToolCalls <= 0 && ledger.addedTokens <= 0L) return base
+    fun addLong(limit: Long?, extra: Long): Long? =
+        if (limit == null || extra <= 0L) limit
+        else if (limit > Long.MAX_VALUE - extra) Long.MAX_VALUE else limit + extra
+    fun addInt(limit: Int?, extra: Int): Int? =
+        if (limit == null || extra <= 0) limit
+        else if (limit > Int.MAX_VALUE - extra) Int.MAX_VALUE else limit + extra
+    return base.copy(
+        timeoutMillis = addLong(base.timeoutMillis, ledger.addedTimeMillis),
+        maxToolCalls = addInt(base.maxToolCalls, ledger.addedToolCalls),
+        maxTokens = addLong(base.maxTokens, ledger.addedTokens),
+        maxTaskMillis = addLong(base.maxTaskMillis, ledger.addedTimeMillis),
+        maxTaskToolCalls = addInt(base.maxTaskToolCalls, ledger.addedToolCalls),
+        maxTaskTokens = addLong(base.maxTaskTokens, ledger.addedTokens),
+    )
+}
+
+/**
+ * Persists per-task [BudgetLedgerState] (and optional zero-tool wrap-up text in a sibling file)
+ * so cumulative caps, one-shot warnings, extension decisions, and single-use wrap-up claims
+ * survive process restarts.
  */
 internal class TaskBudgetStore(
     private val file: File,
@@ -34,8 +59,11 @@ internal class TaskBudgetStore(
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     private var loaded = false
+    private val wrapUpFile: File get() = File(file.parentFile, "${file.nameWithoutExtension}-wrapups.json")
     private val ledgers = MutableStateFlow<Map<String, BudgetLedgerState>>(emptyMap())
     val states: StateFlow<Map<String, BudgetLedgerState>> = ledgers.asStateFlow()
+    private val wrapUpTexts = MutableStateFlow<Map<String, String>>(emptyMap())
+    val wrapUps: StateFlow<Map<String, String>> = wrapUpTexts.asStateFlow()
 
     suspend fun load(): Map<String, BudgetLedgerState> = lock.withLock {
         ensureLoaded()
@@ -83,9 +111,24 @@ internal class TaskBudgetStore(
         claimed
     }
 
+    /** Persist the summary produced by a claimed zero-tool wrap-up turn (blank text ignored). */
+    suspend fun saveWrapUpResult(taskId: String, summary: String) = lock.withLock {
+        val cleaned = summary.trim()
+        if (cleaned.isEmpty()) return@withLock
+        ensureLoaded()
+        val next = wrapUpTexts.value + (taskId to cleaned)
+        writeAtomic(wrapUpFile, json.encodeToString(next))
+        wrapUpTexts.value = next
+    }
+
     suspend fun forget(taskId: String) = lock.withLock {
         ensureLoaded()
         if (taskId in ledgers.value) save(ledgers.value - taskId)
+        if (taskId in wrapUpTexts.value) {
+            val next = wrapUpTexts.value - taskId
+            writeAtomic(wrapUpFile, json.encodeToString(next))
+            wrapUpTexts.value = next
+        }
     }
 
     fun canExtend(state: BudgetLedgerState): Boolean =
@@ -93,17 +136,26 @@ internal class TaskBudgetStore(
 
     private suspend fun ensureLoaded() {
         if (loaded) return
-        val restored = withContext(Dispatchers.IO) {
-            if (!file.exists()) return@withContext emptyMap()
-            json.decodeFromString<Map<String, BudgetLedgerState>>(file.readText())
+        val (restoredLedgers, restoredWrapUps) = withContext(Dispatchers.IO) {
+            val ledgerMap = if (!file.exists()) emptyMap()
+            else json.decodeFromString<Map<String, BudgetLedgerState>>(file.readText())
+            val wrapMap = if (!wrapUpFile.exists()) emptyMap()
+            else runCatching { json.decodeFromString<Map<String, String>>(wrapUpFile.readText()) }.getOrDefault(emptyMap())
+            ledgerMap to wrapMap
         }
-        ledgers.value = restored
+        ledgers.value = restoredLedgers
+        wrapUpTexts.value = restoredWrapUps
         loaded = true
     }
 
     private suspend fun save(next: Map<String, BudgetLedgerState>) {
+        writeAtomic(file, json.encodeToString(next))
+        ledgers.value = next
+    }
+
+    private suspend fun writeAtomic(target: File, payload: String) {
         withContext(Dispatchers.IO) {
-            val canonical = file.canonicalFile
+            val canonical = target.canonicalFile
             val dir = requireNotNull(canonical.parentFile)
             if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Cannot create budget directory")
             RandomAccessFile(dir.resolve(".${canonical.name}.lock"), "rw").use { raf ->
@@ -112,7 +164,7 @@ internal class TaskBudgetStore(
                     val temp = File.createTempFile("budget-", ".tmp", dir)
                     try {
                         FileOutputStream(temp).use { out ->
-                            out.write(json.encodeToString(next).toByteArray())
+                            out.write(payload.toByteArray())
                             out.fd.sync()
                         }
                         if (!temp.renameTo(canonical)) throw IOException("Cannot replace budget ledger")
@@ -124,7 +176,6 @@ internal class TaskBudgetStore(
                 }
             }
         }
-        ledgers.value = next
     }
 
     companion object {

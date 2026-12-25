@@ -68,6 +68,7 @@ import dev.ai.elements.harness.withIdentity
 import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.acceptsAlternative
 import dev.ai.elements.demo.data.TaskSpendSettings
+import dev.ai.elements.harness.runtime.BudgetLedgerState
 import dev.ai.elements.harness.runtime.FileBackgroundToolResults
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileToolSpend
@@ -80,13 +81,16 @@ import dev.ai.elements.harness.runtime.reconcileUsage
 import dev.ai.elements.demo.data.canRouteModels
 import dev.ai.elements.demo.data.isDirectModel
 import dev.ai.elements.demo.data.UserProfileStore
+import dev.ai.elements.harness.FileUserProfileLedgerStore
 import dev.ai.elements.harness.UserProfile
+import dev.ai.elements.harness.UserProfileReview
 import dev.ai.elements.harness.ModelAttempt
 import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.ModelCandidate
 import dev.ai.elements.harness.ModelRouter
 import dev.ai.elements.harness.HistoryWindow
 import dev.ai.elements.harness.ToolOutputCompaction
+import dev.ai.elements.harness.summarizeHistoryWithModel
 import dev.ai.elements.harness.withHistoryCompaction
 import dev.ai.elements.harness.withHistoryWindow
 import dev.ai.elements.harness.browser.WebBrowser
@@ -119,6 +123,7 @@ class AgentRuntime(
     taskRuntime: () -> TaskRuntime,
     private val sharedWithChat: (AgentTask) -> Boolean,
     private val wakeConsent: (String) -> String? = { null },
+    private val budgetLedger: (String) -> BudgetLedgerState? = { null },
 ) {
     // The OpenAI model list reports IDs; supported levels come from the provider's model card:
     // https://developers.openai.com/api/docs/models/gpt-5.2
@@ -168,6 +173,12 @@ class AgentRuntime(
     private val speech = Speech(context)
     val scheduler = Scheduler(context)
     internal val userProfiles = UserProfileStore(context)
+    private val userProfileReviewRoot = java.io.File(context.filesDir, "profile-review")
+    internal fun userProfileReview(owner: String): UserProfileReview =
+        UserProfileReview(FileUserProfileLedgerStore.scoped(userProfileReviewRoot, owner))
+    internal fun clearAllUserProfileReviews() {
+        userProfileReviewRoot.deleteRecursively()
+    }
     internal val identities = IdentityBindings(context, providers)
     internal val notebooks = PersonalMemory(context.filesDir, providers, agents)
 
@@ -1005,11 +1016,63 @@ class AgentRuntime(
         )
     }
 
-    internal fun taskPolicy(task: AgentTask): TaskPolicy {
+    /** Base policy before any approved [BudgetWatch] extensions are added. */
+    internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
         if (remoteEndpoint(task.agent) != null) return TaskPolicy(
             timeoutMillis = 30 * 60_000L, maxTaskMillis = 90 * 60_000L, confirmRemoteCancel = true,
         )
         return localAssignment(task).tools.policy()
+    }
+
+    /** Effective policy enforced by [TaskRuntime], including persisted [BudgetWatch] extensions. */
+    internal fun taskPolicy(task: AgentTask): TaskPolicy {
+        val base = baseTaskPolicy(task)
+        if (remoteEndpoint(task.agent) != null) return base
+        return applyBudgetExtension(base, budgetLedger(task.id))
+    }
+
+    /**
+     * Run a single zero-tool wrap-up summary using the task's authorized model binding.
+     * Reuses [summarizeHistoryWithModel] so tool calls, errors, timeouts, and revocations fail closed.
+     */
+    internal suspend fun generateBudgetWrapUp(task: AgentTask): String? {
+        if (remoteEndpoint(task.agent) != null) return null
+        val assignment = try {
+            localAssignment(task)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        }
+        val profile = assignment.worker.profile
+        val snapshot = assignment.snapshot
+        val model = when {
+            assignment.spend != null -> budgetedModel(task, assignment, assignment.spend)
+            else -> modelOf(profile)
+        }
+        val slice = task.messages.drop(task.historyStart.coerceIn(0, task.messages.size))
+            .ifEmpty {
+                listOf(
+                    dev.ai.elements.core.model.Message(
+                        id = "wrapup-goal-${task.runId}",
+                        role = dev.ai.elements.core.model.Role.USER,
+                        parts = listOf(dev.ai.elements.core.model.TextPart("goal", task.goal)),
+                    ),
+                )
+            }
+        return summarizeHistoryWithModel(
+            omitted = slice,
+            model = model,
+            stillAuthorized = {
+                val current = agents.settings.value
+                providers.profiles.value.any { it == profile } &&
+                    current.search == snapshot.search &&
+                    current.research == snapshot.research &&
+                    (assignment.memoryGrant == null || notebooks.valid(profile, assignment.memoryGrant)) &&
+                    (assignment.identity == null || identities.valid(profile, assignment.identity)) &&
+                    (assignment.user == null || validUser(profile, assignment.user, task = true))
+            },
+        )
     }
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */

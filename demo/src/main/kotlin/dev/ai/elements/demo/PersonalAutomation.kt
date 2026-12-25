@@ -24,8 +24,15 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.scheduler.EventSignal
+import dev.ai.elements.harness.scheduler.EventTriageRule
+import dev.ai.elements.harness.scheduler.ExecutionWindow
+import dev.ai.elements.harness.scheduler.MissedWindowPolicy
 import dev.ai.elements.harness.scheduler.TaskMonitor
 import dev.ai.elements.harness.scheduler.TaskWatch
+import dev.ai.elements.harness.scheduler.WindowAction
+import dev.ai.elements.harness.scheduler.evaluateEventTriage
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -55,11 +62,30 @@ internal data class DeliveryPreferences(
     val endHour: Int = 8,
     val briefOwner: String? = null,
     val briefConsent: String? = null,
+    val windowEnabled: Boolean = false,
+    val windowStartHour: Int = 9,
+    val windowEndHour: Int = 18,
+    val missedPolicy: MissedWindowPolicy = MissedWindowPolicy.RUN_ONCE_COALESCE,
+    val minWatchIntervalMinutes: Int = 15,
     @Transient val excludedInbox: Set<String> = emptySet(),
 ) {
     init {
         require(startHour in 0..23 && endHour in 0..23 && startHour != endHour)
+        require(windowStartHour in 0..23 && windowEndHour in 0..23 && windowStartHour != windowEndHour)
+        require(minWatchIntervalMinutes >= 0)
     }
+
+    fun executionWindow(): ExecutionWindow? = if (!windowEnabled) null else ExecutionWindow(
+        allowedStartHour = windowStartHour,
+        allowedEndHour = windowEndHour,
+        missedPolicy = missedPolicy,
+    )
+
+    fun triageRule(watchId: String): EventTriageRule = EventTriageRule(
+        id = "watch-$watchId",
+        sources = setOf("system.power"),
+        minIntervalMillis = minWatchIntervalMinutes * 60_000L,
+    )
 
     fun consentFor(owner: String): String? =
         briefConsent?.takeIf { it.isNotBlank() && owner == briefOwner && DeliveryChannel.CHAT in channels }
@@ -345,10 +371,29 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         if (level < 0 || scale <= 0 || plugged < 0) return@withLock
         val active = app.tasks.tasks.value.filter { it.isActive }.associate { it.id to it.runId }
         powerRuns.entries.removeAll { (id, run) -> active[id] != run }
+        val config = policy.value
+        val nowMs = System.currentTimeMillis()
+        val window = config.executionWindow()
+        val zone = ZoneId.systemDefault()
         for (watch in watches.filter { it.enabled }) {
             val condition = PowerCondition.entries.find { it.name == watch.condition } ?: continue
             val matches = condition.matches(plugged != 0, level * 100 / scale)
             val sequence = (watch.lastSequence ?: 0L) + 1L
+            if (matches) {
+                if (window != null) {
+                    val decision = window.evaluate(nowMs, nowMs, zone, "watch:${watch.id}:$sequence")
+                    if (decision.action != WindowAction.RUN_NOW) continue
+                }
+                val signal = EventSignal(
+                    source = "system.power",
+                    category = watch.condition.lowercase(),
+                    sequence = sequence,
+                    fingerprint = "${watch.id}:$sequence:${watch.condition}",
+                    observedAtMs = nowMs,
+                )
+                val recent = listOfNotNull(watch.lastDispatchedAtMs)
+                if (!evaluateEventTriage(config.triageRule(watch.id), signal, recent)) continue
+            }
             val id = monitor.observe(watch.id, sequence, watch.condition, matches) ?: continue
             app.tasks.tasks.value.firstOrNull { it.id == id }?.let { task ->
                 powerRuns[id] = task.attempts.firstOrNull()?.runId ?: task.runId

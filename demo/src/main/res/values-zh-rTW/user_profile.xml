@@ -16,4 +16,8 @@
     <string name="user_profile_confirm">確認並儲存</string>
     <string name="user_profile_erase">清除所有連線的使用者資料</string>
     <string name="user_profile_warning">刪除所有使用者資料並撤回授權？舊憑證下的資料也會刪除。會保留已有對話和報告。</string>
+    <string name="user_profile_review_title">待審建議與記錄</string>
+    <string name="user_profile_review_empty">暫無待審資料建議。</string>
+    <string name="user_profile_review_source">來源對話：%1$s</string>
+    <string name="user_profile_review_ledger">已攔截雜湊：%1$d · 審核記錄：%2$d</string>
 </resources>

@@ -68,4 +68,13 @@
     <string name="budget_ledger_summary">Extensions: +%1$d tools, +%2$d tokens (%3$d decisions) · Wrap-up: %4$s</string>
     <string name="budget_wrapup_used">used</string>
     <string name="budget_wrapup_available">unused</string>
+    <string name="budget_wrapup_result">Wrap-up summary: %1$s</string>
+    <string name="budget_wrapup_unavailable">Wrap-up turn was claimed. No summary was returned (not retried automatically).</string>
+    <string name="automation_window">Allowed trigger hours</string>
+    <string name="automation_missed_policy">Missed window policy</string>
+    <string name="automation_missed_coalesce">Run once</string>
+    <string name="automation_missed_skip">Skip</string>
+    <string name="automation_missed_expire">Expire</string>
+    <string name="automation_cooldown">Trigger cooldown</string>
+    <string name="automation_cooldown_minutes">%1$d min</string>
 </resources>

@@ -68,4 +68,13 @@
     <string name="budget_ledger_summary">延長済み: +%1$d 回、+%2$d トークン（判断 %3$d 回）· 要約: %4$s</string>
     <string name="budget_wrapup_used">使用済み</string>
     <string name="budget_wrapup_available">未使用</string>
+    <string name="budget_wrapup_result">最終要約: %1$s</string>
+    <string name="budget_wrapup_unavailable">要約枠は消費済みです（自動再課金を防ぐため再試行しません）。</string>
+    <string name="automation_window">トリガー許可時間帯</string>
+    <string name="automation_missed_policy">見逃した時間帯の方針</string>
+    <string name="automation_missed_coalesce">まとめて1回実行</string>
+    <string name="automation_missed_skip">スキップ</string>
+    <string name="automation_missed_expire">期限切れにする</string>
+    <string name="automation_cooldown">トリガーのクールダウン</string>
+    <string name="automation_cooldown_minutes">%1$d 分</string>
 </resources>

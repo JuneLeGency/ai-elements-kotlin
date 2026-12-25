@@ -23,6 +23,10 @@ import dev.ai.elements.demo.data.Detail
 import dev.ai.elements.demo.data.UserCatalog
 import dev.ai.elements.demo.data.UserDetail
 import dev.ai.elements.demo.data.isDirectModel
+import dev.ai.elements.harness.ProfileAction
+import dev.ai.elements.harness.ProfileCandidate
+import dev.ai.elements.harness.ProfileField
+import dev.ai.elements.harness.UserProfileLedger
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
@@ -61,18 +65,46 @@ private fun UserProfileEditor(
 ) {
     val scope = rememberCoroutineScope()
     val store = vm.runtime.userProfiles
+    val review = remember(owner) { vm.runtime.userProfileReview(owner) }
     val original = expected.records[owner]?.fields.orEmpty()
     var draft by remember { mutableStateOf(original) }
     var deleting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var ledger by remember { mutableStateOf<UserProfileLedger?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(review, reloadKey, supported) {
+        if (!supported) return@LaunchedEffect
+        ledger = try {
+            review.ledger()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
     fun save(erase: Boolean) {
         busy = true
         scope.launch {
             val ok = try {
-                if (erase) store.eraseAll(expected)
-                else store.save(expected, owner, draft) {
-                    vm.providers.selected == profile && vm.runtime.userOwner(profile) == owner
+                if (erase) {
+                    val cleared = store.eraseAll(expected)
+                    if (cleared) vm.runtime.clearAllUserProfileReviews()
+                    cleared
+                } else {
+                    val saved = store.save(expected, owner, draft) {
+                        vm.providers.selected == profile && vm.runtime.userOwner(profile) == owner
+                    }
+                    if (saved) {
+                        val now = System.currentTimeMillis()
+                        for ((detail, oldEntry) in original) {
+                            val nextValue = draft[detail]?.value?.trim().orEmpty()
+                            if (oldEntry.value.isNotBlank() && nextValue != oldEntry.value.trim()) {
+                                review.withdraw(detail.toProfileField(), owner, oldEntry.value, now)
+                            }
+                        }
+                    }
+                    saved
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -81,6 +113,46 @@ private fun UserProfileEditor(
             }
             busy = false
             if (ok) close() else failed = true
+        }
+    }
+    fun decideCandidate(candidate: ProfileCandidate, accept: Boolean) {
+        val currentLedger = ledger ?: return
+        busy = true
+        scope.launch {
+            val ok = try {
+                val now = System.currentTimeMillis()
+                if (accept) {
+                    review.confirm(
+                        candidateId = candidate.id,
+                        expectedRevision = currentLedger.revision,
+                        currentValue = { field, _ -> draft[field.toDetail()]?.value?.ifBlank { null } },
+                        apply = { chosen ->
+                            val detail = chosen.field.toDetail()
+                            val updated = draft.toMutableMap()
+                            if (chosen.action == ProfileAction.REMOVE) {
+                                updated.remove(detail)
+                            } else {
+                                val existing = updated[detail] ?: UserDetail()
+                                updated[detail] = existing.copy(value = chosen.proposedValue.orEmpty())
+                            }
+                            check(store.save(expected, owner, updated) {
+                                vm.providers.selected == profile && vm.runtime.userOwner(profile) == owner
+                            })
+                            draft = updated
+                        },
+                        now = now,
+                    )
+                } else {
+                    review.reject(candidate.id, currentLedger.revision, now)
+                }
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            busy = false
+            if (ok) reloadKey++ else failed = true
         }
     }
     val chat = vm.runtime.profileAllowed(profile, settings, task = false)
@@ -102,6 +174,14 @@ private fun UserProfileEditor(
                             ProfileField(field, value, original[field]?.updatedAt, chat, tasks, !busy) { next ->
                                 draft = draft + (field to next)
                             }
+                        }
+                        ledger?.let { reviewState ->
+                            ProfileReviewSection(
+                                ledger = reviewState,
+                                busy = busy,
+                                onConfirm = { decideCandidate(it, accept = true) },
+                                onReject = { decideCandidate(it, accept = false) },
+                            )
                         }
                     } else Text(stringResource(R.string.user_profile_direct))
                     if (expected.records.isNotEmpty()) TextButton(
@@ -165,6 +245,74 @@ private fun ProfileField(
             AudienceOption(R.string.user_profile_tasks, item.tasks, enabled && (tasks || item.tasks), "$tag-tasks") {
                 change(item.copy(tasks = it))
             }
+        }
+    }
+}
+
+internal fun Detail.toProfileField(): ProfileField = when (this) {
+    Detail.NAME -> ProfileField.PREFERRED_NAME
+    Detail.LANGUAGE -> ProfileField.LANGUAGE
+    Detail.HABITS -> ProfileField.HABITS
+    Detail.PREFERENCES -> ProfileField.PREFERENCES
+}
+
+internal fun ProfileField.toDetail(): Detail = when (this) {
+    ProfileField.PREFERRED_NAME -> Detail.NAME
+    ProfileField.LANGUAGE -> Detail.LANGUAGE
+    ProfileField.HABITS -> Detail.HABITS
+    ProfileField.PREFERENCES -> Detail.PREFERENCES
+}
+
+@Composable
+private fun ProfileReviewSection(
+    ledger: UserProfileLedger,
+    busy: Boolean,
+    onConfirm: (ProfileCandidate) -> Unit,
+    onReject: (ProfileCandidate) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().testTag("user-profile-review-section")) {
+        HorizontalDivider()
+        Text(stringResource(R.string.user_profile_review_title), style = MaterialTheme.typography.titleSmall)
+        if (ledger.pending.isEmpty()) {
+            Text(stringResource(R.string.user_profile_review_empty), style = MaterialTheme.typography.bodySmall)
+        } else {
+            ledger.pending.forEach { candidate ->
+                val fieldLabel = stringResource(when (candidate.field.toDetail()) {
+                    Detail.NAME -> R.string.user_profile_name
+                    Detail.LANGUAGE -> R.string.user_profile_language
+                    Detail.HABITS -> R.string.user_profile_habits
+                    Detail.PREFERENCES -> R.string.user_profile_preferences
+                })
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().testTag("profile-candidate-${candidate.id}"),
+                ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("$fieldLabel · ${candidate.action.name}", style = MaterialTheme.typography.labelLarge)
+                        candidate.proposedValue?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        Text(
+                            stringResource(R.string.user_profile_review_source, candidate.source.conversationId),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { onConfirm(candidate) }, enabled = !busy) {
+                                Text(stringResource(R.string.user_profile_confirm))
+                            }
+                            TextButton(onClick = { onReject(candidate) }, enabled = !busy) {
+                                Text(stringResource(R.string.route_denied))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val suppressed = ledger.withdrawnFingerprints.size + ledger.rejectedFingerprints.size
+        if (suppressed > 0 || ledger.audit.isNotEmpty()) {
+            Text(
+                stringResource(R.string.user_profile_review_ledger, suppressed, ledger.audit.size),
+                style = MaterialTheme.typography.labelSmall,
+            )
         }
     }
 }

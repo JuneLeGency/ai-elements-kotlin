@@ -36,6 +36,7 @@ import dev.ai.elements.demo.PersonalAutomation
 import dev.ai.elements.demo.PowerCondition
 import dev.ai.elements.demo.R
 import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.scheduler.MissedWindowPolicy
 import dev.ai.elements.harness.scheduler.TaskWatch
 import java.text.DateFormat
 import java.util.Date
@@ -102,6 +103,39 @@ private fun AutomationSettings(viewModel: ChatViewModel, close: () -> Unit) {
                     }
                     Hour(stringResource(R.string.automation_to), policy.endHour, policy.startHour) {
                         automation.configure(policy.copy(endHour = it))
+                    }
+                }
+                Option(stringResource(R.string.automation_window), policy.windowEnabled, "trigger-window") {
+                    automation.configure(policy.copy(windowEnabled = it))
+                }
+                if (policy.windowEnabled) {
+                    Hour(stringResource(R.string.automation_from), policy.windowStartHour, policy.windowEndHour) {
+                        automation.configure(policy.copy(windowStartHour = it))
+                    }
+                    Hour(stringResource(R.string.automation_to), policy.windowEndHour, policy.windowStartHour) {
+                        automation.configure(policy.copy(windowEndHour = it))
+                    }
+                    Text(stringResource(R.string.automation_missed_policy), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MissedWindowPolicy.entries.forEach { option ->
+                            FilterChip(
+                                selected = policy.missedPolicy == option,
+                                onClick = { automation.configure(policy.copy(missedPolicy = option)) },
+                                label = { Text(stringResource(option.label())) },
+                                modifier = Modifier.testTag("missed-${option.name.lowercase()}"),
+                            )
+                        }
+                    }
+                }
+                Text(stringResource(R.string.automation_cooldown), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (minutes in listOf(0, 15, 60)) {
+                        FilterChip(
+                            selected = policy.minWatchIntervalMinutes == minutes,
+                            onClick = { automation.configure(policy.copy(minWatchIntervalMinutes = minutes)) },
+                            label = { Text(stringResource(R.string.automation_cooldown_minutes, minutes)) },
+                            modifier = Modifier.testTag("cooldown-$minutes"),
+                        )
                     }
                 }
                 if (pending != 0) {
@@ -270,4 +304,10 @@ private fun PowerCondition.label() = when (this) {
     PowerCondition.CONNECTED -> R.string.automation_connected
     PowerCondition.DISCONNECTED -> R.string.automation_unplugged
     PowerCondition.LOW_BATTERY -> R.string.automation_low
+}
+
+private fun MissedWindowPolicy.label() = when (this) {
+    MissedWindowPolicy.RUN_ONCE_COALESCE -> R.string.automation_missed_coalesce
+    MissedWindowPolicy.SKIP -> R.string.automation_missed_skip
+    MissedWindowPolicy.EXPIRE -> R.string.automation_missed_expire
 }

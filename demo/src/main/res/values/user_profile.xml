@@ -16,4 +16,8 @@
     <string name="user_profile_confirm">Confirm and save</string>
     <string name="user_profile_erase">Erase profiles for all connections</string>
     <string name="user_profile_warning">Delete all saved user details and revoke access across connections? This also removes profiles for old credentials. Existing chats and reports are kept.</string>
+    <string name="user_profile_review_title">Pending suggestions &amp; history</string>
+    <string name="user_profile_review_empty">No pending profile suggestions.</string>
+    <string name="user_profile_review_source">Source chat: %1$s</string>
+    <string name="user_profile_review_ledger">Suppressed hashes: %1$d · Audit decisions: %2$d</string>
 </resources>

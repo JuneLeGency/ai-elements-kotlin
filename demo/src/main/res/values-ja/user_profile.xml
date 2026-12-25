@@ -16,4 +16,8 @@
     <string name="user_profile_confirm">確認して保存</string>
     <string name="user_profile_erase">全接続のプロフィールを消去</string>
     <string name="user_profile_warning">保存した情報をすべて削除し許可を取り消しますか？以前の認証情報に紐づく内容も削除されます。会話とレポートは残ります。</string>
+    <string name="user_profile_review_title">保留中の提案と履歴</string>
+    <string name="user_profile_review_empty">保留中のプロフィール提案はありません。</string>
+    <string name="user_profile_review_source">元の会話: %1$s</string>
+    <string name="user_profile_review_ledger">抑止ハッシュ: %1$d · 審査履歴: %2$d</string>
 </resources>
