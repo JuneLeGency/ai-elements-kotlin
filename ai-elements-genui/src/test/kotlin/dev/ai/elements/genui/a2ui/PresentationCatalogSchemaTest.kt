@@ -105,4 +105,54 @@ class PresentationCatalogSchemaTest {
             assertNotNull(raw, validatePresentationComponent(Json.parseToJsonElement(raw).jsonObject))
         }
     }
+
+    @Test fun hierarchyValidatorMatchesSchemaAllowedParentsAndChildren() {
+        val components = Json.parseToJsonElement(catalogFile().readText()).jsonObject.getValue("components").jsonObject
+        val allowedChildren = components.getValue("TaskProgress").jsonObject
+            .getValue("allowedChildren").jsonArray.map { it.jsonPrimitive.content }.toSet()
+        val allowedParents = components.getValue("TaskStep").jsonObject
+            .getValue("allowedParents").jsonArray.map { it.jsonPrimitive.content }.toSet()
+        assertEquals(setOf("TaskStep"), allowedChildren)
+        assertEquals(setOf("TaskProgress"), allowedParents)
+
+        fun obj(raw: String) = Json.parseToJsonElement(raw).jsonObject
+
+        assertNull(
+            validatePresentationHierarchy(
+                mapOf(
+                    "p" to obj("""{"id":"p","component":"TaskProgress","title":"Plan","children":["s1"]}"""),
+                    "s1" to obj("""{"id":"s1","component":"TaskStep","label":"Step","status":"pending"}"""),
+                ),
+            ),
+        )
+        assertNull(
+            validatePresentationHierarchy(
+                mapOf(
+                    "p" to obj("""{"id":"p","component":"TaskProgress","title":"Plan","children":{"componentId":"tpl","path":"/steps"}}"""),
+                    "tpl" to obj("""{"id":"tpl","component":"TaskStep","label":"Step","status":"running"}"""),
+                ),
+            ),
+        )
+        assertNull(
+            validatePresentationHierarchy(
+                mapOf("s1" to obj("""{"id":"s1","component":"TaskStep","label":"Streaming","status":"pending"}""")),
+            ),
+        )
+        assertNotNull(
+            validatePresentationHierarchy(
+                mapOf(
+                    "p" to obj("""{"id":"p","component":"TaskProgress","title":"Plan","children":["t1"]}"""),
+                    "t1" to obj("""{"id":"t1","component":"Text","text":"Not a step"}"""),
+                ),
+            ),
+        )
+        assertNotNull(
+            validatePresentationHierarchy(
+                mapOf(
+                    "c" to obj("""{"id":"c","component":"Column","children":["s1"]}"""),
+                    "s1" to obj("""{"id":"s1","component":"TaskStep","label":"Orphan","status":"waiting"}"""),
+                ),
+            ),
+        )
+    }
 }

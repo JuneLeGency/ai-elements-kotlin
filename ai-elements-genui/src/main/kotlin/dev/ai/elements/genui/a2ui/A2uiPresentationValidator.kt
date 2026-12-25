@@ -151,3 +151,26 @@ fun validatePresentationComponent(component: JsonObject): String? {
         else -> "Unsupported presentation component: $type"
     }
 }
+
+/**
+ * Validates parent/child rules declared in `docs/catalogs/presentation/v1/catalog.json` across
+ * a surface's component map: `TaskProgress` allows only `TaskStep` children, and `TaskStep` may
+ * only appear under `TaskProgress`. Unreferenced components (e.g. during incremental streaming)
+ * are allowed until attached to a parent.
+ */
+fun validatePresentationHierarchy(components: Map<String, JsonObject>): String? {
+    for ((parentId, parent) in components) {
+        val parentType = (parent["component"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: continue
+        for (childId in childIds(parent)) {
+            val child = components[childId] ?: continue
+            val childType = (child["component"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: continue
+            if (parentType == "TaskProgress" && childType != "TaskStep") {
+                return "TaskProgress '$parentId' only allows TaskStep children, got $childType '$childId'"
+            }
+            if (childType == "TaskStep" && parentType != "TaskProgress") {
+                return "TaskStep '$childId' must be a child of TaskProgress, got $parentType '$parentId'"
+            }
+        }
+    }
+    return null
+}
