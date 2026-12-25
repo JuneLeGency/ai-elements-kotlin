@@ -32,8 +32,6 @@ class A2uiConformanceTest {
     /** Behaviour outside a renderer core, or modelled differently here. */
     private val skipped = mapOf(
         "expect_notified" to "per-path observer notification: reactivity here is Compose snapshot state",
-        "validate" to "strict schema / catalog validation is the agent-side validator's job",
-        "strictMode" to "strict-mode errors come from the schema validator (see above)",
     )
 
     @Test
@@ -95,49 +93,53 @@ class A2uiConformanceTest {
     @Test
     fun messageProcessor() {
         var ran = 0
-        var skippedStrict = 0
-        (cases("message_processor_v1_0.yaml") + cases("message_processor.yaml")).filter { it["action"] == "process_messages" }.forEach { case ->
-            val name = case["name"]
-            if (case["strictMode"] == true) { skippedStrict++; return@forEach }
-            // The case's catalogs: ids and protocol versions (their components do not matter here).
-            @Suppress("UNCHECKED_CAST")
-            val catalogs = (case["catalogs"] as? List<Map<String, Any?>>).orEmpty().map {
-                A2uiCatalog(it["catalogId"] as String, emptyMap(), emptyMap(), "v" + (it["protocolVersion"] as String).removePrefix("v"))
-            }
-            val state = A2uiState(catalogs = catalogs)
-            // A case is one batch with its expectations, or `steps` of them.
-            @Suppress("UNCHECKED_CAST")
-            val steps = (case["steps"] as? List<Map<String, Any?>>) ?: listOf(case)
-            steps.forEachIndexed { n, step ->
+        var ranStrict = 0
+        (cases("message_processor_v1_0.yaml") + cases("message_processor.yaml"))
+            .filter { it["action"] in setOf("process_messages", "validate") }
+            .forEach { case ->
+                val name = case["name"]
+                val strict = case["strictMode"] == true
+                if (strict) ranStrict++
+                // The case's catalogs: ids and protocol versions (their components do not matter here).
                 @Suppress("UNCHECKED_CAST")
-                val replies = when (val messages = step["messages"]) {
-                    is List<*> -> messages.flatMap { state.process(json(it)) }
-                    else -> state.process(json(messages)) // a list wrapper object
+                val catalogs = (case["catalogs"] as? List<Map<String, Any?>>).orEmpty().map {
+                    A2uiCatalog(it["catalogId"] as String, emptyMap(), emptyMap(), "v" + (it["protocolVersion"] as String).removePrefix("v"))
                 }
-                val where = "$name step $n"
-                if (step.containsKey("expectError")) {
-                    assertTrue("$where: expected an error, got none", replies.any { "error" in it })
-                    return@forEachIndexed
-                }
-                assertTrue("$where: unexpected errors $replies", replies.none { "error" in it })
+                val state = A2uiState(catalogs = catalogs)
+                // A case is one batch with its expectations, or `steps` of them.
                 @Suppress("UNCHECKED_CAST")
-                ((step["expect"] as? Map<String, Any?>)?.get("surfaces") as? Map<String, Map<String, Any?>>)?.forEach { (id, expect) ->
-                    val surface = state.surface(id)
-                    assertEquals("$where: surface $id exists", expect["exists"] ?: true, surface != null)
-                    if (surface == null) return@forEach
-                    expect["sendDataModel"]?.let { assertEquals("$where sendDataModel", it, surface.sendDataModel) }
-                    expect["dataModel"]?.let { assertJson("$where dataModel", json(it), surface.dataModel) }
+                val steps = (case["steps"] as? List<Map<String, Any?>>) ?: listOf(case)
+                steps.forEachIndexed { n, step ->
                     @Suppress("UNCHECKED_CAST")
-                    (expect["components"] as? List<Map<String, Any?>>)?.forEach { c ->
-                        val actual = surface.component(c["id"] as String) ?: fail("$where: missing component ${c["id"]}") as Nothing
-                        c.forEach { (k, v) -> assertJson("$where component ${c["id"]}.$k", json(v), actual[k] ?: JsonNull) }
+                    val replies = when (val messages = step["messages"]) {
+                        is List<*> -> messages.flatMap { state.process(json(it)) }
+                        else -> state.process(json(messages)) // a list wrapper object
+                    }
+                    val where = "$name step $n"
+                    if (step.containsKey("expectError")) {
+                        assertTrue("$where: expected an error, got none", replies.any { "error" in it })
+                        return@forEachIndexed
+                    }
+                    assertTrue("$where: unexpected errors $replies", replies.none { "error" in it })
+                    @Suppress("UNCHECKED_CAST")
+                    ((step["expect"] as? Map<String, Any?>)?.get("surfaces") as? Map<String, Map<String, Any?>>)?.forEach { (id, expect) ->
+                        val surface = state.surface(id)
+                        assertEquals("$where: surface $id exists", expect["exists"] ?: true, surface != null)
+                        if (surface == null) return@forEach
+                        expect["sendDataModel"]?.let { assertEquals("$where sendDataModel", it, surface.sendDataModel) }
+                        expect["dataModel"]?.let { assertJson("$where dataModel", json(it), surface.dataModel) }
+                        @Suppress("UNCHECKED_CAST")
+                        (expect["components"] as? List<Map<String, Any?>>)?.forEach { c ->
+                            val actual = surface.component(c["id"] as String) ?: fail("$where: missing component ${c["id"]}") as Nothing
+                            c.forEach { (k, v) -> assertJson("$where component ${c["id"]}.$k", json(v), actual[k] ?: JsonNull) }
+                        }
                     }
                 }
+                ran++
             }
-            ran++
-        }
-        assertTrue("ran $ran", ran >= 15)
-        println("message processor: $ran cases run, $skippedStrict strict-mode cases skipped (${skipped["strictMode"]})")
+        assertTrue("ran $ran", ran >= 18)
+        assertTrue("expected strict-mode cases to run", ranStrict >= 3)
+        println("message processor: $ran cases run ($ranStrict strict-mode)")
     }
 
     // --- YAML → JSON, and number-tolerant comparison ------------------------------------------------

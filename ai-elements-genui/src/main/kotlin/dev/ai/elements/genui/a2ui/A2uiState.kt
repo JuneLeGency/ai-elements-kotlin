@@ -157,6 +157,10 @@ class A2uiState(
      */
     private fun addComponents(surface: A2uiSurface, components: List<JsonElement>): List<JsonObject> {
         val incoming = components.mapNotNull { it as? JsonObject }.filter { it.str("id") != null && it.str("component") != null }
+        val seen = mutableSetOf<String>()
+        incoming.firstOrNull { !seen.add(it.str("id")!!) }?.let {
+            return listOf(error("VALIDATION_FAILED", surface.id, "Duplicate component id '${it.str("id")}' in updateComponents"))
+        }
         // Mixed catalogs must follow the surface's protocol version.
         val surfaceVersion = surface.catalogId?.let(registry::get)?.protocolVersion ?: A2ui.VERSION
         incoming.firstOrNull { c -> c.componentCatalogId()?.let(registry::get)?.let { it.protocolVersion.removePrefix("v") != surfaceVersion.removePrefix("v") } == true }?.let {
@@ -235,7 +239,7 @@ internal fun messagesIn(text: String): List<JsonElement> {
     return out
 }
 
-private const val MAX_DEPTH = 64
+private const val MAX_DEPTH = 50
 
 private fun depth(e: JsonElement): Int = when (e) {
     is JsonObject -> 1 + (e.values.maxOfOrNull(::depth) ?: 0)
