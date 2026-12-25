@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+在 `harness-runtime` 新增有序写后重新观察校验（`DeliveryReview.kt`：`DEFAULT_OBSERVE_CATEGORIES`、`EvidenceCheckResult`、`verifyPostWriteObservation`）与多条 `followUps` 合并单轮重检（`FollowUpRecheck.kt`：`FollowUpRecheckPlan`、`formatCoalescedFollowUps`、`planFollowUpRecheck` 以及 `TaskRuntime.setCoalesceFollowUps`、`resumeFollowUpsCoalesced`；纯新增 `.api` 更新，已在 `DemoApplication.kt` 开启）。通过 `FollowUpRecheckAndEvidenceTest`（`harness-runtime` 26 份 XML **158 通过 / 9 跳过 / 0 失败**）、`:demo`（22 份 XML **40 通过 / 20 跳过 / 0 失败**）、`apiCheck`、`lintDebug`、`:demo:assembleDebug`、`check-artifact-layers.py`（`0.7.1-local-followup`）与发布消费端 `:personal-agent`（5 份 XML **8/8**、`lintDebug` 与 R8 `assembleRelease`）。
+
 新增阶段 F 宿主存储示例 `demo/src/main/kotlin/dev/ai/elements/demo/samples/StageFStorage.kt`（`StageFStorageSampleTest` **2/2**），并完成全仓离线 CI 等价验收：`tools/check-artifact-layers.py`（27 库、2 组、双 BOM）、`build-component-docs.py --check`（10 组 68 组件）、`check-docs.py`（98 指南页 / 27 API 模块）、`check-doc-parity.py`（48 对 EN/ZH）、`unittest`（**15/15**）、全仓 `testDebugUnitTest`（150 份 XML，**711 项：625 通过 / 86 跳过 / 0 失败**）、三个独立样例 APK、`apiCheck`、`lintDebug` 与 `:demo:assembleRelease`（`BUILD SUCCESSFUL in 3m 11s`，2258 个任务）。
 
 Demo 任务中心进一步接入 `detectQueueWaitCycle`（`detectResourceWaitCycle`）等待环高亮与 `TaskRuntime.setConversationPriority` 普通/优先（`0`/`1`）切换（`TaskDiagnostics.kt`、`PersonalTasks.kt`、4 语言 `personal_automation.xml`、`TaskDiagnosticsTest`；`:demo` 21 份 XML **38 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。

@@ -2,6 +2,10 @@
 
 ## 开发中
 
+- 在 `harness-runtime` 新增写后重新观察证据校验与多条 `followUps` 合并单轮重检（纯新增 `.api` 更新，零新增依赖与权限）：
+  - `DeliveryReview.kt`：新增 `DEFAULT_OBSERVE_CATEGORIES`、`EvidenceCheckResult` 与 `verifyPostWriteObservation`（按 `task.historyStart` 之后的有序工具调用校验每次写操作后存在非变更性重新观察、支持 `ToolPart.location` 精确匹配、`requiredTools` 完成校验，且仅返回不透明调用 ID，可直接传入 `reviewBeforeDelivery`）。
+  - `FollowUpRecheck.kt` 与 `TaskRuntime.kt`：新增 `FollowUpRecheckPlan`、`formatCoalescedFollowUps`（单条原样返回、多条经 XML 转义包裹于 `<follow_up_constraints>`）、`planFollowUpRecheck`（撤权失败关闭、未确认写操作禁止重放）、`TaskRuntime.setCoalesceFollowUps(enabled)`（默认 `false` 保持兼容）及 `TaskRuntime.resumeFollowUpsCoalesced(taskId, runId)`。`DemoApplication.kt` 默认启用 `tasks.setCoalesceFollowUps(true)`。已通过 `FollowUpRecheckAndEvidenceTest`（`harness-runtime` **158 通过 / 9 跳过 / 0 失败**）、`:demo`（**40 通过 / 20 跳过 / 0 失败**）、`apiCheck`、`lintDebug`、`check-artifact-layers.py`（`0.7.1-local-followup`）与发布消费端 `:personal-agent`（**8/8**、`lintDebug` 与 R8 `assembleRelease`）。
+
 - 新增阶段 F 宿主存储示例 `demo/src/main/kotlin/dev/ai/elements/demo/samples/StageFStorage.kt`（`indexLocalDocument` 组合 `TextDocumentParser` → `FileVectorIndex`，`saveGeneratedArtifact` 组合 `GeneratedImage.saveTo` → `FileArtifactStore`）及 `StageFStorageSampleTest`（**2/2**）。完成全仓离线 CI 等价回归：`tools/check-artifact-layers.py`（27 库、2 组、双 BOM）、`build-component-docs.py --check`（10 组 68 组件）、`check-docs.py`（98 指南页 / 27 API 模块）、`check-doc-parity.py`（48 对 EN/ZH）、`unittest`（**15/15**）、全仓 `testDebugUnitTest`（150 份 XML，**711 项：625 通过 / 86 跳过 / 0 失败**）、三个独立样例构建、`apiCheck`、`lintDebug` 与 `:demo:assembleRelease`（`BUILD SUCCESSFUL in 3m 11s`，2258 个任务）。
 
 - 在 Demo 任务中心接入 `detectResourceWaitCycle` 与 `TaskRuntime.setConversationPriority`（零库生产代码与 `.api` 基线变更）：`TaskDiagnostics.kt` 新增 `detectQueueWaitCycle`，`PersonalTasks.kt` 在 `QueueStatusBanner` / `TaskQueueStatusNotice` 展示检测到的资源等待环并提供普通/优先（`0`/`1`）`FilterChip` 即时调整优先级并刷新 `queueStatus()`，补齐 4 语言 `personal_automation.xml` 文案与 `TaskDiagnosticsTest` 单测（`:demo` **38 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
