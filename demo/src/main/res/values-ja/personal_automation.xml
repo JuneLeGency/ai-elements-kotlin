@@ -81,4 +81,5 @@
     <string name="queue_priority_label">会話の優先度</string>
     <string name="queue_priority_normal">通常</string>
     <string name="queue_priority_high">優先</string>
+    <string name="automation_post_write">書き込み後は再確認してから会話に送信</string>
 </resources>

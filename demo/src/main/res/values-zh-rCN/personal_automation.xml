@@ -81,4 +81,5 @@
     <string name="queue_priority_label">会话优先级</string>
     <string name="queue_priority_normal">普通</string>
     <string name="queue_priority_high">优先</string>
+    <string name="automation_post_write">写操作后须先复核再发送到会话</string>
 </resources>

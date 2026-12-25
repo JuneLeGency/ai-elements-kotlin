@@ -67,6 +67,7 @@ internal data class DeliveryPreferences(
     val windowEndHour: Int = 18,
     val missedPolicy: MissedWindowPolicy = MissedWindowPolicy.RUN_ONCE_COALESCE,
     val minWatchIntervalMinutes: Int = 15,
+    val requirePostWriteObservation: Boolean = false,
     @Transient val excludedInbox: Set<String> = emptySet(),
 ) {
     init {

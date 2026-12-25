@@ -81,4 +81,5 @@
     <string name="queue_priority_label">Conversation priority</string>
     <string name="queue_priority_normal">Normal</string>
     <string name="queue_priority_high">Priority</string>
+    <string name="automation_post_write">Require read-back after writes before chat delivery</string>
 </resources>

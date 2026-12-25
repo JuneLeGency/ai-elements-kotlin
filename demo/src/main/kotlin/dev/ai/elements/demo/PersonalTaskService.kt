@@ -20,6 +20,7 @@ import dev.ai.elements.harness.runtime.DeliveryVerdict
 import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.harness.runtime.reviewBeforeDelivery
 import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.harness.runtime.verifyPostWriteObservation
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.notifications.AgentRunNotifications
 import dev.ai.elements.ui.chat.AgentProgress
@@ -213,6 +214,10 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
             reviewBeforeDelivery(
                 task = task,
                 currentGrant = { DeliveryChannel.CHAT in personalAutomation.policy.value.channels },
+                verifyEvidence = { candidate, _ ->
+                    !personalAutomation.policy.value.requirePostWriteObservation ||
+                        verifyPostWriteObservation(candidate).verified
+                },
             )
         },
     )

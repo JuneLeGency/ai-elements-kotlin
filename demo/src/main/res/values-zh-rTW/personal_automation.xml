@@ -81,4 +81,5 @@
     <string name="queue_priority_label">對話優先順序</string>
     <string name="queue_priority_normal">一般</string>
     <string name="queue_priority_high">優先</string>
+    <string name="automation_post_write">寫入後須先複核再傳送到對話</string>
 </resources>

@@ -2,6 +2,7 @@ package dev.ai.elements.demo.samples
 
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalReplanResult
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
@@ -84,4 +85,19 @@ internal suspend fun replanAndDeliver(
         else DeliveryOutcome.ACCEPTED
     }
     return result
+}
+
+/**
+ * Parse a candidate DAG JSON draft, require explicit host approval before promoting it to a
+ * [GoalPlan] (or evolving [existing] via [GoalPlanDraft.replanApproved]), and return the outcome.
+ */
+internal suspend fun approveAndReplanFromDraft(
+    draftJson: String,
+    existing: GoalPlan,
+    store: TaskPlanStore,
+    approvedByHost: Boolean,
+    verify: (stepId: String, runId: String, reference: String) -> Boolean,
+): GoalReplanResult {
+    val draft = GoalPlanDraft.parseJson(draftJson, source = "planner")
+    return draft.replanApproved(existing, store, approvedByHost = approvedByHost, revisedVerify = verify)
 }
