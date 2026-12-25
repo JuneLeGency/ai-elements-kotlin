@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+新增阶段 F 宿主存储示例 `demo/src/main/kotlin/dev/ai/elements/demo/samples/StageFStorage.kt`（`StageFStorageSampleTest` **2/2**），并完成全仓离线 CI 等价验收：`tools/check-artifact-layers.py`（27 库、2 组、双 BOM）、`build-component-docs.py --check`（10 组 68 组件）、`check-docs.py`（98 指南页 / 27 API 模块）、`check-doc-parity.py`（48 对 EN/ZH）、`unittest`（**15/15**）、全仓 `testDebugUnitTest`（150 份 XML，**711 项：625 通过 / 86 跳过 / 0 失败**）、三个独立样例 APK、`apiCheck`、`lintDebug` 与 `:demo:assembleRelease`（`BUILD SUCCESSFUL in 3m 11s`，2258 个任务）。
+
 Demo 任务中心进一步接入 `detectQueueWaitCycle`（`detectResourceWaitCycle`）等待环高亮与 `TaskRuntime.setConversationPriority` 普通/优先（`0`/`1`）切换（`TaskDiagnostics.kt`、`PersonalTasks.kt`、4 语言 `personal_automation.xml`、`TaskDiagnosticsTest`；`:demo` 21 份 XML **38 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
 
 在 `ai-elements-genui` 新增 `validatePresentationHierarchy`（`A2uiPresentationValidator.kt`，纯新增 `.api` 更新），按 `docs/catalogs/presentation/v1/catalog.json` 校验 `TaskProgress`/`TaskStep` 父子规则并接入 Demo `A2uiPlayground.kt`（`PresentationCatalogSchemaTest`，`ai-elements-genui` 4 份 XML **26/26**）。同时修复 `UiMessageStreamBackend`（v5/v6 metadata 与 v4 finish 分块）及 `AgUiBackend`（`RUN_FINISHED.usage`）在空 `usage: {}` / `usage: [{}]` 时发出伪造 `ChatEvent.Usage(0, 0)` 的问题并保留显式 `0`（`MoreProtocolsTest`，`ai-elements-core` 32 份 XML **128 通过 / 32 跳过 / 0 失败**）。已通过 `apiCheck`、`lintDebug`、`:demo`（21 份 XML **37 通过 / 20 跳过 / 0 失败**）、`:demo:assembleDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-hierarchy`。
