@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 在 `A2uiConformanceTest.expressionValidationCases` 启用 `expressions.yaml` 中剩余的全部 6 条 `action: validate` 用例（仅在测试内临时使用 `Locale.US` 对齐货币断言，保持生产 `formatCurrency` 跟随系统区域，并核验语法错误模板在运行期安全回退为原文；`ai-elements-genui` **27/27**，零告警）。在 `Pixel_9` API 36（`emulator-5554`）实跑真实两阶段进程强杀恢复 `TaskProcessTest`（`prepare` **2/2** `1.009s` → `am force-stop dev.ai.elements.demo` → `recover` **2/2** `9.061s`），验证侧车 `.lock` 锁下的 `FileTaskStore` 与 `FileMemoryStore`。
+
 - 在双语 `personal-agent.md` 指南补充近期个人助理 API（`GoalPlanDraft`、`GoalPlan.replan`、`queueStatus`、`setConversationPriority`、`detectResourceWaitCycle`、`setCoalesceFollowUps`/`resumeFollowUpsCoalesced`、`verifyPostWriteObservation`、`BudgetWatch` 与 `ExecutionWindow`/`evaluateEventTriage`）。在 `Pixel_9` API 36（`emulator-5554`）复跑 Demo 优先级/等待环/合并追问/写后复核开关改动：**18 通过**（`TaskAlertsTest` 1、`PersonalAutomationTest` 6、`ToolStepsFlowTest` 2、`UserProfileFlowTest` 5、`PersonalTaskA2uiTest` 1、`RunHistoryFlowTest` 3），**2 跳过**（`TaskProcessTest`，需两阶段 `processPhase=prepare`/`recover`），耗时 `69.708s`。
 
 - 在 Demo 主动助理设置与 `PersonalTaskService.kt` 接入可选 `requirePostWriteObservation` 开关（默认 `false`，开启后在 `reviewBeforeDelivery` 中调用 `verifyPostWriteObservation` 要求写后先复核再发送到会话，补齐 4 语言 `personal_automation.xml`），并在 `demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt` 新增 `approveAndReplanFromDraft` 示例（零库生产代码与 `.api` 基线变更；`AutomationWindowAndProfileReviewTest`，`:demo` **41 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。

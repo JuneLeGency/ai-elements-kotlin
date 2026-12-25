@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+在 `A2uiConformanceTest.expressionValidationCases` 启用 `expressions.yaml` 全部 6 条 `action: validate` 用例（仅在测试内临时设为 `Locale.US` 对齐货币断言，保持生产格式化跟随系统区域，并核验错误模板运行期安全回退为原文；`ai-elements-genui` 4 份 XML **27/27**，零告警）。在 `Pixel_9` API 36（`emulator-5554`，结束后已安全关闭）实跑两阶段进程强杀恢复：`TaskProcessTest`（`prepare` **2/2** `1.009s` → `am force-stop dev.ai.elements.demo` → `recover` **2/2** `9.061s`），验证侧车 `.lock` 锁下的 `FileTaskStore` 与 `FileMemoryStore`。
+
 已在双语 `personal-agent.md` 指南补充 `GoalPlanDraft`、`GoalPlan.replan`、`queueStatus`、`setConversationPriority`、`detectResourceWaitCycle`、`setCoalesceFollowUps`/`resumeFollowUpsCoalesced`、`verifyPostWriteObservation`、`BudgetWatch` 与 `ExecutionWindow`/`evaluateEventTriage`。在 `Pixel_9` API 36（`emulator-5554`）复跑 Demo 优先级/等待环/合并追问/写后复核开关改动：**18 通过**（`TaskAlertsTest` 1、`PersonalAutomationTest` 6、`ToolStepsFlowTest` 2、`UserProfileFlowTest` 5、`PersonalTaskA2uiTest` 1、`RunHistoryFlowTest` 3），**2 跳过**（`TaskProcessTest`，需两阶段 `processPhase=prepare`/`recover`），耗时 `69.708s`（结束后已安全关闭模拟器）。
 
 Demo 主动助理设置新增可选 `requirePostWriteObservation` 开关（默认 `false`），在 `PersonalTaskService.kt` 的 `reviewBeforeDelivery` 中按需调用 `verifyPostWriteObservation`（`PersonalAutomation.kt`、`AutomationSettings.kt`、4 语言 `personal_automation.xml`），并在 `GoalProgress.kt` 补充 `approveAndReplanFromDraft` 示例（`AutomationWindowAndProfileReviewTest`，`:demo` 22 份 XML **41 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
