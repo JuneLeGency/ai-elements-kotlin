@@ -37,6 +37,7 @@ import dev.ai.elements.genui.a2ui.A2uiCatalog
 import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.A2uiState
 import dev.ai.elements.genui.a2ui.A2uiSurfaceView
+import dev.ai.elements.genui.a2ui.validatePresentationComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -219,6 +220,9 @@ private class PlaygroundSession(private val messages: List<JsonObject>) {
             val selected = component.text("@catalogId") ?: component.text("catalogId") ?: catalogId
             val actual = if (selected == null) A2uiCatalog.Basic else catalogById[selected]
             if (actual == null || type !in actual.components) return "Unsupported component: $type"
+            if (actual == A2uiPresentationCatalog) {
+                validatePresentationComponent(component)?.let { return it }
+            }
         }
         return null
     }
