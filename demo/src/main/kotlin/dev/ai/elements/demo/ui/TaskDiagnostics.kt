@@ -9,7 +9,9 @@ import dev.ai.elements.harness.runtime.BudgetWarning
 import dev.ai.elements.harness.runtime.BudgetWatch
 import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.QueueBlockReason
+import dev.ai.elements.harness.runtime.QueuedTaskInfo
 import dev.ai.elements.harness.runtime.TaskPolicy
+import dev.ai.elements.harness.runtime.detectResourceWaitCycle
 
 internal data class TaskBudgetStatus(
     val elapsedMillis: Long,
@@ -84,6 +86,21 @@ internal fun queueReasonLabelRes(reason: QueueBlockReason): Int = when (reason) 
     QueueBlockReason.RESOURCE_BUSY -> R.string.queue_reason_resource
     QueueBlockReason.STOPPING_REMOTE -> R.string.queue_reason_stopping
     QueueBlockReason.POLICY_ERROR -> R.string.queue_reason_policy
+}
+
+/**
+ * Check the active resource wait-for graph built from [queue] and [heldResourcesByTask] via
+ * [detectResourceWaitCycle], returning an opaque closing task-ID chain or an empty list.
+ */
+internal fun detectQueueWaitCycle(
+    queue: List<QueuedTaskInfo>,
+    heldResourcesByTask: Map<String, Set<String>>,
+): List<String> {
+    val waiting = queue
+        .filter { it.waitingForResources.isNotEmpty() }
+        .associate { it.taskId to it.waitingForResources.toSet() }
+    if (waiting.isEmpty() || heldResourcesByTask.isEmpty()) return emptyList()
+    return detectResourceWaitCycle(heldResources = heldResourcesByTask, waitingResources = waiting)
 }
 
 internal fun modeBadgeState(

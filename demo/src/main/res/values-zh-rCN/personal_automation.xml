@@ -77,4 +77,8 @@
     <string name="automation_missed_expire">作废</string>
     <string name="automation_cooldown">触发冷却时间</string>
     <string name="automation_cooldown_minutes">%1$d 分钟</string>
+    <string name="queue_wait_cycle">检测到资源等待环：%1$s</string>
+    <string name="queue_priority_label">会话优先级</string>
+    <string name="queue_priority_normal">普通</string>
+    <string name="queue_priority_high">优先</string>
 </resources>

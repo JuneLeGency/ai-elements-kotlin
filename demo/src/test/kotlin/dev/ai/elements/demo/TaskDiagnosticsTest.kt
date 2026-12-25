@@ -4,6 +4,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.demo.ui.budgetResourceLabelRes
 import dev.ai.elements.demo.ui.deliveryFailureReasonRes
+import dev.ai.elements.demo.ui.detectQueueWaitCycle
 import dev.ai.elements.demo.ui.evaluateTaskBudget
 import dev.ai.elements.demo.ui.modeBadgeState
 import dev.ai.elements.demo.ui.queueReasonLabelRes
@@ -11,6 +12,7 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.BudgetResource
 import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.QueueBlockReason
+import dev.ai.elements.harness.runtime.QueuedTaskInfo
 import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.harness.runtime.TaskPolicy
 import org.junit.Assert.assertEquals
@@ -85,5 +87,22 @@ class TaskDiagnosticsTest {
         assertEquals(R.string.queue_reason_resource, queueReasonLabelRes(QueueBlockReason.RESOURCE_BUSY))
         assertEquals(R.string.queue_reason_stopping, queueReasonLabelRes(QueueBlockReason.STOPPING_REMOTE))
         assertEquals(R.string.queue_reason_policy, queueReasonLabelRes(QueueBlockReason.POLICY_ERROR))
+    }
+
+    @Test fun detectQueueWaitCycleFlagsCrossWaitAndIgnoresAcyclicQueues() {
+        val cyclic = listOf(
+            QueuedTaskInfo("t1", "r1", "c1", 1, QueueBlockReason.RESOURCE_BUSY, listOf("t2"), listOf("res-b")),
+            QueuedTaskInfo("t2", "r2", "c2", 2, QueueBlockReason.RESOURCE_BUSY, listOf("t1"), listOf("res-a")),
+        )
+        assertEquals(
+            listOf("t1", "t2", "t1"),
+            detectQueueWaitCycle(cyclic, mapOf("t1" to setOf("res-a"), "t2" to setOf("res-b"))),
+        )
+
+        val acyclic = listOf(
+            QueuedTaskInfo("t2", "r2", "c2", 1, QueueBlockReason.RESOURCE_BUSY, listOf("t1"), listOf("res-a")),
+        )
+        assertTrue(detectQueueWaitCycle(acyclic, mapOf("t1" to setOf("res-a"))).isEmpty())
+        assertTrue(detectQueueWaitCycle(emptyList(), mapOf("t1" to setOf("res-a"))).isEmpty())
     }
 }

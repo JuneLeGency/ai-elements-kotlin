@@ -21,6 +21,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -277,12 +278,21 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val rawTasks by runtime.tasks.collectAsStateWithLifecycle()
     val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
     val deliveryFailures by viewModel.automation.alerts.failures.collectAsStateWithLifecycle()
-    val queueEntries by produceState<List<QueuedTaskInfo>>(emptyList(), rawTasks, runtime) {
+    var queueRefresh by remember { mutableStateOf(0) }
+    var priorityByConversation by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    val queueEntries by produceState<List<QueuedTaskInfo>>(emptyList(), rawTasks, runtime, queueRefresh) {
         value = if (rawTasks.none { it.status == AgentTaskStatus.QUEUED }) {
             emptyList()
         } else {
             runCatching { runtime.queueStatus() }.getOrDefault(emptyList())
         }
+    }
+    val waitCycle = remember(rawTasks, queueEntries) {
+        val held = rawTasks
+            .filter { it.isActive && it.status != AgentTaskStatus.QUEUED }
+            .associate { it.id to runCatching { viewModel.runtime.taskPolicy(it).resources }.getOrDefault(emptySet()) }
+            .filterValues { it.isNotEmpty() }
+        detectQueueWaitCycle(queueEntries, held)
     }
     val tasks = policy.forDisplay(rawTasks)
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
@@ -375,9 +385,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         val blockedQueue = remember(queueEntries) {
                             queueEntries.filter { it.reason != QueueBlockReason.READY }
                         }
-                        if (blockedQueue.isNotEmpty()) {
+                        if (blockedQueue.isNotEmpty() || waitCycle.isNotEmpty()) {
                             QueueStatusBanner(
-                                entries = blockedQueue,
+                                entries = blockedQueue.ifEmpty { queueEntries },
+                                waitCycle = waitCycle,
                                 tasks = tasks,
                                 onOpenTask = { viewModel.openTasks(it) },
                             )
@@ -411,7 +422,18 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             TaskDeliveryFailureNotice(taskFailures)
                         }
                         if (taskQueue != null) {
-                            TaskQueueStatusNotice(taskQueue)
+                            TaskQueueStatusNotice(
+                                info = taskQueue,
+                                waitCycle = waitCycle.takeIf { task.id in it }.orEmpty(),
+                                priority = priorityByConversation[task.conversationId] ?: 0,
+                                onPriorityChange = { next ->
+                                    scope.launch {
+                                        runtime.setConversationPriority(task.conversationId, next)
+                                        priorityByConversation = priorityByConversation + (task.conversationId to next)
+                                        queueRefresh++
+                                    }
+                                },
+                            )
                         }
                         if (budgetStatus != null && taskPolicy != null && taskLedger != null &&
                             (budgetStatus.warnings.isNotEmpty() || taskLedger.extensionDecisions > 0 || taskLedger.wrapUpUsed)
@@ -552,17 +574,19 @@ private fun TaskDeliveryFailureNotice(failures: List<DeliveryFailure>) {
 @Composable
 private fun QueueStatusBanner(
     entries: List<QueuedTaskInfo>,
+    waitCycle: List<String>,
     tasks: List<AgentTask>,
     onOpenTask: (String) -> Unit,
 ) {
     val taskIds = remember(tasks) { tasks.mapTo(mutableSetOf()) { it.id } }
-    val first = entries.first()
+    val first = entries.firstOrNull()
     val firstOpenable = entries.firstOrNull { it.taskId in taskIds }?.taskId
+    val isCycle = waitCycle.isNotEmpty()
     Surface(
         onClick = { firstOpenable?.let(onOpenTask) },
         enabled = firstOpenable != null,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = if (isCycle) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (isCycle) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).testTag("queue-status-banner"),
     ) {
@@ -574,27 +598,35 @@ private fun QueueStatusBanner(
             Icon(DemoIcons.Schedule, null)
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.queue_waiting_count, entries.size),
+                    if (isCycle) stringResource(R.string.queue_wait_cycle, waitCycle.joinToString(" → "))
+                    else stringResource(R.string.queue_waiting_count, entries.size),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Text(
-                    stringResource(
-                        R.string.queue_position_reason,
-                        first.position,
-                        stringResource(queueReasonLabelRes(first.reason)),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (first != null) {
+                    Text(
+                        stringResource(
+                            R.string.queue_position_reason,
+                            first.position,
+                            stringResource(queueReasonLabelRes(first.reason)),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
-    val isError = info.reason == QueueBlockReason.POLICY_ERROR
+private fun TaskQueueStatusNotice(
+    info: QueuedTaskInfo,
+    waitCycle: List<String>,
+    priority: Int,
+    onPriorityChange: (Int) -> Unit,
+) {
+    val isError = info.reason == QueueBlockReason.POLICY_ERROR || waitCycle.isNotEmpty()
     Surface(
         color = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
@@ -610,6 +642,12 @@ private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
                 ),
                 style = MaterialTheme.typography.labelLarge,
             )
+            if (waitCycle.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.queue_wait_cycle, waitCycle.joinToString(" → ")),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (info.waitingForResources.isNotEmpty()) {
                 Text(
                     stringResource(R.string.queue_waiting_resources, info.waitingForResources.joinToString(", ")),
@@ -620,6 +658,19 @@ private fun TaskQueueStatusNotice(info: QueuedTaskInfo) {
                 Text(
                     stringResource(R.string.queue_blocked_by, info.blockedByTaskIds.joinToString(", ")),
                     style = MaterialTheme.typography.labelSmall,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.queue_priority_label), style = MaterialTheme.typography.labelMedium)
+                FilterChip(
+                    selected = priority == 0,
+                    onClick = { onPriorityChange(0) },
+                    label = { Text(stringResource(R.string.queue_priority_normal)) },
+                )
+                FilterChip(
+                    selected = priority > 0,
+                    onClick = { onPriorityChange(1) },
+                    label = { Text(stringResource(R.string.queue_priority_high)) },
                 )
             }
         }

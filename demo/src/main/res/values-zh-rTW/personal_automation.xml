@@ -77,4 +77,8 @@
     <string name="automation_missed_expire">作廢</string>
     <string name="automation_cooldown">觸發冷卻時間</string>
     <string name="automation_cooldown_minutes">%1$d 分鐘</string>
+    <string name="queue_wait_cycle">偵測到資源等待環：%1$s</string>
+    <string name="queue_priority_label">對話優先順序</string>
+    <string name="queue_priority_normal">一般</string>
+    <string name="queue_priority_high">優先</string>
 </resources>
