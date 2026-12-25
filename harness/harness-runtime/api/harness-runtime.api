@@ -405,6 +405,47 @@ public final class dev/ai/elements/harness/runtime/FileToolSteps {
 	public final fun completedCalls (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/runtime/InterruptedTailKind : java/lang/Enum {
+	public static final field BEFORE_FIRST_OUTPUT Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field NONE Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field PARTIAL_FINAL_RESPONSE Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field TOOLS_FINISHED_AWAITING_ANSWER Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field TOOL_AWAITING_APPROVAL Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field TOOL_PROPOSED_NOT_EXECUTED Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static final field TOOL_UNCONFIRMED Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+}
+
+public final class dev/ai/elements/harness/runtime/InterruptedTailKt {
+	public static final fun diagnoseInterruptedTail (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;Ljava/util/Set;)Ldev/ai/elements/harness/runtime/InterruptedTailReport;
+	public static synthetic fun diagnoseInterruptedTail$default (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/InterruptedTailReport;
+}
+
+public final class dev/ai/elements/harness/runtime/InterruptedTailReport {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/InterruptedTailKind;Ljava/util/List;Ljava/util/List;ZZ)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Z
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/InterruptedTailKind;Ljava/util/List;Ljava/util/List;ZZ)Ldev/ai/elements/harness/runtime/InterruptedTailReport;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/InterruptedTailReport;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/harness/runtime/InterruptedTailKind;Ljava/util/List;Ljava/util/List;ZZILjava/lang/Object;)Ldev/ai/elements/harness/runtime/InterruptedTailReport;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCompletedToolCallIds ()Ljava/util/List;
+	public final fun getHasMutatingCalls ()Z
+	public final fun getKind ()Ldev/ai/elements/harness/runtime/InterruptedTailKind;
+	public final fun getPendingToolCallIds ()Ljava/util/List;
+	public final fun getReplaySafe ()Z
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class dev/ai/elements/harness/runtime/ModelPrice {
 	public fun <init> (Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
 	public final fun getInputPerMillion ()Ljava/math/BigDecimal;
