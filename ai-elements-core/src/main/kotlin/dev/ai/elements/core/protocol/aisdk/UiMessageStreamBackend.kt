@@ -248,7 +248,11 @@ class UiMessageStreamBackend(
 
         private fun metadataEvents(metadata: JsonObject?): List<ChatEvent> {
             if (metadata == null) return emptyList()
-            val usage = metadata.obj("usage")?.let { ChatEvent.Usage(it.int("inputTokens") ?: 0, it.int("outputTokens") ?: 0) }
+            val usage = metadata.obj("usage")?.let {
+                val input = it.int("inputTokens")
+                val output = it.int("outputTokens")
+                if (input == null && output == null) null else ChatEvent.Usage(input ?: 0, output ?: 0)
+            }
             val rest = JsonObject(metadata - "usage" - SourceDetails.METADATA_KEY - CitationSpan.METADATA_KEY)
             return listOfNotNull(usage, rest.takeIf { it.isNotEmpty() }?.let { ChatEvent.Metadata(it) })
         }
@@ -393,12 +397,16 @@ internal class DataStreamV4Parser {
             })
             '3' -> listOf(ChatEvent.Error(text().ifBlank { "Server error" }))
             'e' -> {
-                val usage = obj?.obj("usage")
+                val usage = obj?.obj("usage")?.let {
+                    val prompt = it.int("promptTokens")
+                    val completion = it.int("completionTokens")
+                    if (prompt == null && completion == null) null else ChatEvent.Usage(prompt ?: 0, completion ?: 0)
+                }
                 step++
                 listOfNotNull(
                     ChatEvent.TextEnd("t${step - 1}"),
                     ChatEvent.ReasoningEnd("r${step - 1}"),
-                    usage?.let { ChatEvent.Usage(it.int("promptTokens") ?: 0, it.int("completionTokens") ?: 0) },
+                    usage,
                 )
             }
             'd' -> listOf(ChatEvent.Finish)

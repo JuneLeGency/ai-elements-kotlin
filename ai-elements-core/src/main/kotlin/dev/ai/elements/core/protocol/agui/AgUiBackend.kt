@@ -608,8 +608,9 @@ internal class AgUiParser(private val nested: Boolean = false) {
 
     private fun usage(event: JsonObject): List<ChatEvent> {
         val usage = (event["usage"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: return emptyList()
-        if (usage.isEmpty()) return emptyList()
-        return listOf(ChatEvent.Usage(usage.sumOf { it.int("inputTokens") ?: 0 }, usage.sumOf { it.int("outputTokens") ?: 0 }))
+        val withCounts = usage.filter { it.int("inputTokens") != null || it.int("outputTokens") != null }
+        if (withCounts.isEmpty()) return emptyList()
+        return listOf(ChatEvent.Usage(withCounts.sumOf { it.int("inputTokens") ?: 0 }, withCounts.sumOf { it.int("outputTokens") ?: 0 }))
     }
 
     private companion object {

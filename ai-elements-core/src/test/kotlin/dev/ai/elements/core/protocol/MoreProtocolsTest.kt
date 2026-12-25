@@ -309,4 +309,49 @@ class MoreProtocolsTest {
         assertEquals("plan", data.name)
         assertTrue(events.contains(ChatEvent.Usage(12, 34)))
     }
+
+    @Test
+    fun protocolBackends_skipEmptyUsageObjectsAndKeepExplicitZero() {
+        respond(
+            """
+            data: {"type":"message-metadata","messageMetadata":{"usage":{}}}
+
+            data: {"type":"finish"}
+            """,
+        )
+        assertTrue(UiMessageStreamBackend("$base/api/chat").events().filterIsInstance<ChatEvent.Usage>().isEmpty())
+
+        respond(
+            """
+            data: {"type":"message-metadata","messageMetadata":{"usage":{"inputTokens":0,"outputTokens":0}}}
+
+            data: {"type":"finish"}
+            """,
+        )
+        assertEquals(
+            listOf(ChatEvent.Usage(0, 0)),
+            UiMessageStreamBackend("$base/api/chat").events().filterIsInstance<ChatEvent.Usage>(),
+        )
+
+        respond(
+            """
+            data: {"type":"RUN_STARTED","threadId":"t","runId":"r"}
+
+            data: {"type":"RUN_FINISHED","threadId":"t","runId":"r","usage":[{}]}
+            """,
+        )
+        assertTrue(AgUiBackend("$base/agui").events().filterIsInstance<ChatEvent.Usage>().isEmpty())
+
+        respond(
+            """
+            data: {"type":"RUN_STARTED","threadId":"t","runId":"r"}
+
+            data: {"type":"RUN_FINISHED","threadId":"t","runId":"r","usage":[{"inputTokens":0,"outputTokens":0}]}
+            """,
+        )
+        assertEquals(
+            listOf(ChatEvent.Usage(0, 0)),
+            AgUiBackend("$base/agui").events().filterIsInstance<ChatEvent.Usage>(),
+        )
+    }
 }
