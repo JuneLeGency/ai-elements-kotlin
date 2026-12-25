@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 在 Demo 主动助理设置与 `PersonalTaskService.kt` 接入可选 `requirePostWriteObservation` 开关（默认 `false`，开启后在 `reviewBeforeDelivery` 中调用 `verifyPostWriteObservation` 要求写后先复核再发送到会话，补齐 4 语言 `personal_automation.xml`），并在 `demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt` 新增 `approveAndReplanFromDraft` 示例（零库生产代码与 `.api` 基线变更；`AutomationWindowAndProfileReviewTest`，`:demo` **41 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
+
 - 在 `harness-planning` 新增 `GoalPlanDraft` 与 `GoalDraftStep`（`GoalPlanDraft.kt`、`GoalPlanDraftTest.kt`，纯新增 `.api` 更新，零新增依赖与权限）：严格解析候选 DAG JSON 草案（`parseJson`，支持剥离单层 Markdown JSON 围栏，校验步数上限、唯一性、未知依赖、自环与环路，忽略模型自填的 `status`/`approved`/`evidence`/`stamp` 字段），必须显式传入 `approvedByHost = true` 才能通过 `approve` 转为可执行 `GoalPlan` 或经 `replanApproved` 演进现有计划。已通过 `harness-planning`（**15/15**）、`apiCheck`、`lintDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-draft`（17 份 XML **48/48** 消费端测试，含 `PlanProgressConsumerTest`）。
 
 - 在 `harness-runtime` 新增写后重新观察证据校验与多条 `followUps` 合并单轮重检（纯新增 `.api` 更新，零新增依赖与权限）：

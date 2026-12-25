@@ -14,6 +14,8 @@
 
 ## 开发版 · 核心 Harness 对照
 
+Demo 主动助理设置新增可选 `requirePostWriteObservation` 开关（默认 `false`），在 `PersonalTaskService.kt` 的 `reviewBeforeDelivery` 中按需调用 `verifyPostWriteObservation`（`PersonalAutomation.kt`、`AutomationSettings.kt`、4 语言 `personal_automation.xml`），并在 `GoalProgress.kt` 补充 `approveAndReplanFromDraft` 示例（`AutomationWindowAndProfileReviewTest`，`:demo` 22 份 XML **41 通过 / 20 跳过 / 0 失败**，`lintDebug` 与 `assembleDebug` 通过）。
+
 在 `harness-planning` 新增 `GoalPlanDraft` 与 `GoalDraftStep`（`GoalPlanDraft.kt`、`GoalPlanDraftTest.kt`，纯新增 `.api` 更新）：严格解析有界 JSON DAG 草案（`parseJson`），忽略模型自填的 `status`/`approved`/`evidence`/`stamp`，构造期立即校验无环，并要求显式 `approvedByHost = true` 才能通过 `approve` 与 `replanApproved` 生效。已通过 `harness-planning`（4 份 XML **15/15**）、`apiCheck`、`lintDebug` 与 `tools/check-published-consumer.sh 0.7.1-local-draft`（27 库、2 组、双 BOM、15 应用及 17 份 XML **48/48** 消费端测试，含 `PlanProgressConsumerTest`）。
 
 在 `harness-runtime` 新增有序写后重新观察校验（`DeliveryReview.kt`：`DEFAULT_OBSERVE_CATEGORIES`、`EvidenceCheckResult`、`verifyPostWriteObservation`）与多条 `followUps` 合并单轮重检（`FollowUpRecheck.kt`：`FollowUpRecheckPlan`、`formatCoalescedFollowUps`、`planFollowUpRecheck` 以及 `TaskRuntime.setCoalesceFollowUps`、`resumeFollowUpsCoalesced`；纯新增 `.api` 更新，已在 `DemoApplication.kt` 开启）。通过 `FollowUpRecheckAndEvidenceTest`（`harness-runtime` 26 份 XML **158 通过 / 9 跳过 / 0 失败**）、`:demo`（22 份 XML **40 通过 / 20 跳过 / 0 失败**）、`apiCheck`、`lintDebug`、`:demo:assembleDebug`、`check-artifact-layers.py`（`0.7.1-local-followup`）与发布消费端 `:personal-agent`（5 份 XML **8/8**、`lintDebug` 与 R8 `assembleRelease`）。

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Wire optional `requirePostWriteObservation` (default `false`) into Demo's proactive assistant settings and `PersonalTaskService.kt` (`verifyPostWriteObservation` inside `reviewBeforeDelivery`, 4-locale `personal_automation.xml`), plus add `approveAndReplanFromDraft` in `demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt` (zero library production code or `.api` changes; `AutomationWindowAndProfileReviewTest`, `:demo` **41 passed / 20 skipped / 0 failed**, `lintDebug` and `assembleDebug` passed).
+
 - Add `GoalPlanDraft` and `GoalDraftStep` in `harness-planning` (`GoalPlanDraft.kt`, `GoalPlanDraftTest.kt`, purely additive `.api` update, zero new dependencies or permissions): strictly parses candidate DAG JSON proposals (`parseJson`, stripping a single markdown JSON fence, validating step bounds, uniqueness, unknown dependencies, self-loops, and cycles, while ignoring any model-supplied `status`/`approved`/`evidence`/`stamp` fields) and requires explicit `approvedByHost = true` before promoting to `GoalPlan` (`approve`) or evolving an active plan via `replanApproved`. Verified `harness-planning` (**15/15**), `apiCheck`, `lintDebug`, and `tools/check-published-consumer.sh 0.7.1-local-draft` (**48/48** consumer tests across 17 XML reports including `PlanProgressConsumerTest`).
 
 - Add post-write observation verification and coalesced single-turn follow-up re-check in `harness-runtime` (purely additive `.api` update, zero new dependencies or permissions):
