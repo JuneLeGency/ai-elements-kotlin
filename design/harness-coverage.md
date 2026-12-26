@@ -90,6 +90,15 @@
 
 [页面验收](../demo/src/androidTest/kotlin/dev/ai/elements/demo/WebSearchFlowTest.kt)使用合成密钥在独立测试包中完成。覆盖保存、替换、删除、后台授权和过期设置拒绝。实际查询切换由搜索 SDK 的本地 HTTP 样例验证。未向供应商发送用户密钥。
 
+## H / I 系统重启后的后台恢复 · 2026-12-26
+
+在 [ReadRecoveryWorker](../harness/harness-scheduler-runtime/src/main/kotlin/dev/ai/elements/harness/scheduler/ReadRecoveryWorker.kt) 中，任务与轮次共同构成唯一工作名。只有 `WAIT_FOR_NETWORK` 进入 WorkManager 退避，三次唤醒上限独立于模型执行预算。任务所有者负责每次重新核对授权、费用和原始轮次。工作队列与计划文件没有跨库事务。参见[独立消费工程](../samples/published-consumer/sites/src/main/kotlin/ReadWake.kt)。
+
+- 仅靠最初登记的任务，两轮重启后未在等待期内收到凭证。另两轮在车票核验时停止，其中一次记录到模型正常结束但计算工具调用为零。保留严格核验。最终中继对已批准的计算步骤指定唯一计算器，结果返回后禁用工具。计划和重规划仍由模型提出。
+- 最终验收使用 Pixel 9 API 36、百炼 Qwen3.6 Flash。初次规划并验证车票后，终止进程并在本机中继注入断连。两次登记只留下一个待执行工作。系统重启后，独立包开机接收器复核同一轮次，Worker 验证上游并查算住宿费 350。中继注入的 429 要求等待 5 秒，实测 5.029 秒。此时累计 5 次上游请求，测试尚未重新启动 Activity 或 instrumentation。
+- 后续由测试继续驱动重规划与净额核验。扣除 40 得到 568，再次终止应用，重开补记完成未额外请求模型。四段累计为 3、3、5、8，最终核对仍为 8。
+- 开机接收器仅注册在隔离验收包。中继通过 adb reverse 复连，没有修改全机网络。未验证普通 Demo 自动执行、用户强行停止后的唤醒、长期离线或厂商后台存活率。一次通过不能作为可靠性统计。
+
 ## 后续验收顺序
 
 1. 在汇报最终答案之前，对照最新用户追加、执行证据和授权代次。已执行的写操作不得重放，无法核对时给出待确认项。

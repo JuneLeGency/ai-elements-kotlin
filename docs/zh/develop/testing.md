@@ -80,6 +80,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 ### 百炼行程预算恢复 { #goal-recovery }
 
+通过 `tools/eval-demo.gradle` 生成的独立包注册开机复核接收器。脚本在重启前首次打开应用，向 WorkManager 重复登记同一轮并断言只有一份待执行工作。系统重启后先恢复回环连接，等 Worker 核验住宿回执才运行后续测试。普通 Demo 未注册此接收器。计算步骤由中继要求百炼调用已批准的计算器，返回回执后禁用工具，规划和重规划仍由模型提出。
+
 重启后中继会对首个住宿请求返回本地 429，要求等待 5 秒，并用单调时钟检查间隔。提前重试会使测试失败。被拒绝的请求不会发往百炼。
 
 仅供已安装共享设备和 JDK 包装脚本的 macOS 主机。先用 `~/.local/bin/android-sim-share list` 核对 Pixel 9 API 36、arm64、4 KiB 页。主机需配置 `BAILIAN_API_KEY`，调用真实模型可能计费。每轮生成独立包名，拒绝覆盖，保留测试包和日志。脚本会重启本轮独占的模拟器，不能在已有实例上执行。

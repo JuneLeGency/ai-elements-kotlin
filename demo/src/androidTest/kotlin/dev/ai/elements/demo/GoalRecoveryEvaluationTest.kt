@@ -3,8 +3,7 @@ package dev.ai.elements.demo
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.core.chat.AgentTaskStatus
-import dev.ai.elements.core.model.ToolPart
-import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.harness.scheduler.ReadRecoveryWorker
 import dev.ai.elements.core.provider.openai.OpenAiChatBackend
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
@@ -50,8 +49,6 @@ class GoalRecoveryEvaluationTest {
                 task.agent != "hotel" -> ReadRecoverySignal.STOP
                 phase == "offline" && task.status == AgentTaskStatus.INTERRUPTED -> ReadRecoverySignal.AVAILABLE
                 phase == "offline" -> ReadRecoverySignal.OFFLINE
-                phase == "recover" && task.attempts.last().readFailureKind in
-                    setOf(ProviderErrorKind.NETWORK, ProviderErrorKind.RATE_LIMITED) -> ReadRecoverySignal.TRANSIENT_FAILURE
                 else -> ReadRecoverySignal.STOP
             }
         }) { _, approver ->
@@ -60,24 +57,8 @@ class GoalRecoveryEvaluationTest {
         val runtime = runner.runtime
         fun task(id: String) = runtime.tasks.value.single { it.agent == id }
         suspend fun await(row: AgentTask) = requireNotNull(runtime.await(row.id, row.runId))
-        val expected = mapOf("rail" to "258", "hotel" to "350", "net" to "568")
-        fun receipt(row: AgentTask): String? {
-            val call = row.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().singleOrNull() ?: return null
-            return call.output?.takeIf { row.status == AgentTaskStatus.COMPLETED && call.name == "calculate" &&
-                call.state == ToolState.OUTPUT_AVAILABLE && !call.preliminary && it == expected[row.agent] }
-        }
-        fun verify(id: String, writer: String, reference: String): Boolean {
-            val row = runtime.tasks.value.singleOrNull { it.agent == id && it.conversationId == "trip" } ?: return false
-            // A rejected HTTP request consumes an attempt, not a new plan ownership transfer.
-            val expectedWriter = if (id == "hotel") "hotel-3" else "$id-1"
-            return row.runId == reference && writer == expectedWriter && receipt(row) != null
-        }
-        fun parse(raw: String, last: String = "total"): GoalPlanDraft {
-            val draft = GoalPlanDraft.parseJson(raw, maxSteps = 3)
-            require(draft.steps.map { it.id } == listOf("rail", "hotel", last))
-            require(draft.prerequisites() == mapOf(last to setOf("rail", "hotel")))
-            return draft
-        }
+        fun verify(id: String, writer: String, reference: String) =
+            tripProof(runtime.tasks.value, id, writer, reference)
         withTimeout(180_000) {
             runtime.restore()
             val draft = if (phase == "prepare") {
@@ -87,16 +68,16 @@ class GoalRecoveryEvaluationTest {
                         "Return JSON only with a steps array, exactly three objects in order rail, hotel, total. " +
                         "Each has id, content (short task description), dependsOn (array of prerequisite IDs). " +
                         "Minimize dependencies so independent work can run concurrently.").text
-                parse(raw).also {
+                tripDraft(raw).also {
                     draftFile.writeText(raw)
                     store("seed").set(it.toPlanItems())
                 }
-            } else parse(draftFile.readText())
+            } else tripDraft(draftFile.readText())
             // The host binds operations by validated ID. Never execute the model's free-form text.
             val plan = draft.approve(true, ::verify)
             val revision = root.resolve("revision.json")
             fun revise(raw: String): GoalPlanDraft {
-                val proposed = parse(raw, "net")
+                val proposed = tripDraft(raw, "net")
                 // Accept only the new aggregation. The previously approved sources cannot be rewritten.
                 return draft.copy(steps = draft.steps.take(2) + proposed.steps.last())
             }
@@ -104,7 +85,7 @@ class GoalRecoveryEvaluationTest {
                 val updated = revise(revision.readText()).approve(true, ::verify)
                 val total = task("net")
                 assertEquals(1, total.attempts.size)
-                assertEquals("568", receipt(total))
+                assertEquals("568", tripReceipt(total))
                 val pending = updated.progress(store("probe")).single { it.item.id == "net" }
                 assertEquals(GoalStepState.RUNNING, pending.state)
                 assertEquals("net-1", pending.runId)
@@ -115,7 +96,8 @@ class GoalRecoveryEvaluationTest {
                 assertEquals(3, runtime.tasks.value.size)
                 return@withTimeout
             }
-            fun prompt(expression: String) = "Call calculate once for $expression. Reply with just the integer."
+            fun prompt(expression: String) = "Use calculate exactly once for $expression. " +
+                "If you already have its result, return the integer immediately without another call."
             suspend fun start(id: String, expression: String): AgentTask {
                 val claim = requireNotNull(plan.claimNext(store("$id-1")))
                 assertEquals(id, claim.item.id)
@@ -124,7 +106,8 @@ class GoalRecoveryEvaluationTest {
             }
             if (phase == "prepare") {
                 val rail = await(start("rail", "3 * 86"))
-                assertEquals("258", receipt(rail))
+                assertEquals("rail status=${rail.status} failure=${rail.attempts.last().failure} " +
+                    "calls=${rail.attempts.last().toolCalls}", "258", tripReceipt(rail))
                 check(plan.complete(store("rail-1"), "rail", rail.runId))
                 val hotel = start("hotel", "2 * 175")
                 await(hotel)
@@ -135,10 +118,10 @@ class GoalRecoveryEvaluationTest {
             val hotel = task("hotel")
             val before = plan.progress(store("probe")).associateBy { it.item.id }
             assertEquals(GoalStepState.VERIFIED, before.getValue("rail").state)
-            assertEquals(GoalStepState.RUNNING, before.getValue("hotel").state)
-            assertEquals(GoalStepState.BLOCKED, before.getValue("total").state)
-            assertNull(plan.claimNext(store("early")))
             if (phase == "offline") {
+                assertEquals(GoalStepState.RUNNING, before.getValue("hotel").state)
+                assertEquals(GoalStepState.BLOCKED, before.getValue("total").state)
+                assertNull(plan.claimNext(store("early")))
                 assertEquals(AgentTaskStatus.INTERRUPTED, hotel.status)
                 assertTrue(plan.retryInterrupted(store("hotel-2"), "hotel", "hotel-1", true))
                 assertEquals(ReadRecoveryResult.WAIT_FOR_NETWORK, runner.recover(hotel.id, hotel.runId))
@@ -146,16 +129,27 @@ class GoalRecoveryEvaluationTest {
                 assertEquals(AgentTaskStatus.FAILED, failed.status)
                 assertEquals(2, failed.attempts.size)
                 assertEquals(ProviderErrorKind.NETWORK, failed.attempts.last().readFailureKind)
+                val boot = android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT)
+                check(app.getSharedPreferences("trip-wake", android.content.Context.MODE_PRIVATE).edit()
+                    .putString("id", failed.id).putString("run", failed.runId)
+                    .putInt("port", port).putInt("boot", boot)
+                    .putString("relay", args.getString("fixtureId"))
+                    .putLong("expires", System.currentTimeMillis() + 600_000L).commit())
+                repeat(2) {
+                    ReadRecoveryWorker.enqueue(app, TripRecoveryWorker::class.java, failed.id, failed.runId, 35_000)
+                }
+                val work = androidx.work.WorkManager.getInstance(app)
+                    .getWorkInfosByTag(TripRecoveryWorker::class.java.name).get(10, java.util.concurrent.TimeUnit.SECONDS)
+                assertEquals(androidx.work.WorkInfo.State.ENQUEUED, work.single().state)
                 return@withTimeout
             }
-            assertEquals(AgentTaskStatus.FAILED, hotel.status)
-            val old = before.getValue("hotel").runId
-            assertFalse(plan.retryInterrupted(store("unsafe"), "hotel", old, false))
+            assertTrue(root.resolve("worker-done").isFile)
+            assertEquals(GoalStepState.VERIFIED, before.getValue("hotel").state)
+            assertEquals(GoalStepState.READY, before.getValue("total").state)
+            val old = "hotel-2"
             val owner = store("hotel-3")
-            assertEquals("hotel-2", old)
-            assertTrue(plan.retryInterrupted(owner, "hotel", old, true))
-            assertEquals(ReadRecoveryResult.COMPLETED, runner.recover(hotel.id, hotel.runId))
-            val done = task("hotel")
+            assertEquals("hotel-3", before.getValue("hotel").runId)
+            val done = hotel
             assertEquals(4, done.attempts.size)
             val rejected = done.attempts[2]
             assertEquals(ProviderErrorKind.RATE_LIMITED, rejected.readFailureKind)
@@ -177,10 +171,10 @@ class GoalRecoveryEvaluationTest {
             val updated = revised.approve(true, ::verify)
             val claim = requireNotNull(updated.claimNext(store("net-1")))
             assertEquals("net", claim.item.id)
-            val expression = "${requireNotNull(receipt(rail))} + ${requireNotNull(receipt(done))} - 40"
+            val expression = "${requireNotNull(tripReceipt(rail))} + ${requireNotNull(tripReceipt(done))} - 40"
             runtime.submitOnce("trip", "net", prompt(expression), "trip-net")
             val total = await(task("net"))
-            assertEquals("568", receipt(total))
+            assertEquals("568", tripReceipt(total))
             assertEquals("568", total.messages.last().text.trim())
             root.resolve("receipt-ready").writeText("ready")
             kotlinx.coroutines.awaitCancellation()

@@ -40,6 +40,12 @@ Call `runner.recover(taskId, runId)` from a host-owned coroutine. The default is
 
 Inspect `TaskAttempt.readFailureKind` and `readRetryAfterMillis` in the signal callback. A retryable provider error does not grant consent. Authentication, quota, invalid requests and unknown HTTP errors block automatic retries. The runner waits for the longer of backoff and the remaining provider delay. More than 60 seconds remaining or an unusable hint returns `NEEDS_REVIEW`. A host can schedule a later check for a valid delay. Never replay a request with an uncertain charge based on an HTTP code alone.
 
+### Waking a read after connectivity returns { #read-wake }
+
+Add the optional `harness-scheduler-runtime` bridge. Implement `ReadRecoveryWorker.recoverRead(taskId, runId)` in the host. Resolve an authorized, process-scoped runner for that exact pair and call `runner.recover(taskId, runId)`. Verify the original destination, billing consent and remaining allowance again on every admission. See the [standalone consumer](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/sites/src/main/kotlin/ReadWake.kt).
+
+After `WAIT_FOR_NETWORK`, call `ReadRecoveryWorker.enqueue(context, ReadWake::class.java, taskId, runId)` with the latest verified run. Only opaque IDs enter WorkManager. Pending wakes for the same pair coalesce. The system requires connectivity and can delay delivery. Only an offline outcome requests another wake, up to three worker attempts. A stale wake stops. If a retry creates a new run that goes offline, explicitly schedule the new pair before returning. Revocation must also close the host grant. Cancelling a wake does not cancel a running tool.
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision

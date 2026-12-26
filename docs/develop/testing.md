@@ -84,6 +84,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 ### Bailian trip budget recovery { #goal-recovery }
 
+The isolated manifest supplied by `tools/eval-demo.gradle` registers a boot receiver. Before reboot the script opens the fresh fixture once and checks that two wake submissions leave one pending work item. After reboot the host reconnects the relay and waits for the worker to verify the hotel receipt before starting instrumentation again. Normal Demo manifests omit the receiver. The relay requires the approved calculator for arithmetic and disables further tools once a receipt exists. Plan proposals remain model-driven.
+
 After reboot the relay rejects the first hotel request locally with HTTP 429 and a five-second Retry-After. It checks elapsed time with a monotonic clock and fails on early retry. The rejected request never reaches Bailian.
 
 This opt-in macOS workflow needs the shared device and JDK wrappers. Check `~/.local/bin/android-sim-share list` first. Use the Pixel 9 phone with API 36, arm64 and 4 KiB pages. Set `BAILIAN_API_KEY` on the host. Live calls may incur charges. Each run installs and retains fresh fixture packages and logs, refuses existing packages and reboots only the emulator it starts under the exclusive lock.

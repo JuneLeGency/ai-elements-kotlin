@@ -44,6 +44,12 @@ class Relay(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        if self.path != "/ready" or self.server.phase != "recover":
+            return self.send_error(404)
+        self.send_response(204)
+        self.end_headers()
+
     def do_POST(self):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
@@ -81,6 +87,17 @@ class Relay(http.server.BaseHTTPRequestHandler):
         self.server.calls += 1
         if self.server.calls > 12:
             return self.send_error(429)
+        # The approved plan mandates a calculator receipt. Require the sole allowed tool on
+        # the first turn and omit it after its result. Planning/replanning stays model-driven.
+        request["enable_thinking"] = False
+        if request.get("tools"):
+            names = [tool["function"]["name"] for tool in request["tools"]]
+            require(names == ["calculate"], "Unexpected tool in recovery fixture")
+            if any(message["role"] == "tool" for message in request["messages"]):
+                request["tool_choice"] = "none"
+            else:
+                request["tool_choice"] = {"type": "function", "function": {"name": "calculate"}}
+        body = json.dumps(request).encode()
         req = urllib.request.Request(URL, data=body, headers={
             "Content-Type": "application/json", "Authorization": "Bearer " + self.server.key})
         try:
@@ -133,6 +150,29 @@ def main():
                     return boot_id
             time.sleep(1)
         raise RuntimeError("Boot or identity check failed")
+
+    def diagnostics(stage):
+        state = device("shell", "dumpsys", "package", app, check=False)
+        jobs = device("shell", "dumpsys", "jobscheduler", app, check=False)
+        entries = [line.strip() for line in state.splitlines() if "stopped=" in line or "RescheduleReceiver" in line]
+        # Some Android releases include unrelated global history even in a scoped dump.
+        # Retain only the fixture job's constraint lines.
+        selected = False
+        for line in jobs.splitlines():
+            label = line.strip()
+            if label.startswith("JOB "):
+                selected = app + "/" in label
+            if selected and label.startswith(("Unsatisfied constraints:", "Required constraints:",
+                                              "Satisfied constraints:", "Job Ready:", "Standby bucket:")):
+                entries.append(label)
+        if stage.startswith("postboot"):
+            files = device("shell", "run-as", app, "ls", "files/trip", check=False).splitlines()
+            entries.append("Journal present: " + str("tasks.json" in files))
+            entries.append("Worker started: " + str("wake-stage" in files))
+            entries.append("Boot receiver: " + str("boot-observed" in files))
+        summary = "\n".join(entries[:20])
+        (logs / (stage + ".log")).write_text(summary)
+        print(stage, summary[:800], flush=True)
 
     def instrument(phase):
         server.phase = phase
@@ -196,17 +236,41 @@ def main():
                 require("Success" in device("install", "-t", str(path)), "Installation failed")
             device("reverse", "--no-rebind", mapping, mapping)
             mapped = True
+            # Android suppresses boot broadcasts to never-launched packages. Open the fresh
+            # fixture once before the fault sequence, never between reboot and worker receipt.
+            device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
             instrument("prepare")
             instrument("offline")
             require(server.cut.is_set(), "No interrupted socket")
+            diagnostics("scheduled")
             device("reverse", "--remove", mapping)
             mapped = False
             require(matches() and process.poll() is None, "Device changed")
             device("reboot")
             time.sleep(3)
             boot(first)
+            server.phase = "recover"
             device("reverse", "--no-rebind", mapping, mapping)
             mapped = True
+            # No Activity or instrumentation may start the app until WorkManager has committed.
+            for tick in range(180):
+                if tick in (15, 55, 120):
+                    diagnostics("postboot-" + str(tick))
+                    stage = device("shell", "run-as", app, "cat", "files/trip/wake-stage", check=False)
+                    if re.fullmatch(r"[a-z-]+", stage):
+                        print("Worker stage", stage, flush=True)
+                marker = device("shell", "run-as", app, "cat", "files/trip/worker-done", check=False)
+                if re.fullmatch(r"verified \d+ \d+", marker):
+                    break
+                time.sleep(1)
+            else:
+                raise RuntimeError("No verified background receipt after reboot")
+            require(server.calls == 5, "Unexpected model requests before foreground recovery")
+            broadcast = device("shell", "run-as", app, "cat", "files/trip/boot-observed", check=False)
+            observed = broadcast if broadcast in ("received", "registered") else "not-observed"
+            evidence = f"WorkManager {marker} boot={observed} upstream requests={server.calls}"
+            print(evidence, flush=True)
+            (logs / "worker.log").write_text(evidence + "\n")
             instrument("recover")
             require(server.retry_elapsed is not None and server.retry_elapsed >= 5, "Rate-limit wait not observed")
             print("429 retry after %.3f seconds" % server.retry_elapsed, flush=True)

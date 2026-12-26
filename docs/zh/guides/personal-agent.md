@@ -40,6 +40,12 @@
 
 在信号回调中读取 `TaskAttempt.readFailureKind` 和 `readRetryAfterMillis`。鉴权失败、配额耗尽、无效请求及未知 HTTP 错误会阻止自动重试。允许重试时，执行器在本地退避与服务端剩余等待时间中取较长者。剩余时间超过 60 秒或提示无法解析时返回 `NEEDS_REVIEW`。对有效的长等待，宿主可安排稍后复核。无法确认费用时，不可仅凭状态码重发请求。
 
+### 网络恢复后唤醒只读任务 { #read-wake }
+
+按需引入 `harness-scheduler-runtime`。在宿主实现 `ReadRecoveryWorker.recoverRead(taskId, runId)`，根据这对编号找回当前进程中唯一的、已授权的执行器，调用 `runner.recover(taskId, runId)`。每次准入都要复核原接收方、计费许可和剩余额度。参考[独立消费工程](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/sites/src/main/kotlin/ReadWake.kt)。
+
+收到 `WAIT_FOR_NETWORK` 后，核对最新轮次并调用 `ReadRecoveryWorker.enqueue(context, ReadWake::class.java, taskId, runId)`。WorkManager 只接收不透明编号，同一任务同一轮的待执行唤醒合并。系统要求网络连接且可能延迟执行。仅离线结果请求再次唤醒，每份工作最多执行三次。旧轮次直接停止。若重试产生了新轮次又断网，宿主需在返回前为新轮次另行登记。撤销时应同步关闭授权，取消唤醒不会停止已执行的工具。
+
 ## 在交付前复核授权 { #delivery-check }
 
 0.6.1 中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。
