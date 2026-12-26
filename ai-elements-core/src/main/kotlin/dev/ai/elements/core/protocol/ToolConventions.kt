@@ -41,7 +41,7 @@ object ToolConventions {
         "read_file", "file_info" -> ToolCategory.READ
         "edit_file", "write_file" -> ToolCategory.EDIT
         "list_directory", "search_files", "find_files" -> ToolCategory.SEARCH
-        "run_command", "start_command", "check_command", "stop_command" -> ToolCategory.EXECUTE
+        "run_command", "start_command", "check_command", "stop_command", "send_input" -> ToolCategory.EXECUTE
         "create_directory" -> ToolCategory.OTHER
         else -> null
     }

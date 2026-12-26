@@ -12,12 +12,15 @@ public final class dev/ai/elements/harness/shell/Shell : dev/ai/elements/core/ag
 	public synthetic fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;DIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;Ldev/ai/elements/harness/shell/ShellLimits;DIZ)V
 	public synthetic fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;Ldev/ai/elements/harness/shell/ShellLimits;DIZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ldev/ai/elements/harness/shell/ShellRuntime;Ldev/ai/elements/harness/shell/ShellLimits;DIZZ)V
 	public final fun awaitCommand (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun capture (Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun capture$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun checkCommand (Ljava/lang/String;)Ljava/lang/String;
+	public final fun checkCommand (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Long;Ljava/lang/Long;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun close ()V
 	public fun context (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAllowInteractiveInput ()Z
 	public final fun getApproveCommands ()Z
 	public final fun getDefaultTimeoutSeconds ()D
 	public fun getInstructions ()Ljava/lang/String;
@@ -25,12 +28,17 @@ public final class dev/ai/elements/harness/shell/Shell : dev/ai/elements/core/ag
 	public final fun inspectCommand (Ljava/lang/String;)Ldev/ai/elements/harness/shell/ShellResult;
 	public final fun runCommand (Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun runCommand$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun runOrYieldCommand (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun runOrYieldCommand$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun sendInput (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Double;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun sendInput$default (Ldev/ai/elements/harness/shell/Shell;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/Double;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun startCommand (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun stopCommand (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun tools (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/shell/Shell$Companion {
+	public final fun getNON_INTERACTIVE_ENV ()Ljava/util/Map;
 	public final fun screen (Ljava/lang/String;)Ljava/lang/String;
 	public final fun truncateTail (Ljava/lang/String;I)Ljava/lang/String;
 }
@@ -60,6 +68,7 @@ public final class dev/ai/elements/harness/shell/ShellOutput {
 	public final fun getHighWaterBytes ()I
 	public final fun getRetainedBytes ()I
 	public final fun getText ()Ljava/lang/String;
+	public final fun getTotalBytes ()J
 	public final fun getTruncated ()Z
 	public final fun getValidUtf8 ()Z
 }
@@ -67,6 +76,7 @@ public final class dev/ai/elements/harness/shell/ShellOutput {
 public final class dev/ai/elements/harness/shell/ShellResult {
 	public final fun getElapsedMillis ()J
 	public final fun getExitCode ()Ljava/lang/Integer;
+	public final fun getIdleMillis ()J
 	public final fun getReason ()Ldev/ai/elements/harness/shell/ShellExit;
 	public final fun getStderr ()Ldev/ai/elements/harness/shell/ShellOutput;
 	public final fun getStdout ()Ldev/ai/elements/harness/shell/ShellOutput;

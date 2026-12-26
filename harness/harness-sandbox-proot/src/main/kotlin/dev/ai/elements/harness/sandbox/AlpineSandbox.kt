@@ -2,6 +2,7 @@ package dev.ai.elements.harness.sandbox
 
 import android.content.Context
 import android.system.Os
+import dev.ai.elements.harness.shell.Shell
 import dev.ai.elements.harness.shell.ShellRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,17 +106,20 @@ class AlpineSandbox(
     override fun start(command: String): Process {
         workspace.mkdirs()
         val tmp = File(context.cacheDir, "proot-tmp").apply { mkdirs() }
-        val args = listOf(
-            proot.path, "--kill-on-exit", "--link2symlink", "-L", "-0",
-            "-r", rootfs.path,
-            "-b", "/dev", "-b", "/proc", "-b", "/sys",
-            "-b", "${workspace.path}:/workspace",
-            "-w", "/workspace",
-            "/usr/bin/env", "-i",
-            "HOME=/root", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "TERM=dumb", "LANG=C.UTF-8", "TMPDIR=/tmp", "PYTHONUNBUFFERED=1",
-            "/bin/sh", "-c", command,
-        )
+        val args = buildList {
+            addAll(listOf(
+                proot.path, "--kill-on-exit", "--link2symlink", "-L", "-0",
+                "-r", rootfs.path,
+                "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-b", "${workspace.path}:/workspace",
+                "-w", "/workspace",
+                "/usr/bin/env", "-i",
+                "HOME=/root", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "LANG=C.UTF-8", "TMPDIR=/tmp", "PYTHONUNBUFFERED=1",
+            ))
+            Shell.NON_INTERACTIVE_ENV.forEach { (k, v) -> add("$k=$v") }
+            addAll(listOf("/bin/sh", "-c", command))
+        }
         return ProcessBuilder(args).apply {
             environment().apply {
                 clear()
