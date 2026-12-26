@@ -1,0 +1,20 @@
+<resources>
+    <string name="parallel_new">Parallel task</string>
+    <string name="parallel_setup">Enable personal mode and choose a direct model with tools. Turn off model fallback and custom reasoning. Check the task budget for this model.</string>
+    <string name="parallel_notice">%1$s · %2$s. A and B run independently. Their answers go to the summary step. Only the calculator is available. Each step can incur model charges.</string>
+    <string name="parallel_a">Task A</string>
+    <string name="parallel_b">Task B</string>
+    <string name="parallel_join">Summary instructions</string>
+    <string name="parallel_start">Start in parallel</string>
+    <string name="parallel_progress">%1$d / 3 complete</string>
+    <string name="parallel_dependencies">A + B → Summary · Both results are required</string>
+    <string name="parallel_blocked">Waiting for %1$s</string>
+    <string name="parallel_pending">Pending</string>
+    <string name="parallel_show">Show history · Runs %1$d · Calls %2$d</string>
+    <string name="parallel_hide">Hide history · Runs %1$d · Calls %2$d</string>
+    <string name="parallel_attempt">Run %1$d · %2$s</string>
+    <string name="parallel_retry">Continue missing steps</string>
+    <string name="parallel_confirm">Reuse completed results and retry unfinished steps. An interrupted request may already have been billed. Continue with the same model?</string>
+    <string name="parallel_recovery">Review completed work and any outstanding charges before continuing.</string>
+    <string name="parallel_result">Final answer</string>
+</resources>

@@ -1,0 +1,20 @@
+<resources>
+    <string name="parallel_new">並列タスク</string>
+    <string name="parallel_setup">個人アシスタントを有効にしてツール対応の直接接続モデルを選択し、予備モデルと推論強度の指定をオフにしてください。予算も確認してください。</string>
+    <string name="parallel_notice">%1$s · %2$s。A と B は独立して実行し、両方の回答を集計に使います。ツールは計算機のみです。各段階で料金が発生する場合があります。</string>
+    <string name="parallel_a">サブタスク A</string>
+    <string name="parallel_b">サブタスク B</string>
+    <string name="parallel_join">集計の指示</string>
+    <string name="parallel_start">並列実行</string>
+    <string name="parallel_progress">完了 %1$d / 3</string>
+    <string name="parallel_dependencies">A + B → 集計 · 両方の結果が必要です</string>
+    <string name="parallel_blocked">%1$s を待機中</string>
+    <string name="parallel_pending">未実行</string>
+    <string name="parallel_show">履歴を表示 · 実行 %1$d 回 · 呼び出し %2$d 回</string>
+    <string name="parallel_hide">履歴を閉じる · 実行 %1$d 回 · 呼び出し %2$d 回</string>
+    <string name="parallel_attempt">実行 %1$d · %2$s</string>
+    <string name="parallel_retry">未完了の処理を続行</string>
+    <string name="parallel_confirm">完了した結果を再利用し、未完了の処理だけを再実行します。中断したリクエストは課金済みの可能性があります。同じモデルで続行しますか？</string>
+    <string name="parallel_recovery">続行前に完了したステップと未確定の料金を確認してください。</string>
+    <string name="parallel_result">最終結果</string>
+</resources>

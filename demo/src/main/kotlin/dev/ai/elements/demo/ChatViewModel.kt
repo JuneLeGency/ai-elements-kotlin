@@ -193,6 +193,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    internal fun launchParallel(spec: ParallelSpec, expectedAgent: String, finished: (Boolean) -> Unit) {
+        val conversation = conversationId.value
+        viewModelScope.launch {
+            finished(taskAction {
+                check(runtime.parallelAgent() == expectedAgent)
+                val id = taskRuntime.submit(conversation, expectedAgent, spec.goal)
+                openTasks(id)
+                true
+            })
+        }
+    }
+
     internal suspend fun taskAction(action: suspend () -> Boolean): Boolean = try {
         action().also { accepted ->
             if (!accepted) Toast.makeText(demo, R.string.personal_task_changed, Toast.LENGTH_SHORT).show()

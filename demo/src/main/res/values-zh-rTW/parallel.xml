@@ -1,0 +1,20 @@
+<resources>
+    <string name="parallel_new">並行任務</string>
+    <string name="parallel_setup">請開啟個人助理模式，選擇支援工具的直連模型，關閉備用模型與自訂推理強度，並確認任務預算。</string>
+    <string name="parallel_notice">%1$s · %2$s。A、B 獨立執行，兩個結果提交給彙整步驟。僅開放計算機，每一步都可能產生模型費用。</string>
+    <string name="parallel_a">子任務 A</string>
+    <string name="parallel_b">子任務 B</string>
+    <string name="parallel_join">彙整要求</string>
+    <string name="parallel_start">開始並行執行</string>
+    <string name="parallel_progress">已完成 %1$d / 3</string>
+    <string name="parallel_dependencies">A + B → 彙整 · 需要兩個子任務的結果</string>
+    <string name="parallel_blocked">等待 %1$s</string>
+    <string name="parallel_pending">待執行</string>
+    <string name="parallel_show">查看歷史 · %1$d 次執行 · %2$d 次呼叫</string>
+    <string name="parallel_hide">收合歷史 · %1$d 次執行 · %2$d 次呼叫</string>
+    <string name="parallel_attempt">第 %1$d 次執行 · %2$s</string>
+    <string name="parallel_retry">繼續未完成步驟</string>
+    <string name="parallel_confirm">重用已完成的結果，僅重試未完成的步驟。中斷的請求可能已計費，是否繼續使用原模型？</string>
+    <string name="parallel_recovery">繼續前請核對已完成的步驟和費用未確認的請求。</string>
+    <string name="parallel_result">最終結果</string>
+</resources>

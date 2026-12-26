@@ -594,6 +594,38 @@ class AgentRuntime(
         }
     }
 
+    private val parallelGoals = java.util.concurrent.ConcurrentHashMap<String, ParallelGoal>()
+    internal fun parallelGoal(id: String): ParallelGoal =
+        parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
+
+    internal fun parallelAgent(): String {
+        val profile = providers.selected
+        val snapshot = agents.settings.value
+        require(chosenDevice.value == null && profile.canRouteModels(snapshot.koogRuntime) &&
+            selectedEffort(profile) == null && fallback(profile, snapshot, task = true) == null &&
+            (appContext as? DemoApplication)?.settings?.personalMode?.value == true)
+        val owner = routeOwner(profile)
+        snapshot.spending[profile.id]?.let { require(it.owner == owner && it.revision.isNotBlank()) }
+        return profile.taskKey() + "/parent:$owner/parallel:fork-v1" + spendGrant(profile, snapshot)
+    }
+
+    private fun parallelBackend(task: AgentTask): ChatBackend {
+        val profile = providers.selected
+        val price = agents.settings.value.spending[profile.id]
+        val account = spendAccount(profile)
+        val plain = profile.copy(systemPrompt = "")
+        fun valid() = providers.selected == profile && agents.settings.value.spending[profile.id] == price &&
+            runCatching { parallelAgent() == task.agent }.getOrDefault(false)
+        check(valid())
+        val key: suspend () -> String = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } }
+        return parallelGoal(task.id).backend(task, ::valid) {
+            val router = modelRouter(profile, null)
+            if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
+            else spendLedger(account).model(task, router, plain, price.limits(), price.rates(profile.model),
+                stillAuthorized = ::valid, apiKey = key)
+        }
+    }
+
     /** An opt-in text task has a fixed model, credential revision and monetary allowance. */
     internal fun onlineOwner(): String? {
         val owner = wakeOwner() ?: return null
@@ -729,6 +761,10 @@ class AgentRuntime(
 
     suspend fun clearTaskData(owned: List<AgentTask>) {
         for (task in owned) {
+            if (task.isParallelGoal) {
+                parallelGoal(task.id).clear()
+                parallelGoals.remove(task.id)
+            }
             stepStore(task)?.clear(task)
             taskPlan(task).clear()
             notebooks.clear(task)
@@ -1054,6 +1090,13 @@ class AgentRuntime(
 
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
+        if (task.isParallelGoal) {
+            require(task.agent == parallelAgent() && task.attempts.drop(1).all { it.restartedFrom != null })
+            ParallelSpec.parse(task.goal)
+            return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000,
+                maxToolCalls = 6, maxTaskToolCalls = 12, maxTaskTokens = 100_000L,
+                allowedTools = setOf("calculate"), readOnlyTools = setOf("calculate"), allowLocalRestart = true)
+        }
         if (task.isConnectedText) {
             check(onlineValid(task))
             return TaskPolicy(timeoutMillis = 180_000L, maxToolCalls = 0, allowedTools = emptySet(),
@@ -1118,6 +1161,7 @@ class AgentRuntime(
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
     fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
+        if (task.isParallelGoal) return parallelBackend(task)
         if (task.isConnectedText) return onlineBackend(task)
         val scheduled = task.agent.startsWith("scheduled:")
         val key = task.agent.removePrefix("scheduled:")

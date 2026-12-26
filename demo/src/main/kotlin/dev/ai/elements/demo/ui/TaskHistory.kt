@@ -46,6 +46,7 @@ import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.isParallelGoal
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskReport
 import dev.ai.elements.harness.runtime.TaskBrief
@@ -216,7 +217,7 @@ internal fun ToolCheckpointSummary(viewModel: ChatViewModel, task: AgentTask, ru
     }
 }
 
-private fun statusLabel(status: AgentTaskStatus) = when (status) {
+internal fun statusLabel(status: AgentTaskStatus) = when (status) {
     AgentTaskStatus.QUEUED -> UiR.string.ai_task_queued
     AgentTaskStatus.RUNNING -> UiR.string.ai_tool_running
     AgentTaskStatus.WAITING_APPROVAL -> UiR.string.ai_task_needs_approval
@@ -299,10 +300,11 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
     val runtime = viewModel.taskRuntime
     val reconnect = viewModel.runtime.canReconnect(task)
     val guidance = remember(task) { recoveryGuidance(task) }
+    val retryLabel = if (task.isParallelGoal) R.string.parallel_retry else R.string.route_restart
     var prompt by remember(task.id, task.runId) { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Text(
-            stringResource(guidance.hintRes),
+            stringResource(if (task.isParallelGoal) R.string.parallel_recovery else guidance.hintRes),
             style = MaterialTheme.typography.bodySmall,
             color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("recovery-diagnosis-${guidance.report.kind.name}"),
@@ -326,9 +328,9 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
                 ) { Text(stringResource(R.string.personal_reconnect)) }
             } else if (task.restartable) {
                 FilledTonalButton(
-                    onClick = { prompt = R.string.route_restart },
+                    onClick = { prompt = retryLabel },
                     modifier = Modifier.testTag("restart-task"),
-                ) { Text(stringResource(R.string.route_restart)) }
+                ) { Text(stringResource(retryLabel)) }
             }
             if (task.followUps.isNotEmpty()) {
                 TextButton(
@@ -339,12 +341,12 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
         }
     }
     prompt?.let { action ->
-        val restart = action == R.string.route_restart
+        val restart = action == retryLabel
         AlertDialog(
             onDismissRequest = { prompt = null },
             title = { Text(stringResource(action)) },
             text = {
-                Text(stringResource(if (restart) guidance.confirmRes else R.string.route_resume_confirm))
+                Text(stringResource(if (restart && task.isParallelGoal) R.string.parallel_confirm else if (restart) guidance.confirmRes else R.string.route_resume_confirm))
             },
             dismissButton = { TextButton({ prompt = null }) { Text(stringResource(R.string.cancel)) } },
             confirmButton = {

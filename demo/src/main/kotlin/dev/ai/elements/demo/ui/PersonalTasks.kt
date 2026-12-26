@@ -67,6 +67,7 @@ import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.isParallelGoal
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskBudgetStore
@@ -145,6 +146,7 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.personal_center)) },
+                modifier = Modifier.testTag("open-task-center"),
                 leadingIcon = { Icon(DemoIcons.Checklist, null) },
                 trailingIcon = when {
                     badge.urgentCount > 0 -> {
@@ -323,7 +325,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     ) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+                Column(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("task-center-panel")) {
                     if (reviewRunId != null) {
                         RunDetails(viewModel, task, reviewRunId, back)
                         return@Column
@@ -384,6 +386,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                     }
                     if (task == null) {
+                        ParallelLauncher(viewModel)
                         AutomationSettingsButton(viewModel)
                         if (deliveryFailures.isNotEmpty()) {
                             DeliveryFailuresBanner(
@@ -476,6 +479,13 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                     }
                                 },
                             )
+                        }
+                        if (task.isParallelGoal) {
+                            ParallelDetail(viewModel, task, Modifier.weight(1f).fillMaxWidth())
+                            if (task.status == AgentTaskStatus.FAILED || task.status == AgentTaskStatus.INTERRUPTED) {
+                                RecoveryActions(viewModel, task)
+                            }
+                            return@Column
                         }
                         TaskScopedDetail(
                             task = task,
