@@ -83,6 +83,10 @@ Set `BAILIAN_API_KEY` on the host. The model receives synthetic facts and may in
 LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:testDebugUnitTest --rerun --tests '*SearchFallbackTest*'
 ```
 
+### Parallel task center { #parallel-eval }
+
+Build a fresh isolated APK pair as described below. Append `--parallel` to the Python command. The test creates the goal through the regular settings and task UI. The relay holds the hotel request locally. Once the fare receipt is visible, the script kills only the fixture process and uses a second instrumentation to inspect the same history and confirm resumption. The test expects six upstream requests, plus an unconfirmed local reservation for the interrupted call. It uses a synthetic trip and forces the calculator for each step. The fixture captures only the task panel.
+
 ### Connected text mode { #connected-text-eval }
 
 Build a fresh fixture as described below and append `--connected-text` to the Python invocation. This mode exercises the regular settings UI, spend ledger and WorkManager. The relay accepts one synthetic question for Bailian and rejects tools, additional messages and duplicate requests. It checks revocation, expiry and credential changes without rebooting or changing device networking.

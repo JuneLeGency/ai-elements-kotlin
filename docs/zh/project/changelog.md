@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 正式 Demo 任务中心支持并行任务，两个独立上下文完成后汇总。可展开步骤核对工具记录，进程退出后确认继续未完成工作。父任务绑定原模型和已配置的任务预算。
+
 - 新增可选的 `GoalPlan.executeReady`，限制并发数和总步数，按核验后的直接依赖回执汇合。个人助理评测新增第十项，重开两个文件库后仅补跑获准的失败读取。
 
 - 只读重试重开后等待原排队编号和当前授权，使用 `queuedRetryParent()` 核对。新增 `GoalPlan.refreshInvalidatedReads` 局部重算和 `VectorKnowledge.withLocalFallback` 同源文档本地检索。

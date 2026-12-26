@@ -23,6 +23,8 @@ Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立�
 
 [并行执行与汇合](../guides/personal-agent.md#parallel-goal)已通过百炼分支故障场景。重开任务库后复用已验证结果，仅补跑获准的失败分支。个人助理套件已扩展到十项。
 
+正式 Demo 任务中心支持同一模型的两个独立分支和依赖汇总。展开步骤可查看各次执行与计算器回执。[模拟器验收](../develop/testing.md#parallel-eval)覆盖进程终止、原任务历史和按确认补跑。
+
 [排队重试](../guides/personal-agent.md#queued-retry)已验证旧唤醒无法派发后继任务。宿主还可选择按白名单刷新失效的只读步骤，并授权在相同文档集内切换到本地检索。
 
 以下记录按工作项保留当时的版本和验证环境。

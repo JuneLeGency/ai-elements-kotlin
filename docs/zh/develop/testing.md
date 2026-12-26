@@ -79,6 +79,10 @@ LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkl
 LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:testDebugUnitTest --rerun --tests '*SearchFallbackTest*'
 ```
 
+### 任务中心并行任务 { #parallel-eval }
+
+按下节说明构建独立包，在 Python 命令末尾加上 `--parallel`。通过正式任务中心创建合成行程，回环中继挂起住宿请求。交通费回执可查看后，仅终止验收包进程。再次从列表进入原任务，展开历史并确认续跑。预期六次请求发往百炼，中断调用另留一笔未确认预留。中继对每步指定计算器，只截取任务面板。
+
 ### 联网文本模式 { #connected-text-eval }
 
 按下节步骤构建新的独立验收包，在运行脚本时加上 `--connected-text`。该场景使用正式设置页、预算账本和 WorkManager，向百炼发送一条固定的合成问题。中继拒绝附加工具、额外消息和第二次请求。检查开关撤销、过期及凭据变化。此模式不重启设备，不模拟整机断网。

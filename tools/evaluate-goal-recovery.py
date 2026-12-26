@@ -55,7 +55,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase == "connected" and
+                    self.server.phase in ("connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -69,6 +69,19 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
+        if phase.startswith("parallel-"):
+            step = "rail" if prompt.startswith("Rail:") else "hotel" if prompt.startswith("Hotel:") else "join"
+            if phase == "parallel-start" and step == "hotel":
+                self.server.paused.set()
+                self.server.release.wait(180)
+                return
+            if phase == "parallel-start" and step != "rail" or phase == "parallel-resume" and step == "rail":
+                self.server.rejected = True
+                return self.send_error(409)
+            self.server.branches.append(step)
+            if self.server.branches.count(step) > 2:
+                self.server.rejected = True
+                return self.send_error(409)
         if phase == "prepare" and "2 * 175" in prompt:
             self.server.paused.set()
             self.server.release.wait(90)
@@ -185,11 +198,12 @@ def main():
     def instrument(phase):
         server.phase = phase
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover") or (handoff and phase == "offline")
+        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
                 "-e", "handoff", str(handoff).lower(),
@@ -202,7 +216,11 @@ def main():
                     for _ in range(190):
                         if proc.poll() is not None:
                             break
-                        if phase == "prepare":
+                        if phase == "parallel-start":
+                            time.sleep(1)
+                            ready = server.paused.is_set() and device(
+                                "shell", "run-as", app, "cat", "files/parallel-ready", check=False) == "ready"
+                        elif phase == "prepare":
                             ready = server.paused.wait(1)
                         else:
                             time.sleep(1)
@@ -253,6 +271,25 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--parallel" in sys.argv:
+                server.branches = []
+                server.rejected = False
+                instrument("parallel-start")
+                require(server.branches == ["rail", "rail"], "Expected exactly one completed rail tool loop")
+                try:
+                    instrument("parallel-resume")
+                finally:
+                    (logs / "branches.json").write_text(json.dumps(server.branches))
+                require(not server.rejected and server.branches == ["rail", "rail", "hotel", "hotel", "join", "join"],
+                        "Unexpected replay or premature join")
+                for name in ("running", "interrupted", "completed", "history", "total"):
+                    file = f"parallel-{name}.png"
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{file}"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing task center capture")
+                    (logs / file).write_bytes(image)
+                print("Verified", server.branches, flush=True)
+                return
             if "--connected-text" in sys.argv:
                 server.rejected = False
                 instrument("connected")

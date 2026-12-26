@@ -28,6 +28,10 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 
 ### Parallel execution and join { #parallel-goal }
 
+In the Demo, enable personal mode and select a direct model with tool support. Disable model fallback and custom reasoning, and deselect any remote device. Open **Task center → Parallel task**. Enter two independent tasks and a summary instruction, each on one line of up to 600 characters. The two workers use separate contexts on the same model. They have only a calculator and receive no other chat history, memory or device tools. A configured task spending limit applies to the parent across all steps.
+
+Open the parent task and expand a step for its attempts, tool inputs, results and errors. After process loss, reopen it from the task center, check the interrupted step and choose **Continue missing steps**. The model, credentials and budget must still match. Check possible charges for interrupted requests before confirming.
+
 `GoalPlan.executeReady` claims ready steps up to the supplied concurrency and step limits. Each callback gets only its direct prerequisite references. Resolve them within the original scope. Only verified receipts release dependent steps. `completed` rechecks the entire goal, including work completed before restart.
 
 ```kotlin

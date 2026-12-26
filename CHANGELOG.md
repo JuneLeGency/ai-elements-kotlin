@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- The Demo task center now runs two independent local agent contexts and a dependent summary. Expand steps for tool history and confirm resumption after process loss. The parent retains the model binding and any configured task budget.
+
 - Add opt-in `GoalPlan.executeReady` with bounded parallel dispatch, verified prerequisite references and explicit approval for individual read retries. The personal evaluation adds a tenth scenario for branch recovery after reopening both stores.
 
 - A restored read-only retry now waits for its own run ID and a fresh host decision. Use `queuedRetryParent()` before resuming. Add opt-in `GoalPlan.refreshInvalidatedReads` and `VectorKnowledge.withLocalFallback` for scoped recovery.
