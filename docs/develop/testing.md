@@ -76,6 +76,8 @@ LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkl
 
 ### Bailian trip budget recovery { #goal-recovery }
 
+After reboot the relay rejects the first hotel request locally with HTTP 429 and a five-second Retry-After. It checks elapsed time with a monotonic clock and fails on early retry. The rejected request never reaches Bailian.
+
 This opt-in macOS workflow needs the shared device and JDK wrappers. Check `~/.local/bin/android-sim-share list` first. Use the Pixel 9 phone with API 36, arm64 and 4 KiB pages. Set `BAILIAN_API_KEY` on the host. Live calls may incur charges. Each run installs and retains fresh fixture packages and logs, refuses existing packages and reboots only the emulator it starts under the exclusive lock.
 
 ```bash

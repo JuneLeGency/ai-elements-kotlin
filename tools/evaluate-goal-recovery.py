@@ -59,6 +59,18 @@ class Relay(http.server.BaseHTTPRequestHandler):
             self.server.paused.set()
             self.server.release.wait(90)
             return
+        # Reject exactly one hotel request locally. Never send rejected work to the provider.
+        if phase == "recover" and "2 * 175" in prompt and self.server.retry_elapsed is None:
+            if self.server.throttled_at is None:
+                self.server.throttled_at = time.monotonic()
+                self.send_response(429)
+                self.send_header("Retry-After", "5")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.server.retry_elapsed = time.monotonic() - self.server.throttled_at
+            if self.server.retry_elapsed < 5:
+                return self.send_error(409)
         if phase == "reconcile":
             self.server.calls += 1
             return self.send_error(409)
@@ -167,6 +179,7 @@ def main():
         server.key = key
         server.fixture = secrets.token_hex(16)
         server.calls = 0
+        server.throttled_at = server.retry_elapsed = None
         server.phase = "prepare"
         server.paused, server.release, server.cut = (threading.Event() for _ in range(3))
         mapping = f"tcp:{server.server_port}"
@@ -195,6 +208,8 @@ def main():
             device("reverse", "--no-rebind", mapping, mapping)
             mapped = True
             instrument("recover")
+            require(server.retry_elapsed is not None and server.retry_elapsed >= 5, "Rate-limit wait not observed")
+            print("429 retry after %.3f seconds" % server.retry_elapsed, flush=True)
             calls = server.calls
             instrument("reconcile")
             require(server.calls == calls, "Reconciliation tried to invoke the model")

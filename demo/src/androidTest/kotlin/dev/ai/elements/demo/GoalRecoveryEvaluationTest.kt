@@ -9,7 +9,10 @@ import dev.ai.elements.core.provider.openai.OpenAiChatBackend
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.harness.ProviderErrorKind
 import dev.ai.elements.harness.runHeadless
+import dev.ai.elements.harness.runtime.readFailureKind
+import dev.ai.elements.harness.runtime.readRetryAfterMillis
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskPolicy
@@ -38,7 +41,7 @@ class GoalRecoveryEvaluationTest {
         val root = app.filesDir.resolve("trip").apply { mkdirs() }
         val draftFile = root.resolve("approved.json")
         fun store(writer: String) = TaskPlanStore(root, "trip", writer)
-        val runner = ReadOnlyTaskRunner(this, FileTaskStore(root.resolve("tasks.json")), policy = {
+        val runner = ReadOnlyTaskRunner(this, FileTaskStore(root.resolve("tasks.json")), maxRetries = 3, policy = {
             TaskPolicy(allowLocalRestart = true, allowedTools = setOf("calculate"),
                 readOnlyTools = setOf("calculate"), maxToolCalls = 1)
         }, signal = { task ->
@@ -47,7 +50,8 @@ class GoalRecoveryEvaluationTest {
                 task.agent != "hotel" -> ReadRecoverySignal.STOP
                 phase == "offline" && task.status == AgentTaskStatus.INTERRUPTED -> ReadRecoverySignal.AVAILABLE
                 phase == "offline" -> ReadRecoverySignal.OFFLINE
-                phase == "recover" && task.attempts.size == 2 -> ReadRecoverySignal.TRANSIENT_FAILURE
+                phase == "recover" && task.attempts.last().readFailureKind in
+                    setOf(ProviderErrorKind.NETWORK, ProviderErrorKind.RATE_LIMITED) -> ReadRecoverySignal.TRANSIENT_FAILURE
                 else -> ReadRecoverySignal.STOP
             }
         }) { _, approver ->
@@ -64,7 +68,9 @@ class GoalRecoveryEvaluationTest {
         }
         fun verify(id: String, writer: String, reference: String): Boolean {
             val row = runtime.tasks.value.singleOrNull { it.agent == id && it.conversationId == "trip" } ?: return false
-            return row.runId == reference && writer == "$id-${row.attempts.size}" && receipt(row) != null
+            // A rejected HTTP request consumes an attempt, not a new plan ownership transfer.
+            val expectedWriter = if (id == "hotel") "hotel-3" else "$id-1"
+            return row.runId == reference && writer == expectedWriter && receipt(row) != null
         }
         fun parse(raw: String, last: String = "total"): GoalPlanDraft {
             val draft = GoalPlanDraft.parseJson(raw, maxSteps = 3)
@@ -139,6 +145,7 @@ class GoalRecoveryEvaluationTest {
                 val failed = task("hotel")
                 assertEquals(AgentTaskStatus.FAILED, failed.status)
                 assertEquals(2, failed.attempts.size)
+                assertEquals(ProviderErrorKind.NETWORK, failed.attempts.last().readFailureKind)
                 return@withTimeout
             }
             assertEquals(AgentTaskStatus.FAILED, hotel.status)
@@ -149,7 +156,11 @@ class GoalRecoveryEvaluationTest {
             assertTrue(plan.retryInterrupted(owner, "hotel", old, true))
             assertEquals(ReadRecoveryResult.COMPLETED, runner.recover(hotel.id, hotel.runId))
             val done = task("hotel")
-            assertEquals(3, done.attempts.size)
+            assertEquals(4, done.attempts.size)
+            val rejected = done.attempts[2]
+            assertEquals(ProviderErrorKind.RATE_LIMITED, rejected.readFailureKind)
+            assertEquals(5_000L, rejected.readRetryAfterMillis)
+            assertEquals(rejected.runId, done.attempts.last().restartedFrom)
             assertFalse(plan.complete(store(old), "hotel", done.runId))
             assertTrue(plan.complete(owner, "hotel", done.runId))
             // New requirement on recovery. Keep both verified inputs and change only the aggregation.

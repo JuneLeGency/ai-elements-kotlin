@@ -11,7 +11,7 @@
 
 Development builds pause queued follow-ups after an uncertain write. [Recovery guidance](../guides/personal-agent.md) covers explicit resume. Cross-provider tool classification remains to be verified. The [nine personal-agent cases](../develop/testing.md#personal-eval) passed once each on Qwen4, Muse Glimmer 1.5 and Qwen3.6 Flash, including read-only recovery after a simulated booking receipt was lost.
 
-The [optional read-only runner](../guides/personal-agent.md#read-recovery) handles interruptions and disconnects in the Bailian trip evaluation. Hosts still supply wake-ups and fault classification.
+The [optional read-only runner](../guides/personal-agent.md#read-recovery) handles interruptions and disconnects in the Bailian trip evaluation. It records provider error classes and respects Retry-After. Hosts still own wake-ups, consent and confirmation of transient failures.
 
 [Trip budget recovery](../develop/testing.md#goal-recovery) passed on API 36 with two process kills, a dropped test connection and an emulator reboot. The host reconciled the final receipt without another model call. Automatic launch after boot remains untested.
 

@@ -38,6 +38,8 @@
 
 宿主在自己的协程中调用 `runner.recover(taskId, runId)`。默认每个任务最多重试两次，依次等待 1 秒和 2 秒，已持久化的重启也计入上限。`AVAILABLE` 只允许恢复被中断的执行，后端失败或超时需要宿主确认 `TRANSIENT_FAILURE`。收到 `WAIT_FOR_NETWORK` 后由宿主安排唤醒，并核对最新轮次。遇到 `STALE`、`POLICY_BLOCKED`、`RETRY_LIMIT` 或 `NEEDS_REVIEW` 时停止自动重试。交付前另行核验回执。执行器自身不调度 Android 后台任务。
 
+在信号回调中读取 `TaskAttempt.readFailureKind` 和 `readRetryAfterMillis`。鉴权失败、配额耗尽、无效请求及未知 HTTP 错误会阻止自动重试。允许重试时，执行器在本地退避与服务端剩余等待时间中取较长者。剩余时间超过 60 秒或提示无法解析时返回 `NEEDS_REVIEW`。对有效的长等待，宿主可安排稍后复核。无法确认费用时，不可仅凭状态码重发请求。
+
 ## 在交付前复核授权 { #delivery-check }
 
 0.6.1 中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。

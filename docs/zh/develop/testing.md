@@ -72,6 +72,8 @@ LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkl
 
 ### 百炼行程预算恢复 { #goal-recovery }
 
+重启后中继会对首个住宿请求返回本地 429，要求等待 5 秒，并用单调时钟检查间隔。提前重试会使测试失败。被拒绝的请求不会发往百炼。
+
 仅供已安装共享设备和 JDK 包装脚本的 macOS 主机。先用 `~/.local/bin/android-sim-share list` 核对 Pixel 9 API 36、arm64、4 KiB 页。主机需配置 `BAILIAN_API_KEY`，调用真实模型可能计费。每轮生成独立包名，拒绝覆盖，保留测试包和日志。脚本会重启本轮独占的模拟器，不能在已有实例上执行。
 
 ```bash

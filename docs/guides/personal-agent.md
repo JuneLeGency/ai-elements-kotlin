@@ -38,6 +38,8 @@ Use `ReadOnlyTaskRunner` with its own store and a local backend exposing only de
 
 Call `runner.recover(taskId, runId)` from a host-owned coroutine. The default is two retries per task, waiting one second and then two. Persisted restarts count toward that limit. `AVAILABLE` permits recovery from interruption only. Backend errors and timeouts require explicit `TRANSIENT_FAILURE` evidence. On `WAIT_FOR_NETWORK`, schedule a wake-up and recheck the latest run ID. Stop on `STALE`, `POLICY_BLOCKED`, `RETRY_LIMIT` or `NEEDS_REVIEW`. Verify receipts separately before delivery. The runner never schedules Android work itself.
 
+Inspect `TaskAttempt.readFailureKind` and `readRetryAfterMillis` in the signal callback. A retryable provider error does not grant consent. Authentication, quota, invalid requests and unknown HTTP errors block automatic retries. The runner waits for the longer of backoff and the remaining provider delay. More than 60 seconds remaining or an unusable hint returns `NEEDS_REVIEW`. A host can schedule a later check for a valid delay. Never replay a request with an uncertain charge based on an HTTP code alone.
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision
