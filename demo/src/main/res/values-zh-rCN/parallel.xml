@@ -1,13 +1,7 @@
 <resources>
     <string name="parallel_new">并行任务</string>
-    <string name="parallel_setup">请开启个人助理模式，选择支持工具的直连模型，关闭备用模型和自定义推理强度，并检查该模型的任务预算。</string>
-    <string name="parallel_notice">%1$s · %2$s。A、B 独立执行，两个结果提交给汇总步骤。仅开放计算器，每一步都可能产生模型费用。</string>
-    <string name="parallel_a">子任务 A</string>
-    <string name="parallel_b">子任务 B</string>
     <string name="parallel_join">汇总要求</string>
     <string name="parallel_start">开始并行执行</string>
-    <string name="parallel_progress">已完成 %1$d / 3</string>
-    <string name="parallel_dependencies">A + B → 汇总 · 需要两个子任务的结果</string>
     <string name="parallel_blocked">等待 %1$s</string>
     <string name="parallel_pending">待执行</string>
     <string name="parallel_show">查看历史 · %1$d 次执行 · %2$d 次调用</string>
@@ -17,4 +11,21 @@
     <string name="parallel_confirm">复用已完成的结果，只补跑未完成的步骤。中断的请求可能已计费，是否继续使用原模型？</string>
     <string name="parallel_recovery">继续前请核对已完成的步骤和费用未确认的请求。</string>
     <string name="parallel_result">最终结果</string>
+    <string name="parallel_setup">请开启个人助理，选择支持工具的直连模型，关闭自定义推理强度。</string>
+    <string name="parallel_notice">%1$s · %2$s。可设 2–6 个子任务。每步只接收直接前置结果，汇总读取全部答案。仅开放计算器，可能产生模型费用。</string>
+    <string name="parallel_progress">已完成 %1$d / %2$d</string>
+    <string name="parallel_dependencies">箭头表示前置依赖，Σ 汇总全部结果。</string>
+    <string name="parallel_node">子任务 %1$s</string>
+    <string name="parallel_general">通用</string>
+    <string name="parallel_analyst">分析员</string>
+    <string name="parallel_reviewer">复核员</string>
+    <string name="parallel_requires">依赖</string>
+    <string name="parallel_add">添加子任务</string>
+    <string name="parallel_remove">移除末项</string>
+    <string name="parallel_alternate">备用模型</string>
+    <string name="parallel_alt_hint">选中 %1$s 后，该任务文本和前置结果将发给此已授权模型。汇总仍由主模型完成。</string>
+    <string name="parallel_advice">获取恢复建议 · 额外请求模型 1 次</string>
+    <string name="parallel_thinking">正在检查步骤…</string>
+    <string name="parallel_suggestion">建议先重试 %1$s，请核对后再继续。</string>
+    <string name="parallel_manual">没有可验证的建议，请人工核对历史。</string>
 </resources>

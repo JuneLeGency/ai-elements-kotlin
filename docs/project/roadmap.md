@@ -23,7 +23,7 @@ The [handoff fault test](../develop/testing.md#goal-recovery) adds a third proce
 
 [Parallel goal execution](../guides/personal-agent.md#parallel-goal) passed the Bailian branch failure case. The host reopened the journal, reused the verified result and retried only the approved read. The personal suite now covers ten cases.
 
-In the Demo task center, two workers on the same direct model run independently before a third step combines the results. Expand any step to inspect attempts and calculator receipts. The [Android evaluation](../develop/testing.md#parallel-eval) checks process loss, local history and selective continuation.
+The Demo task center supports 2–6 user-defined tasks, explicit dependencies, separate roles and an authorized second model. The [emulator test](../develop/testing.md#parallel-eval) checks process loss, optional recovery advice, tool history, confirmed retries and grant revocation.
 
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.
 

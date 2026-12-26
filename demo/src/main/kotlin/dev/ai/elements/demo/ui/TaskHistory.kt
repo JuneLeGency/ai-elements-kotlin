@@ -295,6 +295,36 @@ internal fun recoveryGuidance(task: AgentTask): RecoveryGuidance {
 }
 
 @Composable
+private fun RecoveryAdvice(vm: ChatViewModel, task: AgentTask) {
+    val scope = rememberCoroutineScope()
+    var busy by remember(task.runId) { mutableStateOf(false) }
+    var advice by remember(task.runId) { mutableStateOf<Set<String>?>(null) }
+    val result = advice
+    if (result == null) {
+        TextButton(onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    advice = vm.runtime.parallelAdvice(task)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    advice = emptySet()
+                } finally {
+                    busy = false
+                }
+            }
+        }, enabled = !busy, modifier = Modifier.testTag("parallel-advice")) {
+            Text(stringResource(if (busy) R.string.parallel_thinking else R.string.parallel_advice))
+        }
+    } else {
+        Text(if (result.isEmpty()) stringResource(R.string.parallel_manual) else
+            stringResource(R.string.parallel_suggestion, result.joinToString(", ") { if (it == "join") "Σ" else it.uppercase() }),
+            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("parallel-suggestion"))
+    }
+}
+
+@Composable
 internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
     val scope = rememberCoroutineScope()
     val runtime = viewModel.taskRuntime
@@ -309,6 +339,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
             color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("recovery-diagnosis-${guidance.report.kind.name}"),
         )
+        if (task.isParallelGoal && task.restartable) RecoveryAdvice(viewModel, task)
         if (guidance.report.pendingToolCallIds.isNotEmpty()) {
             Text(
                 stringResource(

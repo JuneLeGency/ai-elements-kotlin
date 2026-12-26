@@ -1,13 +1,7 @@
 <resources>
     <string name="parallel_new">Parallel task</string>
-    <string name="parallel_setup">Enable personal mode and choose a direct model with tools. Turn off model fallback and custom reasoning. Check the task budget for this model.</string>
-    <string name="parallel_notice">%1$s · %2$s. A and B run independently. Their answers go to the summary step. Only the calculator is available. Each step can incur model charges.</string>
-    <string name="parallel_a">Task A</string>
-    <string name="parallel_b">Task B</string>
     <string name="parallel_join">Summary instructions</string>
     <string name="parallel_start">Start in parallel</string>
-    <string name="parallel_progress">%1$d / 3 complete</string>
-    <string name="parallel_dependencies">A + B → Summary · Both results are required</string>
     <string name="parallel_blocked">Waiting for %1$s</string>
     <string name="parallel_pending">Pending</string>
     <string name="parallel_show">Show history · Runs %1$d · Calls %2$d</string>
@@ -17,4 +11,21 @@
     <string name="parallel_confirm">Reuse completed results and retry unfinished steps. An interrupted request may already have been billed. Continue with the same model?</string>
     <string name="parallel_recovery">Review completed work and any outstanding charges before continuing.</string>
     <string name="parallel_result">Final answer</string>
+    <string name="parallel_setup">Choose a direct model with tools, enable personal mode and turn off custom reasoning.</string>
+    <string name="parallel_notice">%1$s · %2$s. Choose 2–6 tasks. Only direct inputs are shared with each step. The summary sees all answers. Calculator only. Model charges apply.</string>
+    <string name="parallel_progress">Completed %1$d / %2$d</string>
+    <string name="parallel_dependencies">Arrows show dependencies. Σ combines all results.</string>
+    <string name="parallel_node">Task %1$s</string>
+    <string name="parallel_general">General</string>
+    <string name="parallel_analyst">Analyst</string>
+    <string name="parallel_reviewer">Reviewer</string>
+    <string name="parallel_requires">Requires</string>
+    <string name="parallel_add">Add task</string>
+    <string name="parallel_remove">Remove last</string>
+    <string name="parallel_alternate">Secondary model</string>
+    <string name="parallel_alt_hint">Select %1$s on a task to send its text and inputs to that authorized model. The primary handles the summary.</string>
+    <string name="parallel_advice">Ask for recovery advice · 1 model request</string>
+    <string name="parallel_thinking">Checking steps…</string>
+    <string name="parallel_suggestion">Suggested retry: %1$s. Review before continuing.</string>
+    <string name="parallel_manual">No verified suggestion. Review the history manually.</string>
 </resources>

@@ -197,7 +197,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val conversation = conversationId.value
         viewModelScope.launch {
             finished(taskAction {
-                check(runtime.parallelAgent() == expectedAgent)
+                check(runtime.parallelRoute().key(spec) == expectedAgent)
                 val id = taskRuntime.submit(conversation, expectedAgent, spec.goal)
                 openTasks(id)
                 true

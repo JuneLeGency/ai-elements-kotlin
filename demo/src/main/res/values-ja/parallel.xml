@@ -1,13 +1,7 @@
 <resources>
     <string name="parallel_new">並列タスク</string>
-    <string name="parallel_setup">個人アシスタントを有効にしてツール対応の直接接続モデルを選択し、予備モデルと推論強度の指定をオフにしてください。予算も確認してください。</string>
-    <string name="parallel_notice">%1$s · %2$s。A と B は独立して実行し、両方の回答を集計に使います。ツールは計算機のみです。各段階で料金が発生する場合があります。</string>
-    <string name="parallel_a">サブタスク A</string>
-    <string name="parallel_b">サブタスク B</string>
     <string name="parallel_join">集計の指示</string>
     <string name="parallel_start">並列実行</string>
-    <string name="parallel_progress">完了 %1$d / 3</string>
-    <string name="parallel_dependencies">A + B → 集計 · 両方の結果が必要です</string>
     <string name="parallel_blocked">%1$s を待機中</string>
     <string name="parallel_pending">未実行</string>
     <string name="parallel_show">履歴を表示 · 実行 %1$d 回 · 呼び出し %2$d 回</string>
@@ -17,4 +11,21 @@
     <string name="parallel_confirm">完了した結果を再利用し、未完了の処理だけを再実行します。中断したリクエストは課金済みの可能性があります。同じモデルで続行しますか？</string>
     <string name="parallel_recovery">続行前に完了したステップと未確定の料金を確認してください。</string>
     <string name="parallel_result">最終結果</string>
+    <string name="parallel_setup">個人モードを有効にし、ツール対応の直接接続モデルを選び、推論強度の指定をオフにしてください。</string>
+    <string name="parallel_notice">%1$s · %2$s。2～6 件のタスクを設定できます。各タスクは直接の前提結果のみ、集計は全回答を受け取ります。計算機のみ。モデル料金がかかる場合があります。</string>
+    <string name="parallel_progress">完了 %1$d / %2$d</string>
+    <string name="parallel_dependencies">矢印は依存関係、Σ はすべての結果の集計です。</string>
+    <string name="parallel_node">タスク %1$s</string>
+    <string name="parallel_general">一般</string>
+    <string name="parallel_analyst">分析担当</string>
+    <string name="parallel_reviewer">検証担当</string>
+    <string name="parallel_requires">前提</string>
+    <string name="parallel_add">タスク追加</string>
+    <string name="parallel_remove">末尾を削除</string>
+    <string name="parallel_alternate">予備モデル</string>
+    <string name="parallel_alt_hint">%1$s を選ぶと、そのタスクの文章と前提結果を承認済みのモデルに送信します。集計は主モデルです。</string>
+    <string name="parallel_advice">再開案を取得 · モデル呼び出し 1 回</string>
+    <string name="parallel_thinking">ステップを確認中…</string>
+    <string name="parallel_suggestion">再試行の候補は %1$s です。履歴を確認してください。</string>
+    <string name="parallel_manual">検証できる提案はありません。履歴を確認してください。</string>
 </resources>

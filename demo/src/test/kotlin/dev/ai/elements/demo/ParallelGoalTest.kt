@@ -82,6 +82,68 @@ class ParallelGoalTest {
         assertTrue(empty.children.value!!.isEmpty())
     }
 
+    @Test fun graphValidationAndPinnedModelGrantsSurviveReopen() {
+        val legacy = ParallelSpec("a", "b", "total")
+        assertEquals("fork-v1", legacy.route)
+        val legacyKey = "owner/parallel:fork-v1"
+        assertEquals(legacy.goal, ParallelSpec.parse(legacy.goal, legacyKey).goal)
+        assertThrows(IllegalArgumentException::class.java) { ParallelSpec(listOf("a"), "sum") }
+        assertThrows(IllegalArgumentException::class.java) { ParallelSpec(List(7) { "x" }, "sum") }
+        assertThrows(IllegalArgumentException::class.java) {
+            ParallelSpec(listOf("a", "b"), "sum", listOf(BranchOptions(setOf(1)), BranchOptions()))
+        }
+        val spec = ParallelSpec(listOf("a", "b", "c"), "sum",
+            listOf(BranchOptions(), BranchOptions(), BranchOptions(setOf(1, 0), ParallelRole.REVIEWER, true)))
+        val route = ParallelRoute("owner", "/spend:scope", "second", "v1")
+        val key = route.key(spec)
+        assertFalse(key.contains("second"))
+        assertNotEquals(key, route.copy(alternateRevision = "rotated").key(spec))
+        assertThrows(IllegalArgumentException::class.java) { route.copy(alternate = null).key(spec) }
+        val restored = ParallelSpec.parse(spec.goal, key)
+        assertEquals(spec.options, restored.options)
+        assertEquals(setOf("a", "b"), restored.dependencies["c"])
+        assertEquals(setOf("a", "b", "c"), restored.dependencies["join"])
+        assertTrue(runCatching { ParallelSpec.parse(legacy.goal, key) }.isFailure)
+    }
+
+    @Test fun adviceSeesNoContentAndRejectsUndeclaredOrBlockedRetries() {
+        val spec = ParallelSpec(listOf("private branch", "other branch", "check"), "summary",
+            listOf(BranchOptions(), BranchOptions(), BranchOptions(setOf(1))))
+        val first = parent.copy(agent = "a", status = AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m", Role.ASSISTANT, listOf(TextPart("t", "private answer")))))
+        val second = parent.copy(agent = "b", status = AgentTaskStatus.INTERRUPTED)
+        val review = ParallelReview(spec, listOf(first, second))
+        assertFalse("private" in review.prompt)
+        assertEquals(setOf("b"), review.accept("""["b"]"""))
+        for (bad in listOf("""["a"]""", """["c"]""", """["join"]""", """["b","b"]""", "[null]", "{}")) {
+            assertTrue(runCatching { review.accept(bad) }.isFailure)
+        }
+    }
+
+    @Test fun sixBranchesShareOnlyDirectInputsAndKeepRoleBindings() = runBlocking<Unit> {
+        val spec = ParallelSpec(List(6) { "branch-$it" }, "summary",
+            List(6) { i -> if (i == 2) BranchOptions(setOf(0), ParallelRole.ANALYST, true) else BranchOptions() })
+        val assignment = parent.copy(agent = "host/parallel:" + spec.route, goal = spec.goal)
+        val calls = ConcurrentLinkedQueue<String>()
+        val response = runHeadless(open().backend(assignment, { true }) { option ->
+            ModelBinding { _, instructions, _ -> ChatBackend { history -> flow {
+                val prompt = history.single().text
+                val name = prompt.substringBefore('\n')
+                calls += name
+                if (name == "branch-2") {
+                    assertTrue(option.alternate && "analyst" in instructions)
+                    assertTrue("result-0" in prompt && "result-1" !in prompt)
+                } else assertFalse(option.alternate)
+                if (name == "summary") repeat(6) { assertTrue("result-$it" in prompt) }
+                emit(ChatEvent.TextDelta("answer", "result-" + name.substringAfter('-')))
+                emit(ChatEvent.Finish)
+            } } }
+        }, "start")
+        assertEquals("result-summary", response.text)
+        assertEquals(7, calls.size)
+        assertEquals("summary", calls.last())
+    }
+
     @Test fun cancellationStopsBothWorkersBeforeJoin() = runBlocking<Unit> {
         val holder = open()
         val started = CompletableDeferred<Unit>()

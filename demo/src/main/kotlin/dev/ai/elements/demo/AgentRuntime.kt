@@ -598,32 +598,68 @@ class AgentRuntime(
     internal fun parallelGoal(id: String): ParallelGoal =
         parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
 
-    internal fun parallelAgent(): String {
+    internal fun parallelRoute(): ParallelRoute {
         val profile = providers.selected
         val snapshot = agents.settings.value
         require(chosenDevice.value == null && profile.canRouteModels(snapshot.koogRuntime) &&
-            selectedEffort(profile) == null && fallback(profile, snapshot, task = true) == null &&
-            (appContext as? DemoApplication)?.settings?.personalMode?.value == true)
+            selectedEffort(profile) == null && (appContext as? DemoApplication)?.settings?.personalMode?.value == true)
         val owner = routeOwner(profile)
-        snapshot.spending[profile.id]?.let { require(it.owner == owner && it.revision.isNotBlank()) }
-        return profile.taskKey() + "/parent:$owner/parallel:fork-v1" + spendGrant(profile, snapshot)
+        val price = snapshot.spending[profile.id]
+        if (price != null) require(price.owner == owner && price.revision.isNotBlank())
+        val alternative = fallback(profile, snapshot, task = true)?.takeIf { option ->
+            price == null || price.backup == option.model && option.model in price.rates(profile.model)
+        }
+        return ParallelRoute(profile.taskKey() + "/parent:$owner", spendGrant(profile, snapshot),
+            alternative?.model, alternative?.revision)
     }
 
     private fun parallelBackend(task: AgentTask): ChatBackend {
+        val spec = ParallelSpec.parse(task.goal, task.agent)
+        val route = parallelRoute()
         val profile = providers.selected
         val price = agents.settings.value.spending[profile.id]
         val account = spendAccount(profile)
-        val plain = profile.copy(systemPrompt = "")
         fun valid() = providers.selected == profile && agents.settings.value.spending[profile.id] == price &&
-            runCatching { parallelAgent() == task.agent }.getOrDefault(false)
+            runCatching { parallelRoute().key(spec) == task.agent }.getOrDefault(false)
         check(valid())
         val key: suspend () -> String = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } }
-        return parallelGoal(task.id).backend(task, ::valid) {
-            val router = modelRouter(profile, null)
+        return parallelGoal(task.id).backend(task, ::valid) { options ->
+            val model = if (options.alternate) requireNotNull(route.alternate) else profile.model
+            val plain = profile.copy(model = model, systemPrompt = "")
+            // One chosen model per node. Never silently fall through to a third destination.
+            val router = modelRouter(plain, null)
             if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
             else spendLedger(account).model(task, router, plain, price.limits(), price.rates(profile.model),
                 stillAuthorized = ::valid, apiKey = key)
         }
+    }
+
+    /** Advice is a separately requested, tool-free model call. It never modifies the plan. */
+    internal suspend fun parallelAdvice(task: AgentTask): Set<String> {
+        val profile = providers.selected
+        val price = agents.settings.value.spending[profile.id]
+        val spec = ParallelSpec.parse(task.goal, task.agent)
+        fun valid() = task.restartable && !task.isActive && task.isParallelGoal &&
+            providers.selected == profile && agents.settings.value.spending[profile.id] == price &&
+            this.router.resolveTarget(task.conversationId, task.id)?.let { it.runId == task.runId && it.status == task.status } == true &&
+            runCatching { parallelRoute().key(spec) == task.agent }.getOrDefault(false)
+        check(valid())
+        val journal = parallelGoal(task.id)
+        journal.load()
+        val review = ParallelReview(spec, requireNotNull(journal.children.value))
+        if (review.retryable.isEmpty()) return emptySet()
+        val key: suspend () -> String = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } }
+        val plain = profile.copy(systemPrompt = "")
+        val router = modelRouter(plain, null)
+        val binding = if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
+            else spendLedger(spendAccount(profile)).singleRequest(
+                task.id, task.runId, router, plain, price.limits(), price.rates(profile.model), ::valid, key,
+            )
+        val reply = dev.ai.elements.harness.runHeadless(
+            binding.backend(emptyList(), "", ToolApprover { false }), review.prompt,
+        )
+        check(valid())
+        return review.accept(reply.text)
     }
 
     /** An opt-in text task has a fixed model, credential revision and monetary allowance. */
@@ -1091,10 +1127,10 @@ class AgentRuntime(
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
         if (task.isParallelGoal) {
-            require(task.agent == parallelAgent() && task.attempts.drop(1).all { it.restartedFrom != null })
-            ParallelSpec.parse(task.goal)
+            val spec = ParallelSpec.parse(task.goal, task.agent)
+            require(task.agent == parallelRoute().key(spec) && task.attempts.drop(1).all { it.restartedFrom != null })
             return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000,
-                maxToolCalls = 6, maxTaskToolCalls = 12, maxTaskTokens = 100_000L,
+                maxToolCalls = 2 * spec.steps.size, maxTaskToolCalls = 4 * spec.steps.size, maxTaskTokens = 100_000L,
                 allowedTools = setOf("calculate"), readOnlyTools = setOf("calculate"), allowLocalRestart = true)
         }
         if (task.isConnectedText) {

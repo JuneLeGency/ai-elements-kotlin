@@ -2,7 +2,7 @@
 
 ## (unreleased)
 
-- The Demo task center now runs two independent local agent contexts and a dependent summary. Expand steps for tool history and confirm resumption after process loss. The parent retains the model binding and any configured task budget.
+- The Demo task center supports 2–6 calculator tasks with a dependency graph, assigned roles and an optional authorized second model. Inspect each attempt and request recovery advice before confirming a retry. Existing two-branch tasks remain readable.
 
 - Add opt-in `GoalPlan.executeReady` with bounded parallel dispatch, verified prerequisite references and explicit approval for individual read retries. The personal evaluation adds a tenth scenario for branch recovery after reopening both stores.
 

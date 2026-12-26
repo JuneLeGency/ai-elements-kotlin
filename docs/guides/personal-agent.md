@@ -28,9 +28,11 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 
 ### Parallel execution and join { #parallel-goal }
 
-In the Demo, enable personal mode and select a direct model with tool support. Disable model fallback and custom reasoning, and deselect any remote device. Open **Task center → Parallel task**. Enter two independent tasks and a summary instruction, each on one line of up to 600 characters. The two workers use separate contexts on the same model. They have only a calculator and receive no other chat history, memory or device tools. A configured task spending limit applies to the parent across all steps.
+In personal mode select a direct model with tool support. Disable custom reasoning and deselect remote devices. In **Task center → Parallel task**, enter 2–6 tasks and a summary instruction, each on one line of up to 600 characters. Choose a general, analyst or reviewer role and optional prerequisites from earlier tasks. Up to two workers run at a time. Each gets only its direct inputs and a calculator, with no chat history or memory. The primary model combines all results.
 
-Open the parent task and expand a step for its attempts, tool inputs, results and errors. After process loss, reopen it from the task center, check the interrupted step and choose **Continue missing steps**. The model, credentials and budget must still match. Check possible charges for interrupted requests before confirming.
+You can assign a step to the backup model authorized for tasks on the same connection. If budgeting is enabled, its price must match the settings. All steps and recovery advice share the parent ledger. Roles change instructions only.
+
+Open the parent to inspect the dependency graph, progress and tool history. After process loss, optional recovery advice sends step IDs, dependencies and statuses to the primary model in one additional request. The app validates suggestions locally. Confirm **Continue missing steps** to reuse completed results and finish pending work. Bound models, credentials and budget must still match. Check possible charges for interrupted requests first.
 
 `GoalPlan.executeReady` claims ready steps up to the supplied concurrency and step limits. Each callback gets only its direct prerequisite references. Resolve them within the original scope. Only verified receipts release dependent steps. `completed` rechecks the entire goal, including work completed before restart.
 

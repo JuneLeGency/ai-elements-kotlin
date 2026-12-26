@@ -1,6 +1,24 @@
 package dev.ai.elements.demo.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
+import dev.ai.elements.demo.BranchOptions
+import dev.ai.elements.demo.ParallelRole
+import dev.ai.elements.demo.MAX_BRANCHES
+import dev.ai.elements.demo.branchId
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,30 +71,51 @@ internal fun ParallelLauncher(vm: ChatViewModel) {
         Text(stringResource(R.string.parallel_new))
     }
     if (!open) return
-    val agent = remember { runCatching { vm.runtime.parallelAgent() }.getOrNull() }
+    val route = remember { runCatching { vm.runtime.parallelRoute() }.getOrNull() }
     val profile = remember { vm.providers.selected }
     var busy by remember { mutableStateOf(false) }
-    var a by remember { mutableStateOf("") }
-    var b by remember { mutableStateOf("") }
+    var prompts by remember { mutableStateOf(listOf("", "")) }
+    var options by remember { mutableStateOf(List(2) { BranchOptions() }) }
     var summary by remember { mutableStateOf("") }
-    val spec = remember(a, b, summary) { runCatching { ParallelSpec(a.trim(), b.trim(), summary.trim()) }.getOrNull() }
+    val spec = remember(prompts, options, summary) {
+        runCatching { ParallelSpec(prompts.map(String::trim), summary.trim(), options) }.getOrNull()
+    }
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
         title = { Text(stringResource(R.string.parallel_new)) },
         text = {
-            if (agent == null) Text(stringResource(R.string.parallel_setup)) else
+            if (route == null) Text(stringResource(R.string.parallel_setup)) else
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.parallel_notice, profile.name, profile.model),
                         style = MaterialTheme.typography.bodySmall)
-                    ParallelField("a", R.string.parallel_a, a) { a = it }
-                    ParallelField("b", R.string.parallel_b, b) { b = it }
-                    ParallelField("join", R.string.parallel_join, summary) { summary = it }
+                    if (route.alternate != null) Text(stringResource(R.string.parallel_alt_hint, route.alternate),
+                        style = MaterialTheme.typography.bodySmall)
+                    prompts.indices.forEach { index ->
+                        BranchEditor(index, prompts[index], options[index], route.alternate,
+                            onText = { value -> prompts = prompts.toMutableList().apply { set(index, value) } },
+                            onOptions = { value -> options = options.toMutableList().apply { set(index, value) } })
+                    }
+                    Row {
+                        TextButton({
+                            prompts = prompts + ""
+                            options = options + BranchOptions()
+                        }, enabled = !busy && prompts.size < MAX_BRANCHES, modifier = Modifier.testTag("parallel-add")) {
+                            Text(stringResource(R.string.parallel_add))
+                        }
+                        if (prompts.size > 2) TextButton({
+                            prompts = prompts.dropLast(1)
+                            options = options.dropLast(1)
+                        }, enabled = !busy, modifier = Modifier.testTag("parallel-remove")) {
+                            Text(stringResource(R.string.parallel_remove))
+                        }
+                    }
+                    ParallelField("join", stringResource(R.string.parallel_join), summary) { summary = it }
                 }
         },
         confirmButton = {
-            if (agent != null) FilledTonalButton({
+            if (route != null) FilledTonalButton({
                 busy = true
-                vm.launchParallel(requireNotNull(spec), agent) { ok ->
+                vm.launchParallel(requireNotNull(spec), route.key(spec)) { ok ->
                     busy = false
                     if (ok) open = false
                 }
@@ -90,11 +129,107 @@ internal fun ParallelLauncher(vm: ChatViewModel) {
     )
 }
 
+private fun ParallelRole.labelId() = when (this) {
+    ParallelRole.GENERAL -> R.string.parallel_general
+    ParallelRole.ANALYST -> R.string.parallel_analyst
+    ParallelRole.REVIEWER -> R.string.parallel_reviewer
+}
+
 @Composable
-private fun ParallelField(tag: String, label: Int, value: String, update: (String) -> Unit) {
+private fun BranchEditor(
+    index: Int, text: String, options: BranchOptions, alternate: String?,
+    onText: (String) -> Unit, onOptions: (BranchOptions) -> Unit,
+) {
+    val tag = branchId(index)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ParallelField(tag, stringResource(R.string.parallel_node, tag.uppercase()), text, onText)
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                TextButton({ expanded = true }, Modifier.testTag("parallel-role-$tag")) {
+                    Text(stringResource(options.role.labelId()) + " ▾")
+                }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    ParallelRole.entries.forEach { role ->
+                        DropdownMenuItem(text = { Text(stringResource(role.labelId())) },
+                            modifier = Modifier.testTag("parallel-role-$tag-$role"),
+                            onClick = { onOptions(options.copy(role = role)); expanded = false })
+                    }
+                }
+            }
+            if (alternate != null) FilterChip(
+                selected = options.alternate,
+                onClick = { onOptions(options.copy(alternate = !options.alternate)) },
+                label = { Text(alternate) }, modifier = Modifier.testTag("parallel-alt-$tag"),
+            )
+        }
+        if (index > 0) Row(Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.parallel_requires), style = MaterialTheme.typography.labelMedium)
+            repeat(index) { parent ->
+                val checked = parent in options.parents
+                FilterChip(selected = checked, onClick = {
+                    onOptions(options.copy(parents = if (checked) options.parents - parent else options.parents + parent))
+                }, label = { Text(branchId(parent).uppercase()) },
+                    modifier = Modifier.testTag("parallel-edge-${branchId(parent)}-$tag"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DependencyMap(spec: ParallelSpec, children: Map<String, List<AgentTask>>) {
+    val levels = linkedMapOf<String, Int>()
+    spec.steps.forEach { step ->
+        levels[step.id] = 1 + (spec.dependencies[step.id]?.maxOfOrNull { levels.getValue(it) } ?: -1)
+    }
+    val layers = levels.keys.groupBy { levels.getValue(it) }
+    val color = MaterialTheme.colorScheme.outline
+    BoxWithConstraints(Modifier.fillMaxWidth().height((levels.getValue("join") * 52 + 36).dp)
+        .testTag("parallel-graph")) {
+        val width = maxWidth
+        fun x(id: String): Dp {
+            val layer = layers.getValue(levels.getValue(id))
+            return width * ((layer.indexOf(id) + 0.5f) / layer.size)
+        }
+        fun y(id: String) = (levels.getValue(id) * 52 + 18).dp
+        Canvas(Modifier.matchParentSize()) {
+            for ((id, parents) in spec.dependencies) for (p in parents) {
+                val from = Offset(x(p).toPx(), y(p).toPx())
+                val to = Offset(x(id).toPx(), y(id).toPx())
+                val unit = (to - from) / (to - from).getDistance().coerceAtLeast(1f)
+                val tip = to - unit * 17.dp.toPx()
+                val wing = Offset(unit.y, -unit.x) * 3.dp.toPx()
+                drawLine(color, from, tip, 1.5.dp.toPx())
+                for (direction in listOf(-1f, 1f)) {
+                    drawLine(color, tip, tip - unit * 6.dp.toPx() + wing * direction, 1.5.dp.toPx())
+                }
+            }
+        }
+        levels.keys.forEach { id ->
+            val last = children[id]?.lastOrNull()
+            val colors = MaterialTheme.colorScheme
+            val fill = when {
+                last?.parallelResult() != null -> colors.primary
+                last?.isActive == true -> colors.primaryContainer
+                last != null -> colors.errorContainer
+                else -> colors.surfaceContainerHighest
+            }
+            Box(Modifier.offset(x(id) - 16.dp, y(id) - 16.dp).size(32.dp).background(fill, CircleShape)
+                .testTag("parallel-node-$id"), contentAlignment = Alignment.Center) {
+                Text(if (id == "join") "Σ" else id.uppercase(),
+                    color = if (last?.parallelResult() != null) colors.onPrimary else colors.onSurface,
+                    style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ParallelField(tag: String, label: String, value: String, update: (String) -> Unit) {
     OutlinedTextField(value, { if (it.length <= 600) update(it.replace('\n', ' ').replace('\r', ' ')) },
         modifier = Modifier.fillMaxWidth().testTag("parallel-input-$tag"),
-        label = { Text(stringResource(label)) }, singleLine = true)
+        label = { Text(label) }, singleLine = true)
 }
 
 @Composable
@@ -111,7 +246,7 @@ internal fun ParallelDetail(vm: ChatViewModel, parent: AgentTask, modifier: Modi
             failed = true
         }
     }
-    val spec = remember(parent.goal) { runCatching { ParallelSpec.parse(parent.goal) }.getOrNull() }
+    val spec = remember(parent.goal) { runCatching { ParallelSpec.parse(parent.goal, parent.agent) }.getOrNull() }
     if (failed || spec == null) {
         Text(stringResource(UiR.string.ai_run_unavailable), modifier)
         return
@@ -122,30 +257,28 @@ internal fun ParallelDetail(vm: ChatViewModel, parent: AgentTask, modifier: Modi
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.parallel_progress, done), style = MaterialTheme.typography.titleMedium,
+                Text(stringResource(R.string.parallel_progress, done, spec.steps.size), style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.testTag("parallel-count-$done"))
-                LinearProgressIndicator(progress = { done / 3f }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { done.toFloat() / spec.steps.size }, modifier = Modifier.fillMaxWidth())
+                DependencyMap(spec, children)
                 Text(stringResource(R.string.parallel_dependencies), style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("parallel-dependencies"))
             }
         }
         items(spec.steps, key = { it.id }) { step ->
             val attempts = children[step.id].orEmpty()
-            val label = when (step.id) {
-                "a" -> R.string.parallel_a
-                "b" -> R.string.parallel_b
-                else -> R.string.parallel_join
-            }
-            val pending = if (step.id == "join") listOf("a", "b").filter {
-                children[it]?.lastOrNull()?.parallelResult() == null
-            } else emptyList()
+            val label = if (step.id == "join") stringResource(R.string.parallel_join)
+                else stringResource(R.string.parallel_node, step.id.uppercase())
+            val inputs = spec.dependencies[step.id].orEmpty()
+            val pending = inputs.filter { children[it]?.lastOrNull()?.parallelResult() == null }
+            val option = spec.assignment(step.id)
             var expanded by rememberSaveable(parent.id, step.id) { mutableStateOf(false) }
             Surface(onClick = { expanded = !expanded }, enabled = attempts.isNotEmpty(),
                 shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth().testTag("parallel-step-${step.id}")) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         val status = attempts.lastOrNull()?.status
                         val state = when {
                             status != null -> stringResource(statusLabel(status))
@@ -157,6 +290,13 @@ internal fun ParallelDetail(vm: ChatViewModel, parent: AgentTask, modifier: Modi
                         Text(state, style = MaterialTheme.typography.labelMedium,
                             color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
+                    val attributes = buildList {
+                        if (step.id != "join") add(stringResource(option.role.labelId()))
+                        if (option.alternate) add(stringResource(R.string.parallel_alternate))
+                        if (inputs.isNotEmpty()) add(stringResource(R.string.parallel_requires) + " " +
+                            inputs.joinToString(" + ") { it.uppercase() })
+                    }
+                    Text(attributes.joinToString(" · "), style = MaterialTheme.typography.labelMedium)
                     Text(step.content, style = MaterialTheme.typography.bodyMedium)
                     val calls = attempts.sumOf { it.messages.sumOf { message -> message.parts.count { p -> p is ToolPart } } }
                     if (attempts.isNotEmpty()) Text(stringResource(if (expanded) R.string.parallel_hide else R.string.parallel_show, attempts.size, calls),

@@ -60,7 +60,8 @@ class Relay(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         body = self.rfile.read(size)
         request = json.loads(body)
-        if request.get("model") != MODEL or not request.get("stream"):
+        if not request.get("stream") or (request.get("model") != MODEL and not (
+                self.server.dag and self.server.phase == "parallel-resume" and request.get("model") == "qwen-plus")):
             return self.send_error(400)
         phase = self.server.phase
         if phase == "connected":
@@ -71,6 +72,18 @@ class Relay(http.server.BaseHTTPRequestHandler):
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
         if phase.startswith("parallel-"):
             step = "rail" if prompt.startswith("Rail:") else "hotel" if prompt.startswith("Hotel:") else "join"
+            if self.server.dag:
+                if prompt.startswith("Review read-only"):
+                    step = "advice"
+                    require(not request.get("tools") and "b status=INTERRUPTED" in prompt and
+                            all(value not in json.dumps(request["messages"]) for value in ("Rail:", "Hotel:", "258")),
+                            "Review must see only step metadata")
+                elif prompt.startswith("Check:"):
+                    step = "check"
+                    require("258" in prompt and "350" in prompt and any(
+                        "reviewer" in str(m) for m in request["messages"] if m["role"] == "system"),
+                        "Missing reviewer role or dependency")
+                require(request["model"] == ("qwen-plus" if step == "check" else MODEL), "Wrong model")
             if phase == "parallel-start" and step == "hotel":
                 self.server.paused.set()
                 self.server.release.wait(180)
@@ -126,9 +139,16 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
+                review = phase == "parallel-resume" and step == "advice"
+                answer = ""
                 for line in result:
+                    if review and line.startswith(b"data:") and b"[DONE]" not in line:
+                        for part in json.loads(line[5:]).get("choices", []):
+                            answer += part["delta"].get("content") or ""
                     self.wfile.write(line)
                     self.wfile.flush()
+                if review:
+                    print("Review selected B:", answer.strip().replace(" ", "") == '["b"]', flush=True)
         except OSError as exc:
             print("Upstream transport failure", type(exc).__name__, flush=True)
             self.close_connection = True
@@ -197,6 +217,7 @@ def main():
 
     def instrument(phase):
         server.phase = phase
+        server.dag = "--parallel-dag" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
         kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
@@ -206,6 +227,7 @@ def main():
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
+                "-e", "dag", str(server.dag).lower(),
                 "-e", "handoff", str(handoff).lower(),
                 "-e", "queuedRetry", str("--queued-retry" in sys.argv).lower(),
                 "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
@@ -271,7 +293,7 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
-            if "--parallel" in sys.argv:
+            if "--parallel" in sys.argv or "--parallel-dag" in sys.argv:
                 server.branches = []
                 server.rejected = False
                 instrument("parallel-start")
@@ -280,9 +302,14 @@ def main():
                     instrument("parallel-resume")
                 finally:
                     (logs / "branches.json").write_text(json.dumps(server.branches))
-                require(not server.rejected and server.branches == ["rail", "rail", "hotel", "hotel", "join", "join"],
+                expected = (["rail", "rail", "advice", "hotel", "hotel", "check", "check", "join", "join"]
+                            if server.dag else ["rail", "rail", "hotel", "hotel", "join", "join"])
+                require(not server.rejected and server.branches == expected,
                         "Unexpected replay or premature join")
-                for name in ("running", "interrupted", "completed", "history", "total"):
+                captures = ["running", "interrupted", "completed", "history", "total"]
+                if server.dag:
+                    captures.append("review")
+                for name in captures:
                     file = f"parallel-{name}.png"
                     image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{file}"],
                                            capture_output=True, timeout=30, check=True).stdout

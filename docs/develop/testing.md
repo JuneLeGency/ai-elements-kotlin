@@ -87,6 +87,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 Build a fresh isolated APK pair as described below. Append `--parallel` to the Python command. The test creates the goal through the regular settings and task UI. The relay holds the hotel request locally. Once the fare receipt is visible, the script kills only the fixture process and uses a second instrumentation to inspect the same history and confirm resumption. The test expects six upstream requests, plus an unconfirmed local reservation for the interrupted call. It uses a synthetic trip and forces the calculator for each step. The fixture captures only the task panel.
 
+Use `--parallel-dag` instead for three branches. The primary qwen3.6-flash runs A and B and combines the results. A qwen-plus reviewer on the same connection checks both. After process loss, request metadata-only advice before confirming the retry. Check nine upstream requests in order, one unresolved reservation, the subtotal 608, the final 568 and rejection after revoking the backup grant.
+
 ### Connected text mode { #connected-text-eval }
 
 Build a fresh fixture as described below and append `--connected-text` to the Python invocation. This mode exercises the regular settings UI, spend ledger and WorkManager. The relay accepts one synthetic question for Bailian and rejects tools, additional messages and duplicate requests. It checks revocation, expiry and credential changes without rebooting or changing device networking.

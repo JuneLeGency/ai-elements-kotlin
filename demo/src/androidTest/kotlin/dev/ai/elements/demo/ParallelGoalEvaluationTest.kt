@@ -17,6 +17,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.demo.data.ModelFallback
 import dev.ai.elements.demo.data.TaskSpendSettings
 import dev.ai.elements.harness.runtime.AgentTask
 import kotlinx.coroutines.awaitCancellation
@@ -55,6 +56,7 @@ class ParallelGoalEvaluationTest {
 
     @Test fun reopenFromTaskCenter() {
         val args = InstrumentationRegistry.getArguments()
+        val dag = args.getString("dag") == "true"
         val phase = args.getString("goalPhase")
         assumeTrue(phase == "parallel-start" || phase == "parallel-resume")
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
@@ -84,7 +86,12 @@ class ParallelGoalEvaluationTest {
             app.providers.setApiKey(profile.id, requireNotNull(args.getString("fixtureId")))
             app.settings.setPersonalMode(true)
             val limits = TaskSpendSettings(app.runtime.routeOwner(profile), "1", "2", "0.1", "1", "2")
-            runBlocking { assertTrue(app.agents.saveSpending(profile.id, null, limits)) }
+            runBlocking {
+                if (dag) assertTrue(app.agents.saveFallback(app.agents.settings.value.fallback,
+                    ModelFallback(limits.owner, "qwen-plus", tasks = true)))
+                assertTrue(app.agents.saveSpending(profile.id, null, if (dag)
+                    limits.copy(backup = "qwen-plus", backupInput = "1", backupOutput = "2") else limits))
+            }
         }
         runBlocking { app.tasks.restore() }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -98,7 +105,17 @@ class ParallelGoalEvaluationTest {
                 }
                 enter("a", "Rail: calculate 3 * 86 once. Reply with the integer only.")
                 enter("b", "Hotel: calculate 2 * 175 once. Reply with the integer only.")
-                enter("join", "Calculate the sum of A and B minus 40. Reply with the integer only.")
+                if (dag) {
+                    fun select(tag: String) = compose.onNodeWithTag("parallel-$tag").performScrollTo().performClick()
+                    select("add")
+                    enter("c", "Check: calculate the sum of the two supplied costs once. Reply with the integer only.")
+                    select("edge-a-c")
+                    select("edge-b-c")
+                    select("role-c")
+                    tap("parallel-role-c-REVIEWER")
+                    select("alt-c")
+                    enter("join", "Calculate A + B minus 40. C is only a cross-check. Reply with the integer only.")
+                } else enter("join", "Calculate the sum of A and B minus 40. Reply with the integer only.")
                 tap("parallel-start")
                 waitFor("parallel-dependencies")
                 val parent = app.tasks.tasks.value.single()
@@ -107,13 +124,15 @@ class ParallelGoalEvaluationTest {
                     withTimeout(120_000) {
                         journal.children.first { list ->
                             list?.any { it.agent == "a" && it.parallelResult() != null } == true &&
-                                list.any { it.agent == "b" && it.isActive } && list.none { it.agent == "join" }
+                                list.any { it.agent == "b" && it.isActive } && list.none { it.agent == "c" || it.agent == "join" }
                         }!!
                     }
                 }
                 val rail = rows.single { it.agent == "a" }
                 rail.checkCalculator("258")
                 waitFor("parallel-count-1")
+                if (dag) show("parallel-node-c")
+                show("parallel-step-a")
                 tap("parallel-step-a")
                 show("parallel-call-a-1-0")
                 snapshot("parallel-running")
@@ -128,6 +147,14 @@ class ParallelGoalEvaluationTest {
                 waitFor("parallel-count-1")
                 val journal = app.runtime.parallelGoal(original.id)
                 assertEquals(AgentTaskStatus.INTERRUPTED, journal.children.value!!.single { it.agent == "b" }.status)
+                if (dag) {
+                    tap("parallel-advice")
+                    waitFor("parallel-suggestion")
+                    compose.onNodeWithTag("parallel-suggestion").assertTextContains("B", substring = true)
+                    assertEquals(original.runId, app.tasks.tasks.value.single().runId)
+                    assertEquals(2, journal.children.value!!.size)
+                }
+                show("parallel-step-a")
                 tap("parallel-step-a")
                 show("parallel-call-a-1-0")
                 snapshot("parallel-interrupted")
@@ -147,13 +174,20 @@ class ParallelGoalEvaluationTest {
                 assertEquals(2, rows.count { it.agent == "b" })
                 rows.last { it.agent == "b" }.checkCalculator("350")
                 rows.single { it.agent == "join" }.checkCalculator("568")
-                show("parallel-count-3")
+                if (dag) rows.single { it.agent == "c" }.checkCalculator("608")
+                show(if (dag) "parallel-count-4" else "parallel-count-3")
                 snapshot("parallel-completed")
                 show("parallel-step-b")
                 tap("parallel-step-b")
                 show("parallel-history-b-1")
                 show("parallel-call-b-2-0")
                 snapshot("parallel-history")
+                if (dag) {
+                    show("parallel-step-c")
+                    tap("parallel-step-c")
+                    show("parallel-call-c-1-0")
+                    snapshot("parallel-review")
+                }
                 show("parallel-step-join")
                 tap("parallel-step-join")
                 show("parallel-call-join-1-0")
@@ -161,7 +195,12 @@ class ParallelGoalEvaluationTest {
                 compose.onNodeWithTag("parallel-final").assertTextContains("568", substring = true)
                 snapshot("parallel-total")
                 val spend = runBlocking { app.runtime.spendEntries(done) }
-                assertEquals(7, spend.size)
+                assertEquals(if (dag) 10 else 7, spend.size)
+                if (dag) {
+                    assertEquals(2, spend.count { it.model == "qwen-plus" })
+                    runBlocking { assertTrue(app.agents.saveFallback(app.agents.settings.value.fallback, ModelFallback())) }
+                    assertTrue(runCatching { app.runtime.taskPolicy(done) }.isFailure)
+                }
                 assertEquals(1, spend.count { it.estimatedUsd == null })
             }
         }
