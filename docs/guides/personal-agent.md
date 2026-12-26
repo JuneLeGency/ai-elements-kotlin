@@ -33,6 +33,7 @@ In personal mode, select a direct tool model with default reasoning. Enable exte
 - Search the bundled guides and the configured provider. If no eligible link is found and the search limit permits it, try one shorter substring of the original query. An invalid proposal falls back to removing the final word.
 - Only allowlisted HTTPS links are eligible. Search candidates take priority over guide links. If reading fails, try at most one other page with fresh approval. Denial, retargeting or revocation stops execution.
 - Search snippets are discovery aids only. The model selects excerpt indices and a relation. The host supplies quotes and links from receipts. Different numbers prevent an agreement label. Same-site matches are flagged. Separate sites can still share a source. Review conflicts and uncertain findings manually.
+- A same-site match, likely copy or inconclusive comparison can lead to a separately approved second search candidate. Stop after two pages or on conflict, differing quoted dates or invalid indices. Dates in text need not be publication dates. No search is sent if the guide library has no usable excerpt.
 - After process loss, confirm recovery to reuse completed reads. Pending page approvals must be renewed. The task pins the original model, credential generation, search and reading grants, and configured budget.
 
 ### Parallel execution and join { #parallel-goal }

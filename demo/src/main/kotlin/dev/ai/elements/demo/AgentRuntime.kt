@@ -636,6 +636,8 @@ class AgentRuntime(
             appContext.getString(R.string.evidence_guide) to appContext.getString(R.string.evidence_page),
         ) { finding ->
             appContext.getString(when (finding) {
+                Finding.REPRINT -> R.string.evidence_copy
+                Finding.DIFFERENT_DATES -> R.string.evidence_dates
                 Finding.SAME_SITE -> R.string.evidence_same
                 Finding.CONSISTENT -> R.string.evidence_match
                 Finding.CONFLICT -> R.string.evidence_conflict

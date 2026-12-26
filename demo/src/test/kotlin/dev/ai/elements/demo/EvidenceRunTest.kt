@@ -58,7 +58,7 @@ class EvidenceRunTest {
                 WebFetch(setOf("other.com"), WebFetchProvider { url ->
                     calls += url
                     if (url.endsWith("/a")) error("Unavailable")
-                    WebPage("Guide", text)
+                    WebPage("Guide", "Offline lookup is supported by this application.")
                 }),
             ))
         }, ChatBackend { history -> flow {
@@ -74,6 +74,25 @@ class EvidenceRunTest {
         assertEquals(listOf("https://other.com/a", "https://other.com/b"), calls)
         assertTrue(reply.text.contains("CONSISTENT") && reply.text.contains("https://other.com/b"))
         assertTrue(reply.parts.filterIsInstance<ToolPart>().any { it.state == ToolState.OUTPUT_ERROR })
+    }
+
+    @Test fun quoteChecksDoNotInventDatesOrTrustInvalidIndices() {
+        assertFalse(PassageChecks.differentDates("2024年2月29日", "2024-02-29"))
+        assertFalse(PassageChecks.differentDates("2025-02-29", "2026-03-01"))
+        assertFalse(PassageChecks.differentDates("Version 2.1", "2025/2/10"))
+        assertTrue(PassageChecks.differentDates("Snapshot 2024-11-20", "更新于2025年1月2日"))
+        val pair = Comparison(local, Passage("https://other.com/page", "REPRINT: $text"))
+        assertEquals(Finding.REPRINT, pair.check(agree).first)
+        assertTrue(runCatching { pair.check(agree.replace("0", "\\\"0\\\"")) }.isFailure)
+    }
+
+    @Test fun emptyLibraryStopsBeforeSendingTheQueryOutside() = runBlocking<Unit> {
+        val lookup = KnowledgeSearch(LocalKnowledge(emptyList()), requiresApproval = false)
+        val backend = EvidenceRun(task, setOf("other.com"), 2, { true }, { lookup.tools() },
+            ChatBackend { error("No comparison needed") }, ToolApprover { error("Unexpected read") }) { it.name }
+        val reply = runHeadless(backend.backend(), task.goal)
+        assertEquals("INCOMPLETE", reply.text.trim())
+        assertEquals("search_knowledge", reply.parts.filterIsInstance<ToolPart>().single().name)
     }
 
     @Test fun liveBravePageAndBailian() = runBlocking<Unit> {

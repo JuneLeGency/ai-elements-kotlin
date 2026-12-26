@@ -28,6 +28,9 @@ import kotlinx.serialization.json.JsonObject
  * only for local backends whose effects are all guarded by [selectedCapabilities]. A tool outside
  * [readOnlyTools] irrevocably closes that attempt's restart window before the execution begins.
  * List only deterministic, safe-to-reuse reads. On restart, matching calls can reuse their result.
+ * When [allowedTools] equals [readOnlyTools], a single unedited approval in a restartable
+ * run can reopen recovery after the matching approved call's final nonempty output is saved.
+ * Approval itself is never reused. Pending, edited or overlapping grants remain fenced.
  */
 data class TaskPolicy(
     val resources: Set<String> = emptySet(),

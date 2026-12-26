@@ -48,6 +48,59 @@ class TaskRecoveryTest {
     private fun TaskRuntime.only() = tasks.value.single()
 
     @Test
+    fun onlyAnUneditedApprovedReadWithMatchingFinalOutputReopensRecovery() = runTest {
+        suspend fun exercise(mode: String): Boolean {
+            val store = Store()
+            val reads = setOf("read")
+            val runtime = TaskRuntime(this, store, policy = {
+                TaskPolicy(allowLocalRestart = true, readOnlyTools = reads,
+                    allowedTools = when (mode) {
+                        "mixed" -> reads + "write"
+                        "unspecified" -> null
+                        else -> reads
+                    })
+            }) { _, approver ->
+                ChatBackend {
+                    flow {
+                        emit(ChatEvent.ToolInputAvailable("r", "read", "{}"))
+                        emit(ChatEvent.ToolApprovalRequest("r"))
+                        assertTrue(approver.approve("r"))
+                        assertFalse(store.saved.single().restartable)
+                        if (mode != "no-approval-event") emit(ChatEvent.ToolApproved("r"))
+                        if (mode == "error") emit(ChatEvent.ToolError("r", "read failed"))
+                        if (mode == "changed") emit(ChatEvent.ToolInputAvailable("r", "read", """{"q":1}"""))
+                        if (mode == "overlap") {
+                            emit(ChatEvent.ToolInputAvailable("s", "read", "{}"))
+                            emit(ChatEvent.ToolApprovalRequest("s"))
+                            assertTrue(approver.approve("s"))
+                        }
+                        if (mode != "missing") emit(ChatEvent.ToolOutput(
+                            if (mode == "unrelated") "s" else "r", if (mode == "empty") "" else "receipt",
+                            preliminary = mode == "partial",
+                        ))
+                        throw IOException("interrupted after approval")
+                    }
+                }
+            }
+            val id = runtime.submit("chat", "worker", "read")
+            runCurrent()
+            val run = runtime.only().runId
+            assertTrue(runtime.decide(id, run, "r", ToolDecision(true,
+                editedInput = if (mode == "edited") JsonObject(emptyMap()) else null)))
+            runCurrent()
+            if (mode == "overlap") {
+                assertTrue(runtime.decide(id, run, "s", ToolDecision(true)))
+                runCurrent()
+            }
+            assertEquals(AgentTaskStatus.FAILED, runtime.only().status)
+            return store.saved.single().restartable
+        }
+        assertTrue(exercise("valid"))
+        for (mode in listOf("mixed", "unspecified", "edited", "missing", "partial", "empty", "error",
+            "unrelated", "changed", "no-approval-event", "overlap")) assertFalse(mode, exercise(mode))
+    }
+
+    @Test
     fun repeatedAdmissionFailuresPreserveTheFirstQueuedInstructionExactlyOnce() = runTest {
         val store = Store()
         val prompts = mutableListOf<List<String>>()

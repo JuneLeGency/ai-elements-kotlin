@@ -47,4 +47,6 @@
     <string name="evidence_incomplete">ウェブまたはガイドの根拠が不足しています。</string>
     <string name="evidence_guide">内蔵ガイド</string>
     <string name="evidence_page">ウェブ本文</string>
+    <string name="evidence_copy">別サイトの文面がほぼ同じです。転載の可能性があります。</string>
+    <string name="evidence_dates">引用の日付が異なります。対象期間を確認してください。</string>
 </resources>

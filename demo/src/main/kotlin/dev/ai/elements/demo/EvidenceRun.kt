@@ -7,6 +7,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourcePart
+import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.runHeadless
@@ -25,7 +26,42 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal val AgentTask.isEvidenceTask get() = "/evidence-v1:" in agent
 
-internal enum class Finding { SAME_SITE, CONSISTENT, CONFLICT, UNCLEAR, INCOMPLETE }
+internal enum class Finding {
+    SAME_SITE, CONSISTENT, CONFLICT, UNCLEAR, INCOMPLETE, REPRINT, DIFFERENT_DATES;
+
+    val canSeekAnother get() = this == REPRINT || this == UNCLEAR || this == SAME_SITE
+}
+
+/** Quoted dates describe passages. They are not necessarily publication dates. */
+internal object PassageChecks {
+    private val calendar = Regex("""(?<!\d)(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?!\d)""")
+    private fun dates(text: String) = calendar.findAll(text).mapNotNull { match ->
+        val (y, m, d) = match.destructured
+        try {
+            java.time.LocalDate.of(y.toInt(), m.toInt(), d.toInt())
+        } catch (_: java.time.DateTimeException) {
+            null
+        }
+    }.toSet()
+
+    fun differentDates(a: String, b: String): Boolean {
+        val left = dates(a)
+        val right = dates(b)
+        return left.isNotEmpty() && right.isNotEmpty() && left != right
+    }
+
+    fun likelyCopy(a: String, b: String): Boolean {
+        val left = a.lowercase().filter(Char::isLetterOrDigit)
+        val right = b.lowercase().filter(Char::isLetterOrDigit)
+        val shorter = minOf(left.length, right.length)
+        if (shorter < 12) return false
+        if (left.contains(right) || right.contains(left)) return true
+        if (shorter < 32) return false
+        val x = left.windowed(5).toSet()
+        val y = right.windowed(5).toSet()
+        return x.intersect(y).size * 100 >= 90 * maxOf(x.size, y.size)
+    }
+}
 
 /** Only the host supplies links and quotes. Search snippets are never verification evidence. */
 internal class Passage(val url: String, body: String) {
@@ -55,8 +91,9 @@ internal class Comparison(
         require(answer.length <= 512)
         val obj = Json.parseToJsonElement(answer.trim().removeSurrounding("```json", "```").trim()).jsonObject
         require(obj.keys == setOf("guide", "page", "relation"))
-        val a = guide.quote(obj.getValue("guide").jsonPrimitive.int)
-        val b = page.quote(obj.getValue("page").jsonPrimitive.int)
+        fun index(key: String) = obj.getValue(key).jsonPrimitive.also { require(!it.isString) }.int
+        val a = guide.quote(index("guide"))
+        val b = page.quote(index("page"))
         val numbers = Regex("""\d+(?:\.\d+)*""")
         fun facts(text: String) = numbers.findAll(text).map { it.value }.toSet()
         val first = requireNotNull(guide.url.toHttpUrlOrNull())
@@ -71,15 +108,16 @@ internal class Comparison(
         }
         val negative = Regex("""\b(no|not|never|cannot|without|doesn't|can't|unsupported)\b|不支持|不能|无法|禁止""",
             RegexOption.IGNORE_CASE)
-        val finding = when (obj.getValue("relation").jsonPrimitive.content) {
-            "conflict" -> Finding.CONFLICT
-            "unclear" -> Finding.UNCLEAR
-            "agree" -> when {
-                facts(a) != facts(b) || negative.containsMatchIn(a) != negative.containsMatchIn(b) -> Finding.UNCLEAR
-                same -> Finding.SAME_SITE
-                else -> Finding.CONSISTENT
-            }
-            else -> error("Unknown relation")
+        val relation = obj.getValue("relation").jsonPrimitive.content
+        require(relation in setOf("agree", "conflict", "unclear"))
+        val finding = when {
+            PassageChecks.differentDates(a, b) -> Finding.DIFFERENT_DATES
+            relation == "conflict" -> Finding.CONFLICT
+            relation == "unclear" -> Finding.UNCLEAR
+            facts(a) != facts(b) || negative.containsMatchIn(a) != negative.containsMatchIn(b) -> Finding.UNCLEAR
+            same -> Finding.SAME_SITE
+            PassageChecks.likelyCopy(a, b) -> Finding.REPRINT
+            else -> Finding.CONSISTENT
         }
         return finding to references(a, b)
     }
@@ -114,7 +152,7 @@ internal class EvidenceRun(
     private val titles: Pair<String, String> = "Guide" to "Web",
     private val label: (Finding) -> String,
 ) {
-    private class Read(val output: String, val links: List<String>)
+    private class Read(val output: String, val links: List<String>, val id: String)
     private fun allowed(raw: String): String? {
         val url = raw.toHttpUrlOrNull() ?: return null
         if (!url.isHttps || url.host !in hosts || url.port != 443 || url.username.isNotEmpty() ||
@@ -147,7 +185,7 @@ internal class EvidenceRun(
                     // the guide and web search returned the same page. Preserve receipt order.
                     val output = requireNotNull(prior.output)
                     val known = sources.mapTo(mutableSetOf()) { it.url }
-                    return Read(output, output.lineSequence().filter { it in known }.distinct().toList())
+                    return Read(output, output.lineSequence().filter { it in known }.distinct().toList(), prior.id)
                 }
                 val id = "$step:${UUID.randomUUID()}"
                 val links = mutableListOf<String>()
@@ -170,13 +208,19 @@ internal class EvidenceRun(
                         emit(event)
                     }
                 check(!denied && valid())
-                return output?.let { Read(it, links) } ?: Read("", emptyList())
+                return output?.let { Read(it, links, id) } ?: Read("", emptyList(), id)
             }
 
             val local = read("guide", "search_knowledge", query)
             val guide = local.links.firstNotNullOfOrNull { url ->
                 val body = local.output.substringAfter("\n$url\n", "").substringBefore("\n\n")
                 Passage(url, body).takeIf { it.excerpts.isNotEmpty() }
+            }
+            if (guide == null) {
+                check(valid())
+                emit(ChatEvent.TextDelta("finding", label(Finding.INCOMPLETE)))
+                emit(ChatEvent.Finish)
+                return@flow
             }
             val search = read("discover", "web_search", query)
             var candidates = search.links.mapNotNull(::allowed)
@@ -194,22 +238,30 @@ internal class EvidenceRun(
                     candidates = read("refine", "web_search", shorter).links.mapNotNull(::allowed)
                 }
             }
-            val urls = (candidates.sortedBy { it == guide?.url } + local.links.mapNotNull(::allowed))
+            val urls = (candidates.sortedBy { it == guide.url } + local.links.mapNotNull(::allowed))
                 .distinct().take(2)
-            var page: Passage? = null
+            var result = Finding.INCOMPLETE to ""
             for ((index, url) in urls.withIndex()) {
-                val result = read("page$index", "web_fetch", url)
-                if (result.links.singleOrNull() != url) continue
-                val body = result.output.substringAfter("\n$url\n", "")
-                if (body.isNotEmpty()) {
-                    page = Passage(url, body).takeIf { it.excerpts.isNotEmpty() }
-                    if (page != null) break
+                val receipt = read("page$index", "web_fetch", url)
+                if (receipt.links.singleOrNull() != url) continue
+                val page = Passage(url, receipt.output.substringAfter("\n$url\n", ""))
+                if (page.excerpts.isEmpty()) continue
+                // The next approval checkpoint also saves the first review. Reuse only
+                // the decision linked to this exact read after a process restart.
+                val marker = "evidence-next-${receipt.id}"
+                if (index == 0 && urls.size > 1 && previous.filterIsInstance<TextPart>().any { it.id == marker }) {
+                    continue
                 }
-            }
-            val result = if (guide == null || page == null) Finding.INCOMPLETE to "" else {
                 val comparison = Comparison(guide, page, titles)
                 val answer = ask(comparison.prompt(query))
-                runCatching { comparison.check(answer) }.getOrElse { comparison.manual() }
+                val checked = runCatching { comparison.check(answer) }
+                result = checked.getOrElse { comparison.manual() }
+                // Never shop for a preferred answer to a conflict or spend on a malformed review.
+                if (checked.isFailure || !result.first.canSeekAnother || index == urls.lastIndex ||
+                    urls[index + 1] !in candidates) break
+                emit(ChatEvent.TextDelta(marker, label(result.first) + "\n\n" + result.second + "\n\n"))
+                emit(ChatEvent.TextEnd(marker))
+                result = Finding.INCOMPLETE to ""
             }
             check(valid())
             emit(ChatEvent.TextDelta("finding", label(result.first) + "\n\n" + result.second))

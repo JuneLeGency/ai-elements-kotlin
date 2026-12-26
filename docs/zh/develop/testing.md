@@ -85,6 +85,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 使用独立包、`BAILIAN_API_KEY` 和单独的 `--evidence` 参数。样例搜索稳定触发首次空结果，网页批准前杀进程，重开后只批准项目指南。中继核对两个段落编号。主机执行 `LIVE_EVIDENCE=1 ./gradlew :demo:testDebugUnitTest --rerun --tests "*EvidenceRunTest.liveBravePageAndBailian"` 需要 `BRAVE_API_KEY` 和 `BAILIAN_API_KEY`，实际搜索并读取 Kotlin 官网，与合成知识条目比对。
 
+使用本地 OpenAI 兼容模型运行 `LiveEvidencePlanTest`。持有 GPU 租约，设置 `LIVE_EVIDENCE_PLAN=1`、`LIVE_OPENAI_BASE_URL=http://127.0.0.1:端口/v1`（替换端口）和 `LIVE_OPENAI_MODEL`，运行 `./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveEvidencePlanTest'`。八项使用固定文本、实际推理及文件任务库。第二次审批场景从已保存的快照重建运行时，不涉及系统重启。
+
 按下节说明构建独立包，在 Python 命令末尾加上 `--parallel`。通过正式任务中心创建合成行程，回环中继挂起住宿请求。交通费回执可查看后，仅终止验收包进程。再次从列表进入原任务，展开历史并确认续跑。预期六次请求发往百炼，中断调用另留一笔未确认预留。中继对每步指定计算器，只截取任务面板。
 
 改用 `--parallel-dag` 可验证三分支任务。A、B 使用 qwen3.6-flash，C 选择同一连接的 qwen-plus 复核 A 与 B，汇总交回主模型。重开后先请求一次只含步骤状态与依赖的建议，再手动确认。检查九次上游请求的顺序、一次未确认预留、复核结果 608、最终结果 568 和撤销备用授权后的拒绝行为。

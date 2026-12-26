@@ -7,6 +7,7 @@
 - Add opt-in expense planning in the Demo. Verify calculator receipts, replan an interrupted read after confirmation and sum checked inputs locally without a final model call.
 
 - Add source checks to the Demo task center with bounded query refinement, page approval, receipt reuse and references chosen from original excerpts.
+- Flag potential copies and dates that differ in quoted passages. A separately approved second source may resolve weak evidence. Strictly read-only, restartable tasks can regain manual recovery after a matching final receipt for one unedited approval. Apply follow-up filters to the entire answer.
 
 - Add opt-in `GoalPlan.executeReady` with bounded parallel dispatch, verified prerequisite references and explicit approval for individual read retries. The personal evaluation adds a tenth scenario for branch recovery after reopening both stores.
 

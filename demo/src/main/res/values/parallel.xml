@@ -47,4 +47,6 @@
     <string name="evidence_incomplete">Missing page or guide evidence. No verified conclusion.</string>
     <string name="evidence_guide">Bundled guide</string>
     <string name="evidence_page">Web page</string>
+    <string name="evidence_copy">Nearly identical wording across sites. These may be copies.</string>
+    <string name="evidence_dates">The excerpts mention different dates. Check which period applies.</string>
 </resources>

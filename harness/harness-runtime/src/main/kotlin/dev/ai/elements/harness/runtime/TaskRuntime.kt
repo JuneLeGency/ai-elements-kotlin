@@ -580,6 +580,7 @@ class TaskRuntime(
         val next = replace(task.decision(id, outcome, mayAct))
         persist(next)
         if (pending.complete(value)) {
+            if (mayAct) active[task.id]?.trackApprovedRead(task, id, value as? ToolDecision)
             snapshots.value = next
             return true
         }
@@ -770,9 +771,43 @@ class TaskRuntime(
             toolCalls = budget.toolCalls, tokens = budget.tokens, status = status,
         ))
 
+        // Only one unedited, approved read can temporarily close a previously safe run.
+        // This candidate never survives process death. A second grant, a write or an input
+        // response while fenced cannot be made restartable by a later tool result.
+        private var approvedRead: ToolPart? = null
+        private var approvalObserved = false
+
+        fun trackApprovedRead(before: AgentTask, id: String, decision: ToolDecision?) {
+            approvedRead = null
+            approvalObserved = false
+            if (!before.restartable || !limits.allowLocalRestart || decision?.approved != true ||
+                decision.editedInput != null || limits.allowedTools != limits.readOnlyTools) return
+            approvedRead = before.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
+                ?.parts?.filterIsInstance<ToolPart>()?.singleOrNull {
+                    it.id == id && it.state == ToolState.APPROVAL_REQUESTED && it.name in limits.readOnlyTools
+                }
+        }
+
+        private fun completedApprovedRead(event: ChatEvent, reply: Message): Boolean {
+            val read = approvedRead ?: return false
+            when (event) {
+                is ChatEvent.ToolApproved -> if (event.id == read.id) approvalObserved = true
+                is ChatEvent.ToolError -> if (event.id == read.id) approvedRead = null
+                is ChatEvent.ToolDenied -> if (event.id == read.id) approvedRead = null
+                is ChatEvent.ToolInputAvailable -> if (event.id == read.id) approvedRead = null
+                else -> Unit
+            }
+            if (event !is ChatEvent.ToolOutput || event.preliminary || event.id != read.id) return false
+            approvedRead = null
+            val part = reply.parts.filterIsInstance<ToolPart>().singleOrNull { it.id == read.id } ?: return false
+            return approvalObserved && part.name == read.name && part.input == read.input && part.state == ToolState.OUTPUT_AVAILABLE &&
+                !part.preliminary && !part.output.isNullOrBlank()
+        }
+
         /** Persist the safety boundary before a tool can produce a side effect. */
         private suspend fun beforeTool(name: String) = lock.withLock {
             val current = current()
+            if (name !in limits.readOnlyTools) approvedRead = null
             val next = current.accounted().copy(restartable = current.restartable && name in limits.readOnlyTools)
             if (next != current) save(replace(next))
         }
@@ -857,7 +892,9 @@ class TaskRuntime(
                         (event is ChatEvent.ToolOutput && !event.preliminary)
                     if (reply.parts.isNotEmpty() || durable) lock.withLock {
                         budget.verifyGrants()
-                        val updated = current().copy(messages = history + reply)
+                        val row = current()
+                        val updated = row.copy(messages = history + reply,
+                            restartable = row.restartable || completedApprovedRead(event, reply))
                         val next = replace(if (durable) updated.accounted() else updated)
                         snapshots.value = next
                         if (durable) save(next)

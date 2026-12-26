@@ -47,4 +47,6 @@
     <string name="evidence_incomplete">缺少網頁或知識庫原文，無法核驗。</string>
     <string name="evidence_guide">內建指南</string>
     <string name="evidence_page">網頁原文</string>
+    <string name="evidence_copy">跨站原文高度重複，可能來自同一份資料。</string>
+    <string name="evidence_dates">引文涉及不同日期，請核對適用時間。</string>
 </resources>
