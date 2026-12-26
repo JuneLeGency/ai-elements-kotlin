@@ -222,8 +222,10 @@ private fun authorized(check: () -> Boolean): Boolean = try {
 
 private class RouteRevoked : CancellationException()
 private class RevokedRequest : IOException()
-private class HttpRejection(val status: Int, val firstRequest: Boolean, val waitRequired: Boolean) : IOException() {
-    fun safeFailure() = ChatBackendException("Model request rejected (HTTP $status).", statusCode = status)
+private class HttpRejection(
+    val status: Int, val firstRequest: Boolean, val waitRequired: Boolean, val waitMs: Long?,
+) : IOException() {
+    fun safeFailure() = ChatBackendException("Model request rejected (HTTP $status).", status, waitMs)
 }
 
 /** A new transport per candidate. Count HTTP exchanges at the producer, ahead of buffered events. */
@@ -242,8 +244,13 @@ private class AttemptTransport(job: Job?, stillAuthorized: () -> Boolean) {
             val response = chain.proceed(chain.request())
             // Stop here, before OkHttp can replay a 503 with Retry-After: 0.
             if (!response.isSuccessful) response.use {
-                val wait = it.headers.values("Retry-After").any { value -> value.trim() != "0" }
-                throw HttpRejection(it.code, first, wait)
+                val hints = it.headers.values("Retry-After")
+                val wait = when (hints.size) {
+                    0 -> null
+                    1 -> ProviderEndpoint.parseRetryAfterMs(hints.single(), System.currentTimeMillis()) ?: Long.MAX_VALUE
+                    else -> Long.MAX_VALUE
+                }
+                throw HttpRejection(it.code, first, hints.any { value -> value.trim() != "0" }, wait)
             }
             response
         }

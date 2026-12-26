@@ -538,6 +538,11 @@ public final class dev/ai/elements/harness/runtime/QueuedTaskInfo {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/runtime/ReadFailureKt {
+	public static final fun getReadFailureKind (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ldev/ai/elements/harness/ProviderErrorKind;
+	public static final fun getReadRetryAfterMillis (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ljava/lang/Long;
+}
+
 public final class dev/ai/elements/harness/runtime/ReadOnlyTaskRunner {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Ldev/ai/elements/harness/runtime/TaskStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;IJLkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Ldev/ai/elements/harness/runtime/TaskStore;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;IJLkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

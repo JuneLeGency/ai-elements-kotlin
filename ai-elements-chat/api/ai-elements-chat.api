@@ -78,8 +78,10 @@ public abstract interface class dev/ai/elements/core/chat/ChatBackend {
 }
 
 public final class dev/ai/elements/core/chat/ChatBackendException : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;ILjava/lang/Long;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Integer;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getRetryAfterMillis ()Ljava/lang/Long;
 	public final fun getStatusCode ()Ljava/lang/Integer;
 }
 

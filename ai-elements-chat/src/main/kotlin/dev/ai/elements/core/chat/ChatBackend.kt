@@ -158,7 +158,16 @@ class ChatBackendException(
     cause: Throwable? = null,
     /** HTTP status when the provider answered with an error status. */
     val statusCode: Int? = null,
-) : Exception(message, cause)
+) : Exception(message, cause) {
+    /** Minimum wait from HTTP Retry-After. Long.MAX_VALUE means the hint could not be parsed. */
+    var retryAfterMillis: Long? = null
+        private set
+
+    constructor(message: String, statusCode: Int, retryAfterMillis: Long?) : this(message, null, statusCode) {
+        require(retryAfterMillis == null || retryAfterMillis >= 0)
+        this.retryAfterMillis = retryAfterMillis
+    }
+}
 
 /**
  * A backend whose construction needs I/O — e.g. listing MCP tools or fetching

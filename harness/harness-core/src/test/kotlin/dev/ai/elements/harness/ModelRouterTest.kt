@@ -205,7 +205,13 @@ data: {"type":"message_delta","usage":{"output_tokens":7}}""",
         }
         for (value in listOf("40", "Thu, 01 Jan 2037 00:00:00 GMT", "invalid")) {
             replies += Reply(429, retry = value)
-            assertEquals(429, binding.failure().statusCode)
+            val error = binding.failure()
+            assertEquals(429, error.statusCode)
+            when (value) {
+                "40" -> assertEquals(40_000L, error.retryAfterMillis)
+                "invalid" -> assertEquals(Long.MAX_VALUE, error.retryAfterMillis)
+                else -> assertNotNull(error.retryAfterMillis)
+            }
         }
         assertEquals(List(13) { "first" }, models)
     }

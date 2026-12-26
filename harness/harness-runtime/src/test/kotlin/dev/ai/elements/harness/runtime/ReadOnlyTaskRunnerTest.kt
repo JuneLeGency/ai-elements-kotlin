@@ -2,6 +2,9 @@ package dev.ai.elements.harness.runtime
 
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatBackendException
+import dev.ai.elements.harness.ProviderCallFailure
+import dev.ai.elements.harness.ProviderErrorKind
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -123,6 +126,65 @@ class ReadOnlyTaskRunnerTest {
             error("unexpected dispatch")
         }
         assertEquals(ReadRecoveryResult.NEEDS_REVIEW, second.recover("trip", "one"))
+    }
+
+    @Test fun permanentAndUnknownErrorsOverrideTransientHostSignal() = runTest {
+        for ((error, kind) in listOf(
+            ChatBackendException("private", statusCode = 401) to ProviderErrorKind.AUTHENTICATION,
+            ChatBackendException("private", statusCode = 403) to ProviderErrorKind.PERMISSION_DENIED,
+            ChatBackendException("private", statusCode = 402) to ProviderErrorKind.QUOTA_EXHAUSTED,
+            ChatBackendException("private", statusCode = 422) to ProviderErrorKind.INVALID_REQUEST,
+            ChatBackendException("private HTTP 429") to ProviderErrorKind.UNKNOWN,
+            javax.net.ssl.SSLHandshakeException("private") to ProviderErrorKind.UNKNOWN,
+        )) {
+            val store = Store()
+            var calls = 0
+            val runner = ReadOnlyTaskRunner(this, store, { policy }, { ReadRecoverySignal.TRANSIENT_FAILURE }) { _, _ ->
+                ChatBackend { flow { calls++; throw error } }
+            }
+            val id = runner.runtime.submit("trip", "research", "check")
+            assertEquals(ReadRecoveryResult.POLICY_BLOCKED, runner.recover(id, store.rows.single().runId))
+            assertEquals(1, calls)
+            val saved = store.rows.single()
+            assertEquals(kind, saved.attempts.single().readFailureKind)
+            assertFalse("private" in saved.toString())
+        }
+    }
+
+    @Test fun rateLimitPersistsAcrossReopenAndNeverOverridesHostDenial() = runTest {
+        val store = Store()
+        var requests = 0
+        fun runner(signal: ReadRecoverySignal) = ReadOnlyTaskRunner(this, store, { policy }, { signal }) { _, _ ->
+            ChatBackend { flow {
+                if (++requests == 1) throw ChatBackendException("private", 429, 5_000L)
+                emit(ChatEvent.TextDelta("t", "ready"))
+            } }
+        }
+        val owner = runner(ReadRecoverySignal.STOP)
+        val id = owner.runtime.submit("trip", "research", "check")
+        val first = store.rows.single().runId
+        assertEquals(ReadRecoveryResult.POLICY_BLOCKED, owner.recover(id, first))
+        val row = store.rows.single()
+        assertEquals(ProviderErrorKind.RATE_LIMITED, row.attempts.single().readFailureKind)
+        assertEquals(5000L, row.attempts.single().readRetryAfterMillis)
+        assertEquals(ReadRecoveryResult.NEEDS_REVIEW, runner(ReadRecoverySignal.AVAILABLE).recover(id, first))
+        assertEquals(1, requests)
+        assertEquals(ReadRecoveryResult.COMPLETED, runner(ReadRecoverySignal.TRANSIENT_FAILURE).recover(id, first))
+        assertEquals(2, requests)
+        assertTrue(testScheduler.currentTime in 4000L..5000L)
+    }
+
+    @Test fun longOrInvalidProviderWaitNeverGetsShortenedToAutomaticRetry() = runTest {
+        for (wait in listOf(120_000L, Long.MAX_VALUE)) {
+            val store = Store()
+            val runner = ReadOnlyTaskRunner(this, store, { policy }, { ReadRecoverySignal.TRANSIENT_FAILURE }) { _, _ ->
+                ChatBackend { flow { throw ProviderCallFailure(ProviderErrorKind.UPSTREAM, "private", 503, wait) } }
+            }
+            val id = runner.runtime.submit("trip", "research", "check")
+            assertEquals(ReadRecoveryResult.NEEDS_REVIEW, runner.recover(id, store.rows.single().runId))
+            assertEquals(wait, store.rows.single().attempts.single().readRetryAfterMillis)
+            assertFalse("private" in store.rows.toString())
+        }
     }
 
     @Test fun connectivityAloneNeverRetriesBackendErrors() = runTest {

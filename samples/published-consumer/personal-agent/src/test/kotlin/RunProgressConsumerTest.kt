@@ -1,6 +1,10 @@
 package dev.ai.elements.samples.personalagent
 
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackendException
+import dev.ai.elements.harness.ProviderErrorKind
+import dev.ai.elements.harness.runtime.readFailureKind
+import dev.ai.elements.harness.runtime.readRetryAfterMillis
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolDecision
@@ -41,7 +45,7 @@ class RunProgressConsumerTest {
             TaskPolicy(allowLocalRestart = true, allowedTools = emptySet(), maxTaskMillis = 30_000)
         }, signal = { ReadRecoverySignal.TRANSIENT_FAILURE }, maxRetries = 1, initialDelayMillis = 5) { _, _ ->
             ChatBackend { flow {
-                if (++calls == 1) throw java.io.IOException("fixture disconnect")
+                if (++calls == 1) throw ChatBackendException("fixture outage", 503, 10L)
                 emit(ChatEvent.TextDelta("result", "ready"))
             } }
         }
@@ -50,6 +54,9 @@ class RunProgressConsumerTest {
         assertEquals(ReadRecoveryResult.COMPLETED, runner.recover(id, first))
         val saved = FileTaskStore(file).load().single()
         assertEquals(listOf(AgentTaskStatus.FAILED, AgentTaskStatus.COMPLETED), saved.attempts.map { it.status })
+        assertEquals(ProviderErrorKind.UPSTREAM, saved.attempts.first().readFailureKind)
+        assertEquals(10L, saved.attempts.first().readRetryAfterMillis)
+        assertFalse(file.readText().contains("fixture outage"))
         assertEquals(first, saved.attempts.last().restartedFrom)
         assertEquals(ReadRecoveryResult.STALE, runner.recover(id, first))
         assertEquals(2, calls)

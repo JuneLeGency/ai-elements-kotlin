@@ -12,7 +12,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 
 /** Host evidence for a specific failed run. A connection coming back does not prove a failure was transient. */
@@ -63,7 +66,15 @@ class ReadOnlyTaskRunner(
     }
 
     private val owner = scope.coroutineContext[Job]
-    val runtime = TaskRuntime(scope, guarded, policy = ::restricted, backend = backend)
+    val runtime = TaskRuntime(scope, guarded, policy = ::restricted) { task, approver ->
+        ChatBackend { history ->
+            // A collector or checkpoint failure must never be mistaken for a provider rejection.
+            flow { emitAll(backend(task, approver).stream(history)) }.catch { error ->
+                if (error is CancellationException) throw error
+                throw (error.classifyReadFailure() ?: error)
+            }
+        }
+    }
 
     /**
      * Observe a named execution through bounded retries. Recheck after every delay. The original
@@ -94,7 +105,13 @@ class ReadOnlyTaskRunner(
             val stop = checkRecovery(row)
             if (stop != null) return stop
             val used = row.attempts.count { it.restartedFrom != null }
-            delay((initialDelayMillis shl used).coerceAtMost(60_000L))
+            val attempt = row.currentAttempt()
+            val minimum = attempt.readRetryAfterMillis ?: 0L
+            val elapsed = (System.currentTimeMillis() - (attempt.finishedAt ?: System.currentTimeMillis())).coerceAtLeast(0)
+            val remaining = (minimum - elapsed).coerceAtLeast(0)
+            // Never truncate a long provider delay into a premature retry.
+            if (remaining > 60_000) return ReadRecoveryResult.NEEDS_REVIEW
+            delay(maxOf(remaining, (initialDelayMillis shl used).coerceAtMost(60_000L)))
             val current = runtime.tasks.value.singleOrNull { it.id == taskId && it.runId == expected }
                 ?: return ReadRecoveryResult.STALE
             checkRecovery(current)?.let { return it }
@@ -115,8 +132,9 @@ class ReadOnlyTaskRunner(
             attempt.startedAt == null || attempt.decisions.isNotEmpty() ||
             task.historyStart !in task.messages.indices) return ReadRecoveryResult.NEEDS_REVIEW
         if (task.attempts.count { it.restartedFrom != null } >= maxRetries) return ReadRecoveryResult.RETRY_LIMIT
-        if (task.status == AgentTaskStatus.FAILED &&
-            attempt.failure !in setOf(RunFailure.BACKEND.name, RunFailure.TIMEOUT.name)) {
+        val kind = attempt.readFailureKind
+        if ((kind != null && kind.retryable != true) || (task.status == AgentTaskStatus.FAILED &&
+                kind == null && attempt.failure != RunFailure.BACKEND.name)) {
             return ReadRecoveryResult.POLICY_BLOCKED
         }
         return try {

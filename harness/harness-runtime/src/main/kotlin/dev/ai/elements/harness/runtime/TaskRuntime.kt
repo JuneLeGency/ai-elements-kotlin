@@ -839,6 +839,7 @@ class TaskRuntime(
         }
 
         suspend fun execute() {
+            var readFailure: ReadFailure? = null
             val failure = try {
                 val reply = limits.timeoutMillis?.let { withTimeout(it) { collectReply() } } ?: collectReply()
                 if (reply.parts.all { it is ReasoningPart || (it is TextPart && it.text.isBlank()) }) {
@@ -857,6 +858,7 @@ class TaskRuntime(
             } catch (e: Exception) {
                 if (e !is CancellationException) {
                     reason = RunFailure.BACKEND
+                    readFailure = e as? ReadFailure
                 }
                 e.description()
             }
@@ -880,7 +882,7 @@ class TaskRuntime(
                     }
                     val accounted = current.accounted()
                     val ended = (if (pauseFollowUps) accounted.copy(restartable = false) else accounted)
-                        .ended(status, reason).copy(error = failure.takeUnless { interrupted })
+                        .ended(status, reason, readFailure).copy(error = failure.takeUnless { interrupted })
                     terminal = status
                     val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
                         if (coalesceFollowUpsEnabled && current.followUps.size > 1) {
@@ -932,7 +934,11 @@ class TaskRuntime(
     private fun enqueueTurn(task: AgentTask, text: String, rest: List<String> = emptyList()): List<AgentTask> =
         atTail(task.nextAttempt().copy(messages = task.messages + userMessage(text), followUps = rest))
 
-    private fun AgentTask.ended(status: AgentTaskStatus, failure: RunFailure? = null): AgentTask {
+    private fun AgentTask.ended(
+        status: AgentTaskStatus,
+        failure: RunFailure? = null,
+        readFailure: ReadFailure? = null,
+    ): AgentTask {
         val finished = System.currentTimeMillis()
         val completed = status == AgentTaskStatus.COMPLETED
         val current = currentAttempt()
@@ -942,7 +948,8 @@ class TaskRuntime(
         val localPartial = current.startedAt != null && reply != null && !reply.hasReceiptMetadata() &&
             messages.getOrNull(messages.lastIndex - 1)?.role == Role.USER
         val attempt = current.copy(
-            status = status, finishedAt = finished, failure = failure?.name,
+            status = status, finishedAt = finished,
+            failure = readFailure?.code ?: failure?.name,
             reportMessageId = if (completed || localPartial) reply?.id else null,
             continued = completed && followUps.isNotEmpty(),
         )

@@ -132,7 +132,21 @@ suspend fun OkHttpClient.getJson(url: String, headers: Map<String, String> = emp
 private fun Response.ensureSuccess() {
     if (isSuccessful) return
     val raw = runCatching { body?.string() }.getOrNull().orEmpty()
-    throw ChatBackendException("HTTP $code: ${errorDetail(raw) ?: raw.take(300).ifBlank { message }}", statusCode = code)
+    val hints = headers.values("Retry-After")
+    val wait = when {
+        hints.isEmpty() -> null
+        hints.size != 1 -> Long.MAX_VALUE
+        else -> {
+            val value = hints.single().trim()
+            if (value.all { it in '0'..'9' }) {
+                value.toLongOrNull()?.takeIf { it <= Long.MAX_VALUE / 1000 }?.times(1000) ?: Long.MAX_VALUE
+            } else {
+                headers.getDate("Retry-After")?.let { (it.time - System.currentTimeMillis()).coerceAtLeast(0) }
+                    ?: Long.MAX_VALUE
+            }
+        }
+    }
+    throw ChatBackendException("HTTP $code: ${errorDetail(raw) ?: raw.take(300).ifBlank { message }}", code, wait)
 }
 
 /**
