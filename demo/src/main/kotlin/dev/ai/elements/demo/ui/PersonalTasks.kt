@@ -69,6 +69,8 @@ import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.isParallelGoal
 import dev.ai.elements.demo.isEvidenceTask
+import dev.ai.elements.demo.isInterpreted
+import androidx.compose.foundation.layout.FlowRow
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskBudgetStore
@@ -387,9 +389,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                     }
                     if (task == null) {
-                        Row {
+                        FlowRow {
+                            ReadGoalLauncher(viewModel, true)
                             ParallelLauncher(viewModel)
-                            EvidenceLauncher(viewModel)
+                            ReadGoalLauncher(viewModel, false)
                         }
                         AutomationSettingsButton(viewModel)
                         if (deliveryFailures.isNotEmpty()) {
@@ -513,7 +516,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        if (!task.isEvidenceTask && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
+                        if (!task.isEvidenceTask && !task.isInterpreted && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
                             TaskFollowUp(viewModel, task)
                         } else if (task.status == AgentTaskStatus.FAILED || task.status == AgentTaskStatus.INTERRUPTED) {
                             RecoveryActions(viewModel, task)
@@ -526,37 +529,44 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
 }
 
 @Composable
-private fun EvidenceLauncher(vm: ChatViewModel) {
+private fun ReadGoalLauncher(vm: ChatViewModel, interpret: Boolean) {
+    val tag = if (interpret) "goal" else "evidence"
+    val title = stringResource(if (interpret) R.string.goal_title else R.string.evidence_title)
     var open by remember { mutableStateOf(false) }
-    TextButton({ open = true }, Modifier.testTag("evidence-new")) { Text(stringResource(R.string.evidence_title)) }
+    TextButton({ open = true }, Modifier.testTag("$tag-new")) { Text(title) }
     if (!open) return
-    val target = remember { runCatching { vm.runtime.evidenceAgent() }.getOrNull() }
-    val destination = remember { vm.providers.selected.model + " · " + vm.agents.settings.value.search.label }
+    val target = remember { runCatching { if (interpret) vm.runtime.interpretedAgent() else vm.runtime.evidenceAgent() }.getOrNull() }
+    val destination = remember {
+        vm.providers.selected.model + " · " + if (interpret) {
+            if (vm.agents.settings.value.research.let { it.guides && it.taskGrant != null })
+                "calculate, search_knowledge" else "calculate"
+        } else vm.agents.settings.value.search.label
+    }
     var query by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
-        title = { Text(stringResource(R.string.evidence_title)) },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (target == null) Text(stringResource(R.string.evidence_setup)) else {
+                if (target == null) Text(stringResource(if (interpret) R.string.parallel_setup else R.string.evidence_setup)) else {
                     Text(destination)
-                    Text(stringResource(R.string.evidence_notice))
+                    Text(stringResource(if (interpret) R.string.goal_notice else R.string.evidence_notice))
                     OutlinedTextField(query, { if (it.length <= 200 && it.none(Char::isISOControl)) query = it },
-                        modifier = Modifier.testTag("evidence-query"), singleLine = true,
-                        label = { Text(stringResource(R.string.evidence_query)) })
+                        modifier = Modifier.testTag("$tag-query"), singleLine = true,
+                        label = { Text(stringResource(if (interpret) R.string.goal_query else R.string.evidence_query)) })
                 }
             }
         },
         confirmButton = {
             if (target != null) FilledTonalButton({
                 busy = true
-                vm.launchEvidence(query.trim(), target) { ok ->
+                vm.launchReadGoal(query.trim(), target, interpret) { ok ->
                     busy = false
                     if (ok) open = false
                 }
-            }, enabled = !busy && query.trim().length >= 2, modifier = Modifier.testTag("evidence-start")) {
-                Text(stringResource(R.string.evidence_title))
+            }, enabled = !busy && query.trim().length >= 2, modifier = Modifier.testTag("$tag-start")) {
+                Text(title)
             }
         },
         dismissButton = { TextButton({ open = false }, enabled = !busy) { Text(stringResource(R.string.cancel)) } },

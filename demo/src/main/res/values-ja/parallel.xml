@@ -49,4 +49,9 @@
     <string name="evidence_page">ウェブ本文</string>
     <string name="evidence_copy">別サイトの文面がほぼ同じです。転載の可能性があります。</string>
     <string name="evidence_dates">引用の日付が異なります。対象期間を確認してください。</string>
+    <string name="goal_title">読み取り目標</string>
+    <string name="goal_query">目標を入力</string>
+    <string name="goal_notice">モデルが表示されたツールで最大3回の読み取りを計画します。目標と結果の抜粋をモデルに送信します。料金が発生する場合があります。</string>
+    <string name="goal_supported">モデルは記録が目標を裏付けると判断しました。結果を確認してください。</string>
+    <string name="goal_missing">目標の達成を確認できる証拠が不足しています。</string>
 </resources>

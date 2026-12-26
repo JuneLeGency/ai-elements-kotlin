@@ -1,0 +1,117 @@
+package dev.ai.elements.demo
+
+import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.chat.reduce
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.harness.planning.GoalAssessment
+import dev.ai.elements.harness.planning.GoalInterpreter
+import dev.ai.elements.harness.planning.GoalRead
+import dev.ai.elements.harness.planning.GoalStepState
+import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.harness.planning.prepareGoal
+import dev.ai.elements.harness.runtime.AgentTask
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+
+internal val AgentTask.isInterpreted get() = "/interpret-v1:" in agent
+
+/** Local, static reads only. No external search, device actions or model-defined permissions. */
+internal class InterpretedGoal(
+    private val task: AgentTask,
+    private val store: TaskPlanStore,
+    private val tools: suspend () -> List<AgentTool>,
+    private val valid: () -> Boolean,
+    private val model: ChatBackend,
+    private val approvals: ToolApprover,
+    private val label: (GoalAssessment) -> String,
+) {
+    private fun allowed(read: GoalRead): Boolean {
+        val input = read.arguments
+        if (input.size != 1) return false
+        val value = (input.values.single() as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return false
+        return when (read.tool) {
+            "calculate" -> "expression" in input && value.matches(Regex("""[0-9 +*/().%-]{1,120}"""))
+            "search_knowledge" -> "query" in input && value.isNotBlank() && value.length <= 160 && value.none(Char::isISOControl)
+            else -> false
+        }
+    }
+
+    fun backend() = ChatBackend {
+        channelFlow {
+            check(valid())
+            val interpreter = GoalInterpreter(model, tools(), valid, { send(it) }, maxSteps = 3)
+            val prior = task.messages.filter { it.role == Role.ASSISTANT }.flatMap { it.parts }.filterIsInstance<ToolPart>()
+            val receipts = ConcurrentHashMap<String, ToolPart>()
+            var actions = emptyMap<String, GoalRead>()
+            fun evidence(id: String, run: String): String? {
+                val action = actions[id] ?: return null
+                val call = receipts[run] ?: prior.singleOrNull { it.id == run } ?: return null
+                if (call.name != action.tool || call.preliminary || call.state != ToolState.OUTPUT_AVAILABLE ||
+                    Json.parseToJsonElement(call.input) != action.arguments) return null
+                return call.output?.takeIf { it.isNotBlank() && it !in setOf("No matching knowledge.", "NaN", "Infinity", "-Infinity") }
+            }
+
+            val newGoal = store.get().isEmpty()
+            val proposed = if (newGoal) interpreter.interpret(task.goal) else null
+            if (newGoal && proposed == null) {
+                check(valid())
+                send(ChatEvent.TextDelta("assessment", label(GoalAssessment.INSUFFICIENT)))
+                send(ChatEvent.Finish)
+                return@channelFlow
+            }
+            val workflow = store.prepareGoal(valid, { draft ->
+                draft.steps.size <= 3 && draft.steps.all { allowed(interpreter.read(it)) }
+            }, { id, run, ref -> run == ref && evidence(id, run) != null }) { requireNotNull(proposed) }
+            actions = workflow.draft.steps.associate { it.id to interpreter.read(it) }
+            val retries = workflow.reconcile { id, run -> run.takeIf { evidence(id, run) != null } }
+                .filter { it.state == GoalStepState.RUNNING }
+                .associate { step ->
+                    check(task.attempts.lastOrNull()?.restartedFrom != null && valid())
+                    step.item.id to step.runId
+                }
+            val result = workflow.execute(1, 3, retries) { job ->
+                var reply = Message(job.runId, Role.ASSISTANT)
+                val value = interpreter.execute(job, ::allowed, approvals) { event ->
+                    send(event)
+                    reply = reply.reduce(event, System.currentTimeMillis())
+                    if (event is ChatEvent.ToolOutput && !event.preliminary && event.id == job.runId) {
+                        receipts[job.runId] = reply.parts.filterIsInstance<ToolPart>().single()
+                    }
+                }
+                if (value != null && evidence(job.item.id, job.runId) == value) job.runId else null
+            }
+            check(valid())
+            val assessment = if (!result.completed) GoalAssessment.INSUFFICIENT else interpreter.assess(
+                task.goal, workflow, { id, run -> evidence(id, run)?.take(1500) },
+            ) { it.keys == actions.keys }
+            val lines = result.progress.filter { it.state == GoalStepState.VERIFIED }.map { step ->
+                val action = actions.getValue(step.item.id)
+                val raw = requireNotNull(evidence(step.item.id, step.runId))
+                val input = action.arguments.values.single() as JsonPrimitive
+                val excerpt = if (action.tool == "search_knowledge") {
+                    raw.substringBefore("\n\n").lines().filterNot { it.startsWith("https://") }.joinToString(" ")
+                } else raw
+                val text = (input.content + " → " + excerpt.take(420))
+                    .replace(Regex("[\\p{Cc}\\p{Cf}]"), " ").replace("`", "")
+                buildString {
+                    for (c in text) {
+                        if (c in "\\[]*_<>!|~") append('\\')
+                        append(c)
+                    }
+                }
+            }
+            check(valid())
+            send(ChatEvent.TextDelta("assessment", label(assessment) + lines.joinToString("") { "\n\n> $it" }))
+            send(ChatEvent.Finish)
+        }.buffer(0)
+    }
+}

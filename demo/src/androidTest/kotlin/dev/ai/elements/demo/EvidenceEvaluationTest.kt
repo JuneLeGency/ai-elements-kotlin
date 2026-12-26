@@ -45,7 +45,7 @@ class EvidenceEvaluationTest {
     @Test fun interruptBeforeReadingAndReopen() {
         val args = InstrumentationRegistry.getArguments()
         val phase = args.getString("goalPhase")
-        assumeTrue(args.getString("evidence") == "true" && phase in setOf("parallel-start", "parallel-resume"))
+        assumeTrue(phase == "interpret" || args.getString("evidence") == "true" && phase in setOf("parallel-start", "parallel-resume"))
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
         fun current() = app.tasks.tasks.value.single()
@@ -58,7 +58,7 @@ class EvidenceEvaluationTest {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        if (phase == "parallel-start") {
+        if (phase == "parallel-start" || phase == "interpret") {
             // Only this isolated package uses the Chinese UI. The shared system locale is unchanged.
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 app.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
@@ -96,7 +96,26 @@ class EvidenceEvaluationTest {
                 }
                 assertEquals(summary(), AgentTaskStatus.WAITING_APPROVAL, current().status)
             }
-            if (phase == "parallel-start") {
+            if (phase == "interpret") {
+                tap("goal-new")
+                waitFor("goal-query")
+                compose.onNodeWithTag("goal-query").performTextReplacement("查内置指南中 AgentHarness 的用途，并计算 37 * 9。")
+                scenario.hideKeyboard()
+                tap("goal-start")
+                compose.waitUntil(120_000) { app.tasks.tasks.value.singleOrNull()?.isActive == false }
+                val done = current()
+                assertEquals(summary(), AgentTaskStatus.COMPLETED, done.status)
+                assertEquals(listOf("calculate", "search_knowledge"), calls().map { it.name }.sorted())
+                assertTrue(calls().all { it.state == ToolState.OUTPUT_AVAILABLE })
+                assertEquals("333", calls().single { it.name == "calculate" }.output)
+                assertTrue(done.messages.last().text.startsWith(app.getString(R.string.goal_supported)))
+                shot("interpreted")
+                runBlocking {
+                    assertEquals(2, app.runtime.spendEntries(done).size)
+                    assertTrue(app.agents.saveResearch(app.agents.settings.value.research, ResearchSettings()))
+                }
+                assertTrue(runCatching { app.runtime.taskPolicy(done) }.isFailure)
+            } else if (phase == "parallel-start") {
                 tap("evidence-new")
                 waitFor("evidence-query")
                 compose.onNodeWithTag("evidence-query").performTextReplacement("Agent Harness Android")

@@ -49,4 +49,9 @@
     <string name="evidence_page">網頁原文</string>
     <string name="evidence_copy">跨站原文高度重複，可能來自同一份資料。</string>
     <string name="evidence_dates">引文涉及不同日期，請核對適用時間。</string>
+    <string name="goal_title">自主唯讀</string>
+    <string name="goal_query">描述目標</string>
+    <string name="goal_notice">模型可用所列工具規劃最多三次讀取。目標和結果摘錄會傳給模型，可能產生模型費用。</string>
+    <string name="goal_supported">模型判斷回執支持此目標，請核對以下結果。</string>
+    <string name="goal_missing">證據不足，無法確認目標已完成。</string>
 </resources>

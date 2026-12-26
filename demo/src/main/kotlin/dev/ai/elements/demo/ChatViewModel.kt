@@ -193,11 +193,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun launchEvidence(query: String, target: String, finished: (Boolean) -> Unit) {
+    internal fun launchReadGoal(query: String, target: String, interpret: Boolean, finished: (Boolean) -> Unit) {
         val conversation = conversationId.value
         viewModelScope.launch {
             finished(taskAction {
-                check(runtime.evidenceAgent() == target)
+                check((if (interpret) runtime.interpretedAgent() else runtime.evidenceAgent()) == target)
                 openTasks(taskRuntime.submit(conversation, target, query))
                 true
             })

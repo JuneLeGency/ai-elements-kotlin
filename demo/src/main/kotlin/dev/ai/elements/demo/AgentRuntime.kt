@@ -598,6 +598,13 @@ class AgentRuntime(
     internal fun parallelGoal(id: String): ParallelGoal =
         parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
 
+    internal fun interpretedAgent(): String {
+        val route = parallelRoute()
+        val research = agents.settings.value.research
+        val guides = research.taskGrant?.takeIf { research.guides } ?: "none"
+        return route.owner + "/interpret-v1:" + guides + route.spend
+    }
+
     internal fun evidenceAgent(): String {
         val route = parallelRoute()
         val settings = agents.settings.value
@@ -608,14 +615,16 @@ class AgentRuntime(
             ":" + requireNotNull(settings.research.taskGrant) + route.spend
     }
 
-    private fun evidenceBackend(task: AgentTask, approvals: ToolApprover): ChatBackend {
+    private fun readGoalBackend(task: AgentTask, approvals: ToolApprover): ChatBackend {
         val profile = providers.selected
         val snapshot = agents.settings.value
         val price = snapshot.spending[profile.id]
         val account = spendAccount(profile)
         fun valid() = providers.selected == profile && agents.settings.value.let {
             it.search == snapshot.search && it.research == snapshot.research && it.spending[profile.id] == price
-        } && runCatching { evidenceAgent() == task.agent }.getOrDefault(false)
+        } && runCatching {
+            (if (task.isInterpreted) interpretedAgent() else evidenceAgent()) == task.agent
+        }.getOrDefault(false)
         check(valid())
         val plain = profile.copy(systemPrompt = "")
         val router = modelRouter(plain, null)
@@ -623,6 +632,20 @@ class AgentRuntime(
         val binding = if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
             else spendLedger(account).model(task, router, plain, price.limits(), price.rates(profile.model),
                 stillAuthorized = ::valid, apiKey = key)
+        if (task.isInterpreted) return InterpretedGoal(task, taskPlan(task), {
+            val reads = mutableListOf<AgentTool>(dev.ai.elements.core.agent.CalculatorTool)
+            if (snapshot.research.guides && snapshot.research.taskGrant != null) {
+                reads += dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research))
+                    .filter { it.name == "search_knowledge" }
+            }
+            reads
+        }, ::valid, binding.backend(emptyList(), "", ToolApprover { false }), approvals) { verdict ->
+            appContext.getString(when (verdict) {
+                dev.ai.elements.harness.planning.GoalAssessment.SUPPORTED -> R.string.goal_supported
+                dev.ai.elements.harness.planning.GoalAssessment.INSUFFICIENT -> R.string.goal_missing
+                dev.ai.elements.harness.planning.GoalAssessment.CONFLICT -> R.string.evidence_conflict
+            })
+        }.backend()
         return EvidenceRun(task, snapshot.research.hosts, snapshot.search.maxUses, ::valid, {
             val search = snapshot.search.capability(providers.secrets) { agents.settings.value.search }
             val tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research) + search)
@@ -1176,10 +1199,14 @@ class AgentRuntime(
 
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
-        if (task.isEvidenceTask) {
-            require(task.agent == evidenceAgent() && task.goal.length in 2..200 && task.goal.none(Char::isISOControl) &&
+        if (task.isEvidenceTask || task.isInterpreted) {
+            val target = if (task.isInterpreted) interpretedAgent() else evidenceAgent()
+            require(task.agent == target && task.goal.length in 2..200 && task.goal.none(Char::isISOControl) &&
                 task.attempts.drop(1).all { it.restartedFrom != null })
-            val reads = setOf("search_knowledge", "web_search", "web_fetch")
+            val reads = if (task.isInterpreted) buildSet {
+                add("calculate")
+                if (agents.settings.value.research.let { it.guides && it.taskGrant != null }) add("search_knowledge")
+            } else setOf("search_knowledge", "web_search", "web_fetch")
             return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000, maxToolCalls = 5,
                 maxTaskToolCalls = 10, maxTaskTokens = 32_000, allowedTools = reads,
                 readOnlyTools = reads, allowLocalRestart = true)
@@ -1257,7 +1284,7 @@ class AgentRuntime(
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
     fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
-        if (task.isEvidenceTask) return evidenceBackend(task, approver)
+        if (task.isEvidenceTask || task.isInterpreted) return readGoalBackend(task, approver)
         if (task.isParallelGoal) return parallelBackend(task)
         if (task.isConnectedText) return onlineBackend(task)
         val scheduled = task.agent.startsWith("scheduled:")

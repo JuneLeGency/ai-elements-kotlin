@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `GoalInterpreter` to `harness-planning` and read-only goals to the Demo task center. Consolidate duplicate reads and require current evidence for a positive assessment.
+
 - The Demo task center supports 2–6 calculator tasks with a dependency graph, assigned roles and an optional authorized second model. Inspect each attempt and request recovery advice before confirming a retry. Existing two-branch tasks remain readable.
 
 - Add opt-in expense planning in the Demo. Verify calculator receipts, replan an interrupted read after confirmation and sum checked inputs locally without a final model call.

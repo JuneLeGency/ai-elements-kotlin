@@ -39,6 +39,18 @@ Development builds of `harness-planning` expose these operations without adding 
 - `execute` bounds parallelism and steps per invocation. The worker saves evidence before returning its reference. A verified graph does not make an external write atomic with the plan. Reconcile unknown effects separately.
 - For ordered alternatives use `reviewCandidates`. A recovered verdict consumes a slot. Only `NEXT` permits another attempt. An exhausted `NEXT` is inconclusive. Persist each decision with its scoped receipt and validate both on recovery. `executePlannedRead` keeps fixed arguments and forwards standard tool events. Persist the events before returning from the callback. The host still enforces tool admission, budget and cancellation.
 
+### Read-only goals { #interpreted-goal }
+
+Choose **Read-only goal** in the personal task center with a direct tool model and default reasoning. Only the calculator is enabled by default. Allow guide searches in background tasks to try “Look up AgentHarness in the guide and calculate 37 × 9”. The dialog lists available tools. The model can receive the goal, descriptions, arguments and receipt excerpts. Plans and results are stored in app-private files. Keep secrets out.
+
+Development builds of `harness-planning` include `GoalInterpreter`. Hosts select permitted read tools and pin the model, policy revision and budget. A proposal never grants access.
+
+- `interpret` returns a candidate `GoalPlanDraft` or null for an empty plan. Use literal arguments. Dependencies gate execution without substituting outputs. Equivalent calls in one snapshot share a read. The consolidated graph is checked for cycles.
+- Approve new and restored plans with `prepareGoal`. Inspect each tool and its arguments with `read`. The host must validate values again in `execute`. Basic structural checks, required keys and explicitly disallowed extra keys do not replace application validation.
+- `assess` requires current verified receipts for all steps. Provide only shareable excerpts. The model can report support, insufficient evidence or conflict. Positive results are rechecked against host policy and receipts. Model judgments remain fallible.
+
+The Demo limits each plan to three steps. Only the calculator and bundled guide library are available. No external search, device control or writes.
+
 ### Source checks { #evidence-task }
 
 In personal mode, select a direct tool model with default reasoning. Enable external search, web reading and the guide library for background tasks and set allowed hosts. Select **Check sources** in the task center. Enter public keywords only. The search service receives the query. The primary model may receive keywords and both excerpts.

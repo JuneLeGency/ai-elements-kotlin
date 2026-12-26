@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,12 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if self.server.evidence:
+        if phase == "interpret":
+            prefixes = ["Plan the minimum", "Check every user"]
+            require(self.server.calls < 2 and prompt.startswith(prefixes[self.server.calls])
+                    and not request.get("tools"), "Unexpected goal request")
+            require("web_search" not in prompt and "web_fetch" not in prompt, "Unexpected network tool")
+        elif self.server.evidence:
             step = "refine" if phase == "parallel-start" else "verify"
             prefix = "Shorten search:" if step == "refine" else "Compare sources for"
             require(prompt.startswith(prefix) and not request.get("tools"), "Unexpected evidence request")
@@ -211,9 +216,10 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
+    require(local or "--interpret" not in sys.argv, "Goal interpretation fixture requires --local")
     if local:
-        require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"]),
-                "Choose one of --cost or --evidence for local inference")
+        require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"]),
+                "Choose one of --cost, --interpret or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -284,7 +290,7 @@ def main():
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
-                                else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence
+                                else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence or phase == "interpret"
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "modelId", model, "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
@@ -371,6 +377,14 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--interpret" in sys.argv:
+                instrument("interpret")
+                require(server.calls == 2, "Expected a proposal and one assessment")
+                image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/interpreted.png"],
+                                       capture_output=True, timeout=30, check=True).stdout
+                require(image.startswith(b"\x89PNG"), "Missing task panel")
+                (logs / "interpreted.png").write_bytes(image)
+                return
             if "--evidence" in sys.argv:
                 server.branches = []
                 instrument("parallel-start")
