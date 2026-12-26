@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 新增可选的 `GoalPlan.executeReady`，限制并发数和总步数，按核验后的直接依赖回执汇合。个人助理评测新增第十项，重开两个文件库后仅补跑获准的失败读取。
+
 - 只读重试重开后等待原排队编号和当前授权，使用 `queuedRetryParent()` 核对。新增 `GoalPlan.refreshInvalidatedReads` 局部重算和 `VectorKnowledge.withLocalFallback` 同源文档本地检索。
 
 - 最新写操作未确认时保留排队追问。Demo 确认恢复后合并追问并隔离旧上下文。新增第九个个人助理实测场景，模拟订票回执丢失、拒绝旧审批和重开后只读查单。

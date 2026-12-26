@@ -26,6 +26,16 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 - In development builds, a normal model finish with queued follow-ups and an unconfirmed `EDIT`, `DELETE`, `MOVE` or `EXECUTE` in the latest reply leaves the task `INTERRUPTED`. Check the external result and obtain user confirmation before calling `resumeFollowUps` or `resumeFollowUpsCoalesced`. Previous turns remain visible locally and are excluded from the resumed prompt. Set accurate tool categories. Hosts can also check names with `planFollowUpRecheck`.
 - `reviewBeforeDelivery` pairs with `verifyPostWriteObservation` (ordered post-write read-back checks with optional exact `ToolPart.location` matching and `requiredTools` completion) and `TaskOutbox.flushClassified` (`PARENT_BUSY`, `TRANSIENT_FAILURE`, `AUTHORIZATION_REVOKED`, `PERMANENT_FAILURE`). `BudgetWatch` tracks restart-safe one-shot warnings, ceiling-bounded extensions, and single-use no-tool wrap-up claims. `ExecutionWindow` and `evaluateEventTriage` in `harness-scheduler-runtime` add allowed trigger hours, `SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` missed-window handling, and cooldown/rate-limit rules.
 
+### Parallel execution and join { #parallel-goal }
+
+`GoalPlan.executeReady` claims ready steps up to the supplied concurrency and step limits. Each callback gets only its direct prerequisite references. Resolve them within the original scope. Only verified receipts release dependent steps. `completed` rechecks the entire goal, including work completed before restart.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:parallel-goal"
+```
+
+Use one coordinator per goal. The limits are per invocation. The host controls overall budgets, deadlines and permissions. A failed, timed-out or unverified worker leaves its claim for reconciliation. Reopen the plan and check the original queue first. Only after confirming that a read is safe to repeat, pass that step ID and its exact former owner in `approvedReadRetries`. Never retry uncertain writes. Parent cancellation propagates. Keep external transfer and retry approvals separate from model-generated plans.
+
 ## Development build · Goal progress and delivery { #goal-progress }
 
 Retain the expected step and its last writer. Open `TaskPlanStore` with the same directory and task ID and the current run ID. Call `commitStatus(expected, expectedRunId, status)` to change only the matching step. The same run can safely repeat the same outcome. A stale callback fails after another run changes, deletes or resets the step.

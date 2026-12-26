@@ -2,6 +2,9 @@ package dev.ai.elements.demo.samples
 
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalDispatch
+import dev.ai.elements.harness.planning.GoalExecution
+import dev.ai.elements.harness.planning.executeReady
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalReplanResult
 import dev.ai.elements.harness.planning.GoalStepState
@@ -60,6 +63,32 @@ internal suspend fun startEvidenceReview(
     return step.state == GoalStepState.READY && plan.claim(store, "review", initialWriter)
 }
 // --8<-- [end:verified-goal]
+
+// --8<-- [start:parallel-goal]
+internal suspend fun executeApprovedSteps(
+    graph: GoalPlan,
+    plan: TaskPlanStore,
+    runtime: TaskRuntime,
+    conversationId: String,
+    allowed: (String) -> Boolean,
+    bind: (GoalDispatch) -> Pair<String, String>,
+    approvedReadRetries: Map<String, String> = emptyMap(),
+): GoalExecution = graph.executeReady(
+    plan, parallelism = 2, maxSteps = 6,
+    approvedReadRetries = approvedReadRetries,
+    stillAuthorized = allowed,
+) { step ->
+    // Resolve only step.inputs, using the original account and verified receipt IDs.
+    val (agent, prompt) = bind(step)
+    check(allowed(step.item.id))
+    val id = runtime.submitOnce(conversationId, agent, prompt, "goal-${step.runId}")
+    val row = runtime.tasks.value.single { it.id == id }
+    val first = row.attempts.first().runId
+    val result = runtime.await(id, first) ?: return@executeReady null
+    // The graph verifier must independently check the task, run, agent and tool evidence.
+    first.takeIf { result.runId == first && result.status == AgentTaskStatus.COMPLETED }
+}
+// --8<-- [end:parallel-goal]
 
 /**
  * Combine atomic DAG replanning (`GoalPlan.replan`), pre-delivery review (`reviewBeforeDelivery`),

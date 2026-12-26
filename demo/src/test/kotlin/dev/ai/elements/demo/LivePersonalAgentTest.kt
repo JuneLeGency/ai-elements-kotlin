@@ -3,6 +3,11 @@ package dev.ai.elements.demo
 import dev.ai.elements.demo.samples.BriefItem
 import dev.ai.elements.demo.samples.checkpointStep
 import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalDispatch
+import dev.ai.elements.harness.planning.GoalDispatchOutcome
+import dev.ai.elements.harness.planning.executeReady
+import dev.ai.elements.core.chat.ChatBackend
+import kotlinx.coroutines.flow.flow
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
 import dev.ai.elements.core.agent.AgentTool
@@ -468,6 +473,80 @@ class LivePersonalAgentTest {
             owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
         }
     }
+
+    @Test fun parallelBranchFailureResumesWithoutReplayingSibling() =
+        scenario("parallelBranchFailureResumesWithoutReplayingSibling") {
+            val folder = temp.newFolder("trip-plan")
+            val journal = temp.root.resolve("trip-tasks.json")
+            val steps = listOf(PlanItem("rail", "3 * 86"), PlanItem("hotel", "2 * 175"),
+                PlanItem("net", "Subtract 40 from the sum"))
+            val expected = mapOf("rail" to "258", "hotel" to "350", "net" to "568")
+            val fault = java.util.concurrent.atomic.AtomicBoolean(true)
+            val simultaneous = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val started = java.util.concurrent.atomic.AtomicInteger()
+            fun runtime() = TaskRuntime(this, FileTaskStore(journal), maxConcurrent = 2,
+                policy = { TaskPolicy(allowedTools = setOf("calculate"), maxToolCalls = 1) }) { task, approver ->
+                if (task.agent.startsWith("hotel/") && fault.compareAndSet(true, false)) {
+                    ChatBackend { flow { throw java.io.IOException("fixture stopped before provider dispatch") } }
+                } else {
+                    val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
+                    AgentHarness(binding, capabilities = {
+                        selectedCapabilities(setOf("math"), mapOf("math" to { StaticCapability(tools = listOf(CalculatorTool)) }))
+                    }).backend(approver)
+                }
+            }
+            var owner = runtime()
+            fun plan(run: String) = TaskPlanStore(folder, "trip", run)
+            fun proof(step: String, worker: String, reference: String): String? {
+                val task = owner.tasks.value.singleOrNull {
+                    it.agent == "$step/$worker" && it.conversationId == "home" && it.runId == reference
+                } ?: return null
+                if (task.status != AgentTaskStatus.COMPLETED) return null
+                val call = task.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().singleOrNull() ?: return null
+                return call.output?.takeIf { call.name == "calculate" && !call.preliminary &&
+                    call.state == ToolState.OUTPUT_AVAILABLE && it == expected[step] }
+            }
+            fun graph() = GoalPlan(steps, mapOf("net" to setOf("rail", "hotel"))) { id, worker, ref ->
+                proof(id, worker, ref) != null
+            }
+            suspend fun execute(job: GoalDispatch): String {
+                if (started.incrementAndGet() == 2) simultaneous.complete(Unit)
+                simultaneous.await()
+                val id = job.item.id
+                val expression = if (id == "net") {
+                    val inputs = job.inputs.associate { it.stepId to requireNotNull(proof(it.stepId, it.runId, it.reference)) }
+                    "${inputs.getValue("rail")} + ${inputs.getValue("hotel")} - 40"
+                } else job.item.content
+                val task = owner.submitOnce("home", "$id/${job.runId}",
+                    "Use calculate exactly once for $expression. Return only its integer result. Do not repeat the call.",
+                    "trip-${job.runId}")
+                val run = owner.tasks.value.single { it.id == task }.runId
+                check(owner.await(task, run)?.status == AgentTaskStatus.COMPLETED)
+                return run
+            }
+            try {
+                plan("seed").set(steps)
+                val first = graph().executeReady(plan("session"), 2, 3, stillAuthorized = { true }, execute = ::execute)
+                assertEquals("CHECK_SIBLING_PROOF", GoalDispatchOutcome.VERIFIED, first.outcomes["rail"])
+                assertEquals(GoalDispatchOutcome.FAILED, first.outcomes["hotel"])
+                assertEquals(GoalStepState.BLOCKED, first.progress.single { it.item.id == "net" }.state)
+                val failed = first.progress.single { it.item.id == "hotel" }.runId
+                val before = owner.tasks.value.single { it.agent.startsWith("rail/") }.runId
+                owner = runtime()
+                owner.restore()
+                val idle = graph().executeReady(plan("reopened"), 2, 3, stillAuthorized = { true }, execute = ::execute)
+                assertTrue("CHECK_NO_BLIND_REPLAY", idle.outcomes.isEmpty())
+                val done = graph().executeReady(plan("approved"), 2, 2, mapOf("hotel" to failed), { true }, ::execute)
+                assertTrue("CHECK_BRANCH_JOIN", done.completed)
+                assertEquals(listOf("hotel", "net"), done.outcomes.keys.toList())
+                assertEquals(before, owner.tasks.value.single { it.agent.startsWith("rail/") }.runId)
+                assertEquals(4, owner.tasks.value.size)
+                assertEquals("CHECK_NO_EXTRA_REQUEST", 6, spend.entries().size)
+                assertTrue("CHECK_NET_AMOUNT", "568" in owner.tasks.value.single { it.agent.startsWith("net/") }.messages.last().text)
+            } finally {
+                owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
+            }
+        }
 
     @Test fun parallelGoalRequiresVerifiedInputs() = scenario("parallelGoalRequiresVerifiedInputs") {
         val steps = listOf(PlanItem("east", "12 * 4"), PlanItem("west", "7 * 5"), PlanItem("total", "Add the two counts"))

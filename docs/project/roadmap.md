@@ -21,6 +21,8 @@ The Demo now offers [optional search fallback](../guides/harness.md#search-fallb
 
 The [handoff fault test](../develop/testing.md#goal-recovery) adds a third process kill before retry submission. WorkManager recognized the durable transfer and verified the failed run before continuing.
 
+[Parallel goal execution](../guides/personal-agent.md#parallel-goal) passed the Bailian branch failure case. The host reopened the journal, reused the verified result and retried only the approved read. The personal suite now covers ten cases.
+
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.
 
 The records below retain their original version and test environment.

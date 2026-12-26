@@ -26,6 +26,16 @@
 - 开发版中，后台已有追问排队且最新回复含未确认的 `EDIT`、`DELETE`、`MOVE` 或 `EXECUTE` 时，即使模型正常结束，任务也会转为 `INTERRUPTED`。先核实外部结果，用户确认后用 `resumeFollowUps` 或 `resumeFollowUpsCoalesced` 继续。旧轮次仍可查看，恢复时不会发送旧指令。自定义工具应声明准确的 `category`。宿主还可用 `planFollowUpRecheck` 按工具名复核。
 - `reviewBeforeDelivery` 可配合 `verifyPostWriteObservation`（校验写后存在非变更性重新观察，支持按 `ToolPart.location` 精确匹配与 `requiredTools` 校验）及 `TaskOutbox.flushClassified`（区分 `PARENT_BUSY`、`TRANSIENT_FAILURE`、`AUTHORIZATION_REVOKED` 与 `PERMANENT_FAILURE`）使用。`BudgetWatch` 支持跨重启单次预警、带上限的延长审批与单次无工具收尾认领。`harness-scheduler-runtime` 的 `ExecutionWindow` 与 `evaluateEventTriage` 提供允许触发时段、`SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` 错过窗口策略及冷却限频。
 
+### 并行执行与汇合 { #parallel-goal }
+
+`GoalPlan.executeReady` 按指定的并发数和总步数领取就绪步骤。每个回调只收到直接前置步骤的回执引用，宿主应在原授权范围内读取。只有已核验的结果才能放行依赖步骤。`completed` 会重新检查整个目标，包括重启前已完成的部分。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:parallel-goal"
+```
+
+每个目标使用一个协调者。并发和步数上限只约束本次调用。全局预算、期限和权限由宿主控制。分支失败、超时或无法核验时保留原执行归属。重开后先核对队列，只有确认读取可安全重复，才将步骤编号与原执行者编号传入 `approvedReadRetries`。未知结果的写操作不得借此重发。父任务取消会传递到协调流程。模型生成的计划不能自行授予重试权限。
+
 ## 开发版 · 阶段恢复和主动交付 { #goal-progress }
 
 宿主先记录原步骤和最后修改它的轮次。使用同一目录和任务标识、当前执行轮次打开 `TaskPlanStore`。调用 `commitStatus(expected, expectedRunId, status)`，仅在内容和原轮次仍匹配时更新。相同轮次重试相同结果返回成功。其他轮次已改写、删除或重置步骤时，旧回调返回失败。

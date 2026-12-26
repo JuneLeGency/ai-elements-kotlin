@@ -21,6 +21,8 @@ Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立�
 
 [交接中断测试](../develop/testing.md#goal-recovery)在重试入队前额外终止一次进程。WorkManager 识别已有交接，核对原失败轮次后继续执行。
 
+[并行执行与汇合](../guides/personal-agent.md#parallel-goal)已通过百炼分支故障场景。重开任务库后复用已验证结果，仅补跑获准的失败分支。个人助理套件已扩展到十项。
+
 [排队重试](../guides/personal-agent.md#queued-retry)已验证旧唤醒无法派发后继任务。宿主还可选择按白名单刷新失效的只读步骤，并授权在相同文档集内切换到本地检索。
 
 以下记录按工作项保留当时的版本和验证环境。
