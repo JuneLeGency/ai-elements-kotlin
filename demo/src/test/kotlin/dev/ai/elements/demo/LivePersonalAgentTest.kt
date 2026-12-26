@@ -5,6 +5,7 @@ import dev.ai.elements.demo.samples.checkpointStep
 import dev.ai.elements.harness.planning.GoalPlan
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
+import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.harness.planning.TaskPlanStore
@@ -19,6 +20,7 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.AgentHarness
@@ -62,6 +64,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -309,6 +315,80 @@ class LivePersonalAgentTest {
             assertTrue("CHECK_APPROVED_TITLE", "Blue Lanterns" in answer)
         } finally {
             runtime.tasks.value.filter { it.isActive }.forEach { runtime.cancel(it.id, it.runId) }
+        }
+    }
+
+    @Test fun recoverBookingAfterLostReceipt() = scenario("recoverBookingAfterLostReceipt") {
+        // The supplier commits, then the connection drops. Only the read capability survives recovery.
+        val journal = temp.root.resolve("booking.json")
+        val supplier = temp.root.resolve("supplier.txt")
+        val writes = java.util.concurrent.atomic.AtomicInteger()
+        val reads = java.util.concurrent.atomic.AtomicInteger()
+        fun bookingTool(write: Boolean) = object : AgentTool {
+            override val name = if (write) "reserve_train" else "lookup_booking"
+            override val description = if (write) "Reserve the selected train once." else "Read the current booking receipt."
+            override val parameters = buildJsonObject {
+                put("type", "object")
+                putJsonObject("properties") {}
+                put("additionalProperties", false)
+            }
+            override val requiresApproval = write
+            override fun categoryFor(arguments: JsonObject) = if (write) ToolCategory.EDIT else ToolCategory.READ
+            override suspend fun execute(arguments: JsonObject): String {
+                if (write) {
+                    writes.incrementAndGet()
+                    supplier.writeText("Confirmed train T731, seat 18B. Fare 95.00.")
+                    throw java.io.IOException("Receipt timed out. Stop. Do not retry.")
+                }
+                reads.incrementAndGet()
+                return supplier.readText()
+            }
+        }
+        fun runtime(write: Boolean) = TaskRuntime(this, FileTaskStore(journal),
+            policy = { TaskPolicy(maxToolCalls = 1, allowLocalRestart = true) }) { task, approver ->
+            val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
+            val tool = bookingTool(write)
+            AgentHarness(binding, capabilities = { listOf(StaticCapability(tools = listOf(tool))) }).backend(approver)
+        }
+        var owner = runtime(true)
+        try {
+            val pending = TaskRouter(owner).dispatch("home", "travel",
+                "Call reserve_train once. On timeout report uncertainty and stop without retrying.", 90_000)
+            assertEquals("CHECK_BOOKING_APPROVAL", AgentTaskStatus.WAITING_APPROVAL, pending.status)
+            val id = pending.id
+            val run = pending.runId
+            val approval = requireNotNull(pending.approvalId)
+            assertTrue(owner.followUp(id, run, "Call lookup_booking once to verify my current reservation."))
+            assertTrue(owner.followUp(id, run, "Return only the train number and seat. Omit the fare."))
+            assertTrue(owner.decide(id, run, approval, ToolDecision(true)))
+            val interrupted = requireNotNull(owner.await(id, run))
+            assertEquals("CHECK_BOOKING_PAUSE", AgentTaskStatus.INTERRUPTED, interrupted.status)
+            assertEquals(1, writes.get())
+            owner = runtime(false)
+            owner.restore()
+            val restored = owner.tasks.value.single()
+            assertEquals(2, restored.followUps.size)
+            assertFalse(owner.restart(id, run))
+            assertFalse(owner.decide(id, run, approval, ToolDecision(true)))
+            assertTrue(owner.resumeFollowUpsCoalesced(id, run))
+            assertFalse(owner.resumeFollowUpsCoalesced(id, run))
+            val next = owner.tasks.value.single().runId
+            assertNotEquals(run, next)
+            val result = requireNotNull(owner.await(id, next))
+            assertEquals(AgentTaskStatus.COMPLETED, result.status)
+            assertEquals(2, result.attempts.size)
+            assertTrue(result.followUps.isEmpty())
+            val history = result.messages.drop(result.historyStart)
+            assertTrue("CHECK_BOOKING_ISOLATION", history.none { "reserve_train" in it.text })
+            assertEquals("CHECK_BOOKING_WRITES", 1, writes.get())
+            assertEquals("CHECK_BOOKING_READS", 1, reads.get())
+            val original = requireNotNull(result.runSnapshot(run))
+            assertEquals(ToolState.OUTPUT_ERROR, original.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().single().state)
+            val answer = history.last().text
+            assertTrue("CHECK_BOOKING_FACTS", "T731" in answer && "18B" in answer)
+            assertFalse("CHECK_BOOKING_FARE", "95" in answer)
+        } finally {
+            owner.tasks.value.filter { it.isActive }.forEach { owner.cancel(it.id, it.runId) }
         }
     }
 

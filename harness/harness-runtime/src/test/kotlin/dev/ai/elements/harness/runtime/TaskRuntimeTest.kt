@@ -9,6 +9,7 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -375,6 +376,67 @@ class TaskRuntimeTest {
         store.reject = { false }
         runtime.restore()
         assertEquals(AgentTaskStatus.CANCELLED, store.saved.single().status)
+    }
+
+    @Test
+    fun uncertainWritePausesQueuedTurnsUntilExplicitIsolatedResume() = runTest {
+        for (merge in listOf(false, true)) {
+            val store = MemoryStore()
+            val histories = mutableListOf<List<String>>()
+            val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, _ ->
+                ChatBackend { history ->
+                    histories += history.map { it.text }
+                    if (histories.size == 1) flowOf(
+                        ChatEvent.ToolInputAvailable("w", "save", "{}", category = ToolCategory.EDIT),
+                        ChatEvent.ToolError("w", "timeout"),
+                        ChatEvent.TextDelta("t", "possibly saved"),
+                    ) else flowOf(ChatEvent.TextDelta("t", "checked"))
+                }
+            }
+            runtime.setCoalesceFollowUps(merge)
+            val id = runtime.submit("A", "agent", "save once")
+            val run = runtime.task(id).runId
+            val pending = if (merge) listOf("check", "summarize") else listOf("check")
+            pending.forEach { assertTrue(runtime.followUp(id, run, it)) }
+            runCurrent()
+            assertEquals(1, histories.size)
+            val paused = store.load().single()
+            assertEquals(AgentTaskStatus.INTERRUPTED, paused.status)
+            assertEquals(pending, paused.followUps)
+            assertFalse(paused.restartable)
+            assertFalse(runtime.restart(id, run))
+            assertEquals(InterruptedTailKind.TOOL_UNCONFIRMED, diagnoseInterruptedTail(paused).kind)
+            assertTrue(if (merge) runtime.resumeFollowUpsCoalesced(id, run) else runtime.resumeFollowUps(id, run))
+            runCurrent()
+            assertEquals(listOf(formatCoalescedFollowUps(pending)), histories.last())
+            assertEquals(AgentTaskStatus.COMPLETED, runtime.task(id).status)
+        }
+    }
+
+    @Test
+    fun confirmedWriteDeniedWriteAndReadErrorStillAllowQueuedTurns() = runTest {
+        for ((category, result) in listOf(
+            ToolCategory.EDIT to ChatEvent.ToolOutput("c", "saved"),
+            ToolCategory.DELETE to ChatEvent.ToolDenied("c"),
+            ToolCategory.READ to ChatEvent.ToolError("c", "timeout"),
+        )) {
+            val runtime = TaskRuntime(this, MemoryStore()) { _, _ ->
+                ChatBackend { history ->
+                    if (history.size == 1) flowOf(
+                        ChatEvent.ToolInputAvailable("c", "tool", "{}", category = category),
+                        result,
+                        ChatEvent.TextDelta("t", "report"),
+                    ) else flowOf(ChatEvent.TextDelta("t", "summary"))
+                }
+            }
+            val id = runtime.submit("A", "agent", "run")
+            val run = runtime.task(id).runId
+            assertTrue(runtime.followUp(id, run, "summarize"))
+            runCurrent()
+            assertNotEquals(run, runtime.task(id).runId)
+            assertEquals(AgentTaskStatus.COMPLETED, runtime.task(id).status)
+            assertEquals("summary", runtime.task(id).messages.last().text)
+        }
     }
 
     @Test

@@ -15,6 +15,7 @@ import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.ToolLoopException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -863,12 +864,23 @@ class TaskRuntime(
             withContext(NonCancellable) {
                 lock.withLock {
                     val current = find(task.id, task.runId)?.takeIf { it.isActive } ?: return@withLock
+                    // A backend can finish normally after a tool error. Keep pending turns for
+                    // explicit, isolated resume instead of giving the model another chance to write.
+                    val pauseFollowUps = current.followUps.isNotEmpty() &&
+                        current.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.parts?.any {
+                            it is ToolPart && it.category in DEFAULT_WRITE_CATEGORIES &&
+                                it.state != ToolState.OUTPUT_DENIED &&
+                                (it.state != ToolState.OUTPUT_AVAILABLE || it.preliminary)
+                        } == true
                     val status = when {
                         interrupted -> AgentTaskStatus.INTERRUPTED
+                        pauseFollowUps && failure == null -> AgentTaskStatus.INTERRUPTED
                         failure != null -> AgentTaskStatus.FAILED
                         else -> AgentTaskStatus.COMPLETED
                     }
-                    val ended = current.accounted().ended(status, reason).copy(error = failure.takeUnless { interrupted })
+                    val accounted = current.accounted()
+                    val ended = (if (pauseFollowUps) accounted.copy(restartable = false) else accounted)
+                        .ended(status, reason).copy(error = failure.takeUnless { interrupted })
                     terminal = status
                     val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
                         if (coalesceFollowUpsEnabled && current.followUps.size > 1) {

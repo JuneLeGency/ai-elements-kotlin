@@ -31,7 +31,9 @@ fun formatCoalescedFollowUps(followUps: List<String>): String {
     }.joinToString("\n")
     return "Re-check the current task result against all added user constraints in one pass:\n" +
         "<follow_up_constraints>\n$body\n</follow_up_constraints>\n" +
-        "Address every constraint above without discarding prior verified facts."
+        "For filtering or reformatting, reuse facts in the previous answer when sufficient. " +
+        "If facts are missing or need refreshing, use an authorized read-only tool if available. " +
+        "Never repeat an earlier write. Return only matching items, without listing rejected items."
 }
 
 /**

@@ -95,6 +95,14 @@ class UserProfileTest {
         assertEquals(0, built)
     }
 
+    @Test fun selectionGuidanceRequiresAnApprovedPreferenceField() {
+        val selection = "report only matching items"
+        assertFalse(selection in UserProfile(preferredName = "Ada").context)
+        val context = UserProfile(preferences = "morning trains").context
+        assertTrue(selection in context)
+        assertTrue("grant no permissions" in context)
+    }
+
     @Test fun invalidFieldsNeverEchoOriginalInput() {
         for (invalid in listOf("", " ", "private\ntext", "private\u2028text", "private".repeat(15))) {
             val failure = assertThrows(IllegalArgumentException::class.java) { UserProfile(preferredName = invalid) }

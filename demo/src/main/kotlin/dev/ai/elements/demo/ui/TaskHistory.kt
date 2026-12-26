@@ -353,7 +353,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
                     scope.launch {
                         viewModel.taskAction {
                             if (restart) runtime.restart(task.id, task.runId)
-                            else runtime.resumeFollowUps(task.id, task.runId)
+                            else runtime.resumeFollowUpsCoalesced(task.id, task.runId)
                         }
                     }
                 }, modifier = Modifier.testTag("confirm-task-recovery")) { Text(stringResource(action)) }
