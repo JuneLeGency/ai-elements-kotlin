@@ -32,4 +32,9 @@
     <string name="search_quota">搜尋額度已用盡，請檢查方案。</string>
     <string name="search_limited">搜尋請求過於頻繁，請稍後再試。</string>
     <string name="search_unavailable">搜尋暫時無法使用，請檢查網路後再試。</string>
+    <string name="search_backup">備用服務 · %1$s</string>
+    <string name="search_backup_key">%1$s · %2$s</string>
+    <string name="search_test_backup">測試備用服務</string>
+    <string name="search_backup_notice">%1$s。僅主服務回傳 HTTP 429 時可切換。每次核准涵蓋兩個服務，每輪最多 %2$d 次請求。任務單價請設定為兩者較高值。測試只向所選服務傳送「Agent」。</string>
+    <string name="search_backup_consent">我已確認主服務不對 HTTP 429 拒絕收費，並允許將相同查詢傳送給備用服務。</string>
 </resources>

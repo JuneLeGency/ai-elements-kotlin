@@ -235,6 +235,90 @@ class WebSearchFlowTest {
         }
     }
 
+    @Test fun dualSearchRequiresConsentAndKeepsCredentialsSeparate() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<DemoApplication>()
+        if (app.packageName.startsWith("dev.ai.elements.demo.recovery.")) {
+            check(app.agents.settings.value.search == SearchSettings())
+            app.getSharedPreferences("demo-permissions", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("asked-notifications", true).commit()
+            app.providers.upsert(mock)
+            app.providers.select(mock.id)
+        } else {
+            resetDemoApp(mock)
+        }
+        app.leanAgent()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(hasTestTag("capabilities-button"))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            compose.onNodeWithTag("capabilities-button").performClick()
+            compose.onNodeWithTag("capabilities-manage").performClick()
+            val page = "settings-${SettingsPage.DEVICE}"
+            compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(page))
+            compose.onNodeWithTag(page).performClick()
+            compose.onNodeWithTag("settings-page").performScrollToNode(hasTestTag("cap-search"))
+            fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
+            fun enter(tag: String, value: String) {
+                compose.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
+                scenario.hideKeyboard()
+            }
+            compose.onNodeWithTag("cap-search").performClick()
+            click("search-enabled")
+            choose("TAVILY")
+            enter("search-key", "test-left")
+            click("search-backup")
+            compose.onNodeWithTag("search-backup-TAVILY").assertDoesNotExist()
+            click("search-backup-BOCHA")
+            compose.onNodeWithTag("search-save").assertIsNotEnabled()
+            enter("search-backup-key", "test-right")
+            compose.onNodeWithTag("search-save").assertIsNotEnabled()
+            compose.onNodeWithTag("search-confirm").assertIsNotEnabled()
+            click("search-backup-consent")
+            click("search-tasks")
+            saveSearch()
+            val first = AgentsStore(app).settings.value.search
+            assertTrue(first.enabled && first.confirm && first.tasks)
+            assertEquals(SearchService.BOCHA, first.backup)
+            val left = first.keyIds.getValue("TAVILY")
+            val right = first.keyIds.getValue("BOCHA")
+            assertNotEquals(left, right)
+            assertEquals("test-left", app.providers.secrets.get("search:$left"))
+            assertEquals("test-right", app.providers.secrets.get("search:$right"))
+            assertFalse(first.toString().contains("test-"))
+            val agent = app.runtime.taskAgent
+            val probe = AgentTask("id", "owner", "run", agent, query, 0)
+            assertTrue("web_search" in app.runtime.taskPolicy(probe).allowedTools.orEmpty())
+
+            compose.onNodeWithTag("cap-search").performClick()
+            enter("search-backup-key", "test-rotated")
+            compose.onNodeWithTag("search-save").assertIsNotEnabled()
+            click("search-backup-consent")
+            saveSearch()
+            val second = AgentsStore(app).settings.value.search
+            val replacement = second.keyIds.getValue("BOCHA")
+            assertNotEquals(first.revision, second.revision)
+            assertFalse(second.tasks)
+            assertNull(second.taskGrant)
+            assertNotEquals(right, replacement)
+            assertEquals("", app.providers.secrets.get("search:$right"))
+            assertEquals("test-rotated", app.providers.secrets.get("search:$replacement"))
+            assertEquals(left, second.keyIds.getValue("TAVILY"))
+            assertTrue(runCatching { app.runtime.taskPolicy(probe) }.isFailure)
+            assertFalse(runBlocking { app.agents.saveSearch(first, first) })
+
+            compose.onNodeWithTag("cap-search").performClick()
+            click("search-backup-remove")
+            saveSearch()
+            val last = AgentsStore(app).settings.value.search
+            assertNull(last.backup)
+            assertFalse(last.enabled)
+            assertNull(last.taskGrant)
+            assertEquals("", app.providers.secrets.get("search:$replacement"))
+            assertEquals("test-left", app.providers.secrets.get("search:$left"))
+        }
+    }
+
     @Test fun searchKeyIsNotSerializedAndDoesNotMoveBetweenProviders() {
         val app = resetDemoApp(mock)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

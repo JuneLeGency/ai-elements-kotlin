@@ -32,4 +32,9 @@
     <string name="search_quota">検索の利用枠を使い切りました。プランを確認してください。</string>
     <string name="search_limited">検索回数の上限に達しました。しばらくしてから再試行してください。</string>
     <string name="search_unavailable">検索できません。接続を確認し、あとで再試行してください。</string>
+    <string name="search_backup">予備サービス · %1$s</string>
+    <string name="search_backup_key">%1$s · %2$s</string>
+    <string name="search_test_backup">予備サービスをテスト</string>
+    <string name="search_backup_notice">%1$s。HTTP 429 の場合のみ切り替えます。承認は両サービスに適用され、1 ターン最大 %2$d 回まで送信します。タスクの単価は高い方に合わせてください。テストは選択したサービスに「Agent」を送信します。</string>
+    <string name="search_backup_consent">HTTP 429 で主サービスに課金されないことを確認し、予備サービスへの同じ検索語の送信を許可します。</string>
 </resources>

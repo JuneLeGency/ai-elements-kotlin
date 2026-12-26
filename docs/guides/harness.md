@@ -251,7 +251,11 @@ Import `dev.ai.elements.harness.search.*`. This direct call assumes the app has 
 
 ### Opt-in provider fallback { #search-fallback }
 
-In development builds, create one route per run. Show both recipients before approval. The Demo settings continue to use only the selected service. A host can explicitly allow one alternative for the same query if the first provider rejects it with a rate limit (429), unavailability (503) or recognized quota rejection (402, Tavily 432/433). The host must independently confirm no charge. Do not infer this from the status code.
+In development builds, create one route per run. Show both recipients before approval. A host can explicitly allow one alternative for the same query if the first provider rejects it with a rate limit (429), unavailability (503) or recognized quota rejection (402, Tavily 432/433). The host must independently confirm no charge. Do not infer this from the status code.
+
+In the Demo, open **Settings → In-app agent → Web search**. Choose the external service mode and select a primary and an optional backup. Credentials are stored separately on the device. Each connection test targets only its named service. Native and automatic modes keep their existing behavior.
+
+Only enable fallback after verifying that the primary does not bill HTTP 429 rejections. The Demo switches only on 429. One approval covers the two displayed recipients. Each service has the selected per-turn request limit. After key rotation confirm the pair again and separately enable new background tasks. The task ledger reserves one logical search at the configured tool rate. Use the higher of the two per-call prices and reconcile actual charges separately.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-fallback"
