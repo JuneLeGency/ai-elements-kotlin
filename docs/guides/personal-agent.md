@@ -32,6 +32,12 @@ Check the task, run and delivery grant before calling `TaskOutbox.enqueue`. On r
 
 Within one process, overlapping `FileBackgroundToolResults.bind` streams cannot carry the same batch concurrently. Empty, failed or cancelled streams retain it. Repeated registration must match the original tool and grant. Keep one proactive update owner. During handoff, instances using the same file serialize their claims.
 
+## Optional read-only recovery { #read-recovery }
+
+Use `ReadOnlyTaskRunner` with its own store and a local backend exposing only deterministic reads. Set `allowLocalRestart` explicitly and supply a non-null `allowedTools` subset of `readOnlyTools`. Use `selectedCapabilities` to guard execution. Recheck the original grant and spending consent in `policy` on every admission. A tool name alone cannot enforce these guarantees.
+
+Call `runner.recover(taskId, runId)` from a host-owned coroutine. The default is two retries per task, waiting one second and then two. Persisted restarts count toward that limit. `AVAILABLE` permits recovery from interruption only. Backend errors and timeouts require explicit `TRANSIENT_FAILURE` evidence. On `WAIT_FOR_NETWORK`, schedule a wake-up and recheck the latest run ID. Stop on `STALE`, `POLICY_BLOCKED`, `RETRY_LIMIT` or `NEEDS_REVIEW`. Verify receipts separately before delivery. The runner never schedules Android work itself.
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision

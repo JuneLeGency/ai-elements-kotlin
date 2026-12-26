@@ -69,6 +69,14 @@
 
 `GoalPlan.claimNext` 原子领取一个就绪步骤。`retryInterrupted` 校验预期执行者与上游版本，不提供外部事务保证。测试驱动在重启后主动拉起应用，未覆盖开机自启、改变全机网络、请求已到供应方但计费结果未知、真实写交易或不同厂商系统。见[运行方法](../docs/zh/develop/testing.md#goal-recovery)及 [Android 测试](../demo/src/androidTest/kotlin/dev/ai/elements/demo/GoalRecoveryEvaluationTest.kt)。
 
+## G / I 只读恢复与故障注入 · 2026-12-26
+
+`harness-runtime` 新增可选 `ReadOnlyTaskRunner`。宿主负责唤醒、授权和判定暂时性故障，执行器负责判断本轮能否重试、退避、总次数和过期轮次。保留普通 `TaskRuntime` 原行为。计划存储与执行存储仍各自提交，不能假定两者构成一个事务。
+
+- [离线故障测试](../harness/harness-runtime/src/test/kotlin/dev/ai/elements/harness/runtime/ReadOnlyTaskRunnerTest.kt)覆盖双唤醒单派发、1s/2s 退避、重开后次数限制、审批与输入等待、不确定写、取消、权限变化、预算耗尽及未知后端错误。独立消费者核验原失败与新成功的历史关联。
+- 上述行程场景已改用 `recover` 替代两处直接重启。断连后返回 `WAIT_FOR_NETWORK`，应用重开并收到测试宿主确认后恢复，四阶段累计请求 3 / 3 / 8 / 8。没有依据字符串猜测错误类型，也没有启动生产后台常驻服务。
+- 下一步加入限流等待、长期离线调度、计划接管后尚未创建新任务就退出的故障点，分别测试恢复成功与拒绝路径。
+
 ## 后续验收顺序
 
 1. 在汇报最终答案之前，对照最新用户追加、执行证据和授权代次。已执行的写操作不得重放，无法核对时给出待确认项。

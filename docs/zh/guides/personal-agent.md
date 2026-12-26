@@ -32,6 +32,12 @@
 
 同进程的 `FileBackgroundToolResults.bind` 不会让两个并发回合同时携带相同结果。空流、错误或取消后仍可再投。重复登记必须匹配原工具和授权版本。主动简报仍应由一个宿主持有，交接期间共享同一文件的实例会串行认领。
 
+## 可选的只读恢复 { #read-recovery }
+
+使用独立任务库创建 `ReadOnlyTaskRunner`，本地后端只暴露确定性的只读操作。显式开启 `allowLocalRestart`，并将非空引用 `allowedTools` 限定为 `readOnlyTools` 的子集。无工具时传空集合。通过 `selectedCapabilities` 保护执行，每次准入时在 `policy` 中复核原授权和计费许可。工具名称本身无法保证操作安全。
+
+宿主在自己的协程中调用 `runner.recover(taskId, runId)`。默认每个任务最多重试两次，依次等待 1 秒和 2 秒，已持久化的重启也计入上限。`AVAILABLE` 只允许恢复被中断的执行，后端失败或超时需要宿主确认 `TRANSIENT_FAILURE`。收到 `WAIT_FOR_NETWORK` 后由宿主安排唤醒，并核对最新轮次。遇到 `STALE`、`POLICY_BLOCKED`、`RETRY_LIMIT` 或 `NEEDS_REVIEW` 时停止自动重试。交付前另行核验回执。执行器自身不调度 Android 后台任务。
+
 ## 在交付前复核授权 { #delivery-check }
 
 0.6.1 中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。

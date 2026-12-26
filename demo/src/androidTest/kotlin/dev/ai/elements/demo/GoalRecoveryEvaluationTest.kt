@@ -13,7 +13,9 @@ import dev.ai.elements.harness.runHeadless
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskPolicy
-import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.ReadOnlyTaskRunner
+import dev.ai.elements.harness.runtime.ReadRecoveryResult
+import dev.ai.elements.harness.runtime.ReadRecoverySignal
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
@@ -36,11 +38,22 @@ class GoalRecoveryEvaluationTest {
         val root = app.filesDir.resolve("trip").apply { mkdirs() }
         val draftFile = root.resolve("approved.json")
         fun store(writer: String) = TaskPlanStore(root, "trip", writer)
-        val runtime = TaskRuntime(this, FileTaskStore(root.resolve("tasks.json")), policy = {
-            TaskPolicy(allowLocalRestart = true, readOnlyTools = setOf("calculate"), maxToolCalls = 1)
+        val runner = ReadOnlyTaskRunner(this, FileTaskStore(root.resolve("tasks.json")), policy = {
+            TaskPolicy(allowLocalRestart = true, allowedTools = setOf("calculate"),
+                readOnlyTools = setOf("calculate"), maxToolCalls = 1)
+        }, signal = { task ->
+            // Only this fixture knows which request was dropped by the relay.
+            when {
+                task.agent != "hotel" -> ReadRecoverySignal.STOP
+                phase == "offline" && task.status == AgentTaskStatus.INTERRUPTED -> ReadRecoverySignal.AVAILABLE
+                phase == "offline" -> ReadRecoverySignal.OFFLINE
+                phase == "recover" && task.attempts.size == 2 -> ReadRecoverySignal.TRANSIENT_FAILURE
+                else -> ReadRecoverySignal.STOP
+            }
         }) { _, approver ->
             OpenAiChatBackend(endpoint, model, tools = listOf(CalculatorTool), approver = approver, extraHeaders = headers)
         }
+        val runtime = runner.runtime
         fun task(id: String) = runtime.tasks.value.single { it.agent == id }
         suspend fun await(row: AgentTask) = requireNotNull(runtime.await(row.id, row.runId))
         val expected = mapOf("rail" to "258", "hotel" to "350", "net" to "568")
@@ -122,8 +135,8 @@ class GoalRecoveryEvaluationTest {
             if (phase == "offline") {
                 assertEquals(AgentTaskStatus.INTERRUPTED, hotel.status)
                 assertTrue(plan.retryInterrupted(store("hotel-2"), "hotel", "hotel-1", true))
-                assertTrue(runtime.restart(hotel.id, hotel.runId))
-                val failed = await(task("hotel"))
+                assertEquals(ReadRecoveryResult.WAIT_FOR_NETWORK, runner.recover(hotel.id, hotel.runId))
+                val failed = task("hotel")
                 assertEquals(AgentTaskStatus.FAILED, failed.status)
                 assertEquals(2, failed.attempts.size)
                 return@withTimeout
@@ -134,9 +147,8 @@ class GoalRecoveryEvaluationTest {
             val owner = store("hotel-3")
             assertEquals("hotel-2", old)
             assertTrue(plan.retryInterrupted(owner, "hotel", old, true))
-            assertTrue(runtime.restart(hotel.id, hotel.runId))
-            val next = task("hotel")
-            val done = await(next)
+            assertEquals(ReadRecoveryResult.COMPLETED, runner.recover(hotel.id, hotel.runId))
+            val done = task("hotel")
             assertEquals(3, done.attempts.size)
             assertFalse(plan.complete(store(old), "hotel", done.runId))
             assertTrue(plan.complete(owner, "hotel", done.runId))
