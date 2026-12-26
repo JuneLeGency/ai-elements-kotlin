@@ -21,6 +21,7 @@ android {
 dependencies {
     api(project(":harness:harness-scheduler"))
     api(project(":harness:harness-runtime"))
+    api(libs.androidx.work.runtime)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

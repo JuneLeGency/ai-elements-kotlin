@@ -67,6 +67,19 @@ public final class dev/ai/elements/harness/scheduler/MissedWindowPolicy : java/l
 	public static fun values ()[Ldev/ai/elements/harness/scheduler/MissedWindowPolicy;
 }
 
+public abstract class dev/ai/elements/harness/scheduler/ReadRecoveryWorker : androidx/work/CoroutineWorker {
+	public static final field Companion Ldev/ai/elements/harness/scheduler/ReadRecoveryWorker$Companion;
+	public fun <init> (Landroid/content/Context;Landroidx/work/WorkerParameters;)V
+	public final fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	protected abstract fun recoverRead (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/scheduler/ReadRecoveryWorker$Companion {
+	public final fun cancel (Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun enqueue (Landroid/content/Context;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun enqueue$default (Ldev/ai/elements/harness/scheduler/ReadRecoveryWorker$Companion;Landroid/content/Context;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/scheduler/ScheduledRoute : dev/ai/elements/harness/scheduler/ScheduledAgentRoute {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/String;)V
 	public fun execute (Ldev/ai/elements/harness/scheduler/ScheduledTask;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
