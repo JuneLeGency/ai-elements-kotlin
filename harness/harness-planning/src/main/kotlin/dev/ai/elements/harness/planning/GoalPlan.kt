@@ -111,15 +111,10 @@ class GoalPlan(
      * Atomically claim the first ready step in the approved order. Use a fresh store run ID
      * for each execution. A null result may indicate blocked or running work, not completion.
      */
-    suspend fun claimNext(store: TaskPlanStore): GoalStepProgress? = store.evaluate { rows, run ->
-        val state = evaluate(rows)
-        val id = approved.keys.firstOrNull { state.getValue(it).second == GoalStepState.READY }
-            ?: return@evaluate null to null
-        if (rows.any { it.runId == run || run in it.priorOwners }) return@evaluate null to null
-        val item = state.getValue(id).first.item.copy(status = TaskStatus.IN_PROGRESS)
-        val inputs = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
-        Step(item, run, inputs, priorOwners = state.getValue(id).first.priorOwners) to GoalStepProgress(item, run, GoalStepState.RUNNING)
-    }
+    suspend fun claimNext(store: TaskPlanStore): GoalStepProgress? =
+        claimDispatch(store, emptySet(), emptyMap()) { true }?.let {
+            GoalStepProgress(it.item, it.runId, GoalStepState.RUNNING)
+        }
 
     /**
      * Transfer an interrupted claim to a fresh execution, preserving its exact input stamps.
@@ -199,6 +194,41 @@ class GoalPlan(
                 )
             } to invalid
         }
+    }
+
+    internal suspend fun ownsCurrentInputs(store: TaskPlanStore, id: String): Boolean =
+        store.evaluate { rows, run ->
+            val (step, status) = evaluate(rows).getValue(id)
+            null to (step.runId == run && status == GoalStepState.RUNNING)
+        }
+
+    /** Snapshot direct input receipts in the same transaction that selects the new owner. */
+    internal suspend fun claimDispatch(
+        store: TaskPlanStore,
+        started: Set<String>,
+        retries: Map<String, String>,
+        authorized: (String) -> Boolean,
+    ): GoalDispatch? = store.evaluate { rows, run ->
+        val state = evaluate(rows)
+        val id = approved.keys.firstOrNull { key ->
+            val (step, status) = state.getValue(key)
+            key !in started && (if (key in retries) {
+                status == GoalStepState.RUNNING && retries[key] == step.runId
+            } else status == GoalStepState.READY) && authorized(key)
+        } ?: return@evaluate null to null
+        if (rows.any { it.runId == run || run in it.priorOwners }) return@evaluate null to null
+        val (old, status) = state.getValue(id)
+        val inputs = parents.getValue(id).map { key ->
+            val parent = state.getValue(key).first
+            GoalInput(key, parent.runId, requireNotNull(parent.evidence))
+        }
+        val claimed = if (status == GoalStepState.RUNNING) {
+            old.copy(runId = run, priorOwners = old.priorOwners + old.runId, transferId = null)
+        } else {
+            val stamps = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
+            Step(old.item.copy(status = TaskStatus.IN_PROGRESS), run, stamps, priorOwners = old.priorOwners)
+        }
+        claimed to GoalDispatch(claimed.item, run, inputs)
     }
 
     private fun evaluate(rows: List<Step>): Map<String, Pair<Step, GoalStepState>> {

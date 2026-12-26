@@ -7,6 +7,22 @@ public final class dev/ai/elements/harness/planning/ClaimTransfer : java/lang/En
 	public static fun values ()[Ldev/ai/elements/harness/planning/ClaimTransfer;
 }
 
+public final class dev/ai/elements/harness/planning/GoalDispatch {
+	public final fun getInputs ()Ljava/util/List;
+	public final fun getItem ()Ldev/ai/elements/harness/planning/PlanItem;
+	public final fun getRunId ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/planning/GoalDispatchOutcome : java/lang/Enum {
+	public static final field AUTHORIZATION_CHANGED Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+	public static final field FAILED Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+	public static final field UNVERIFIED Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+	public static final field VERIFIED Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+	public static fun values ()[Ldev/ai/elements/harness/planning/GoalDispatchOutcome;
+}
+
 public final class dev/ai/elements/harness/planning/GoalDraftStep {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -23,6 +39,23 @@ public final class dev/ai/elements/harness/planning/GoalDraftStep {
 	public final fun getId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/planning/GoalExecution {
+	public final fun getCompleted ()Z
+	public final fun getOutcomes ()Ljava/util/Map;
+	public final fun getProgress ()Ljava/util/List;
+}
+
+public final class dev/ai/elements/harness/planning/GoalExecutionKt {
+	public static final fun executeReady (Ldev/ai/elements/harness/planning/GoalPlan;Ldev/ai/elements/harness/planning/TaskPlanStore;IILjava/util/Map;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun executeReady$default (Ldev/ai/elements/harness/planning/GoalPlan;Ldev/ai/elements/harness/planning/TaskPlanStore;IILjava/util/Map;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/planning/GoalInput {
+	public final fun getReference ()Ljava/lang/String;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getStepId ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/planning/GoalPlan {

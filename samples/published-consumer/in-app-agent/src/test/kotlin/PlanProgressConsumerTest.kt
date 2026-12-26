@@ -1,6 +1,7 @@
 package dev.ai.elements.samples.inappagent
 
 import dev.ai.elements.harness.planning.ClaimTransfer
+import dev.ai.elements.harness.planning.executeReady
 import dev.ai.elements.harness.planning.GoalPlan
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
@@ -15,6 +16,21 @@ import org.junit.rules.TemporaryFolder
 
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
+
+    @Test fun verifiedForkJoinsFromPublishedCoordinates() = runBlocking<Unit> {
+        val items = listOf("rail", "hotel", "net").map { PlanItem(it, "verify $it") }
+        val store = TaskPlanStore(files.root, "trip", "seed")
+        store.set(items)
+        val goal = GoalPlan(items, mapOf("net" to setOf("rail", "hotel"))) { id, _, ref -> ref == "proof-$id" }
+        val result = goal.executeReady(store, 2, 3, stillAuthorized = { true }) { job ->
+            if (job.item.id == "net") {
+                assertEquals(setOf("proof-rail", "proof-hotel"), job.inputs.map { it.reference }.toSet())
+            }
+            "proof-${job.item.id}"
+        }
+        assertTrue(result.completed)
+        assertEquals(3, result.outcomes.size)
+    }
 
     @Test fun onlyConfirmedRecoveryCanReplaceTheActiveOwner() = runBlocking<Unit> {
         val items = listOf(PlanItem("rail", "estimate fare"), PlanItem("trip", "total cost"))

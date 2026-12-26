@@ -28,6 +28,117 @@ class GoalPlanTest {
         assertFalse(graph().complete(store(run), id, "other"))
     }
 
+    @Test fun parallelFailureKeepsItsSiblingAndOnlyAnApprovedReadCanResume() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val proofs = java.util.concurrent.ConcurrentHashMap.newKeySet<Triple<String, String, String>>()
+        fun goal() = GoalPlan(plan, inputs) { id, run, ref -> Triple(id, run, ref) in proofs }
+        val both = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val count = java.util.concurrent.atomic.AtomicInteger()
+        val first = kotlinx.coroutines.withTimeout(5_000) {
+            goal().executeReady(store("observer"), 2, 4, stillAuthorized = { true }) { job ->
+                assertTrue(job.inputs.isEmpty())
+                if (count.incrementAndGet() == 2) both.complete(Unit)
+                both.await()
+                if (job.item.id == "right") error("private transport failure")
+                proofs.add(Triple("left", job.runId, "left-proof"))
+                "left-proof"
+            }
+        }
+        assertFalse(first.completed)
+        assertEquals(GoalDispatchOutcome.VERIFIED, first.outcomes["left"])
+        assertEquals(GoalDispatchOutcome.FAILED, first.outcomes["right"])
+        assertEquals(GoalStepState.BLOCKED, states()["publish"])
+        val old = requireNotNull(store("check").executionFor("right"))
+        for (retry in listOf(emptyMap(), mapOf("right" to "unrelated"))) {
+            val blocked = goal().executeReady(store("observer"), 2, 4, retry, { true }) { error("no work") }
+            assertTrue(blocked.outcomes.isEmpty())
+        }
+        val seen = mutableListOf<String>()
+        val second = goal().executeReady(store("again"), 2, 3, mapOf("right" to old), { true }) { job ->
+            val id = job.item.id
+            seen.add(id)
+            assertNotEquals(old, job.runId)
+            assertEquals(inputs[id].orEmpty(), job.inputs.map { it.stepId }.toSet())
+            assertTrue(job.inputs.all { Triple(it.stepId, it.runId, it.reference) in proofs })
+            proofs.add(Triple(id, job.runId, "$id-proof"))
+            "$id-proof"
+        }
+        assertTrue(second.completed)
+        assertEquals(listOf("right", "join", "publish"), seen)
+        assertFalse(goal().complete(store(old), "right", "right-proof"))
+    }
+
+    @Test fun workerTimeoutDoesNotCancelSiblingAndStaleInputsCannotCommit() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val grants = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val graph = GoalPlan(plan, inputs) { id, _, ref -> ref == id && id in grants }
+        val report = graph.executeReady(store("observe"), 2, 4, stillAuthorized = { true }) { job ->
+            if (job.item.id == "right") kotlinx.coroutines.withTimeout(1) { kotlinx.coroutines.awaitCancellation() }
+            grants.add(job.item.id)
+            job.item.id
+        }
+        assertEquals(GoalDispatchOutcome.VERIFIED, report.outcomes["left"])
+        assertEquals(GoalDispatchOutcome.FAILED, report.outcomes["right"])
+        val previous = report.progress.single { it.item.id == "right" }.runId
+        val retry = graph.executeReady(store("observe"), 2, 4, mapOf("right" to previous), { true }) { job ->
+            if (job.item.id == "join") grants.remove("left")
+            grants.add(job.item.id)
+            job.item.id
+        }
+        assertEquals(GoalDispatchOutcome.UNVERIFIED, retry.outcomes["join"])
+        assertFalse("publish" in retry.outcomes)
+        assertFalse(retry.completed)
+    }
+
+    @Test fun brokenAccessCheckCannotDispatchOrInvalidateIndependentStep() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val report = graph().executeReady(store("observe"), 1, 4, stillAuthorized = {
+            if (it == "left") error("grant unavailable")
+            true
+        }) {
+            facts.add(Triple(it.item.id, it.runId, "proof"))
+            "proof"
+        }
+        assertEquals(mapOf("right" to GoalDispatchOutcome.VERIFIED), report.outcomes)
+        assertEquals(GoalStepState.READY, states()["left"])
+    }
+
+    @Test fun limitsAndMissingEvidencePreventPrematureAggregation() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val first = graph().executeReady(store("observer"), 3, 1, stillAuthorized = { true }) { "unverified" }
+        assertEquals(mapOf("left" to GoalDispatchOutcome.UNVERIFIED), first.outcomes)
+        assertEquals(GoalStepState.READY, states()["right"])
+        var allowed = true
+        val second = graph().executeReady(store("again"), 1, 4, stillAuthorized = { allowed }) {
+            allowed = false
+            "ref"
+        }
+        assertEquals(mapOf("right" to GoalDispatchOutcome.AUTHORIZATION_CHANGED), second.outcomes)
+        assertFalse(second.completed)
+        assertEquals(GoalStepState.BLOCKED, states()["join"])
+    }
+
+    @Test fun concurrentCoordinatorsCannotDoubleClaimAndCancellationLeavesWorkForReview() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val calls = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val results = List(4) { i -> async(Dispatchers.Default) {
+            graph().executeReady(store("watch-$i"), 2, 4, stillAuthorized = { true }) {
+                assertTrue(calls.add(it.item.id))
+                null
+            }
+        } }.awaitAll()
+        assertEquals(setOf("left", "right"), calls)
+        assertEquals(2, results.sumOf { it.outcomes.size })
+        val run = requireNotNull(store("watch").executionFor("left"))
+        val cancelled = runCatching {
+            graph().executeReady(store("watch"), 1, 1, mapOf("left" to run), { true }) {
+                throw kotlinx.coroutines.CancellationException()
+            }
+        }
+        assertTrue(cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(GoalStepState.RUNNING, states()["left"])
+    }
+
     @Test fun refreshingOneBranchKeepsIndependentEvidenceAndFencesStaleOwners() = runBlocking<Unit> {
         store("seed").set(plan)
         finish("left", "a")

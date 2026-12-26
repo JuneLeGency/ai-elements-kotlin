@@ -23,7 +23,9 @@ import kotlinx.serialization.json.put
  * share the read-modify-write lock (in-process mutex plus advisory `.lock` file lock across
  * processes on the same filesystem). Use a separate directory per account.
  */
-class TaskPlanStore(directory: File, taskId: String, private val runId: String) : PlanStore {
+class TaskPlanStore(private val directory: File, private val taskId: String, private val runId: String) : PlanStore {
+    internal fun forExecution(owner: String) = TaskPlanStore(directory, taskId, owner)
+
     init {
         require(taskId.isNotBlank() && runId.isNotBlank())
     }
