@@ -18,7 +18,8 @@
 - 在领取时所用的同一执行编号下调用 `complete`，传入本地引用，禁止放入密钥和工具原文。只统计 `VERIFIED`。普通计划标为完成、证据被撤回、前置步骤重新计算或依赖变化时，先核对 `NEEDS_REVIEW`。每个新尝试使用新编号。
 - `setConversationLimit` 由宿主在每次恢复前配置。等待人工占用执行名额，排队已满时新派单在写入前失败。已受理触发的重试仍能找回原任务。该限制不截断已有任务的追问，不替代全局并发上限。
 - 开发版新增 `GoalPlanDraft.parseJson`（严格解析候选 DAG JSON 草案并忽略模型自填的 `status`、`approved`、`evidence`、`stamp`），须显式传入 `approvedByHost = true` 才能经 `approve` / `replanApproved` 生效。`GoalPlan.replan` 可原子演进已批准的 DAG，保留完好的已验证步骤并拒绝 `IN_PROGRESS` 冲突。
-- `TaskRuntime.queueStatus()`、`TaskRuntime.setConversationPriority` 与 `detectResourceWaitCycle` 提供无载荷的排队诊断、保留 FIFO 顺序的会话优先级与等待环检测。开启 `TaskRuntime.setCoalesceFollowUps(true)` 或调用 `resumeFollowUpsCoalesced` 可经 `planFollowUpRecheck` 将多条待处理追问合并为单轮 XML 转义的 `<follow_up_constraints>` 重检。
+- `TaskRuntime.queueStatus()`、`TaskRuntime.setConversationPriority` 与 `detectResourceWaitCycle` 提供无载荷的排队诊断、保留 FIFO 顺序的会话优先级与等待环检测。开启 `TaskRuntime.setCoalesceFollowUps(true)` 或调用 `resumeFollowUpsCoalesced` 可经 `formatCoalescedFollowUps` 将多条待处理追问合并为单轮 XML 转义的 `<follow_up_constraints>` 重检。
+- 开发版中，后台已有追问排队且最新回复含未确认的 `EDIT`、`DELETE`、`MOVE` 或 `EXECUTE` 时，即使模型正常结束，任务也会转为 `INTERRUPTED`。先核实外部结果，用户确认后用 `resumeFollowUps` 或 `resumeFollowUpsCoalesced` 继续。旧轮次仍可查看，恢复时不会发送旧指令。自定义工具应声明准确的 `category`。宿主还可用 `planFollowUpRecheck` 按工具名复核。
 - `reviewBeforeDelivery` 可配合 `verifyPostWriteObservation`（校验写后存在非变更性重新观察，支持按 `ToolPart.location` 精确匹配与 `requiredTools` 校验）及 `TaskOutbox.flushClassified`（区分 `PARENT_BUSY`、`TRANSIENT_FAILURE`、`AUTHORIZATION_REVOKED` 与 `PERMANENT_FAILURE`）使用。`BudgetWatch` 支持跨重启单次预警、带上限的延长审批与单次无工具收尾认领。`harness-scheduler-runtime` 的 `ExecutionWindow` 与 `evaluateEventTriage` 提供允许触发时段、`SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` 错过窗口策略及冷却限频。
 
 ## 开发版 · 阶段恢复和主动交付 { #goal-progress }

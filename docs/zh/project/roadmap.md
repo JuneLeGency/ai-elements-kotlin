@@ -9,10 +9,16 @@
 | 持续验证 | 长时间调度、跨设备接续、不同模型的工具表现 | 记录厂商省电策略、调度延迟、跨端审批和真实账单差异 |
 | 暂缓 | PhoneUse 实时看屏和设备操作、更多托管搜索 | 保留可选接入，纯界面与普通聊天无需设备权限 |
 
+开发版在写入结果未确认时暂停排队追问。[恢复说明](../guides/personal-agent.md)介绍了人工确认与继续执行。跨后端工具分类仍需验证。[九项个人助理评测](../develop/testing.md#personal-eval)已在 Qwen4、Muse Glimmer 1.5 和百炼 Qwen3.6 Flash 各通过一轮，包含模拟订票回执丢失后的只读查单。
+
 以下记录按工作项保留当时的版本和验证环境。
 
 
 ## 开发版 · 核心 Harness 对照
+
+升级 `harness-shell` 与 `harness-sandbox-proot`（纯新增 `.api`，零新依赖与权限）：为 `AndroidShellRuntime` 与 `AlpineSandbox` 接入 `Shell.NON_INTERACTIVE_ENV`，新增 `runOrYieldCommand`（`yield_seconds` 自动转后台）、4 参数 `checkCommand`（`0..30s` 长轮询、`totalBytes` 增量游标与滚动 `droppedBytes`、20s `idleMillis` 静默提示）、默认关闭的 `allowInteractiveInput` 与受审批约束的 `send_input`（`press_enter=true`、不回显、禁用于密码与破坏性确认），并将 JVM `destroyTree()` 改为通过 `ProcessHandle.destroy()` 发送 `SIGTERM` 避免 OpenJDK 提前关管触发 `SIGPIPE (141)`（`harness-shell` **26/26**、`apiCheck`、`lintDebug` 与 `harness-sandbox-proot:lintDebug` 通过）。新增显式 5 场景 `ShellWorkloadEvalTest`（`LIVE_SHELL_EVAL=1`）：Ubuntu 开启 `Persistence Mode`、`450 W` 与 `power/control=on` 后零 `Xid 79`，**双模型在最终 `press_enter=true` 上均 5/5 通过**：Muse 1.5（`send_input` `5.086s` / `4` req / `send=1`，`34°C`）、Qwen 4（`press_enter=true` 将 `send_input` 从 `29.018s / 20 req / send=7` 降至 **`3.989s / 5 req / send=1`**）。已通过 `harness-sandbox-proot`（**5/5**）与 `tools/check-published-consumer.sh 0.7.1-local-shell-v3`。
+
+新增显式 11 场景实时评估套件 `LiveHarnessEvalTest`（`demo/src/test/.../LiveHarnessEvalTest.kt`，`LIVE_HARNESS_EXTRA=1`），覆盖 `ModelRequestObserver.detailed`、`OpenAiResponsesBackend`、`GoalPlanDraft`、`verifyPostWriteObservation`、合并 `followUps`、`BudgetWatch` 无工具收尾、报错自恢复与拒绝不重试、`ToolStepPolicy`、重复取词、多模态 JSON 提取及 `OpenAiChatBackend.withReasoningEffort`。在 Ubuntu RTX 5090 `GpuSession` 租约下实测 `llm-qwen4-basalt`（`qwen4-35b-a3b-nvfp4`）与 `llm-muse-glimmer-15`（`muse-glimmer-15-30b`），并修复 `OpenAiChatBackend`（保留工具回放 `content`、分片拼接 `function.name`、拦截 `finish_reason == "length"` 截断、新增 `withReasoningEffort`）与 `FollowUpRecheck.kt` 提示词。Qwen 4：`LiveQwen4Test` **9/9**、`LivePersonalAgentTest` **8/8**（25 次请求、0 未知用量）、`LiveHarnessEvalTest` **9/10 → 10/11**（`coalescedFollowUpRecheck...` 升至 4 次请求重新调用 `fetch_schedule`，但仍在缺少历史工具结果的说明中提及 `T204`）。Muse 1.5：`LivePersonalAgentTest` **7/8 → 8/8**（输出 `8,557 → 5,914` tokens，`44s → 28s`）、`LiveHarnessEvalTest` **9/10 → 10/11**（`knowledgeCodewordRepeatReliability` `0/3 → 1/3`）、`LiveQwen4Test` **8/9**（重启后 6 次 SSE 复现证实默认高推理对 `"secret verification codeword"` 触发 `2,632` tokens 误拒答，**2/3** / `4,407` tokens；`reasoning_effort: "low"` 则 **3/3** / `512` tokens）。已通过 `ai-elements-core`（**130 通过 / 32 跳过 / 0 失败**）、`harness-runtime`（**158 通过 / 9 跳过 / 0 失败**）、`apiCheck` 与 `lintDebug`。
 
 在 `A2uiConformanceTest.expressionValidationCases` 启用 `expressions.yaml` 全部 6 条 `action: validate` 用例（仅在测试内临时设为 `Locale.US` 对齐货币断言，保持生产格式化跟随系统区域，并核验错误模板运行期安全回退为原文；`ai-elements-genui` 4 份 XML **27/27**，零告警）。在 `Pixel_9` API 36（`emulator-5554`，结束后已安全关闭）实跑两阶段进程强杀恢复：`TaskProcessTest`（`prepare` **2/2** `1.009s` → `am force-stop dev.ai.elements.demo` → `recover` **2/2** `9.061s`），验证侧车 `.lock` 锁下的 `FileTaskStore` 与 `FileMemoryStore`。
 

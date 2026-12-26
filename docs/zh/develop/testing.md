@@ -45,7 +45,7 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 
 ## 个人助理评测 { #personal-eval }
 
-沿用真实模型的环境配置。此模式仅使用合成偏好、行程和展览资料，调用真实模型，不需要搜索密钥或模拟器。每轮执行八个独立场景，可能产生模型费用。
+沿用真实模型的环境配置。此模式仅使用合成偏好、行程和展览资料，调用真实模型，不需要搜索密钥或模拟器。每轮执行九个独立场景，可能产生模型费用。
 
 ```bash
 python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
@@ -59,8 +59,16 @@ python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
 6. 两个任务并发等待审批。测试宿主拒绝其中一个、批准另一个，核对工具执行次数、原始结果和模型答案。
 7. 将两步目标的首阶段记为完成，再重开任务库和投递队列。模拟丢失送达确认，核对重投沿用原键，两个阶段总共只有两次模型请求。
 8. 并行派发两个计算任务，拒绝提前汇总和用另一个任务的结果作证。重开任务库后，只有证据仍有效的步骤可以参与最终汇总。
+9. 模拟订票写入成功后丢失回执。重新打开任务库，拒绝旧审批和原指令重启，合并两条追问，仅用只读工具核验车次和座位。断言只写一次、查一次。不会产生真实订单。
 
 报告记录用例、轮次、耗时、模型请求数、用量与未确认计费条目数。部分断言附带固定失败标签。报告不保存原始回答，也不把模型计费估算当作真实发票。非零退出码表示失败、跳过或证据不完整。
+
+如需运行扩展直连 API 与 Harness 契约检查（细分缓存与推理用量、`OpenAiResponsesBackend` 多步工具调用、`GoalPlanDraft`、`verifyPostWriteObservation`、合并 `followUps`、`BudgetWatch` 收尾、工具报错自恢复、`ToolStepPolicy`、多模态提取及 `OpenAiChatBackend.withReasoningEffort`），可沿用上述模型环境变量并开启 `LIVE_HARNESS_EXTRA=1`：
+
+```bash
+LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHarnessEvalTest*'
+LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
+```
 
 ## Android 端到端测试
 

@@ -49,7 +49,7 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 
 ## Personal agent evaluation { #personal-eval }
 
-Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs eight independent cases and can incur model charges.
+Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs nine independent cases and can incur model charges.
 
 ```bash
 python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
@@ -63,8 +63,16 @@ python3 tools/evaluate-live-harness.py --personal --rounds 3 > personal.json
 6. Pause two tasks for approval. Deny one and approve the other through the test host. Check execution count, tool results and model answers.
 7. Complete one step of a two-step goal, reopen the task store and delivery queue and lose an acknowledgement. Verify the same delivery key on retry and exactly two model requests overall.
 8. Dispatch two independent calculations. Reject early aggregation and a receipt from the wrong task. Reopen the task store and aggregate only verified inputs.
+9. Approve a simulated train booking and lose its receipt after the local fixture commits. Reopen the journal, reject stale approval and restart, merge two pending instructions and verify the seat using a read-only tool. Require one write and one lookup. No actual booking is made.
 
 Reports include case, trial, elapsed time, request counts, token usage and unconfirmed charges. Some assertions include fixed failure labels. Reports omit raw replies. Synthetic limits do not measure vendor invoices. Failures, skips and incomplete evidence return a nonzero exit status.
+
+For extended direct-API and Harness contract checks (detailed token/cache/reasoning accounting, `OpenAiResponsesBackend` tool loops, `GoalPlanDraft`, `verifyPostWriteObservation`, coalesced `followUps`, `BudgetWatch` wrap-up, tool-error recovery, `ToolStepPolicy`, multimodal extraction, and `OpenAiChatBackend.withReasoningEffort`), run `LiveHarnessEvalTest` directly with `LIVE_HARNESS_EXTRA=1` and the same model environment variables:
+
+```bash
+LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHarnessEvalTest*'
+LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
+```
 
 ## Android end-to-end tests
 

@@ -355,6 +355,12 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 
 直接调用不经过交互审批。每流可查 `retainedBytes`、`droppedBytes`、`highWaterBytes`。可按后台 ID 用 `inspectCommand` 查看或用 `awaitCommand` 等待，记录会被淘汰或移除。超时从启动后计算。`close` 请求停止并永久关闭实例。`UNCONFIRMED` 会禁止再次启动。正常退出也只涵盖直接进程和已观察的管道。宿主应丢弃受影响的工作区，并负责平台级进程治理与内存限制。
 
+### 非交互默认值、自适应转后台与可选 stdin { #shell-workloads }
+
+- **非交互默认环境**：`AndroidShellRuntime` 与 `AlpineSandbox` 自动注入 `Shell.NON_INTERACTIVE_ENV`（`TERM=dumb`、`NO_COLOR=1`、`CI=true`、`PAGER=cat`、`GIT_PAGER=cat`、`GIT_TERMINAL_PROMPT=0`、`DEBIAN_FRONTEND=noninteractive`、`PIP_NO_INPUT=1`、`NPM_CONFIG_YES=true`），默认构造会立即关闭子进程 `stdin`，使意外交互提示以 EOF 快速失败而非挂起。
+- **自适应转后台与增量轮询**：`run_command` 支持可选 `yield_seconds`（`runOrYieldCommand`），耗时未知的命令未完成时会保留运行并转入后台返回部分输出与 `ID`，而非强杀；`check_command` 支持可选 `wait_seconds`（`0..30`）与 `stdout_offset`/`stderr_offset` 字节游标（`ShellOutput.totalBytes`），仅返回新增输出（环滚动时如实报告 `droppedBytes`），并在连续 20 秒无新输出时给出静默提示（`ShellResult.idleMillis`）。
+- **可选交互输入**：通过 6 参数 `Shell` 构造器显式传入 `allowInteractiveInput = true` 后，才会保持子进程 `stdin` 打开并暴露受 `approveCommands` 约束的 `send_input(command_id, input, press_enter = true, close_stdin = false, wait_seconds = 1.5)`。默认 `press_enter = true` 在末尾缺少换行时自动补一个 `\n`，不回显输入内容，并在工具说明中严禁用于密码、密钥或绕过破坏性确认。JVM 侧 `destroyTree()` 通过 `ProcessHandle.destroy()` 先发 `SIGTERM` 再补 `SIGKILL`，避免 OpenJDK `Process.destroy()` 提前关闭管道导致 `SIGPIPE`（退出码 `141`）丢失收尾日志。
+
 ## 定时运行 { #scheduled-runs }
 
 计划时间表示最早运行时间。普通进程退出、厂商后台限制和用户强停需要分别验证。Demo 的定时设置提供后台运行指引，用户自行选择是否调整系统设置。恢复后先核对原计划、轮次和投递回执，避免重复派单。[设备实测与边界](../project/milestones.md)

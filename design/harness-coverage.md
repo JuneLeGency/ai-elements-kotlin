@@ -27,8 +27,37 @@
 - [端到端测试](../demo/src/test/kotlin/dev/ai/elements/demo/LivePersonalAgentTest.kt)通过两个独立计算任务和一次汇总检验依赖关系。每一步需要来自正确会话、指定执行者、精确轮次的成功工具输出。只验证合成算式的预期值，未测试任意自然语言目标的自动分解。示例和测试在宿主组合两层，两个库没有增加相互依赖。
 - [目标测试](../harness/harness-planning/src/test/kotlin/dev/ai/elements/harness/planning/GoalPlanTest.kt)覆盖争抢、重启、撤销、循环依赖与过时结果。[调度测试](../harness/harness-runtime/src/test/kotlin/dev/ai/elements/harness/runtime/TaskPolicyTest.kt)覆盖跨会话名额、资源和恢复。[独立接入](../samples/published-consumer/in-app-agent/src/test/kotlin/PlanProgressConsumerTest.kt)只依赖发布坐标。
 
+## 追问回归 · 2026-12-26 开发版
+
+复核上述源码快照的 Mika `BeforeAccept` 和 OpenMinis `AgentCallback`、`SubAgentTermination`。本项目由运行时在轮次结束时做决定，宿主负责确认和回报。模型正常结束也可能伴随工具超时。旧版在模拟写入超时后自动发起第二次请求。现在若有排队追问且最新回复存在默认写类别的未确认调用，运行时保留追问，禁止重启原指令并等待明确恢复。成功写入、拒绝写入和普通读取失败仍可继续。未分类的远端工具需要宿主补充语义，提示词不能保证外部操作只发生一次。
+
+百炼 `qwen3.6-flash`，合成数据，JVM 实测。运行 `LiveHarnessEvalTest.coalescedFollowUpRecheckIncorporatesMultipleConstraints`，要求只保留上午十点前的火车，排除航班与晚班车。过滤优先复用上一答复中的充分信息，不额外回传原始工具输出。
+
+| 轮次 | 请求 | 读取 | 输入 / 输出 token | 用例耗时 |
+|---|---:|---:|---:|---:|
+| 修改前 | 5 | 未计数 | 2669 / 2728 | 26.910 s |
+| 修改后 1 | 3 | 1 | 1246 / 4264 | 40.376 s |
+| 修改后 2 | 3 | 1 | 1243 / 3231 | 28.604 s |
+| 修改后 3 | 3 | 1 | 1259 / 1318 | 12.185 s |
+
+四轮均答对。输入和请求次数下降，输出和耗时波动，单次基线无法证明降费或加速。另跑 `LivePersonalAgentTest` 的 `researchWhileChattingThenFollowUp`、`resumeGoalAndDeliverWithoutReplayingWork`，2/2 通过，共 6 次请求。未做本轮设备、跨模型或跨日验证。
+
+## 个人助理跨模型回归 · 2026-12-26
+
+用 `tools/evaluate-live-harness.py --personal` 对每个模型运行一轮九场景基线及一轮调整后评测。模型接收合成输入。下表请求量和 Token 为调整后整轮统计，均收到了用量。早期八场景试跑中 GPU 掉线，Muse 仅通过 1 项，7 项失败。该轮没有并入九场景对照。
+
+| 模型 | 调整前 | 调整后 | 请求 | 输入 / 输出 Token |
+|---|---:|---:|---:|---:|
+| Qwen4 35B | 8/9 | 9/9 | 29 | 6727 / 1516 |
+| Muse Glimmer 1.5 30B | 9/9 | 9/9 | 29 | 16307 / 6456 |
+| 百炼 Qwen3.6 Flash | 8/9 | 9/9 | 29 | 8052 / 5079 |
+
+- 两次失败均为简报提到应排除的航班。仅在有已授权的偏好字段时，补充选择任务中省略不匹配详情的提示。单轮成功不能保证严格隔离，需限制可见范围时用宿主过滤并按原始条目渲染。
+- 新增 `recoverBookingAfterLostReceipt`。模拟供应方写入后丢失回执，排队两条追问，重建运行时后拒绝旧审批和原任务重启，确认后只开放查单。核对旧轮次的错误回执，断言一次写入、一次查询，返回车次和座位并省略价格。Demo 恢复入口也改用合并追问。
+- JVM 实测通过同一种 OpenAI 兼容接口。仍需覆盖设备进程被杀、真实外部服务幂等键、异构协议工具分类与跨日交付。未进行实际交易。
+
 ## 后续验收顺序
 
 1. 在汇报最终答案之前，对照最新用户追加、执行证据和授权代次。已执行的写操作不得重放，无法核对时给出待确认项。
 2. 按剩余预算发出一次预警，验证用户批准延长、拒绝、超时及重启不重置累计上限。无工具收尾需要独立付费授权。
-3. 区分父会话繁忙、暂时拒绝、授权撤销和永久失败，验证有界补投、可查的失败原因和去重。在宿主接线 `BudgetWatch` 与 `GoalPlan.replan`，在模拟器复核已接线的 `TaskAlertsTest`/`PersonalAutomationTest`/`ToolStepsFlowTest`，并验证跨日目标变更与跨进程存储协调。
+3. 区分父会话繁忙、暂时拒绝、授权撤销和永久失败，验证有界补投、可查的失败原因和去重。复核 Demo 已接入的 `BudgetWatch` 与示例中的 `GoalPlan.replan`，在模拟器复核已接线的 `TaskAlertsTest`/`PersonalAutomationTest`/`ToolStepsFlowTest`，并验证跨日目标变更与跨进程存储协调。

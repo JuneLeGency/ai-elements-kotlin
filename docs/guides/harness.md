@@ -389,6 +389,12 @@ The timeout starts after launch. `close` requests stop and permanently closes th
 `UNCONFIRMED` blocks further launches. Even clean exit only covers the direct process and observed pipes.
 Discard affected workspaces. The host owns platform-specific termination and memory limits.
 
+### Non-interactive defaults, promotion, and opt-in stdin { #shell-workloads }
+
+- **Non-interactive defaults**: `AndroidShellRuntime` and `AlpineSandbox` apply `Shell.NON_INTERACTIVE_ENV` (`TERM=dumb`, `NO_COLOR=1`, `CI=true`, `PAGER=cat`, `GIT_PAGER=cat`, `GIT_TERMINAL_PROMPT=0`, `DEBIAN_FRONTEND=noninteractive`, `PIP_NO_INPUT=1`, `NPM_CONFIG_YES=true`), and default shells close `stdin` immediately so unexpected prompts fail fast instead of stalling.
+- **Adaptive promotion and incremental polling**: `run_command` accepts optional `yield_seconds` (`runOrYieldCommand`) to promote a still-running command to the background with partial output and its `ID` instead of killing it. `check_command` accepts optional `wait_seconds` (`0..30`) plus `stdout_offset`/`stderr_offset` byte cursors (`ShellOutput.totalBytes`) to wait for new output or exit and return only newly emitted bytes (reporting `droppedBytes` on ring rollover), and warns after 20 seconds without output (`ShellResult.idleMillis`).
+- **Opt-in interactive input**: pass `allowInteractiveInput = true` to the 6-argument `Shell` constructor to keep child `stdin` open and expose approval-gated `send_input(command_id, input, press_enter = true, close_stdin = false, wait_seconds = 1.5)`. By default `press_enter = true` appends a single newline when missing, input is never echoed back into output, and tool guidance forbids using it for passwords, secrets, or bypassing destructive confirmations. On JVM, `destroyTree()` sends `SIGTERM` via `ProcessHandle.destroy()` before `SIGKILL` so shutdown traps flush cleanly instead of hitting OpenJDK's eager pipe-closing `SIGPIPE` (`exit 141`).
+
 ## Scheduled runs
 
 A schedule sets the earliest run time. Test normal process loss, vendor background restrictions and user force-stop separately. The Demo offers background guidance and leaves system choices to the user. Check the original schedule, run and delivery receipts before resubmitting work. See [device results and limits](../project/milestones.md).
