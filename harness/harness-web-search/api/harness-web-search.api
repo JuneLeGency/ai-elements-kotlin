@@ -81,6 +81,10 @@ public final class dev/ai/elements/harness/search/SearchFailure : java/io/IOExce
 	public final fun getRetryable ()Ljava/lang/Boolean;
 }
 
+public final class dev/ai/elements/harness/search/SearchFallbackKt {
+	public static final fun withApprovedFallback (Ldev/ai/elements/harness/search/WebSearchProvider;Ldev/ai/elements/harness/search/WebSearchProvider;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/search/WebSearchProvider;
+}
+
 public final class dev/ai/elements/harness/search/SearchItem {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun getEstimatedAt ()Ljava/lang/String;

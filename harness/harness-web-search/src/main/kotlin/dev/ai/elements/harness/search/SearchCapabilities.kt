@@ -35,8 +35,11 @@ val WebSearchProvider.capabilities: SearchCapabilities
 
 internal val WebSearchProvider.providerId: String get() = checkNotNull(capabilities.providerId)
 
-private class WrappedSearch(
+internal val WebSearchProvider.domainBound: Boolean get() = (this as? WrappedSearch)?.restricted == true
+
+internal class WrappedSearch(
     val capabilities: SearchCapabilities,
+    val restricted: Boolean = false,
     private val perform: suspend (SearchRequest) -> List<SearchItem>,
 ) : WebSearchProvider {
     override suspend fun search(request: SearchRequest) = perform(request)
@@ -69,7 +72,7 @@ fun WebSearchProvider.restrictDomains(
         }
     ) throw SearchFailure(SearchError.INVALID_REQUEST, info.providerId)
     val policy = DomainRestriction(domains, include.isNotEmpty())
-    return WrappedSearch(info) { request ->
+    return WrappedSearch(info, restricted = true) { request ->
         if (request.domains != null) throw SearchFailure(SearchError.INVALID_REQUEST, info.providerId)
         search(request.restrictedTo(policy))
     }
@@ -90,7 +93,7 @@ class SearchObservation internal constructor(
 /** Best-effort observation. Observer exceptions do not affect the invocation or cause a retry. */
 fun WebSearchProvider.observed(observer: (SearchObservation) -> Unit): WebSearchProvider {
     val info = capabilities
-    return WrappedSearch(info) { request ->
+    return WrappedSearch(info, restricted = domainBound) { request ->
         val id = UUID.randomUUID().toString()
         val started = System.nanoTime()
         fun report(outcome: SearchOutcome, count: Int? = null, error: SearchError? = null) {
