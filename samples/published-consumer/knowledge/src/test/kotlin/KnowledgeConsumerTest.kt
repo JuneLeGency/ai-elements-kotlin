@@ -1,6 +1,8 @@
 package dev.ai.elements.samples.knowledge
 
 import dev.ai.elements.harness.FileArtifactStore
+import dev.ai.elements.harness.ProviderCallFailure
+import dev.ai.elements.harness.ProviderErrorKind
 import dev.ai.elements.harness.GeneratedImage
 import dev.ai.elements.harness.saveTo
 import dev.ai.elements.harness.knowledge.DocumentInput
@@ -25,6 +27,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KnowledgeConsumerTest {
+    @Test fun approvedLocalFallbackUsesTheSameDocuments() = runBlocking<Unit> {
+        val docs = listOf(KnowledgeDocument("Rail", "Ticket 258"))
+        val provider = VectorKnowledge(docs, EmbeddingProvider {
+            throw ProviderCallFailure(ProviderErrorKind.UPSTREAM, "fixture", 503)
+        }).withLocalFallback({ true }) { it.providerId == "fixture" }
+        assertEquals("Ticket 258", provider.search("ticket", 1).single().text)
+    }
+
     @Test fun textParserFeedsVectorKnowledgeAndRerankWithoutExtraDeps() = runBlocking<Unit> {
         val parser = TextDocumentParser()
         val parsed = parser.parse(

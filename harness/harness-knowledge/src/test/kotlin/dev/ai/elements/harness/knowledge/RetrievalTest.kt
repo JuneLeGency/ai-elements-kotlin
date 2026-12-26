@@ -12,6 +12,68 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RetrievalTest {
+    @Test fun rejectedEmbeddingFallsBackOnceWithinTheSnapshot() = runBlocking<Unit> {
+        val docs = mutableListOf(KnowledgeDocument("Rail", "Ticket 258", "https://example.org/fare"))
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        var grant = true
+        val provider = VectorKnowledge(docs, EmbeddingProvider {
+            calls.incrementAndGet()
+            throw ProviderCallFailure(ProviderErrorKind.RATE_LIMITED, "fixture", 429)
+        }).withLocalFallback({ grant }) { it.providerId == "fixture" }
+        docs += KnowledgeDocument("Other", "Ticket 999")
+        val reads = List(4) { async(Dispatchers.Default) { provider.search("ticket", 2) } }
+        reads.forEach { assertEquals("https://example.org/fare", it.await().single().url) }
+        assertEquals(1, calls.get())
+        grant = false
+        val denied = runCatching { provider.search("ticket", 1) }.exceptionOrNull() as ProviderCallFailure
+        assertEquals(ProviderErrorKind.PERMISSION_DENIED, denied.kind)
+    }
+
+    @Test fun uncertainChargesAndRevocationCannotRevealLocalKnowledge() = runBlocking<Unit> {
+        val docs = listOf(KnowledgeDocument("Private", "Ticket 258"))
+        for (failure in listOf(
+            ProviderCallFailure(ProviderErrorKind.NETWORK, "fixture"),
+            ProviderCallFailure(ProviderErrorKind.AUTHENTICATION, "fixture", 401),
+            ProviderCallFailure(ProviderErrorKind.UPSTREAM, "fixture", 500),
+            ProviderCallFailure(ProviderErrorKind.RATE_LIMITED, null, 429),
+            ProviderCallFailure(ProviderErrorKind.RATE_LIMITED, "fixture", 200),
+        )) {
+            val route = VectorKnowledge(docs, EmbeddingProvider { throw failure })
+                .withLocalFallback({ true }) { error("unexpected alternate") }
+            assertEquals(failure, runCatching { route.search("ticket", 1) }.exceptionOrNull())
+        }
+        var grant = true
+        val route = VectorKnowledge(docs, EmbeddingProvider {
+            throw ProviderCallFailure(ProviderErrorKind.UPSTREAM, "fixture", 503)
+        }).withLocalFallback({ grant }) { grant = false; true }
+        val error = runCatching { route.search("ticket", 1) }.exceptionOrNull() as ProviderCallFailure
+        assertEquals(ProviderErrorKind.PERMISSION_DENIED, error.kind)
+    }
+
+    @Test fun brokenFallbackConsentIsSanitizedAndCancellationPropagates() = runBlocking<Unit> {
+        val provider = VectorKnowledge(listOf(KnowledgeDocument("Rail", "fare")), EmbeddingProvider {
+            throw ProviderCallFailure(ProviderErrorKind.UPSTREAM, "fixture", 503)
+        })
+        val denied = provider.withLocalFallback({ true }) { error("private details") }
+        val failure = runCatching { denied.search("fare", 1) }.exceptionOrNull()
+        assertTrue(failure is ProviderCallFailure && !failure.toString().contains("private details"))
+        val cancelled = provider.withLocalFallback({ true }) { throw kotlinx.coroutines.CancellationException() }
+        assertTrue(runCatching { cancelled.search("fare", 1) }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test fun losingAccessDuringIndexingBlocksTheQueryRequest() = runBlocking<Unit> {
+        var grant = true
+        var calls = 0
+        val route = VectorKnowledge(listOf(KnowledgeDocument("Rail", "cost")), EmbeddingProvider {
+            calls++
+            grant = false
+            listOf(floatArrayOf(1f))
+        }).withLocalFallback({ grant }) { true }
+        val error = runCatching { route.search("rail", 1) }.exceptionOrNull() as ProviderCallFailure
+        assertEquals(ProviderErrorKind.PERMISSION_DENIED, error.kind)
+        assertEquals(1, calls)
+    }
+
     @Test fun vectorKnowledgeRanksByCosineSimilarityAndWithRerankBlocksInjectedDocs() = runBlocking<Unit> {
         val docs = listOf(
             KnowledgeDocument("Coffee", "Espresso brewing guide", "https://example.com/coffee"),

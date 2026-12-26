@@ -148,39 +148,97 @@ class VectorKnowledge(
         }
     }
 
-    override suspend fun search(query: String, limit: Int): List<KnowledgeDocument> = withContext(Dispatchers.Default) {
-        require(query.isNotBlank() && query.length <= 400 && limit in 1..20)
-        if (docs.isEmpty()) return@withContext emptyList()
-        val vectors = mutex.withLock {
-            indexed ?: embedder.embed(docs.map { listOf(it.title, it.text).filter(String::isNotBlank).joinToString("\n") })
-                .also { built ->
-                    require(built.size == docs.size) { "Embedding count mismatch." }
-                    validateUniform(built)
-                    indexed = built.map { it.copyOf() }
-                }
-        }
-        val queryVec = embedder.embed(listOf(query)).singleOrNull()
-            ?: error("Embedding provider returned no query vector.")
-        require(queryVec.isNotEmpty() && queryVec.size == vectors.first().size && queryVec.all(Float::isFinite)) {
-            "Query embedding dimension mismatch or non-finite values."
-        }
-        val queryNorm = norm(queryVec)
-        if (queryNorm == 0.0) return@withContext emptyList()
+    override suspend fun search(query: String, limit: Int) = retrieve(query, limit) {}
 
-        val scored = mutableListOf<Pair<Double, Int>>()
-        for ((index, vector) in vectors.withIndex()) {
-            ensureActive()
-            val docNorm = norm(vector)
-            if (docNorm == 0.0 || !docNorm.isFinite()) continue
-            var dot = 0.0
-            for (d in vector.indices) dot += queryVec[d].toDouble() * vector[d].toDouble()
-            val score = dot / (queryNorm * docNorm)
-            if (score.isFinite()) scored += score to index
+    /**
+     * Opt into local lexical lookup over these exact documents after an explicit provider rejection.
+     * Create a wrapper per approved scope. Once switched it stays local for its lifetime. The host
+     * must check provider identity, billing and permission to use the alternate retrieval method.
+     * No automatic retry of embeddings. This does not authorize external reranking or delivery.
+     */
+    fun withLocalFallback(
+        stillAuthorized: () -> Boolean,
+        allowLocal: (ProviderCallFailure) -> Boolean,
+    ): KnowledgeProvider {
+        val route = Mutex()
+        var local: LocalKnowledge? = null
+        fun allowed(decide: () -> Boolean): Boolean = try {
+            decide()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
-        scored.sortedWith(compareByDescending<Pair<Double, Int>> { it.first }.thenBy { it.second })
-            .take(limit)
-            .map { docs[it.second] }
+        fun authorized() {
+            if (!allowed(stillAuthorized)) throw ProviderCallFailure(ProviderErrorKind.PERMISSION_DENIED, null)
+        }
+        return KnowledgeProvider { query, limit ->
+            withContext(Dispatchers.Default) {
+                route.withLock {
+                    ensureActive()
+                    authorized()
+                    val current = local
+                    val hits = if (current != null) current.search(query, limit) else try {
+                        retrieve(query, limit, ::authorized)
+                    } catch (failure: ProviderCallFailure) {
+                        ensureActive()
+                        authorized()
+                        val rejected = when (failure.kind) {
+                            ProviderErrorKind.RATE_LIMITED -> failure.httpStatus == 429
+                            ProviderErrorKind.UPSTREAM -> failure.httpStatus == 503
+                            ProviderErrorKind.QUOTA_EXHAUSTED -> failure.httpStatus == 402
+                            else -> false
+                        }
+                        if (!rejected || failure.providerId.isNullOrBlank() || !allowed { allowLocal(failure) }) throw failure
+                        ensureActive()
+                        authorized()
+                        LocalKnowledge(docs).also { local = it }.search(query, limit)
+                    }
+                    ensureActive()
+                    authorized()
+                    hits
+                }
+            }
+        }
     }
+
+    private suspend fun retrieve(query: String, limit: Int, authorize: () -> Unit): List<KnowledgeDocument> =
+        withContext(Dispatchers.Default) {
+            require(query.isNotBlank() && query.length <= 400 && limit in 1..20)
+            if (docs.isEmpty()) return@withContext emptyList()
+            val vectors = mutex.withLock {
+                authorize()
+                indexed ?: embedder.embed(docs.map { listOf(it.title, it.text).filter(String::isNotBlank).joinToString("\n") })
+                    .also { built ->
+                        require(built.size == docs.size) { "Embedding count mismatch." }
+                        validateUniform(built)
+                        indexed = built.map { it.copyOf() }
+                    }
+            }
+            ensureActive()
+            authorize()
+            val queryVec = embedder.embed(listOf(query)).singleOrNull()
+                ?: error("Embedding provider returned no query vector.")
+            require(queryVec.isNotEmpty() && queryVec.size == vectors.first().size && queryVec.all(Float::isFinite)) {
+                "Query embedding dimension mismatch or non-finite values."
+            }
+            val queryNorm = norm(queryVec)
+            if (queryNorm == 0.0) return@withContext emptyList()
+
+            val scored = mutableListOf<Pair<Double, Int>>()
+            for ((index, vector) in vectors.withIndex()) {
+                ensureActive()
+                val docNorm = norm(vector)
+                if (docNorm == 0.0 || !docNorm.isFinite()) continue
+                var dot = 0.0
+                for (d in vector.indices) dot += queryVec[d].toDouble() * vector[d].toDouble()
+                val score = dot / (queryNorm * docNorm)
+                if (score.isFinite()) scored += score to index
+            }
+            scored.sortedWith(compareByDescending<Pair<Double, Int>> { it.first }.thenBy { it.second })
+                .take(limit)
+                .map { docs[it.second] }
+        }
 
     private fun validateUniform(vectors: List<FloatArray>) {
         if (vectors.isEmpty()) return

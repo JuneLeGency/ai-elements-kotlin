@@ -123,5 +123,6 @@ public final class dev/ai/elements/harness/knowledge/VectorKnowledge : dev/ai/el
 	public fun <init> (Ljava/util/List;Ldev/ai/elements/harness/knowledge/EmbeddingProvider;Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/util/List;Ldev/ai/elements/harness/knowledge/EmbeddingProvider;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun search (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun withLocalFallback (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/knowledge/KnowledgeProvider;
 }
 
