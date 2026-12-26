@@ -45,6 +45,24 @@ interface TaskStore {
 }
 
 /**
+ * Leave an assignment in its durable queue while an external resource is unavailable.
+ * Return an opaque resource key to wait, null to proceed. Both callbacks run under the runtime
+ * lock and must be fast, non-blocking and side-effect free. The host must install the same gate
+ * on reopen and call TaskRuntime.restore when readiness changes. Policy errors still fail closed.
+ */
+fun gatedTaskPolicy(
+    policy: (AgentTask) -> TaskPolicy,
+    waitingFor: (AgentTask) -> String?,
+): (AgentTask) -> TaskPolicy = GatedPolicy(policy, waitingFor)
+
+private class GatedPolicy(
+    val policy: (AgentTask) -> TaskPolicy,
+    val waitingFor: (AgentTask) -> String?,
+) : (AgentTask) -> TaskPolicy {
+    override fun invoke(task: AgentTask) = policy(task)
+}
+
+/**
  * Runs detached conversations on the host's [scope]. Use a long-lived scope (e.g. an application
  * or service scope), independent of the screen collecting [tasks]. [backend] chooses the agent,
  * model and isolated capabilities for each run. It must use the supplied approver.
@@ -184,7 +202,12 @@ class TaskRuntime(
                 )
                 continue
             }
-            val limits = runCatching { policy(task) }.getOrNull()
+            var waiting: String? = null
+            val limits = runCatching {
+                val selected = policy(task)
+                waiting = (policy as? GatedPolicy)?.waitingFor?.invoke(task)
+                selected
+            }.getOrNull()
             if (limits == null) {
                 result += QueuedTaskInfo(
                     taskId = task.id,
@@ -195,6 +218,11 @@ class TaskRuntime(
                     blockedByTaskIds = emptyList(),
                     waitingForResources = emptyList(),
                 )
+                continue
+            }
+            if (waiting != null) {
+                result += QueuedTaskInfo(task.id, task.runId, task.conversationId, position,
+                    QueueBlockReason.RESOURCE_BUSY, emptyList(), listOfNotNull(waiting))
                 continue
             }
             val convLimit = conversationLimits[task.conversationId]?.active
@@ -651,7 +679,9 @@ class TaskRuntime(
                 if (task.messages.lastOrNull()?.role == Role.ASSISTANT) check(mayReconnect(task))
                 val selected = policy(task)
                 check(task.currentAttempt().restartedFrom == null || selected.allowLocalRestart)
-                selected.remaining(task)
+                val remaining = selected.remaining(task)
+                if ((policy as? GatedPolicy)?.waitingFor?.invoke(task) != null) continue
+                remaining
             } catch (e: Exception) {
                 val reason = (e as? RunLimit)?.reason ?: RunFailure.POLICY
                 val failed = task.ended(AgentTaskStatus.FAILED, reason).copy(

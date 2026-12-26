@@ -10,6 +10,7 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.gatedTaskPolicy
 import dev.ai.elements.harness.runtime.ReadOnlyTaskRunner
 import dev.ai.elements.harness.runtime.ReadRecoveryResult
 import dev.ai.elements.harness.runtime.ReadRecoverySignal
@@ -37,6 +38,29 @@ import org.junit.rules.TemporaryFolder
 
 class RunProgressConsumerTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test fun anExternalGateCanReopenAnUnstartedQueue() = runBlocking<Unit> {
+        val file = directory.root.resolve("deferred.json")
+        var connected = false
+        var calls = 0
+        fun owner() = TaskRuntime(this, FileTaskStore(file), policy = gatedTaskPolicy({ TaskPolicy() }) {
+            if (connected) null else "connection"
+        }) { _, _ -> ChatBackend { flow {
+            calls++
+            emit(ChatEvent.TextDelta("t", "done"))
+        } } }
+        val before = owner()
+        val id = before.submit("chat", "local", "summarize")
+        val run = before.tasks.value.single().runId
+        assertEquals(0, calls)
+        val after = owner()
+        after.restore()
+        assertEquals(listOf("connection"), after.queueStatus().single().waitingForResources)
+        connected = true
+        after.restore()
+        assertEquals(AgentTaskStatus.COMPLETED, after.await(id, run)?.status)
+        assertEquals(1, calls)
+    }
 
     @Test fun confirmedTransportFailureRetriesAndRetainsBothAttempts() = runBlocking<Unit> {
         val file = directory.root.resolve("reads.json")

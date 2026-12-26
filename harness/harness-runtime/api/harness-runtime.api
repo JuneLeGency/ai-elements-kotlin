@@ -979,6 +979,10 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun submitOnce (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/runtime/TaskRuntimeKt {
+	public static final fun gatedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskSourcesKt {
 	public static final fun reportSourceDetails (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;
 	public static final fun reportSources (Ldev/ai/elements/harness/runtime/AgentTask;)Ljava/util/List;

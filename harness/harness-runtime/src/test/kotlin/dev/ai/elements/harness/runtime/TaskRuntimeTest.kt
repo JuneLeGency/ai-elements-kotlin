@@ -440,6 +440,46 @@ class TaskRuntimeTest {
     }
 
     @Test
+    fun externalWaitSurvivesReopenWithoutBlockingOtherTasksOrReplaying() = runTest {
+        val store = MemoryStore()
+        val seen = mutableListOf<String>()
+        var ready = false
+        var permitted = true
+        fun owner() = TaskRuntime(this, store, maxConcurrent = 1, policy = gatedTaskPolicy({
+            check(permitted || it.agent != "deferred")
+            TaskPolicy(resources = setOf("shared"))
+        }) { if (it.agent == "deferred" && !ready) "network" else null }) { task, _ ->
+            seen += task.goal
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "done")) }
+        }
+        val first = owner()
+        val id = first.submit("chat", "deferred", "pending")
+        assertEquals(listOf("network"), first.queueStatus().single().waitingForResources)
+        first.submit("chat", "other", "immediate")
+        runCurrent()
+        assertEquals(listOf("immediate"), seen)
+        val restored = owner()
+        restored.restore()
+        assertEquals(AgentTaskStatus.QUEUED, restored.task(id).status)
+        ready = true
+        repeat(2) { restored.restore() }
+        runCurrent()
+        assertEquals(listOf("immediate", "pending"), seen)
+        assertEquals(1, restored.task(id).attempts.size)
+        ready = false
+        val revoked = restored.submit("chat", "deferred", "revoked")
+        val stopped = restored.submit("chat", "deferred", "cancelled")
+        assertTrue(restored.cancel(stopped, restored.task(stopped).runId))
+        permitted = false
+        ready = true
+        restored.restore()
+        runCurrent()
+        assertEquals(AgentTaskStatus.FAILED, restored.task(revoked).status)
+        assertEquals(AgentTaskStatus.CANCELLED, restored.task(stopped).status)
+        assertEquals(2, seen.size)
+    }
+
+    @Test
     fun blankAnswersAreFailuresAndDoNotTriggerQueuedFollowUps() = runTest {
         val runtime = TaskRuntime(this, MemoryStore()) { _, _ ->
             ChatBackend { flowOf(ChatEvent.ReasoningDelta("r", "thinking"), ChatEvent.TextDelta("t", " ")) }
