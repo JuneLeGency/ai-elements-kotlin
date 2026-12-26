@@ -123,7 +123,7 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
     ) {
         init {
             require(priorOwners.none { it.isBlank() || it == runId } && priorOwners.distinct().size == priorOwners.size)
-            require(priorOwners.isEmpty() || inputs != null)
+            require(priorOwners.isEmpty() || inputs != null || item.status == TaskStatus.PENDING)
             require(transferId == null || (transferId.isNotBlank() && priorOwners.isNotEmpty()))
             require((evidence == null) == (stamp == null))
             if (inputs != null) {

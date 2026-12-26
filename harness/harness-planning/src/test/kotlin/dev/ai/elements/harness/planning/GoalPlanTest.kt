@@ -28,6 +28,42 @@ class GoalPlanTest {
         assertFalse(graph().complete(store(run), id, "other"))
     }
 
+    @Test fun refreshingOneBranchKeepsIndependentEvidenceAndFencesStaleOwners() = runBlocking<Unit> {
+        store("seed").set(plan)
+        finish("left", "a")
+        finish("right", "b")
+        finish("join", "c")
+        finish("publish", "d")
+        facts.remove(Triple("left", "a", "ref"))
+        val original = states()
+        assertNull(graph().refreshInvalidatedReads(store("rev"), setOf("left", "join")))
+        assertEquals(original, states())
+        val allowed = setOf("left", "join", "publish")
+        assertEquals(listOf("left", "join", "publish"), graph().refreshInvalidatedReads(store("rev"), allowed))
+        assertEquals(emptyList<String>(), graph().refreshInvalidatedReads(store("again"), allowed))
+        assertEquals(GoalStepState.VERIFIED, states()["right"])
+        assertEquals(GoalStepState.BLOCKED, states()["publish"])
+        assertFalse(graph().claim(store("a"), "left", "rev"))
+        assertNull(graph().claimNext(store("a")))
+        finish("left", "fresh", "rev")
+        assertFalse(graph().retryInterrupted(store("a"), "left", "fresh", true))
+        assertEquals(GoalStepState.READY, states()["join"])
+        finish("join", "join2", "rev")
+        finish("publish", "publish2", "rev")
+        assertTrue(states().values.all { it == GoalStepState.VERIFIED })
+    }
+
+    @Test fun refreshingDoesNotResetARunningDependent() = runBlocking<Unit> {
+        store("seed").set(plan)
+        finish("left", "a")
+        finish("right", "b")
+        assertTrue(graph().claim(store("working"), "join", "seed"))
+        facts.remove(Triple("left", "a", "ref"))
+        assertNull(graph().refreshInvalidatedReads(store("rev"), plan.map { it.id }.toSet()))
+        assertEquals("working", store("probe").executionFor("join"))
+        assertEquals("a", store("probe").executionFor("left"))
+    }
+
     @Test fun repeatedHandoffIsRecognizedOnlyForTheOriginalTuple() = runBlocking<Unit> {
         store("seed").set(plan)
         assertTrue(graph().claim(store("a"), "left", "seed"))

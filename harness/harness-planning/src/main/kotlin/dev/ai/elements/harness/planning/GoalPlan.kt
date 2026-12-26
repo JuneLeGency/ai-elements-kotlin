@@ -84,11 +84,11 @@ class GoalPlan(
         store.evaluate { rows, run ->
             val state = evaluate(rows)
             val (step, status) = state[stepId] ?: return@evaluate null to false
-            if (status != GoalStepState.READY || step.runId != expectedWriter || run == expectedWriter) {
+            if (status != GoalStepState.READY || step.runId != expectedWriter || run == expectedWriter || run in step.priorOwners) {
                 return@evaluate null to false
             }
             val inputs = parents.getValue(stepId).associateWith { requireNotNull(state.getValue(it).first.stamp) }
-            Step(step.item.copy(status = TaskStatus.IN_PROGRESS), run, inputs) to true
+            Step(step.item.copy(status = TaskStatus.IN_PROGRESS), run, inputs, priorOwners = step.priorOwners) to true
         }
 
     /**
@@ -118,7 +118,7 @@ class GoalPlan(
         if (rows.any { it.runId == run || run in it.priorOwners }) return@evaluate null to null
         val item = state.getValue(id).first.item.copy(status = TaskStatus.IN_PROGRESS)
         val inputs = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
-        Step(item, run, inputs) to GoalStepProgress(item, run, GoalStepState.RUNNING)
+        Step(item, run, inputs, priorOwners = state.getValue(id).first.priorOwners) to GoalStepProgress(item, run, GoalStepState.RUNNING)
     }
 
     /**
@@ -172,6 +172,32 @@ class GoalPlan(
             }
             step.copy(runId = run, priorOwners = step.priorOwners + step.runId, transferId = operationId) to
                 ClaimTransfer.ACQUIRED
+        }
+    }
+
+    /**
+     * Reopen only completed reads whose evidence or dependency stamps are no longer valid.
+     * The host supplies a current, explicit allow-list of safe-to-repeat steps. Returns their
+     * IDs in dependency order, empty for no work, or null when the entire change needs review.
+     * Nothing is dispatched here. Use fresh execution IDs and recheck grants on admission.
+     */
+    suspend fun refreshInvalidatedReads(store: TaskPlanStore, approvedReadSteps: Set<String>): List<String>? {
+        val allowed = approvedReadSteps.toSet()
+        return store.replaceAll { rows, revision ->
+            val state = evaluate(rows)
+            val invalid = order.filter { state.getValue(it).second == GoalStepState.NEEDS_REVIEW }
+            if (invalid.isEmpty()) return@replaceAll null to emptyList()
+            if (rows.any { it.runId == revision || revision in it.priorOwners } || invalid.any { id ->
+                    val step = state.getValue(id).first
+                    id !in allowed || step.item.status != TaskStatus.COMPLETED || step.stamp == null
+                }) return@replaceAll null to null
+            val reset = invalid.toSet()
+            rows.map { step ->
+                if (step.item.id !in reset) step else Step(
+                    step.item.copy(status = TaskStatus.PENDING), revision,
+                    priorOwners = step.priorOwners + step.runId,
+                )
+            } to invalid
         }
     }
 

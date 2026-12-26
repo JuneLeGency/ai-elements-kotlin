@@ -42,6 +42,19 @@ class PlanProgressConsumerTest {
         assertEquals(ClaimTransfer.REJECTED, goal().transferInterrupted(plan("new"), "read", "old", "wake", false))
     }
 
+    @Test fun expiredEvidenceReopensOnlyApprovedWork() = runBlocking<Unit> {
+        val item = PlanItem("read", "read notes")
+        var current = true
+        val goal = GoalPlan(listOf(item), emptyMap()) { _, _, _ -> current }
+        fun plan(run: String) = TaskPlanStore(files.root, "goal", run)
+        plan("seed").set(listOf(item))
+        assertTrue(goal.claim(plan("reader"), "read", "seed"))
+        assertTrue(goal.complete(plan("reader"), "read", "receipt"))
+        current = false
+        assertNull(goal.refreshInvalidatedReads(plan("revision"), emptySet()))
+        assertEquals(listOf("read"), goal.refreshInvalidatedReads(plan("revision"), setOf("read")))
+    }
+
     @Test fun aVerifiedResultReleasesTheDependentStep() = runBlocking<Unit> {
         val items = listOf(PlanItem("read", "read notes"), PlanItem("write", "prepare draft"))
         val goal = GoalPlan(items, mapOf("write" to setOf("read"))) { step, run, ref ->

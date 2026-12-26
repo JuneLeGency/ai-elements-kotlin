@@ -31,6 +31,7 @@ public final class dev/ai/elements/harness/planning/GoalPlan {
 	public final fun claimNext (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun complete (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun progress (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun refreshInvalidatedReads (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun replan (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun replan$default (Ldev/ai/elements/harness/planning/GoalPlan;Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun retryInterrupted (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
