@@ -49,6 +49,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 0.6.1 提供[并行读取与步骤恢复](docs/zh/guides/personal-agent.md#tool-steps)。同一模型步骤中，获准的独立读取可以并发执行。断线后手动重启任务，满足条件时从上一个完整保存的步骤接续。
 
+开发版 Demo 可从一句目标[自主拆解整数费用](docs/zh/guides/personal-agent.md#parallel-goal)。确认恢复后可在汇总前增加独立验算，回执工具只汇总已核验的费用项。
+
 `harness-runtime` 可选启用[任务模型预算](docs/zh/guides/personal-agent.md#task-spend)。宿主配置单价，发出请求前预留额度，执行后按原轮次查看估算。
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。

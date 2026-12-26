@@ -28,6 +28,10 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 
 ### Parallel execution and join { #parallel-goal }
 
+In the development Demo, choose **Parallel task → Plan expenses**. Enter 2–5 positive whole amounts or quantity × price pairs in the same currency, in order, with no dates or unrelated numbers. For example, enter “3 tickets at 86 each, 2 nights at 175 each”. The primary model proposes terms without tools. Local checks restrict each factor to six digits, compare the ordered numbers and validate arithmetic against tool calls. Inspect the generated terms to check the interpretation. This mode does not handle tax rules, decimals, refunds or payments.
+
+Each line uses `calculate`. Confirming recovery with an interrupted line and a blocked total adds one independent calculator step via `GoalPlan.replan`. The `sum_receipts` tool reads the verified lines, excluding the check. A missing receipt, stale authorization or conflicting answer prevents delivery. Planning and execution share the parent model budget.
+
 In personal mode select a direct model with tool support. Disable custom reasoning and deselect remote devices. In **Task center → Parallel task**, enter 2–6 tasks and a summary instruction, each on one line of up to 600 characters. Choose a general, analyst or reviewer role and optional prerequisites from earlier tasks. Up to two workers run at a time. Each gets only its direct inputs and a calculator, with no chat history or memory. The primary model combines all results.
 
 You can assign a step to the backup model authorized for tasks on the same connection. If budgeting is enabled, its price must match the settings. All steps and recovery advice share the parent ledger. Roles change instructions only.

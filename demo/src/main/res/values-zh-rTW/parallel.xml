@@ -28,4 +28,12 @@
     <string name="parallel_thinking">正在檢查步驟…</string>
     <string name="parallel_suggestion">建議先重試 %1$s，請核對後再繼續。</string>
     <string name="parallel_manual">沒有可驗證的建議，請人工核對歷史。</string>
+    <string name="cost_mode">自主拆解費用</string>
+    <string name="cost_goal">費用目標</string>
+    <string name="cost_notice">輸入 2–5 項正整數金額或數量 × 單價。主模型拆解，計算器與回執彙總工具驗算。確認續跑時可能增加複核，模型呼叫可能計費。</string>
+    <string name="cost_planning">正在拆解費用…</string>
+    <string name="cost_invalid">未產生可用計畫，請核對金額後重試。</string>
+    <string name="cost_audit">中斷後已增加獨立複核</string>
+    <string name="cost_verified">彙總已通過回執驗算</string>
+    <string name="cost_local">本機驗算</string>
 </resources>

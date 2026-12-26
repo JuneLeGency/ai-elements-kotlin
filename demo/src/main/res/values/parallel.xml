@@ -28,4 +28,12 @@
     <string name="parallel_thinking">Checking steps…</string>
     <string name="parallel_suggestion">Suggested retry: %1$s. Review before continuing.</string>
     <string name="parallel_manual">No verified suggestion. Review the history manually.</string>
+    <string name="cost_mode">Plan expenses</string>
+    <string name="cost_goal">Expense goal</string>
+    <string name="cost_notice">Enter 2–5 positive integer amounts or quantity × price pairs. The primary model plans the lines. Calculator and receipt total tools verify them. A confirmed retry may add a cross-check. Model fees apply.</string>
+    <string name="cost_planning">Planning line items…</string>
+    <string name="cost_invalid">Plan unavailable. Check the amounts and retry.</string>
+    <string name="cost_audit">Extra check after interruption</string>
+    <string name="cost_verified">Receipt total verified</string>
+    <string name="cost_local">Local verification</string>
 </resources>

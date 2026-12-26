@@ -144,6 +144,103 @@ class ParallelGoalTest {
         assertEquals("summary", calls.last())
     }
 
+    private val expense = "3 tickets at 86 and 2 nights at 175"
+    private val proposed = """{"steps":[{"id":"a","content":"3*86"},{"id":"b","content":"2*175"}]}"""
+
+    @Test fun draftRejectsExtraNumbersDependenciesAndReceiptSubstitution() = runBlocking<Unit> {
+        val costs = CostPlan.draft(expense, proposed)
+        assertEquals("608", costs.total)
+        for (bad in listOf(proposed.replace("86", "87"), proposed.replace("3*", "3/"),
+                proposed.replace("2*175", "350"), proposed.replace("\"b\"", "\"b\",\"dependsOn\":[\"a\"]"))) {
+            assertTrue(runCatching { CostPlan.draft(expense, bad) }.isFailure)
+        }
+        val split = """{"steps":[{"id":"a","content":"3"},{"id":"b","content":"86"},{"id":"c","content":"2*175"}]}"""
+        assertTrue(runCatching { CostPlan.draft("3 × 86，2 × 175", split) }.isFailure)
+        assertTrue(runCatching { CostPlan.draft("3 + 86 + 2 + 175", proposed) }.isFailure)
+        assertTrue(runCatching { CostPlan.draft("3.86 and 2*175", proposed) }.isFailure)
+        val audited = costs.withAudit()
+        assertTrue(runCatching { CostPlan.restore(expense, audited.spec.steps.reversed()) }.isFailure)
+        val sources = mapOf("a" to "258", "b" to "350", "c" to "608")
+        val tool = audited.tool("join", sources)
+        assertEquals("608", tool.execute(kotlinx.serialization.json.JsonObject(emptyMap())))
+        assertTrue(runCatching { audited.tool("join", sources + ("c" to "609")) }.isFailure)
+        assertTrue(runCatching { audited.tool("join", sources - "a") }.isFailure)
+        assertTrue(runCatching {
+            tool.execute(kotlinx.serialization.json.buildJsonObject {
+                put("amount", kotlinx.serialization.json.JsonPrimitive(1))
+            })
+        }.isFailure)
+    }
+
+    @Test fun directAnswersRequireActualLocalReceiptsEvenWithoutRestart() = runBlocking<Unit> {
+        val goal = parent.copy(agent = "host/parallel:cost-v1", goal = expense)
+        val journal = open()
+        val result = runHeadless(journal.backend(goal, { true }) {
+            ModelBinding { tools, _, _ -> ChatBackend { history -> flow {
+                val answer = when {
+                    tools.isEmpty() -> proposed
+                    tools.single().name == CostPlan.SUM -> "608"
+                    "3*86" in history.single().text -> "258"
+                    else -> "350"
+                }
+                emit(ChatEvent.TextDelta("answer", answer))
+                emit(ChatEvent.Finish)
+            } } }
+        }, "go")
+        assertEquals("608", result.text)
+        val restored = open()
+        restored.load(goal)
+        val plan = requireNotNull(restored.costPlan.value)
+        assertFalse(plan.audit)
+        val rows = requireNotNull(restored.children.value)
+        assertEquals(3, rows.size)
+        assertTrue(rows.all { plan.verified(it) && it.messages.single().parts.filterIsInstance<ToolPart>()
+            .single().id.startsWith("local-check-") })
+    }
+
+    @Test fun replanOnlyOnceAndRejectAnAnswerContradictingTheTool() = runBlocking<Unit> {
+        val goal = parent.copy(agent = "host/parallel:cost-v1", goal = expense)
+        val calls = ConcurrentLinkedQueue<String>()
+        fun session(attempt: Int) = ModelBinding { tools, _, _ -> ChatBackend { history -> flow {
+            val prompt = history.single().text
+            val kind = prompt.substringBefore(':')
+            calls.add(kind)
+            if (tools.isEmpty()) {
+                assertEquals("Plan expenses", kind)
+                emit(ChatEvent.TextDelta("answer", proposed))
+            } else {
+                val tool = tools.single()
+                val expression = prompt.substringAfter("calculate ").substringBefore(". You")
+                if (attempt == 1 && expression == "2*175") error("interrupted")
+                val json = if (tool.name == CostPlan.SUM) "{}" else """{"expression":"$expression"}"""
+                val args = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+                val output = tool.execute(args)
+                emit(ChatEvent.ToolInputAvailable("call", tool.name, json))
+                emit(ChatEvent.ToolOutput("call", output))
+                emit(ChatEvent.TextDelta("answer", if (attempt == 2 && kind == "Audit") "609" else output))
+            }
+            emit(ChatEvent.Finish)
+        } } }
+        fun retry(run: String) = goal.copy(runId = run, attempts = listOf(
+            TaskAttempt("first", AgentTaskStatus.FAILED, 1),
+            TaskAttempt(run, AgentTaskStatus.RUNNING, 2, restartedFrom = "first"),
+        ))
+        assertTrue(runCatching { runHeadless(open().backend(goal, { true }) { session(1) }, "go") }.isFailure)
+        assertTrue(runCatching { runHeadless(open().backend(retry("two"), { true }) { session(2) }, "go") }.isFailure)
+        val restored = open()
+        restored.load(goal)
+        assertTrue(restored.costPlan.value!!.audit)
+        assertEquals(AgentTaskStatus.FAILED, restored.children.value!!.single { it.agent == "c" }.status)
+        assertFalse(calls.contains("Total"))
+        val result = runHeadless(restored.backend(retry("three"), { true }) { session(3) }, "go")
+        assertEquals("608", result.text)
+        assertEquals(1, calls.count { it == "Plan expenses" })
+        assertEquals(3, calls.count { it == "Line" })
+        assertEquals(2, calls.count { it == "Audit" })
+        assertEquals(0, calls.count { it == "Total" })
+        assertEquals(1, restored.children.value!!.count { it.agent == "join" })
+    }
+
     @Test fun cancellationStopsBothWorkersBeforeJoin() = runBlocking<Unit> {
         val holder = open()
         val started = CompletableDeferred<Unit>()

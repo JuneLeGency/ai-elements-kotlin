@@ -85,6 +85,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 ### Parallel task center { #parallel-eval }
 
+Append `--cost` instead of the other scenario flags for a Chinese expense goal. The relay leaves tool choice to the model. Assert one planning request, no replay of the first line, a new check after confirmed recovery and a verified total of 608. Use the shared `api37` role for the existing API 37 Pixel 9 or `phone` for API 36.
+
 Build a fresh isolated APK pair as described below. Append `--parallel` to the Python command. The test creates the goal through the regular settings and task UI. The relay holds the hotel request locally. Once the fare receipt is visible, the script kills only the fixture process and uses a second instrumentation to inspect the same history and confirm resumption. The test expects six upstream requests, plus an unconfirmed local reservation for the interrupted call. It uses a synthetic trip and forces the calculator for each step. The fixture captures only the task panel.
 
 Use `--parallel-dag` instead for three branches. The primary qwen3.6-flash runs A and B and combines the results. A qwen-plus reviewer on the same connection checks both. After process loss, request metadata-only advice before confirming the retry. Check nine upstream requests in order, one unresolved reservation, the subtotal 608, the final 568 and rejection after revoking the backup grant.

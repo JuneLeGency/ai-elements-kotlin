@@ -8,6 +8,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -56,6 +58,7 @@ class ParallelGoalEvaluationTest {
 
     @Test fun reopenFromTaskCenter() {
         val args = InstrumentationRegistry.getArguments()
+        val cost = args.getString("cost") == "true"
         val dag = args.getString("dag") == "true"
         val phase = args.getString("goalPhase")
         assumeTrue(phase == "parallel-start" || phase == "parallel-resume")
@@ -103,19 +106,24 @@ class ParallelGoalEvaluationTest {
                     compose.onNodeWithTag("parallel-input-$tag").performScrollTo().performTextReplacement(text)
                     scenario.hideKeyboard()
                 }
-                enter("a", "Rail: calculate 3 * 86 once. Reply with the integer only.")
-                enter("b", "Hotel: calculate 2 * 175 once. Reply with the integer only.")
-                if (dag) {
-                    fun select(tag: String) = compose.onNodeWithTag("parallel-$tag").performScrollTo().performClick()
-                    select("add")
-                    enter("c", "Check: calculate the sum of the two supplied costs once. Reply with the integer only.")
-                    select("edge-a-c")
-                    select("edge-b-c")
-                    select("role-c")
-                    tap("parallel-role-c-REVIEWER")
-                    select("alt-c")
-                    enter("join", "Calculate A + B minus 40. C is only a cross-check. Reply with the integer only.")
-                } else enter("join", "Calculate the sum of A and B minus 40. Reply with the integer only.")
+                if (cost) {
+                    tap("cost-mode")
+                    enter("goal", "合计差旅费，车票 3 张每张 86 元，住宿 2 晚每晚 175 元。")
+                } else {
+                    enter("a", "Rail: calculate 3 * 86 once. Reply with the integer only.")
+                    enter("b", "Hotel: calculate 2 * 175 once. Reply with the integer only.")
+                    if (dag) {
+                        fun select(tag: String) = compose.onNodeWithTag("parallel-$tag").performScrollTo().performClick()
+                        select("add")
+                        enter("c", "Check: calculate the sum of the two supplied costs once. Reply with the integer only.")
+                        select("edge-a-c")
+                        select("edge-b-c")
+                        select("role-c")
+                        tap("parallel-role-c-REVIEWER")
+                        select("alt-c")
+                        enter("join", "Calculate A + B minus 40. C is only a cross-check. Reply with the integer only.")
+                    } else enter("join", "Calculate the sum of A and B minus 40. Reply with the integer only.")
+                }
                 tap("parallel-start")
                 waitFor("parallel-dependencies")
                 val parent = app.tasks.tasks.value.single()
@@ -123,6 +131,10 @@ class ParallelGoalEvaluationTest {
                 val rows = runBlocking {
                     withTimeout(120_000) {
                         journal.children.first { list ->
+                            list?.firstOrNull { it.status == AgentTaskStatus.FAILED }?.let { failed ->
+                                error("Failed step ${failed.agent}, tools: " +
+                                    failed.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }.map { it.name to it.state })
+                            }
                             list?.any { it.agent == "a" && it.parallelResult() != null } == true &&
                                 list.any { it.agent == "b" && it.isActive } && list.none { it.agent == "c" || it.agent == "join" }
                         }!!
@@ -159,13 +171,15 @@ class ParallelGoalEvaluationTest {
                 show("parallel-call-a-1-0")
                 snapshot("parallel-interrupted")
                 tap("restart-task")
-                tap("confirm-task-recovery")
+                waitFor("confirm-task-recovery")
+                assertTrue(app.runtime.taskPolicy(original).allowLocalRestart)
+                compose.onNodeWithTag("confirm-task-recovery").performSemanticsAction(SemanticsActions.OnClick)
                 // The dialog launches recovery on Compose's dispatcher. Advance the test clock
                 // until the new run is admitted before waiting for its background model work.
                 compose.waitUntil(20_000) { app.tasks.tasks.value.single().runId != original.runId }
                 compose.waitUntil(120_000) { !app.tasks.tasks.value.single().isActive }
                 val done = app.tasks.tasks.value.single()
-                assertEquals(AgentTaskStatus.COMPLETED, done.status)
+                assertEquals(journal.children.value?.map { it.agent to it.status }.toString(), AgentTaskStatus.COMPLETED, done.status)
                 assertEquals(2, done.attempts.size)
                 val rows = requireNotNull(journal.children.value)
                 val rail = rows.single { it.agent == "a" }
@@ -173,16 +187,23 @@ class ParallelGoalEvaluationTest {
                 rail.checkCalculator("258")
                 assertEquals(2, rows.count { it.agent == "b" })
                 rows.last { it.agent == "b" }.checkCalculator("350")
-                rows.single { it.agent == "join" }.checkCalculator("568")
-                if (dag) rows.single { it.agent == "c" }.checkCalculator("608")
-                show(if (dag) "parallel-count-4" else "parallel-count-3")
+                val total = rows.single { it.agent == "join" }
+                if (cost) {
+                    val plan = requireNotNull(journal.costPlan.value)
+                    assertTrue(plan.audit && plan.verified(total))
+                    assertEquals("608", total.parallelResult())
+                    show("cost-audit")
+                    show("cost-verified")
+                } else total.checkCalculator("568")
+                if (dag || cost) rows.single { it.agent == "c" }.checkCalculator("608")
+                show(if (dag || cost) "parallel-count-4" else "parallel-count-3")
                 snapshot("parallel-completed")
                 show("parallel-step-b")
                 tap("parallel-step-b")
                 show("parallel-history-b-1")
                 show("parallel-call-b-2-0")
                 snapshot("parallel-history")
-                if (dag) {
+                if (dag || cost) {
                     show("parallel-step-c")
                     tap("parallel-step-c")
                     show("parallel-call-c-1-0")
@@ -192,10 +213,14 @@ class ParallelGoalEvaluationTest {
                 tap("parallel-step-join")
                 show("parallel-call-join-1-0")
                 show("parallel-final")
-                compose.onNodeWithTag("parallel-final").assertTextContains("568", substring = true)
+                compose.onNodeWithTag("parallel-final").assertTextContains(if (cost) "608" else "568", substring = true)
                 snapshot("parallel-total")
                 val spend = runBlocking { app.runtime.spendEntries(done) }
-                assertEquals(if (dag) 10 else 7, spend.size)
+                if (cost) {
+                    val tools = rows.flatMap { row -> row.messages.flatMap { it.parts.filterIsInstance<ToolPart>() } }
+                    assertEquals(4, tools.size)
+                    assertEquals(9 - tools.count { it.id.startsWith("local-check-") }, spend.size)
+                } else assertEquals(if (dag) 10 else 7, spend.size)
                 if (dag) {
                     assertEquals(2, spend.count { it.model == "qwen-plus" })
                     runBlocking { assertTrue(app.agents.saveFallback(app.agents.settings.value.fallback, ModelFallback())) }

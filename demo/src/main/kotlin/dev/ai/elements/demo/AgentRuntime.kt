@@ -645,8 +645,9 @@ class AgentRuntime(
             runCatching { parallelRoute().key(spec) == task.agent }.getOrDefault(false)
         check(valid())
         val journal = parallelGoal(task.id)
-        journal.load()
-        val review = ParallelReview(spec, requireNotNull(journal.children.value))
+        journal.load(task)
+        val current = if (spec.automatic) journal.costPlan.value?.spec ?: return emptySet() else spec
+        val review = ParallelReview(current, requireNotNull(journal.children.value))
         if (review.retryable.isEmpty()) return emptySet()
         val key: suspend () -> String = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } }
         val plain = profile.copy(systemPrompt = "")
@@ -1129,9 +1130,11 @@ class AgentRuntime(
         if (task.isParallelGoal) {
             val spec = ParallelSpec.parse(task.goal, task.agent)
             require(task.agent == parallelRoute().key(spec) && task.attempts.drop(1).all { it.restartedFrom != null })
+            val size = if (spec.automatic) MAX_BRANCHES + 1 else spec.steps.size
+            val tools = if (spec.automatic) setOf("calculate", CostPlan.SUM) else setOf("calculate")
             return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000,
-                maxToolCalls = 2 * spec.steps.size, maxTaskToolCalls = 4 * spec.steps.size, maxTaskTokens = 100_000L,
-                allowedTools = setOf("calculate"), readOnlyTools = setOf("calculate"), allowLocalRestart = true)
+                maxToolCalls = 2 * size, maxTaskToolCalls = 4 * size, maxTaskTokens = 100_000L,
+                allowedTools = tools, readOnlyTools = tools, allowLocalRestart = true)
         }
         if (task.isConnectedText) {
             check(onlineValid(task))

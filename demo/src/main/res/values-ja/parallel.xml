@@ -28,4 +28,12 @@
     <string name="parallel_thinking">ステップを確認中…</string>
     <string name="parallel_suggestion">再試行の候補は %1$s です。履歴を確認してください。</string>
     <string name="parallel_manual">検証できる提案はありません。履歴を確認してください。</string>
+    <string name="cost_mode">費用を自動分解</string>
+    <string name="cost_goal">費用の目標</string>
+    <string name="cost_notice">正の整数の金額または数量 × 単価を2〜5件入力します。主モデルが分解し、電卓と記録集計ツールが検算します。再開時に再検算を追加する場合があります。モデル利用料が発生する場合があります。</string>
+    <string name="cost_planning">費用を分解中…</string>
+    <string name="cost_invalid">計画を作成できません。金額を確認してください。</string>
+    <string name="cost_audit">中断後に再検算を追加しました</string>
+    <string name="cost_verified">記録の合計を検証済み</string>
+    <string name="cost_local">ローカル検算</string>
 </resources>

@@ -25,6 +25,8 @@ The [handoff fault test](../develop/testing.md#goal-recovery) adds a third proce
 
 The Demo task center supports 2–6 user-defined tasks, explicit dependencies, separate roles and an authorized second model. The [emulator test](../develop/testing.md#parallel-eval) checks process loss, optional recovery advice, tool history, confirmed retries and grant revocation.
 
+Expense planning now turns one goal into 2–5 integer lines. A confirmed recovery can add an independent check via `GoalPlan.replan`. The host verifies tool inputs and results and totals only the original receipts. The API 37 Bailian test covers process loss and recovery.
+
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.
 
 The records below retain their original version and test environment.

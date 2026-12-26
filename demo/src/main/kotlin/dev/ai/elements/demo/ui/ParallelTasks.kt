@@ -77,8 +77,13 @@ internal fun ParallelLauncher(vm: ChatViewModel) {
     var prompts by remember { mutableStateOf(listOf("", "")) }
     var options by remember { mutableStateOf(List(2) { BranchOptions() }) }
     var summary by remember { mutableStateOf("") }
-    val spec = remember(prompts, options, summary) {
-        runCatching { ParallelSpec(prompts.map(String::trim), summary.trim(), options) }.getOrNull()
+    var automatic by remember { mutableStateOf(false) }
+    var goal by remember { mutableStateOf("") }
+    val spec = remember(prompts, options, summary, automatic, goal) {
+        runCatching {
+            if (automatic) ParallelSpec(emptyList(), goal.trim())
+            else ParallelSpec(prompts.map(String::trim), summary.trim(), options)
+        }.getOrNull()
     }
     AlertDialog(
         onDismissRequest = { if (!busy) open = false },
@@ -86,30 +91,38 @@ internal fun ParallelLauncher(vm: ChatViewModel) {
         text = {
             if (route == null) Text(stringResource(R.string.parallel_setup)) else
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.parallel_notice, profile.name, profile.model),
-                        style = MaterialTheme.typography.bodySmall)
-                    if (route.alternate != null) Text(stringResource(R.string.parallel_alt_hint, route.alternate),
-                        style = MaterialTheme.typography.bodySmall)
-                    prompts.indices.forEach { index ->
-                        BranchEditor(index, prompts[index], options[index], route.alternate,
-                            onText = { value -> prompts = prompts.toMutableList().apply { set(index, value) } },
-                            onOptions = { value -> options = options.toMutableList().apply { set(index, value) } })
-                    }
-                    Row {
-                        TextButton({
-                            prompts = prompts + ""
-                            options = options + BranchOptions()
-                        }, enabled = !busy && prompts.size < MAX_BRANCHES, modifier = Modifier.testTag("parallel-add")) {
-                            Text(stringResource(R.string.parallel_add))
+                    FilterChip(automatic, { automatic = !automatic }, { Text(stringResource(R.string.cost_mode)) },
+                        Modifier.testTag("cost-mode"), enabled = !busy)
+                    if (automatic) {
+                        Text(profile.name + " · " + profile.model)
+                        Text(stringResource(R.string.cost_notice), style = MaterialTheme.typography.bodySmall)
+                        ParallelField("goal", stringResource(R.string.cost_goal), goal) { goal = it }
+                    } else {
+                        Text(stringResource(R.string.parallel_notice, profile.name, profile.model),
+                            style = MaterialTheme.typography.bodySmall)
+                        if (route.alternate != null) Text(stringResource(R.string.parallel_alt_hint, route.alternate),
+                            style = MaterialTheme.typography.bodySmall)
+                        prompts.indices.forEach { index ->
+                            BranchEditor(index, prompts[index], options[index], route.alternate,
+                                onText = { value -> prompts = prompts.toMutableList().apply { set(index, value) } },
+                                onOptions = { value -> options = options.toMutableList().apply { set(index, value) } })
                         }
-                        if (prompts.size > 2) TextButton({
-                            prompts = prompts.dropLast(1)
-                            options = options.dropLast(1)
-                        }, enabled = !busy, modifier = Modifier.testTag("parallel-remove")) {
-                            Text(stringResource(R.string.parallel_remove))
+                        Row {
+                            TextButton({
+                                prompts = prompts + ""
+                                options = options + BranchOptions()
+                            }, enabled = !busy && prompts.size < MAX_BRANCHES, modifier = Modifier.testTag("parallel-add")) {
+                                Text(stringResource(R.string.parallel_add))
+                            }
+                            if (prompts.size > 2) TextButton({
+                                prompts = prompts.dropLast(1)
+                                options = options.dropLast(1)
+                            }, enabled = !busy, modifier = Modifier.testTag("parallel-remove")) {
+                                Text(stringResource(R.string.parallel_remove))
+                            }
                         }
+                        ParallelField("join", stringResource(R.string.parallel_join), summary) { summary = it }
                     }
-                    ParallelField("join", stringResource(R.string.parallel_join), summary) { summary = it }
                 }
         },
         confirmButton = {
@@ -239,14 +252,22 @@ internal fun ParallelDetail(vm: ChatViewModel, parent: AgentTask, modifier: Modi
     var failed by remember(parent.id) { mutableStateOf(false) }
     LaunchedEffect(journal) {
         try {
-            journal.load()
+            journal.load(parent)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             failed = true
         }
     }
-    val spec = remember(parent.goal) { runCatching { ParallelSpec.parse(parent.goal, parent.agent) }.getOrNull() }
+    val costs by journal.costPlan.collectAsStateWithLifecycle()
+    val requested = remember(parent.goal, parent.agent) {
+        runCatching { ParallelSpec.parse(parent.goal, parent.agent) }.getOrNull()
+    }
+    if (requested?.automatic == true && costs == null) {
+        Text(stringResource(if (parent.isActive && !failed) R.string.cost_planning else R.string.cost_invalid), modifier)
+        return
+    }
+    val spec = costs?.spec ?: requested
     if (failed || spec == null) {
         Text(stringResource(UiR.string.ai_run_unavailable), modifier)
         return
@@ -259,6 +280,10 @@ internal fun ParallelDetail(vm: ChatViewModel, parent: AgentTask, modifier: Modi
             Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.parallel_progress, done, spec.steps.size), style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.testTag("parallel-count-$done"))
+                if (costs?.audit == true) Text(stringResource(R.string.cost_audit), Modifier.testTag("cost-audit"))
+                if (costs != null && parent.status == AgentTaskStatus.COMPLETED) {
+                    Text(stringResource(R.string.cost_verified), Modifier.testTag("cost-verified"))
+                }
                 LinearProgressIndicator(progress = { done.toFloat() / spec.steps.size }, modifier = Modifier.fillMaxWidth())
                 DependencyMap(spec, children)
                 Text(stringResource(R.string.parallel_dependencies), style = MaterialTheme.typography.bodySmall,
@@ -330,7 +355,8 @@ private fun BranchHistory(row: AgentTask, index: Int) {
             message.parts.filterIsInstance<ToolPart>().forEachIndexed { i, call ->
                 SelectionContainer {
                     Column(Modifier.testTag("parallel-call-${row.agent}-$index-$i")) {
-                        Text(call.name, fontFamily = FontFamily.Monospace)
+                        Text(if (call.id.startsWith("local-check-")) call.name + " · " + stringResource(R.string.cost_local)
+                            else call.name, fontFamily = FontFamily.Monospace)
                         val input = remember(call.input) {
                             runCatching { Json.parseToJsonElement(call.input).jsonObject["expression"]?.jsonPrimitive?.content }
                                 .getOrNull() ?: call.input

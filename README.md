@@ -49,6 +49,8 @@ The assistant can [continue during a slow read](docs/guides/personal-agent.md#ba
 
 [Parallel reads and step recovery](docs/guides/personal-agent.md#tool-steps) are available in 0.6.1. Approved read tools can overlap within one model step. After a disconnect, a task can reuse the last matching provider exchange on manual restart.
 
+The development Demo can [plan integer expenses](docs/guides/personal-agent.md#parallel-goal) from a single goal. A confirmed recovery can add a cross-check before a local tool totals verified receipts.
+
 Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.

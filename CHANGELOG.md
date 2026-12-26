@@ -4,6 +4,8 @@
 
 - The Demo task center supports 2–6 calculator tasks with a dependency graph, assigned roles and an optional authorized second model. Inspect each attempt and request recovery advice before confirming a retry. Existing two-branch tasks remain readable.
 
+- Add opt-in expense planning in the Demo. Verify calculator receipts, replan an interrupted read after confirmation and sum checked inputs locally without a final model call.
+
 - Add opt-in `GoalPlan.executeReady` with bounded parallel dispatch, verified prerequisite references and explicit approval for individual read retries. The personal evaluation adds a tenth scenario for branch recovery after reopening both stores.
 
 - A restored read-only retry now waits for its own run ID and a fresh host decision. Use `queuedRetryParent()` before resuming. Add opt-in `GoalPlan.refreshInvalidatedReads` and `VectorKnowledge.withLocalFallback` for scoped recovery.

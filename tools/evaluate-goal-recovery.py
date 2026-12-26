@@ -72,6 +72,21 @@ class Relay(http.server.BaseHTTPRequestHandler):
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
         if phase.startswith("parallel-"):
             step = "rail" if prompt.startswith("Rail:") else "hotel" if prompt.startswith("Hotel:") else "join"
+            if self.server.cost:
+                if prompt.startswith("Plan expenses:"):
+                    step = "plan"
+                    require(not request.get("tools"), "Planner cannot use tools")
+                elif prompt.startswith("Line: calculate 3*86"):
+                    step = "rail"
+                elif prompt.startswith("Line: calculate 2*175"):
+                    step = "hotel"
+                elif prompt.startswith("Audit: calculate 258+350"):
+                    step = "check"
+                else:
+                    raise RuntimeError("Unexpected inference for local total or unknown step")
+                if step != "plan":
+                    names = [t["function"]["name"] for t in request.get("tools", [])]
+                    require(names == ["calculate"], "Wrong tool scope")
             if self.server.dag:
                 if prompt.startswith("Review read-only"):
                     step = "advice"
@@ -88,10 +103,12 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.paused.set()
                 self.server.release.wait(180)
                 return
-            if phase == "parallel-start" and step != "rail" or phase == "parallel-resume" and step == "rail":
+            if (phase == "parallel-start") != (step in ("plan", "rail")):
                 self.server.rejected = True
                 return self.send_error(409)
             self.server.branches.append(step)
+            if self.server.cost:
+                print("Cost step", step, self.server.branches.count(step), flush=True)
             if self.server.branches.count(step) > 2:
                 self.server.rejected = True
                 return self.send_error(409)
@@ -124,7 +141,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # The approved plan mandates a calculator receipt. Require the sole allowed tool on
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         request["enable_thinking"] = False
-        if request.get("tools"):
+        if request.get("tools") and not self.server.cost:
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -156,7 +173,8 @@ class Relay(http.server.BaseHTTPRequestHandler):
 
 def main():
     avd = os.environ["SHARED_AVD"]
-    require(avd == "Pixel_9", "Expected shared phone")
+    api = {"Pixel_9": "36", "Pixel_9_API37": "37"}.get(avd)
+    require(api is not None, "Expected shared phone or api37")
     app, apk = fixture("debug")
     test, test_apk = fixture("androidTest/debug")
     require(re.fullmatch(r"dev\.ai\.elements\.demo\.recovery\.[a-z][a-z0-9]{5,24}", app)
@@ -186,7 +204,7 @@ def main():
                 boot_id = device("shell", "cat", "/proc/sys/kernel/random/boot_id")
                 if boot_id != previous and re.fullmatch("[a-f0-9-]{36}", boot_id):
                     info = device("shell", "getprop ro.build.version.sdk; getprop ro.product.cpu.abi; getconf PAGE_SIZE; getprop ro.build.characteristics")
-                    require(info.splitlines()[:3] == ["36", "arm64-v8a", "4096"], info)
+                    require(info.splitlines()[:3] == [api, "arm64-v8a", "4096"], info)
                     print("Boot", boot_id, info.replace("\n", " "), flush=True)
                     return boot_id
             time.sleep(1)
@@ -218,6 +236,7 @@ def main():
     def instrument(phase):
         server.phase = phase
         server.dag = "--parallel-dag" in sys.argv
+        server.cost = "--cost" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
         kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
@@ -227,7 +246,7 @@ def main():
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
-                "-e", "dag", str(server.dag).lower(),
+                "-e", "dag", str(server.dag).lower(), "-e", "cost", str(server.cost).lower(),
                 "-e", "handoff", str(handoff).lower(),
                 "-e", "queuedRetry", str("--queued-retry" in sys.argv).lower(),
                 "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
@@ -287,27 +306,40 @@ def main():
             packages = device("shell", "pm", "list", "packages", "-u", app)
             require(not packages, "Package already exists. Build a fresh fixture.")
             for path in (apk, test_apk):
-                require("Success" in device("install", "-t", str(path)), "Installation failed")
+                report = device("install", "-t", str(path), check=False)
+                if "Success" not in report:
+                    print(device("shell", "df", "-h", "/data"), flush=True)
+                    raise RuntimeError("Installation failed: " + report[-600:])
             device("reverse", "--no-rebind", mapping, mapping)
             mapped = True
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
-            if "--parallel" in sys.argv or "--parallel-dag" in sys.argv:
+            if any(flag in sys.argv for flag in ("--parallel", "--parallel-dag", "--cost")):
                 server.branches = []
                 server.rejected = False
                 instrument("parallel-start")
-                require(server.branches == ["rail", "rail"], "Expected exactly one completed rail tool loop")
+                if server.cost:
+                    require(server.branches in (["plan", "rail"], ["plan", "rail", "rail"]), "Unexpected plan or rail")
+                else:
+                    require(server.branches == ["rail", "rail"], "Expected exactly one completed rail tool loop")
                 try:
                     instrument("parallel-resume")
                 finally:
                     (logs / "branches.json").write_text(json.dumps(server.branches))
                 expected = (["rail", "rail", "advice", "hotel", "hotel", "check", "check", "join", "join"]
                             if server.dag else ["rail", "rail", "hotel", "hotel", "join", "join"])
+                if server.cost:
+                    # Model calls a tool (two turns) or the host checks its direct answer (one).
+                    expected = ["plan"]
+                    for step in ("rail", "hotel", "check"):
+                        count = server.branches.count(step)
+                        require(count in (1, 2), "Missing step or duplicate call")
+                        expected.extend([step] * count)
                 require(not server.rejected and server.branches == expected,
                         "Unexpected replay or premature join")
                 captures = ["running", "interrupted", "completed", "history", "total"]
-                if server.dag:
+                if server.dag or server.cost:
                     captures.append("review")
                 for name in captures:
                     file = f"parallel-{name}.png"
