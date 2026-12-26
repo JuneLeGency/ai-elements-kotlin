@@ -74,6 +74,14 @@ LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHar
 LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
 ```
 
+### Search fallback { #search-fallback-eval }
+
+Set `BAILIAN_API_KEY` on the host. The model receives synthetic facts and may incur charges. Both external search endpoints use local HTTP fixtures. Check that one tool approval yields two search attempts and the answer cites the backup source.
+
+```bash
+LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:testDebugUnitTest --rerun --tests '*SearchFallbackTest*'
+```
+
 ### Bailian trip budget recovery { #goal-recovery }
 
 After reboot the relay rejects the first hotel request locally with HTTP 429 and a five-second Retry-After. It checks elapsed time with a monotonic clock and fails on early retry. The rejected request never reaches Bailian.

@@ -246,8 +246,20 @@ Import `dev.ai.elements.harness.search.*`. This direct call assumes the app has 
 - Exa, Keenable, SearXNG and [Bocha](https://docs.bocha.cn/api-reference/web-search) can supply publication dates. [Tavily](https://docs.tavily.com/documentation/api-reference/endpoint/search) and [Brave](https://api-dashboard.search.brave.com/documentation/services/llm-context) can report a mixed publication or modification estimate in `estimatedAt`. Treat snippets and all supplier dates as untrusted.
 - `Message.sourceDetails` and `AgentTask.reportSourceDetails()` preserve candidates alongside existing links. Import the former from `dev.ai.elements.core.model`, the latter from `dev.ai.elements.harness.runtime` only when using tasks. `cited` means a valid explicit citation annotation on the original answer. A plain answer without annotations may still use a source. Numeric markers alone are insufficient. The local metadata is excluded from AI SDK requests.
 - `provider.capabilities` describes key requirements, the library limit (10) and support for mandatory domain filtering. Bocha and Tavily accept one inclusion or exclusion list of 1–100 DNS names, including subdomains. The host sets this before constructing `WebSearch`. The adapter sends the restriction upstream and checks returned hosts. Unsupported filters fail before transmission. Language, region, time range, safe search and depth have no shared request option yet. Do not silently substitute a provider for a hard requirement.
-- Catch `SearchFailure` and branch on `kind`. `httpStatus` can be 200 for a business error. `retryAfter` is an optional [HTTP delay](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3). `retryable` is advisory and can be unknown. There is no automatic retry or fallback. `observed` reports an opaque ID, provider, elapsed milliseconds, count, outcome and error category per call. It omits the query, credentials, bodies and billing estimates.
+- Catch `SearchFailure` and branch on `kind`. `httpStatus` can be 200 for a business error. `retryAfter` is an optional [HTTP delay](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3). `retryable` is advisory and can be unknown. By default a failure stops the search. `observed` reports an opaque ID, provider, elapsed milliseconds, count, outcome and error category per call. It omits the query, credentials, bodies and billing estimates.
 - In the Demo, choose **博查 · Bocha** and supply your own key. The [fixture](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/src/test/resources/bocha.json) is based on the documented response. A live test needs both `LIVE_WEB_SEARCH=1` and `BOCHA_API_KEY`. Run only the `SearchProvidersTest.liveBocha` test if you authorize that provider alone.
+
+### Opt-in provider fallback { #search-fallback }
+
+In development builds, create one route per run. Show both recipients before approval. The Demo settings continue to use only the selected service. A host can explicitly allow one alternative for the same query if the first provider rejects it with a rate limit (429), unavailability (503) or recognized quota rejection (402, Tavily 432/433). The host must independently confirm no charge. Do not infer this from the status code.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-fallback"
+```
+
+- Bind both endpoint and credential revisions in `stillAuthorized`. Use a thread-safe `reserve` for each provider. `maxUses` counts tool calls and `maxRequests` limits provider attempts, including rejections. A denied reservation consumes a slot. Keep a separate durable ledger for cross-run spending.
+- Apply domain restrictions to the whole route. Both adapters must support them. Use `observed` on each adapter to see which one ran. The returned source carries the actual provider.
+- Timeouts, uncertain costs, missing permissions, empty results and malformed bodies stop the search. Each adapter observes its own valid Retry-After within the route. A local cooldown cannot trigger another switch.
 
 ## Hosted search
 

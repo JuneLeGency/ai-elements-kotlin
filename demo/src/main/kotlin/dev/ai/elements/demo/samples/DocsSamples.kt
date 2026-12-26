@@ -101,6 +101,8 @@ import dev.ai.elements.harness.search.SearchObservation
 import dev.ai.elements.harness.search.SearchRequest
 import dev.ai.elements.harness.search.observed
 import dev.ai.elements.harness.search.restrictDomains
+import dev.ai.elements.harness.search.TavilySearchProvider
+import dev.ai.elements.harness.search.withApprovedFallback
 import dev.ai.elements.harness.planning.Planning
 import dev.ai.elements.harness.sandbox.AlpineSandbox
 import dev.ai.elements.harness.shell.Shell
@@ -1060,6 +1062,30 @@ fun offlineSearch() = dev.ai.elements.harness.search.WebSearchProvider { request
     ))
 }
 // --8<-- [end:web-search]
+
+// --8<-- [start:search-fallback]
+fun approvedSearchRoute(
+    tavilyKey: String,
+    bochaKey: String,
+    stillAuthorized: (String) -> Boolean,
+    confirmUnbilled: (SearchFailure) -> Boolean,
+    reserve: (String) -> Boolean,
+    observe: (SearchObservation) -> Unit,
+): dev.ai.elements.harness.search.WebSearch {
+    val route = TavilySearchProvider(tavilyKey).observed(observe)
+        .withApprovedFallback(
+            backup = BochaSearchProvider(bochaKey).observed(observe),
+            maxRequests = 2,
+            stillAuthorized = stillAuthorized,
+            confirmUnbilled = confirmUnbilled,
+            reserve = reserve,
+        )
+        .restrictDomains(include = setOf("example.org"))
+    return dev.ai.elements.harness.search.WebSearch(
+        route, maxUses = 1, requiresApproval = true, source = "Tavily → Bocha",
+    )
+}
+// --8<-- [end:search-fallback]
 
 // --8<-- [start:search-provenance]
 suspend fun approvedLookup(

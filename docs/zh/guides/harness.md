@@ -246,8 +246,20 @@ SearchApi.io 支持 `duckduckgo`、`google`、`bing`、`baidu`、`sogou`、`yaho
 - Exa、Keenable、SearXNG 和[博查](https://docs.bocha.cn/api-reference/web-search)可提供发布日期。[Tavily](https://docs.tavily.com/documentation/api-reference/endpoint/search) 和 [Brave](https://api-dashboard.search.brave.com/documentation/services/llm-context) 的日期可能表示发布或修改，单独放在 `estimatedAt`。摘要和服务商日期都需要核实。
 - 在 `dev.ai.elements.core.model` 导入 `Message.sourceDetails`。使用任务模块时，可在 `dev.ai.elements.harness.runtime` 导入 `AgentTask.reportSourceDetails()`，顺序与原来的报告链接一致。只有原回答中存在有效的显式引用标注，才会标为 `cited`。纯文本回答缺少标注时无法断定是否使用过该来源。数字序号不足以确认引用。本地元数据不会随 AI SDK 请求发送。
 - `provider.capabilities` 给出密钥要求、库的结果上限（10 条）和强制域名过滤支持。博查与 Tavily 可选包含或排除一组域名，允许 1–100 个 DNS 名称，包含子域。宿主构造 `WebSearch` 前固定限制，适配器将条件发给上游并复查返回的域名。不支持的限制在发送前拒绝。语言、地区、时间范围、安全搜索和深度暂未统一，宿主有硬性要求时应拒绝不满足条件的来源。
-- 直接调用时捕获 `SearchFailure`，按 `kind` 分支。业务失败时 `httpStatus` 可能为 200。`retryAfter` 是可选的 [HTTP 等待时长](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)，`retryable` 是可能为空的建议。库不会自动重试或切换服务。`observed` 每次只回报请求标识、来源、耗时、结果数、状态和错误分类，省略查询正文、凭证、响应正文和费用估算。
+- 直接调用时捕获 `SearchFailure`，按 `kind` 分支。业务失败时 `httpStatus` 可能为 200。`retryAfter` 是可选的 [HTTP 等待时长](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)，`retryable` 是可能为空的建议。默认不重试或切换服务。`observed` 每次只回报请求标识、来源、耗时、结果数、状态和错误分类，省略查询正文、凭证、响应正文和费用估算。
 - Demo 可选择「博查 · Bocha」自行填入密钥。默认使用[脱敏样例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/harness/harness-web-search/src/test/resources/bocha.json)验证。真实测试要求同时设置 `LIVE_WEB_SEARCH=1` 和 `BOCHA_API_KEY`。如果只授权博查，单独运行 `SearchProvidersTest.liveBocha`。
+
+### 显式启用备用搜索服务 { #search-fallback }
+
+开发版支持每轮构造一条主备路由。审批前应展示两个接收方。Demo 设置仍只使用所选服务。仅当主服务明确拒绝请求，且宿主独立确认没有计费，才允许用同一查询访问一次备用服务。候选拒绝包括限流（429）、暂不可用（503）和已识别的额度拒绝（402、Tavily 432/433）。不能单凭状态码判断未计费。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:search-fallback"
+```
+
+- `stillAuthorized` 应核对原端点和密钥版本。用线程安全的 `reserve` 按服务分别预留费用。`maxUses` 统计工具调用，`maxRequests` 限制服务请求尝试，包含被拒绝的请求。预算预留失败也占用一次名额。跨轮费用仍需独立的持久化账本。
+- 对整个路由施加域名限制，两端都必须支持。给每个适配器分别附加 `observed`，返回来源保留实际提供方。
+- 超时、费用未知、权限不足、空结果及响应解析失败均不切换。主备在路由存活期间分别遵守有效的 Retry-After。冷却期内的本地拒绝不会再次触发切换。
 
 ## 模型原生搜索 { #hosted-search }
 

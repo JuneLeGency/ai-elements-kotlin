@@ -70,6 +70,14 @@ LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHar
 LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
 ```
 
+### 备用搜索评测 { #search-fallback-eval }
+
+主机需配置 `BAILIAN_API_KEY`。模型使用合成资料并可能产生费用。两个搜索端均使用本地 HTTP 样例。检查一次工具审批、两次搜索尝试，以及回答是否引用备用来源。
+
+```bash
+LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:testDebugUnitTest --rerun --tests '*SearchFallbackTest*'
+```
+
 ### 百炼行程预算恢复 { #goal-recovery }
 
 重启后中继会对首个住宿请求返回本地 429，要求等待 5 秒，并用单调时钟检查间隔。提前重试会使测试失败。被拒绝的请求不会发往百炼。
