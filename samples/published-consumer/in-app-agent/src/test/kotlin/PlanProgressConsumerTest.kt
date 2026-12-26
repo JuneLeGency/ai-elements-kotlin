@@ -1,5 +1,12 @@
 package dev.ai.elements.samples.inappagent
 
+import dev.ai.elements.core.agent.CalculatorTool
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.harness.planning.GoalInterpreter
+import dev.ai.elements.harness.planning.GoalAssessment
+import kotlinx.coroutines.flow.flowOf
 import dev.ai.elements.harness.planning.CandidateReview
 import dev.ai.elements.harness.planning.GoalDraftStep
 import dev.ai.elements.harness.planning.ReviewDecision
@@ -21,6 +28,24 @@ import org.junit.rules.TemporaryFolder
 
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
+
+    @Test fun interpretAndAssessOnlyPublishedReads() = runBlocking<Unit> {
+        val goal = "Multiply 9 by 5"
+        val proposed = """{"steps":[{"id":"a","tool":"calculate","arguments":{"expression":"9*5"},"criterion":"product","dependsOn":[]}]}"""
+        val answers = listOf(proposed, "SUPPORTED").iterator()
+        val model = ChatBackend { flowOf(ChatEvent.TextDelta("result", answers.next()), ChatEvent.Finish) }
+        val agent = GoalInterpreter(model, listOf(CalculatorTool), { true }, {})
+        var receipt: String? = null
+        val flow = TaskPlanStore(files.root, "multiply", "first").prepareGoal({ true },
+            { draft -> agent.read(draft.steps.single()).tool == "calculate" },
+            { _, run, ref -> ref == run && receipt == "45" },
+        ) { requireNotNull(agent.interpret(goal)) }
+        assertTrue(flow.execute(1, 1) { job ->
+            receipt = agent.execute(job, { it.arguments.toString() == """{"expression":"9*5"}""" }, ToolApprover { false }) {}
+            job.runId
+        }.completed)
+        assertEquals(GoalAssessment.SUPPORTED, agent.assess(goal, flow, { _, _ -> receipt }) { it["a"] == "45" })
+    }
 
     @Test fun workflowReopensFromPublishedArtifactWithoutDemoOrRuntime() = runBlocking<Unit> {
         fun store(run: String) = TaskPlanStore(files.root, "inspection", run)

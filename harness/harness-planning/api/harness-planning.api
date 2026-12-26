@@ -18,6 +18,15 @@ public final class dev/ai/elements/harness/planning/ClaimTransfer : java/lang/En
 	public static fun values ()[Ldev/ai/elements/harness/planning/ClaimTransfer;
 }
 
+public final class dev/ai/elements/harness/planning/GoalAssessment : java/lang/Enum {
+	public static final field CONFLICT Ldev/ai/elements/harness/planning/GoalAssessment;
+	public static final field INSUFFICIENT Ldev/ai/elements/harness/planning/GoalAssessment;
+	public static final field SUPPORTED Ldev/ai/elements/harness/planning/GoalAssessment;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/planning/GoalAssessment;
+	public static fun values ()[Ldev/ai/elements/harness/planning/GoalAssessment;
+}
+
 public final class dev/ai/elements/harness/planning/GoalDispatch {
 	public final fun getInputs ()Ljava/util/List;
 	public final fun getItem ()Ldev/ai/elements/harness/planning/PlanItem;
@@ -69,6 +78,15 @@ public final class dev/ai/elements/harness/planning/GoalInput {
 	public final fun getStepId ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/planning/GoalInterpreter {
+	public fun <init> (Ldev/ai/elements/core/chat/ChatBackend;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;I)V
+	public synthetic fun <init> (Ldev/ai/elements/core/chat/ChatBackend;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun assess (Ljava/lang/String;Ldev/ai/elements/harness/planning/GoalWorkflow;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun execute (Ldev/ai/elements/harness/planning/GoalDispatch;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/core/chat/ToolApprover;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun interpret (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun read (Ldev/ai/elements/harness/planning/GoalDraftStep;)Ldev/ai/elements/harness/planning/GoalRead;
+}
+
 public final class dev/ai/elements/harness/planning/GoalPlan {
 	public fun <init> (Ljava/util/List;Ljava/util/Map;Lkotlin/jvm/functions/Function3;)V
 	public final fun claim (Ldev/ai/elements/harness/planning/TaskPlanStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -104,6 +122,12 @@ public final class dev/ai/elements/harness/planning/GoalPlanDraft {
 public final class dev/ai/elements/harness/planning/GoalPlanDraft$Companion {
 	public final fun parseJson (Ljava/lang/String;Ljava/lang/String;I)Ldev/ai/elements/harness/planning/GoalPlanDraft;
 	public static synthetic fun parseJson$default (Ldev/ai/elements/harness/planning/GoalPlanDraft$Companion;Ljava/lang/String;Ljava/lang/String;IILjava/lang/Object;)Ldev/ai/elements/harness/planning/GoalPlanDraft;
+}
+
+public final class dev/ai/elements/harness/planning/GoalRead {
+	public final fun getArguments ()Lkotlinx/serialization/json/JsonObject;
+	public final fun getCriterion ()Ljava/lang/String;
+	public final fun getTool ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/harness/planning/GoalReplanResult {
