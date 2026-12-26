@@ -28,6 +28,43 @@ class GoalPlanTest {
         assertFalse(graph().complete(store(run), id, "other"))
     }
 
+    @Test fun repeatedHandoffIsRecognizedOnlyForTheOriginalTuple() = runBlocking<Unit> {
+        store("seed").set(plan)
+        assertTrue(graph().claim(store("a"), "left", "seed"))
+        val outcomes = (1..8).map { async(Dispatchers.IO) {
+            graph().transferInterrupted(store("b"), "left", "a", "ticket", true)
+        } }.awaitAll()
+        assertEquals(1, outcomes.count { it == ClaimTransfer.ACQUIRED })
+        assertEquals(7, outcomes.count { it == ClaimTransfer.ALREADY_ACQUIRED })
+        assertEquals(ClaimTransfer.REJECTED, graph().transferInterrupted(store("b"), "left", "a", "ticket", false))
+        assertEquals(ClaimTransfer.REJECTED, graph().transferInterrupted(store("b"), "left", "a", "other", true))
+        assertEquals(ClaimTransfer.REJECTED, graph().transferInterrupted(store("c"), "left", "a", "ticket", true))
+        assertEquals(ClaimTransfer.REJECTED, graph().transferInterrupted(store("b"), "left", "stale", "ticket", true))
+        assertFalse(graph().retryInterrupted(store("b"), "left", "a", true))
+        assertTrue(graph().retryInterrupted(store("c"), "left", "b", true))
+        assertFalse(graph().retryInterrupted(store("a"), "left", "c", true))
+        assertEquals(ClaimTransfer.REJECTED, graph().transferInterrupted(store("b"), "left", "a", "ticket", true))
+        facts.add(Triple("left", "a", "late"))
+        assertFalse(graph().complete(store("a"), "left", "late"))
+        facts.add(Triple("left", "c", "new"))
+        assertTrue(graph().complete(store("c"), "left", "new"))
+    }
+
+    @Test fun transferReceiptCannotBypassChangedEvidenceOrCompletion() = runBlocking<Unit> {
+        store("seed").set(plan)
+        finish("left", "a")
+        finish("right", "b")
+        assertTrue(graph().claim(store("old"), "join", "seed"))
+        suspend fun transfer() = graph().transferInterrupted(store("new"), "join", "old", "op", true)
+        assertEquals(ClaimTransfer.ACQUIRED, transfer())
+        facts.remove(Triple("left", "a", "ref"))
+        assertEquals(ClaimTransfer.REJECTED, transfer())
+        facts.add(Triple("left", "a", "ref"))
+        facts.add(Triple("join", "new", "receipt"))
+        assertTrue(graph().complete(store("new"), "join", "receipt"))
+        assertEquals(ClaimTransfer.REJECTED, transfer())
+    }
+
     @Test fun concurrentClaimsAndInterruptedRecoveryFenceOldWorkers() = runBlocking<Unit> {
         store("seed").set(plan)
         val claims = (1..8).map { i -> async(Dispatchers.IO) { graph().claimNext(store("run-$i")) } }

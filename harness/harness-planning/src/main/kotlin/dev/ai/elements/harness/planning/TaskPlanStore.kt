@@ -118,8 +118,13 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
         val inputs: Map<String, String>? = null,
         val evidence: String? = null,
         val stamp: String? = null,
+        val priorOwners: List<String> = emptyList(),
+        val transferId: String? = null,
     ) {
         init {
+            require(priorOwners.none { it.isBlank() || it == runId } && priorOwners.distinct().size == priorOwners.size)
+            require(priorOwners.isEmpty() || inputs != null)
+            require(transferId == null || (transferId.isNotBlank() && priorOwners.isNotEmpty()))
             require((evidence == null) == (stamp == null))
             if (inputs != null) {
                 require(inputs.all { it.key.isNotBlank() && it.value.isNotBlank() })
@@ -162,7 +167,11 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
                 value.jsonPrimitive.also { require(it.isString) }.content
             }
             Step(PlanItem(text("id"), text("content"), TaskStatus.parse(text("status")), text("activeForm")),
-                text("runId"), inputs, record["evidence"]?.let { text("evidence") }, record["stamp"]?.let { text("stamp") })
+                text("runId"), inputs, record["evidence"]?.let { text("evidence") }, record["stamp"]?.let { text("stamp") },
+                record["priorOwners"]?.jsonArray?.map { it.jsonPrimitive.also { value -> require(value.isString) }.content }
+                    .orEmpty(),
+                record["transferId"]?.let { text("transferId") },
+            )
         }.also { steps ->
             require(steps.all { it.item.id.isNotBlank() && it.runId.isNotBlank() } &&
                 steps.distinctBy { it.item.id }.size == steps.size) { "Invalid stored plan steps" }
@@ -177,6 +186,10 @@ class TaskPlanStore(directory: File, taskId: String, private val runId: String) 
                 put("status", step.item.status.wire)
                 put("activeForm", step.item.activeForm)
                 put("runId", step.runId)
+                if (step.priorOwners.isNotEmpty()) {
+                    put("priorOwners", JsonArray(step.priorOwners.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                }
+                step.transferId?.let { put("transferId", it) }
                 step.inputs?.let { inputs ->
                     put("inputs", buildJsonObject { inputs.forEach { (id, stamp) -> put(id, stamp) } })
                 }

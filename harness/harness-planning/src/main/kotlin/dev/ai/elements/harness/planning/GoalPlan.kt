@@ -6,6 +6,9 @@ import java.util.UUID
 /** Derived from the host's approved plan, current writers and live evidence. */
 enum class GoalStepState { BLOCKED, READY, RUNNING, VERIFIED, NEEDS_REVIEW, CANCELLED }
 
+/** Only ACQUIRED denotes a new transfer. No outcome starts a task. */
+enum class ClaimTransfer { ACQUIRED, ALREADY_ACQUIRED, REJECTED }
+
 /** A local view. A model's [PlanItem.status] alone cannot make a step [GoalStepState.VERIFIED]. */
 data class GoalStepProgress(val item: PlanItem, val runId: String, val state: GoalStepState)
 
@@ -112,7 +115,7 @@ class GoalPlan(
         val state = evaluate(rows)
         val id = approved.keys.firstOrNull { state.getValue(it).second == GoalStepState.READY }
             ?: return@evaluate null to null
-        if (rows.any { it.runId == run }) return@evaluate null to null
+        if (rows.any { it.runId == run || run in it.priorOwners }) return@evaluate null to null
         val item = state.getValue(id).first.item.copy(status = TaskStatus.IN_PROGRESS)
         val inputs = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
         Step(item, run, inputs) to GoalStepProgress(item, run, GoalStepState.RUNNING)
@@ -129,14 +132,46 @@ class GoalPlan(
         stepId: String,
         expectedRunId: String,
         confirmedSafeToRetry: Boolean,
-    ): Boolean {
-        if (!confirmedSafeToRetry) return false
+    ): Boolean = transfer(store, stepId, expectedRunId, null, confirmedSafeToRetry) == ClaimTransfer.ACQUIRED
+
+    /**
+     * Resume the *same* handoff after a process exit between plan transfer and queue admission.
+     * Persist a fresh, opaque operation ID in the host before calling. Supply the same ID, old
+     * writer and new writer on reopen. Recheck authorization and retry safety every time.
+     * ALREADY_ACQUIRED requires queue/receipt reconciliation, never unconditional redispatch.
+     */
+    suspend fun transferInterrupted(
+        store: TaskPlanStore,
+        stepId: String,
+        expectedRunId: String,
+        operationId: String,
+        confirmedSafeToRetry: Boolean,
+    ): ClaimTransfer {
+        require(operationId.isNotBlank())
+        return transfer(store, stepId, expectedRunId, operationId, confirmedSafeToRetry)
+    }
+
+    private suspend fun transfer(
+        store: TaskPlanStore,
+        stepId: String,
+        expectedRunId: String,
+        operationId: String?,
+        confirmed: Boolean,
+    ): ClaimTransfer {
+        if (!confirmed) return ClaimTransfer.REJECTED
         return store.evaluate { rows, run ->
-            val (step, status) = evaluate(rows)[stepId] ?: return@evaluate null to false
-            if (status != GoalStepState.RUNNING || step.runId != expectedRunId || rows.any { it.runId == run }) {
-                return@evaluate null to false
+            val (step, status) = evaluate(rows)[stepId] ?: return@evaluate null to ClaimTransfer.REJECTED
+            if (status != GoalStepState.RUNNING) return@evaluate null to ClaimTransfer.REJECTED
+            if (step.runId == run && operationId != null && step.transferId == operationId &&
+                step.priorOwners.lastOrNull() == expectedRunId) {
+                return@evaluate null to ClaimTransfer.ALREADY_ACQUIRED
             }
-            step.copy(runId = run) to true
+            if (step.runId != expectedRunId || rows.any { it.runId == run || run in it.priorOwners } ||
+                operationId != null && rows.any { it.transferId == operationId }) {
+                return@evaluate null to ClaimTransfer.REJECTED
+            }
+            step.copy(runId = run, priorOwners = step.priorOwners + step.runId, transferId = operationId) to
+                ClaimTransfer.ACQUIRED
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.ai.elements.samples.inappagent
 
+import dev.ai.elements.harness.planning.ClaimTransfer
 import dev.ai.elements.harness.planning.GoalPlan
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
@@ -28,6 +29,17 @@ class PlanProgressConsumerTest {
         assertFalse(goal.complete(plan("first"), "rail", "verified"))
         assertTrue(goal.complete(plan("replacement"), "rail", "verified"))
         assertEquals("trip", goal.claimNext(plan("last"))?.item?.id)
+    }
+
+    @Test fun transferCanBeReconciledAfterReopeningThePlan() = runBlocking<Unit> {
+        val items = listOf(PlanItem("read", "read notes"))
+        fun plan(run: String) = TaskPlanStore(files.root, "goal", run)
+        fun goal() = GoalPlan(items, emptyMap()) { _, _, _ -> false }
+        plan("seed").set(items)
+        assertTrue(goal().claim(plan("old"), "read", "seed"))
+        assertEquals(ClaimTransfer.ACQUIRED, goal().transferInterrupted(plan("new"), "read", "old", "wake", true))
+        assertEquals(ClaimTransfer.ALREADY_ACQUIRED, goal().transferInterrupted(plan("new"), "read", "old", "wake", true))
+        assertEquals(ClaimTransfer.REJECTED, goal().transferInterrupted(plan("new"), "read", "old", "wake", false))
     }
 
     @Test fun aVerifiedResultReleasesTheDependentStep() = runBlocking<Unit> {
