@@ -53,6 +53,8 @@ The development Demo can [plan integer expenses](docs/guides/personal-agent.md#p
 
 The development Demo adds [source checks](docs/guides/personal-agent.md#evidence-task). Search finds candidate links. The task compares a confirmed page with a bundled guide and preserves completed reads across process loss. The checker flags likely copies and differing quoted dates and can request a second page when evidence is weak.
 
+Development builds of `harness-planning` support [recoverable workflows](docs/guides/personal-agent.md#goal-workflow) without a UI or a task runtime dependency.
+
 Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.

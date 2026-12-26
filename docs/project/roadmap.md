@@ -29,6 +29,8 @@ Expense planning now turns one goal into 2–5 integer lines. A confirmed recove
 
 [Source checks](../guides/personal-agent.md#evidence-task) combine guide retrieval, a bounded search rewrite, approved web reading and passage comparison. The API 37 fixture tests process loss at approval. A separate opt-in host test uses live Brave and Bailian. Qwen4 passed eight fixed-document scenarios in three rounds, including recovery at the second approval.
 
+[Recoverable workflows](../guides/personal-agent.md#goal-workflow) share planning, read execution, receipt checks and bounded recovery across the two Demo flows.
+
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.
 
 The records below retain their original version and test environment.

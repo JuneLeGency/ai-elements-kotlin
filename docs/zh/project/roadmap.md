@@ -29,6 +29,8 @@ Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立�
 
 [来源核验](../guides/personal-agent.md#evidence-task)已接入指南检索、一次搜索改写、网页确认和段落比对。API 37 模拟器验证审批时中断。独立主机测试使用真实 Brave 和百炼。 Qwen4 连续三轮通过八个固定材料场景，含第二页审批时重建任务库。
 
+[可恢复工作流](../guides/personal-agent.md#goal-workflow)已将两条 Demo 流程中的规划、只读执行、回执检查与有界恢复下沉至规划模块。
+
 [排队重试](../guides/personal-agent.md#queued-retry)已验证旧唤醒无法派发后继任务。宿主还可选择按白名单刷新失效的只读步骤，并授权在相同文档集内切换到本地检索。
 
 以下记录按工作项保留当时的版本和验证环境。

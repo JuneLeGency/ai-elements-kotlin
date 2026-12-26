@@ -26,6 +26,19 @@
 - 开发版中，后台已有追问排队且最新回复含未确认的 `EDIT`、`DELETE`、`MOVE` 或 `EXECUTE` 时，即使模型正常结束，任务也会转为 `INTERRUPTED`。先核实外部结果，用户确认后用 `resumeFollowUps` 或 `resumeFollowUpsCoalesced` 继续。旧轮次仍可查看，恢复时不会发送旧指令。自定义工具应声明准确的 `category`。宿主还可用 `planFollowUpRecheck` 按工具名复核。
 - `reviewBeforeDelivery` 可配合 `verifyPostWriteObservation`（校验写后存在非变更性重新观察，支持按 `ToolPart.location` 精确匹配与 `requiredTools` 校验）及 `TaskOutbox.flushClassified`（区分 `PARENT_BUSY`、`TRANSIENT_FAILURE`、`AUTHORIZATION_REVOKED` 与 `PERMANENT_FAILURE`）使用。`BudgetWatch` 支持跨重启单次预警、带上限的延长审批与单次无工具收尾认领。`harness-scheduler-runtime` 的 `ExecutionWindow` 与 `evaluateEventTriage` 提供允许触发时段、`SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` 错过窗口策略及冷却限频。
 
+### 可恢复工作流 { #goal-workflow }
+
+开发版 `harness-planning` 可独立使用，不新增对任务运行时或 UI 的依赖。每个目标使用独立计划库。宿主提供无工具模型、实时授权检查、审核草案内容及依赖的策略，以及核对回执引用的函数。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:goal-workflow"
+```
+
+- `prepareGoal` 仅在计划库为空时生成草案。并发创建可能调用模型两次，但只有一方可以提交。发生冲突后重新打开。已保存的步骤及依赖仍须通过当前宿主审核。旧计划需用可信的 `legacy` 函数重建依赖。普通计划编辑请使用独立存储。
+- `reconcile` 核对原执行者已经保存但尚未提交到计划的回执。仅当旧执行者已停止且没有可用回执时，才能批准安全读取重试。`revise` 原子替换任务图，遇到执行中步骤冲突时拒绝修改。修订后使用返回的新工作流。
+- `execute` 限制单次并发和执行步数。执行者先保存证据，再返回不含原文的引用。外部写入和计划文件不在同一事务内，结果不明的操作要单独对账。
+- 有序候选使用 `reviewCandidates`。恢复的判定仍占名额，只有 `NEXT` 允许继续，名额用尽时的 `NEXT` 不能视为通过。宿主将判定与本次回执一起保存并在恢复时核对。`executePlannedRead` 固定参数，沿用标准工具事件。回调返回前保存关键事件。工具准入、预算和取消由宿主负责。
+
 ### 来源核验 { #evidence-task }
 
 在个人助理中选择支持工具的直连模型和默认推理强度。开启外部搜索、网页阅读与指南知识库，分别允许后台任务使用，并配置允许阅读的主机。在任务中心选择「来源核验」，输入公开关键词。查询会发给配置的搜索服务，主模型可能收到关键词和两份摘录。不要填写隐私或凭据。

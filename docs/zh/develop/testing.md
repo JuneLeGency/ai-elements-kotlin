@@ -87,6 +87,8 @@ LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:test
 
 使用本地 OpenAI 兼容模型运行 `LiveEvidencePlanTest`。持有 GPU 租约，设置 `LIVE_EVIDENCE_PLAN=1`、`LIVE_OPENAI_BASE_URL=http://127.0.0.1:端口/v1`（替换端口）和 `LIVE_OPENAI_MODEL`，运行 `./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveEvidencePlanTest'`。八项使用固定文本、实际推理及文件任务库。第二次审批场景从已保存的快照重建运行时，不涉及系统重启。
 
+同样的回环配置可配合 `LIVE_COST_WORKFLOW=1` 和 `*LiveCostWorkflowTest` 使用。测试在第二条明细发往模型前注入失败，由新宿主重开计划、核对回执、加入复核并检查只汇总一次。Android 验收时在共享设备命令末尾追加 `--local --cost` 或 `--local --evidence`，持有调度租约直至退出，每轮使用新的独立包名。本地模式只连接免密回环模型，拒绝跳转，不回退到云模型。来源场景仍会通过 HTTPS 阅读项目指南。
+
 按下节说明构建独立包，在 Python 命令末尾加上 `--parallel`。通过正式任务中心创建合成行程，回环中继挂起住宿请求。交通费回执可查看后，仅终止验收包进程。再次从列表进入原任务，展开历史并确认续跑。预期六次请求发往百炼，中断调用另留一笔未确认预留。中继对每步指定计算器，只截取任务面板。
 
 改用 `--parallel-dag` 可验证三分支任务。A、B 使用 qwen3.6-flash，C 选择同一连接的 qwen-plus 复核 A 与 B，汇总交回主模型。重开后先请求一次只含步骤状态与依赖的建议，再手动确认。检查九次上游请求的顺序、一次未确认预留、复核结果 608、最终结果 568 和撤销备用授权后的拒绝行为。

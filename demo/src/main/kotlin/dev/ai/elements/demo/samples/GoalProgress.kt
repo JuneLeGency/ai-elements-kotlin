@@ -1,6 +1,10 @@
 package dev.ai.elements.demo.samples
 
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.harness.planning.prepareGoal
+import dev.ai.elements.harness.planning.propose
 import dev.ai.elements.harness.planning.GoalPlan
 import dev.ai.elements.harness.planning.GoalDispatch
 import dev.ai.elements.harness.planning.GoalExecution
@@ -63,6 +67,28 @@ internal suspend fun startEvidenceReview(
     return step.state == GoalStepState.READY && plan.claim(store, "review", initialWriter)
 }
 // --8<-- [end:verified-goal]
+
+// --8<-- [start:goal-workflow]
+internal suspend fun inspectDocuments(
+    store: TaskPlanStore,
+    planner: ChatBackend,
+    prompt: String,
+    authorized: () -> Boolean,
+    approve: (GoalPlanDraft) -> Boolean,
+    account: suspend (ChatEvent.Usage) -> Unit,
+    verify: (String, String, String) -> Boolean,
+    findReceipt: suspend (String, String) -> String?,
+    approvedReadRetries: Map<String, String>,
+    inspect: suspend (GoalDispatch) -> String?,
+): GoalExecution {
+    val workflow = store.prepareGoal(authorized, approve, verify) {
+        planner.propose(prompt, authorized, account) { GoalPlanDraft.parseJson(it, maxSteps = 6) }
+    }
+    workflow.reconcile(findReceipt)
+    return workflow.execute(parallelism = 2, maxSteps = 6,
+        approvedReadRetries = approvedReadRetries, worker = inspect)
+}
+// --8<-- [end:goal-workflow]
 
 // --8<-- [start:parallel-goal]
 internal suspend fun executeApprovedSteps(

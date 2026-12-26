@@ -291,12 +291,15 @@ class LivePersonalAgentTest {
                 selectedCapabilities(setOf("docs"), mapOf("docs" to { KnowledgeSearch(provider, maxUses = 1) }))
             }).backend(approver)
         }
-        val prompt = "Use search_knowledge once for Festival. Return only the title of the show. If denied, say DENIED and stop."
+        val prompt = "First call search_knowledge exactly once with query Festival. The show title is unknown until " +
+            "the tool returns. Wait for its result. Only if the tool explicitly reports denial, reply DENIED " +
+            "and stop. Otherwise return only the title from the tool result."
         try {
             val east = runtime.submit("home", "east", prompt)
             val west = runtime.submit("home", "west", prompt)
             val pending = runtime.tasks.first { list -> list.size == 2 && list.all { it.needsAttention || !it.isActive } }
-            assertTrue("CHECK_PARALLEL_APPROVALS", pending.all { it.status == AgentTaskStatus.WAITING_APPROVAL })
+            assertTrue("CHECK_PARALLEL_APPROVALS " + pending.map { it.status to it.attempts.lastOrNull()?.failure },
+                pending.all { it.status == AgentTaskStatus.WAITING_APPROVAL })
             val a = pending.single { it.id == east }
             val b = pending.single { it.id == west }
             val aid = requireNotNull(a.approvalId)

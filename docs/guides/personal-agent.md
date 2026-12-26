@@ -26,6 +26,19 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 - In development builds, a normal model finish with queued follow-ups and an unconfirmed `EDIT`, `DELETE`, `MOVE` or `EXECUTE` in the latest reply leaves the task `INTERRUPTED`. Check the external result and obtain user confirmation before calling `resumeFollowUps` or `resumeFollowUpsCoalesced`. Previous turns remain visible locally and are excluded from the resumed prompt. Set accurate tool categories. Hosts can also check names with `planFollowUpRecheck`.
 - `reviewBeforeDelivery` pairs with `verifyPostWriteObservation` (ordered post-write read-back checks with optional exact `ToolPart.location` matching and `requiredTools` completion) and `TaskOutbox.flushClassified` (`PARENT_BUSY`, `TRANSIENT_FAILURE`, `AUTHORIZATION_REVOKED`, `PERMANENT_FAILURE`). `BudgetWatch` tracks restart-safe one-shot warnings, ceiling-bounded extensions, and single-use no-tool wrap-up claims. `ExecutionWindow` and `evaluateEventTriage` in `harness-scheduler-runtime` add allowed trigger hours, `SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` missed-window handling, and cooldown/rate-limit rules.
 
+### Recoverable workflows { #goal-workflow }
+
+Development builds of `harness-planning` expose these operations without adding a dependency on the task runtime or UI. Use a dedicated store per goal. The host supplies a tool-free model, a grant check, a policy that approves draft contents and dependencies, and a verifier for opaque references.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:goal-workflow"
+```
+
+- `prepareGoal` proposes only for an empty store. Concurrent proposals can cost two model calls. Only one can commit. Reopen after a conflict. Existing steps and edges are checked again under the current host policy. Older unbound plans require a trusted `legacy` reconstruction. Keep plain plan edits in a separate store.
+- `reconcile` checks missing commits for the original writer. Only approve a read retry after proving the prior worker stopped and no usable receipt exists. `revise` atomically changes the graph and rejects conflicts with active work. Use the returned workflow thereafter.
+- `execute` bounds parallelism and steps per invocation. The worker saves evidence before returning its reference. A verified graph does not make an external write atomic with the plan. Reconcile unknown effects separately.
+- For ordered alternatives use `reviewCandidates`. A recovered verdict consumes a slot. Only `NEXT` permits another attempt. An exhausted `NEXT` is inconclusive. Persist each decision with its scoped receipt and validate both on recovery. `executePlannedRead` keeps fixed arguments and forwards standard tool events. Persist the events before returning from the callback. The host still enforces tool admission, budget and cancellation.
+
 ### Source checks { #evidence-task }
 
 In personal mode, select a direct tool model with default reasoning. Enable external search, web reading and the guide library for background tasks and set allowed hosts. Select **Check sources** in the task center. Enter public keywords only. The search service receives the query. The primary model may receive keywords and both excerpts.

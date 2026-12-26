@@ -2,9 +2,6 @@ package dev.ai.elements.demo
 
 import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.core.agent.StaticCapability
-import dev.ai.elements.core.agent.runTool
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onEach
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -18,11 +15,16 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.AgentHarness
 import dev.ai.elements.harness.ModelBinding
-import dev.ai.elements.harness.planning.GoalPlan
+import dev.ai.elements.harness.planning.GoalDraftStep
+import dev.ai.elements.harness.planning.GoalPlanDraft
+import dev.ai.elements.harness.planning.executePlannedRead
+import dev.ai.elements.harness.planning.prepareGoal
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import dev.ai.elements.harness.planning.propose
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.PlanItem
 import dev.ai.elements.harness.planning.TaskPlanStore
-import dev.ai.elements.harness.planning.executeReady
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.selectedCapabilities
@@ -215,56 +217,46 @@ internal class ParallelGoal(base: File, private val parentId: String) {
             check(parent.id == parentId && valid())
             load(parent)
             val requested = ParallelSpec.parse(parent.goal, parent.agent)
-            fun store(writer: String) = TaskPlanStore(directory, parentId, writer)
-            fun graphFor(definition: ParallelSpec) = GoalPlan(definition.steps, definition.dependencies) { id, run, ref ->
-                valid() && run == ref && receipt(id, run) != null
-            }
-            val plan = store(parent.runId)
-            if (plan.get().isEmpty()) {
-                check(rows.value.isNullOrEmpty() && valid())
-                val proposed = if (!requested.automatic) null else {
+            val store = TaskPlanStore(directory, parentId, parent.runId)
+            fun ParallelSpec.definition() = GoalPlanDraft(steps.map { item ->
+                GoalDraftStep(item.id, item.content, dependencies[item.id].orEmpty())
+            })
+            fun restore(items: List<PlanItem>) =
+                if (requested.automatic) CostPlan.restore(parent.goal, items).spec else requested
+
+            var workflow = store.prepareGoal(
+                authorized = valid,
+                approve = { draft -> restore(draft.toPlanItems()).definition().steps == draft.steps },
+                verify = { id, run, ref -> run == ref && receipt(id, run) != null },
+                legacy = { restore(it).definition() },
+            ) {
+                check(rows.value.isNullOrEmpty())
+                if (!requested.automatic) requested.definition() else {
                     val planner = binding(BranchOptions()).backend(emptyList(), "", ToolApprover { false })
-                    val metered = ChatBackend { history ->
-                        planner.stream(history).onEach { event ->
-                            check(valid())
-                            if (event is ChatEvent.Usage) send(event)
-                        }
+                    planner.propose(CostPlan.prompt(parent.goal), valid, { send(it) }) { answer ->
+                        CostPlan.draft(parent.goal, answer).spec.definition()
                     }
-                    val reply = dev.ai.elements.harness.runHeadless(metered, CostPlan.prompt(parent.goal))
-                    check(valid())
-                    CostPlan.draft(parent.goal, reply.text)
                 }
-                plan.set(proposed?.spec?.steps ?: requested.steps)
-                costs.value = proposed
+            }
+            if (requested.automatic) costs.value = CostPlan.restore(parent.goal, workflow.draft.toPlanItems())
+
+            // A completed child may have committed just before the parent died.
+            val progress = workflow.reconcile { id, run -> run.takeIf { receipt(id, run) != null } }
+            val interrupted = progress.filter { it.state == GoalStepState.RUNNING }
+            val retries = interrupted.associate { step ->
+                check(parent.attempts.lastOrNull()?.restartedFrom != null && valid())
+                step.item.id to step.runId
             }
             val prior = costs.value
-            if (prior != null && !prior.audit && parent.attempts.lastOrNull()?.restartedFrom != null) {
-                val previous = graphFor(prior.spec)
-                val progress = previous.progress(plan)
-                // A confirmed interrupted line warrants one independent check before the pending total.
-                if (progress.any { it.item.id != "join" && it.state == GoalStepState.RUNNING } &&
-                    progress.single { it.item.id == "join" }.state == GoalStepState.BLOCKED) {
-                    val next = prior.withAudit()
-                    check(valid() && previous.replan(plan, next.spec.steps, next.spec.dependencies).applied)
-                    costs.value = next
-                }
+            if (prior != null && !prior.audit && interrupted.any { it.item.id != "join" } &&
+                progress.single { it.item.id == "join" }.state == GoalStepState.BLOCKED) {
+                val next = prior.withAudit()
+                workflow = workflow.revise(next.spec.definition())
+                costs.value = next
             }
             val cost = costs.value
-            val spec = if (requested.automatic) requireNotNull(cost).spec else requested
-            val graph = graphFor(spec)
-            // A completed child may have committed just before the parent died.
-            val retries = mutableMapOf<String, String>()
-            for (step in graph.progress(plan)) {
-                if (step.state != GoalStepState.RUNNING) continue
-                val id = step.item.id
-                if (receipt(id, step.runId) != null) {
-                    check(graph.complete(store(step.runId), id, step.runId))
-                } else {
-                    check(parent.attempts.last().restartedFrom != null && valid())
-                    retries[id] = step.runId
-                }
-            }
-            val result = graph.executeReady(plan, 2, spec.steps.size, retries, { valid() }) { job ->
+            val spec = cost?.spec ?: requested
+            val result = workflow.execute(2, spec.steps.size, retries) { job ->
                 val id = job.item.id
                 val inputs = job.inputs.associate {
                     check(it.reference == it.runId)
@@ -314,11 +306,9 @@ internal class ParallelGoal(base: File, private val parentId: String) {
                     if (cost != null && (localTotal || reply.text.isNotBlank() && reply.parts.none { it is ToolPart })) {
                         check(valid())
                         val tool = cost.tool(id, inputs)
-                        flow<ChatEvent> {
-                            val value = runTool(listOf(tool), ToolApprover { false }, "local-check-${job.runId}",
-                                tool.name, cost.arguments(id))
-                            if (localTotal) emit(ChatEvent.TextDelta("total", value))
-                        }.collect(::observe)
+                        val value = tool.executePlannedRead("local-check-${job.runId}",
+                            Json.parseToJsonElement(cost.arguments(id)).jsonObject, ToolApprover { false }, valid, ::observe)
+                        if (localTotal) observe(ChatEvent.TextDelta("total", requireNotNull(value)))
                     }
                     val end = System.currentTimeMillis()
                     val done = row.copy(status = AgentTaskStatus.COMPLETED, finishedAt = end,

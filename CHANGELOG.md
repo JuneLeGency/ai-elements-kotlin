@@ -6,6 +6,8 @@
 
 - Add opt-in expense planning in the Demo. Verify calculator receipts, replan an interrupted read after confirmation and sum checked inputs locally without a final model call.
 
+- Add recoverable goal workflows, fixed-argument reads and bounded candidate reviews to `harness-planning`. The Demo uses these APIs for expense checks and source comparison. Existing stores require explicit dependency reconstruction when adopted by the new workflow.
+
 - Add source checks to the Demo task center with bounded query refinement, page approval, receipt reuse and references chosen from original excerpts.
 - Flag potential copies and dates that differ in quoted passages. A separately approved second source may resolve weak evidence. Strictly read-only, restartable tasks can regain manual recovery after a matching final receipt for one unedited approval. Apply follow-up filters to the entire answer.
 

@@ -81,7 +81,7 @@ class ParallelGoalEvaluationTest {
             val port = requireNotNull(args.getString("evalPort")).toInt()
             require(port in 1024..65535)
             val profile = ProviderProfile("parallel-eval", "Parallel", ProviderKind.OPENAI,
-                "http://127.0.0.1:$port/v1", "qwen3.6-flash", useTools = true)
+                "http://127.0.0.1:$port/v1", args.getString("modelId") ?: "qwen3.6-flash", useTools = true)
             app.getSharedPreferences("demo-permissions", android.content.Context.MODE_PRIVATE)
                 .edit().putBoolean("asked-notifications", true).commit()
             app.providers.upsert(profile)

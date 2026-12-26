@@ -1,7 +1,7 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.agent.AgentTool
-import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.harness.planning.executePlannedRead
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
@@ -10,11 +10,13 @@ import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
-import dev.ai.elements.harness.runHeadless
+import dev.ai.elements.harness.planning.CandidateReview
+import dev.ai.elements.harness.planning.ReviewDecision
+import dev.ai.elements.harness.planning.propose
+import dev.ai.elements.harness.planning.reviewCandidates
 import dev.ai.elements.harness.runtime.AgentTask
 import java.util.UUID
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -168,19 +170,16 @@ internal class EvidenceRun(
             val calls = previous.filterIsInstance<ToolPart>()
             val sources = previous.filterIsInstance<SourcePart>()
             val query = task.goal
-            suspend fun ask(prompt: String): String {
-                check(valid())
-                val metered = ChatBackend { history -> model.stream(history).onEach {
-                    check(valid())
-                    if (it is ChatEvent.Usage) emit(it)
-                } }
-                return runHeadless(metered, prompt).text.also { check(valid()) }
-            }
+            fun arguments(name: String, value: String) =
+                buildJsonObject { put(if (name == "web_fetch") "url" else "query", value) }
+            fun priorRead(step: String, name: String, value: String) = calls.lastOrNull {
+                it.id.startsWith("$step:") && it.name == name && it.input == arguments(name, value).toString()
+            }?.takeIf { it.state == ToolState.OUTPUT_AVAILABLE && !it.preliminary }
             suspend fun read(step: String, name: String, value: String): Read {
                 check(valid())
-                val args = buildJsonObject { put(if (name == "web_fetch") "url" else "query", value) }
-                val prior = calls.lastOrNull { it.id.startsWith("$step:") && it.name == name && it.input == args.toString() }
-                if (prior != null && prior.state == ToolState.OUTPUT_AVAILABLE && !prior.preliminary) {
+                val args = arguments(name, value)
+                val prior = priorRead(step, name, value)
+                if (prior != null) {
                     // Message.reduce keeps only the first SourcePart per URL, including when
                     // the guide and web search returned the same page. Preserve receipt order.
                     val output = requireNotNull(prior.output)
@@ -189,25 +188,10 @@ internal class EvidenceRun(
                 }
                 val id = "$step:${UUID.randomUUID()}"
                 val links = mutableListOf<String>()
-                var output: String? = null
-                var denied = false
-                // Edited destinations require a new scoped request, never silently retarget this read.
-                val confirm = ToolApprover { call ->
-                    val decision = approvals.decide(call)
-                    valid() && decision.approved && (decision.editedInput == null || decision.editedInput == args)
+                val output = available.getValue(name).executePlannedRead(id, args, approvals, valid) { event ->
+                    if (event is ChatEvent.SourceUrl) links.add(event.url)
+                    emit(event)
                 }
-                flow<ChatEvent> { runTool(listOf(available.getValue(name)), confirm, id, name, args.toString()) }
-                    .collect { event ->
-                        check(valid())
-                        when (event) {
-                            is ChatEvent.SourceUrl -> links.add(event.url)
-                            is ChatEvent.ToolOutput -> if (!event.preliminary) output = event.output
-                            is ChatEvent.ToolDenied -> denied = true
-                            else -> Unit
-                        }
-                        emit(event)
-                    }
-                check(!denied && valid())
                 return output?.let { Read(it, links, id) } ?: Read("", emptyList(), id)
             }
 
@@ -228,10 +212,11 @@ internal class EvidenceRun(
                 // A narrower public query may contain only words already supplied by the user.
                 val prior = calls.lastOrNull { it.id.startsWith("refine:") && it.name == "web_search" }
                 val proposed = if (prior != null) Json.parseToJsonElement(prior.input).jsonObject
-                    .getValue("query").jsonPrimitive.content else ask(
+                    .getValue("query").jsonPrimitive.content else model.propose(
                     "Shorten search: remove the last qualifier. Return only the leading product name as a shorter substring " +
-                        "of this query, preserving spelling, no quotes: ${JsonPrimitive(query)}"
-                ).trim()
+                        "of this query, preserving spelling, no quotes: ${JsonPrimitive(query)}",
+                    valid, { emit(it) }, String::trim,
+                )
                 val shorter = proposed.trim('"', '\'').takeIf { it.length in 2 until query.length && query.contains(it) }
                     ?: query.substringBeforeLast(' ').trim()
                 if (shorter.length in 2 until query.length && query.contains(shorter)) {
@@ -239,30 +224,43 @@ internal class EvidenceRun(
                 }
             }
             val urls = (candidates.sortedBy { it == guide.url } + local.links.mapNotNull(::allowed))
-                .distinct().take(2)
-            var result = Finding.INCOMPLETE to ""
-            for ((index, url) in urls.withIndex()) {
+                .distinct()
+            val incomplete = Finding.INCOMPLETE to ""
+            val miss = CandidateReview(ReviewDecision.NEXT, incomplete)
+            val review = reviewCandidates(
+                candidates = urls, limit = 2, authorized = valid,
+                recover = { url ->
+                    val previousRead = priorRead("page0", "web_fetch", url)
+                    // Match the marker to the exact receipt saved before the second approval.
+                    if (url == urls.first() && urls.size > 1 && previousRead != null &&
+                        previous.filterIsInstance<TextPart>().any { it.id == "evidence-next-${previousRead.id}" }
+                    ) miss else null
+                },
+            ) { url ->
+                val index = urls.indexOf(url)
                 val receipt = read("page$index", "web_fetch", url)
-                if (receipt.links.singleOrNull() != url) continue
+                if (receipt.links.singleOrNull() != url) return@reviewCandidates miss
                 val page = Passage(url, receipt.output.substringAfter("\n$url\n", ""))
-                if (page.excerpts.isEmpty()) continue
-                // The next approval checkpoint also saves the first review. Reuse only
-                // the decision linked to this exact read after a process restart.
-                val marker = "evidence-next-${receipt.id}"
-                if (index == 0 && urls.size > 1 && previous.filterIsInstance<TextPart>().any { it.id == marker }) {
-                    continue
-                }
+                if (page.excerpts.isEmpty()) return@reviewCandidates miss
                 val comparison = Comparison(guide, page, titles)
-                val answer = ask(comparison.prompt(query))
-                val checked = runCatching { comparison.check(answer) }
-                result = checked.getOrElse { comparison.manual() }
-                // Never shop for a preferred answer to a conflict or spend on a malformed review.
-                if (checked.isFailure || !result.first.canSeekAnother || index == urls.lastIndex ||
-                    urls[index + 1] !in candidates) break
-                emit(ChatEvent.TextDelta(marker, label(result.first) + "\n\n" + result.second + "\n\n"))
-                emit(ChatEvent.TextEnd(marker))
-                result = Finding.INCOMPLETE to ""
+                val checked = model.propose(comparison.prompt(query), valid, { emit(it) }) { answer ->
+                    runCatching { comparison.check(answer) }
+                }
+                val result = checked.getOrElse { comparison.manual() }
+                val decision = when {
+                    result.first == Finding.CONSISTENT -> ReviewDecision.ACCEPT
+                    checked.isSuccess && result.first.canSeekAnother && index == 0 &&
+                        urls.getOrNull(1) in candidates -> ReviewDecision.NEXT
+                    else -> ReviewDecision.STOP
+                }
+                if (decision == ReviewDecision.NEXT) {
+                    val marker = "evidence-next-${receipt.id}"
+                    emit(ChatEvent.TextDelta(marker, label(result.first) + "\n\n" + result.second + "\n\n"))
+                    emit(ChatEvent.TextEnd(marker))
+                }
+                CandidateReview(decision, result)
             }
+            val result = review?.value ?: incomplete
             check(valid())
             emit(ChatEvent.TextDelta("finding", label(result.first) + "\n\n" + result.second))
             emit(ChatEvent.Finish)

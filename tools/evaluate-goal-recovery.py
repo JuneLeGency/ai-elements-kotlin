@@ -1,4 +1,4 @@
-"""Run inside android-sim-share phone, with fresh recovery APKs and a host-only Bailian key."""
+"""Run with android-sim-share and fresh APKs. --local uses a leased loopback model only."""
 import http.server
 import sys
 import json
@@ -41,6 +41,11 @@ def free_port():
     raise RuntimeError("No free emulator port pair")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class Relay(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -60,7 +65,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         body = self.rfile.read(size)
         request = json.loads(body)
-        if not request.get("stream") or (request.get("model") != MODEL and not (
+        if not request.get("stream") or (request.get("model") != self.server.model and not (
                 self.server.dag and self.server.phase == "parallel-resume" and request.get("model") == "qwen-plus")):
             return self.send_error(400)
         phase = self.server.phase
@@ -147,7 +152,8 @@ class Relay(http.server.BaseHTTPRequestHandler):
             return self.send_error(429)
         # The approved plan mandates a calculator receipt. Require the sole allowed tool on
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
-        request["enable_thinking"] = False
+        if self.server.key:
+            request["enable_thinking"] = False
         if request.get("tools") and not self.server.cost:
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
@@ -156,10 +162,12 @@ class Relay(http.server.BaseHTTPRequestHandler):
             else:
                 request["tool_choice"] = {"type": "function", "function": {"name": "calculate"}}
         body = json.dumps(request).encode()
-        req = urllib.request.Request(URL, data=body, headers={
-            "Content-Type": "application/json", "Authorization": "Bearer " + self.server.key})
+        headers = {"Content-Type": "application/json"}
+        if self.server.key:
+            headers["Authorization"] = "Bearer " + self.server.key
+        req = urllib.request.Request(self.server.endpoint, data=body, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=80) as result:
+            with self.server.opener.open(req, timeout=80) as result:
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
@@ -200,8 +208,21 @@ def main():
             and test == app + ".test" and apk.is_file() and test_apk.is_file(), "Check fixture build")
     if "SSL_CERT_FILE" not in os.environ and Path("/etc/ssl/cert.pem").is_file():
         os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
-    key = os.environ.pop("BAILIAN_API_KEY").strip()
-    require(key, "Missing Bailian key")
+    local = "--local" in sys.argv
+    key = os.environ.pop("BAILIAN_API_KEY", "").strip()
+    endpoint, model = URL, MODEL
+    if local:
+        require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"]),
+                "Choose one of --cost or --evidence for local inference")
+        key = ""
+        base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
+        model = os.environ.get("LIVE_OPENAI_MODEL", "")
+        match = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{4,5})/v1", base)
+        require(match and 1024 <= int(match[1]) <= 65535 and
+                re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", model), "Expected a loopback model")
+        endpoint = base + "/chat/completions"
+    else:
+        require(key, "Missing Bailian key")
     os.environ.pop("BAILIAN_KEY", None)
     logs = Path(tempfile.mkdtemp(prefix="ae-goal-"))
     port = free_port()
@@ -266,7 +287,7 @@ def main():
                                 else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
-                "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
+                "-e", "modelId", model, "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
                 "-e", "evidence", str(server.evidence).lower(),
                 "-e", "dag", str(server.dag).lower(), "-e", "cost", str(server.cost).lower(),
                 "-e", "handoff", str(handoff).lower(),
@@ -293,6 +314,16 @@ def main():
                                            check=False) == "ready"
                         if ready:
                             break
+                    if not ready and matches():
+                        # Only retain exit reasons and stack frames of this isolated fixture.
+                        exits = device("shell", "dumpsys", "activity", "exit-info", app, check=False)
+                        reasons = re.findall(r"reason=([0-9]+\s*\([A-Z_ ]+\))", exits)
+                        (logs / (phase + "-exit.txt")).write_text("\n".join(reasons[:6]))
+                        uid = device("shell", "run-as", app, "id", "-u", check=False)
+                        if uid.isdigit():
+                            crash = device("logcat", "-b", "crash", "-d", "--uid=" + uid, check=False)
+                            frames = re.findall(r"\bat (dev\.ai\.elements\.[^\n ]+)", crash)
+                            (logs / (phase + "-frames.txt")).write_text("\n".join(frames[:12]))
                     require(ready, "Checkpoint not reached. Inspect " + str(output))
                     pid = device("shell", "pidof", app)
                     require(pid.isdigit() and matches(), "Unexpected PID or AVD")
@@ -313,6 +344,8 @@ def main():
 
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
         server.key = key
+        server.model, server.endpoint = model, endpoint
+        server.opener = urllib.request.build_opener(NoRedirect(), *([urllib.request.ProxyHandler({})] if local else []))
         server.fixture = secrets.token_hex(16)
         server.calls = 0
         server.throttled_at = server.retry_elapsed = None
