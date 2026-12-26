@@ -598,6 +598,53 @@ class AgentRuntime(
     internal fun parallelGoal(id: String): ParallelGoal =
         parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
 
+    internal fun evidenceAgent(): String {
+        val route = parallelRoute()
+        val settings = agents.settings.value
+        val profile = providers.selected
+        require(settings.search.route(profile, settings.koogRuntime) == SearchMode.EXTERNAL &&
+            settings.research.web && settings.research.guides && settings.research.hosts.isNotEmpty())
+        return route.owner + "/evidence-v1:" + requireNotNull(settings.search.taskGrant) +
+            ":" + requireNotNull(settings.research.taskGrant) + route.spend
+    }
+
+    private fun evidenceBackend(task: AgentTask, approvals: ToolApprover): ChatBackend {
+        val profile = providers.selected
+        val snapshot = agents.settings.value
+        val price = snapshot.spending[profile.id]
+        val account = spendAccount(profile)
+        fun valid() = providers.selected == profile && agents.settings.value.let {
+            it.search == snapshot.search && it.research == snapshot.research && it.spending[profile.id] == price
+        } && runCatching { evidenceAgent() == task.agent }.getOrDefault(false)
+        check(valid())
+        val plain = profile.copy(systemPrompt = "")
+        val router = modelRouter(plain, null)
+        val key: suspend () -> String = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } }
+        val binding = if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
+            else spendLedger(account).model(task, router, plain, price.limits(), price.rates(profile.model),
+                stillAuthorized = ::valid, apiKey = key)
+        return EvidenceRun(task, snapshot.research.hosts, snapshot.search.maxUses, ::valid, {
+            val search = snapshot.search.capability(providers.secrets) { agents.settings.value.search }
+            val tools = dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research) + search)
+            val limits = price?.toolLimits()
+            tools.map { tool ->
+                if (limits == null || tool.name !in price.toolPrices()) tool
+                else toolSpendLedger(account).wrap(task = task, tool = tool, limits = limits,
+                    prices = price.toolPrices(), stillAuthorized = ::valid)
+            }
+        }, binding.backend(emptyList(), "", ToolApprover { false }), approvals,
+            appContext.getString(R.string.evidence_guide) to appContext.getString(R.string.evidence_page),
+        ) { finding ->
+            appContext.getString(when (finding) {
+                Finding.SAME_SITE -> R.string.evidence_same
+                Finding.CONSISTENT -> R.string.evidence_match
+                Finding.CONFLICT -> R.string.evidence_conflict
+                Finding.UNCLEAR -> R.string.evidence_unclear
+                Finding.INCOMPLETE -> R.string.evidence_incomplete
+            })
+        }.backend()
+    }
+
     internal fun parallelRoute(): ParallelRoute {
         val profile = providers.selected
         val snapshot = agents.settings.value
@@ -1127,6 +1174,14 @@ class AgentRuntime(
 
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
+        if (task.isEvidenceTask) {
+            require(task.agent == evidenceAgent() && task.goal.length in 2..200 && task.goal.none(Char::isISOControl) &&
+                task.attempts.drop(1).all { it.restartedFrom != null })
+            val reads = setOf("search_knowledge", "web_search", "web_fetch")
+            return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000, maxToolCalls = 5,
+                maxTaskToolCalls = 10, maxTaskTokens = 32_000, allowedTools = reads,
+                readOnlyTools = reads, allowLocalRestart = true)
+        }
         if (task.isParallelGoal) {
             val spec = ParallelSpec.parse(task.goal, task.agent)
             require(task.agent == parallelRoute().key(spec) && task.attempts.drop(1).all { it.restartedFrom != null })
@@ -1200,6 +1255,7 @@ class AgentRuntime(
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
     fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
+        if (task.isEvidenceTask) return evidenceBackend(task, approver)
         if (task.isParallelGoal) return parallelBackend(task)
         if (task.isConnectedText) return onlineBackend(task)
         val scheduled = task.agent.startsWith("scheduled:")

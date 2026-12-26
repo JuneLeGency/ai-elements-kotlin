@@ -27,6 +27,8 @@ The Demo task center supports 2–6 user-defined tasks, explicit dependencies, s
 
 Expense planning now turns one goal into 2–5 integer lines. A confirmed recovery can add an independent check via `GoalPlan.replan`. The host verifies tool inputs and results and totals only the original receipts. The API 37 Bailian test covers process loss and recovery.
 
+[Source checks](../guides/personal-agent.md#evidence-task) combine guide retrieval, a bounded search rewrite, approved web reading and passage comparison. The API 37 fixture tests process loss at approval. A separate opt-in host test uses live Brave and Bailian.
+
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.
 
 The records below retain their original version and test environment.

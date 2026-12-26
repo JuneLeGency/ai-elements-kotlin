@@ -6,6 +6,8 @@
 
 - 新增费用自主拆解。计算器核对每项回执，确认恢复后可插入复核步骤，最终在本地汇总，无需额外模型请求。
 
+- 任务中心新增来源核验，支持检索改写、网页审批、回执复用及可追溯的原文比对。
+
 - 新增可选的 `GoalPlan.executeReady`，限制并发数和总步数，按核验后的直接依赖回执汇合。个人助理评测新增第十项，重开两个文件库后仅补跑获准的失败读取。
 
 - 只读重试重开后等待原排队编号和当前授权，使用 `queuedRetryParent()` 核对。新增 `GoalPlan.refreshInvalidatedReads` 局部重算和 `VectorKnowledge.withLocalFallback` 同源文档本地检索。

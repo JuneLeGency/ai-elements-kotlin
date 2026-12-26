@@ -70,7 +70,14 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase.startswith("parallel-"):
+        if self.server.evidence:
+            step = "refine" if phase == "parallel-start" else "verify"
+            prefix = "Shorten search:" if step == "refine" else "Compare sources for"
+            require(prompt.startswith(prefix) and not request.get("tools"), "Unexpected evidence request")
+            require(step not in self.server.branches, "Duplicate evidence request")
+            self.server.branches.append(step)
+            print("Evidence step", step, flush=True)
+        elif phase.startswith("parallel-"):
             step = "rail" if prompt.startswith("Rail:") else "hotel" if prompt.startswith("Hotel:") else "join"
             if self.server.cost:
                 if prompt.startswith("Plan expenses:"):
@@ -156,7 +163,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
-                review = phase == "parallel-resume" and step == "advice"
+                review = phase == "parallel-resume" and step in ("advice", "verify")
                 answer = ""
                 for line in result:
                     if review and line.startswith(b"data:") and b"[DONE]" not in line:
@@ -164,7 +171,19 @@ class Relay(http.server.BaseHTTPRequestHandler):
                             answer += part["delta"].get("content") or ""
                     self.wfile.write(line)
                     self.wfile.flush()
-                if review:
+                if review and step == "verify":
+                    try:
+                        pair = json.loads(answer.strip().removeprefix("```json").removesuffix("```").strip())
+                        relation = pair.get("relation")
+                        require(relation in ("agree", "conflict", "unclear"), "Unexpected relation")
+                        for field in ("guide", "page"):
+                            passages = json.loads(prompt.split("\n" + field + "=")[1].split("\n")[0])
+                            require(type(pair[field]) is int and 0 <= pair[field] < len(passages), "Bad index")
+                        self.server.relation = relation
+                        print("Validated source pair", relation, flush=True)
+                    except (ValueError, TypeError, IndexError, KeyError, AttributeError):
+                        print("No structured source pair", flush=True)
+                elif review:
                     print("Review selected B:", answer.strip().replace(" ", "") == '["b"]', flush=True)
         except OSError as exc:
             print("Upstream transport failure", type(exc).__name__, flush=True)
@@ -237,15 +256,18 @@ def main():
         server.phase = phase
         server.dag = "--parallel-dag" in sys.argv
         server.cost = "--cost" in sys.argv
+        server.evidence = "--evidence" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
         kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
+                "-e", "evidence", str(server.evidence).lower(),
                 "-e", "dag", str(server.dag).lower(), "-e", "cost", str(server.cost).lower(),
                 "-e", "handoff", str(handoff).lower(),
                 "-e", "queuedRetry", str("--queued-retry" in sys.argv).lower(),
@@ -259,8 +281,9 @@ def main():
                             break
                         if phase == "parallel-start":
                             time.sleep(1)
-                            ready = server.paused.is_set() and device(
-                                "shell", "run-as", app, "cat", "files/parallel-ready", check=False) == "ready"
+                            marker = device("shell", "run-as", app, "cat", "files/parallel-ready", check=False)
+                            ready = (bool(re.fullmatch("[a-f0-9-]{36}", marker)) if server.evidence else
+                                     server.paused.is_set() and marker == "ready")
                         elif phase == "prepare":
                             ready = server.paused.wait(1)
                         else:
@@ -315,6 +338,19 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--evidence" in sys.argv:
+                server.branches = []
+                instrument("parallel-start")
+                instrument("parallel-resume")
+                require(getattr(server, "relation", None), "No validated source pair")
+                require(server.branches == ["refine", "verify"], "Expected one query change and one comparison")
+                (logs / "branches.json").write_text(json.dumps(server.branches))
+                for name in ("pending.png", "checked.png"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing evidence panel")
+                    (logs / name).write_bytes(image)
+                return
             if any(flag in sys.argv for flag in ("--parallel", "--parallel-dag", "--cost")):
                 server.branches = []
                 server.rejected = False

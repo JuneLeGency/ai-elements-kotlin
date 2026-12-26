@@ -51,6 +51,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版 Demo 可从一句目标[自主拆解整数费用](docs/zh/guides/personal-agent.md#parallel-goal)。确认恢复后可在汇总前增加独立验算，回执工具只汇总已核验的费用项。
 
+开发版任务中心加入[来源核验](docs/zh/guides/personal-agent.md#evidence-task)。搜索定位候选链接，经确认读取网页，与内置指南比对，进程重开后复用已完成的检索。
+
 `harness-runtime` 可选启用[任务模型预算](docs/zh/guides/personal-agent.md#task-spend)。宿主配置单价，发出请求前预留额度，执行后按原轮次查看估算。
 
 0.6.1 支持[模型路由与受控回退](docs/zh/guides/harness.md#model-routing)。可按请求能力选择模型，在明确授权且首个请求被拒绝时最多切换一次。

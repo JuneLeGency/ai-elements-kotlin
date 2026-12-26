@@ -68,6 +68,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.isParallelGoal
+import dev.ai.elements.demo.isEvidenceTask
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskBudgetStore
@@ -386,7 +387,10 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                     }
                     if (task == null) {
-                        ParallelLauncher(viewModel)
+                        Row {
+                            ParallelLauncher(viewModel)
+                            EvidenceLauncher(viewModel)
+                        }
                         AutomationSettingsButton(viewModel)
                         if (deliveryFailures.isNotEmpty()) {
                             DeliveryFailuresBanner(
@@ -509,7 +513,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        if (task.isActive || task.status == AgentTaskStatus.COMPLETED) {
+                        if (!task.isEvidenceTask && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
                             TaskFollowUp(viewModel, task)
                         } else if (task.status == AgentTaskStatus.FAILED || task.status == AgentTaskStatus.INTERRUPTED) {
                             RecoveryActions(viewModel, task)
@@ -519,6 +523,44 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun EvidenceLauncher(vm: ChatViewModel) {
+    var open by remember { mutableStateOf(false) }
+    TextButton({ open = true }, Modifier.testTag("evidence-new")) { Text(stringResource(R.string.evidence_title)) }
+    if (!open) return
+    val target = remember { runCatching { vm.runtime.evidenceAgent() }.getOrNull() }
+    val destination = remember { vm.providers.selected.model + " · " + vm.agents.settings.value.search.label }
+    var query by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) open = false },
+        title = { Text(stringResource(R.string.evidence_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (target == null) Text(stringResource(R.string.evidence_setup)) else {
+                    Text(destination)
+                    Text(stringResource(R.string.evidence_notice))
+                    OutlinedTextField(query, { if (it.length <= 200 && it.none(Char::isISOControl)) query = it },
+                        modifier = Modifier.testTag("evidence-query"), singleLine = true,
+                        label = { Text(stringResource(R.string.evidence_query)) })
+                }
+            }
+        },
+        confirmButton = {
+            if (target != null) FilledTonalButton({
+                busy = true
+                vm.launchEvidence(query.trim(), target) { ok ->
+                    busy = false
+                    if (ok) open = false
+                }
+            }, enabled = !busy && query.trim().length >= 2, modifier = Modifier.testTag("evidence-start")) {
+                Text(stringResource(R.string.evidence_title))
+            }
+        },
+        dismissButton = { TextButton({ open = false }, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

@@ -1,0 +1,147 @@
+package dev.ai.elements.demo
+
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.demo.data.TaskSpendSettings
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+
+import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.demo.data.ResearchSettings
+import dev.ai.elements.demo.data.SearchSettings
+
+class EvidenceEvaluationTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private fun waitFor(tag: String) = compose.waitUntil(30_000) {
+        compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
+
+    private fun tap(tag: String) {
+        waitFor(tag)
+        compose.onNodeWithTag(tag).performClick()
+    }
+
+    @Test fun interruptBeforeReadingAndReopen() {
+        val args = InstrumentationRegistry.getArguments()
+        val phase = args.getString("goalPhase")
+        assumeTrue(args.getString("evidence") == "true" && phase in setOf("parallel-start", "parallel-resume"))
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
+        fun current() = app.tasks.tasks.value.single()
+        fun calls() = current().messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
+        fun summary() = calls().map { it.name to it.state }.toString()
+        fun shot(name: String) {
+            compose.waitForIdle()
+            val image = compose.onNodeWithTag("task-center-panel").captureToImage().asAndroidBitmap()
+            app.filesDir.resolve("$name.png").outputStream().use {
+                check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        if (phase == "parallel-start") {
+            // Only this isolated package uses the Chinese UI. The shared system locale is unchanged.
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                app.getSystemService(android.app.LocaleManager::class.java).applicationLocales =
+                    android.os.LocaleList.forLanguageTags("zh-CN")
+            }
+            val port = requireNotNull(args.getString("evalPort")).toInt()
+            require(port in 1024..65535)
+            val profile = ProviderProfile("evidence-eval", "Evidence", ProviderKind.OPENAI,
+                "http://127.0.0.1:$port/v1", "qwen3.6-flash", useTools = true)
+            app.getSharedPreferences("demo-permissions", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("asked-notifications", true).commit()
+            app.providers.upsert(profile)
+            app.providers.select(profile.id)
+            app.providers.setApiKey(profile.id, requireNotNull(args.getString("fixtureId")))
+            app.settings.setPersonalMode(true)
+            val limits = TaskSpendSettings(app.runtime.routeOwner(profile), "1", "2", "0.1", "1", "2")
+            runBlocking {
+                assertTrue(app.agents.saveSearch(app.agents.settings.value.search,
+                    SearchSettings(enabled = true, tasks = true, confirm = false)))
+                assertTrue(app.agents.saveResearch(app.agents.settings.value.research,
+                    ResearchSettings(web = true, guides = true, tasks = true)))
+                assertTrue(app.agents.saveSpending(profile.id, null, limits.copy(
+                    toolPerCall = "0.01", toolTask = "0.1", toolAccount = "0.2")))
+            }
+        }
+        runBlocking { app.tasks.restore() }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            tap("chat-mode")
+            tap("open-task-center")
+            fun awaitDecision() {
+                compose.waitUntil(90_000) {
+                    app.tasks.tasks.value.singleOrNull()?.let {
+                        it.status == AgentTaskStatus.WAITING_APPROVAL || !it.isActive
+                    } == true
+                }
+                assertEquals(summary(), AgentTaskStatus.WAITING_APPROVAL, current().status)
+            }
+            if (phase == "parallel-start") {
+                tap("evidence-new")
+                waitFor("evidence-query")
+                compose.onNodeWithTag("evidence-query").performTextReplacement("Agent Harness Android")
+                scenario.hideKeyboard()
+                tap("evidence-start")
+                awaitDecision()
+                assertEquals(summary(), listOf("search_knowledge", "web_search", "web_search", "web_fetch"),
+                    calls().map { it.name })
+                assertTrue(calls()[1].output.orEmpty().contains("No web results"))
+                assertTrue(calls()[2].output.orEmpty().contains("junelegency.github.io"))
+                shot("pending")
+                app.filesDir.resolve("parallel-ready").writeText(current().id)
+                runBlocking<Unit> { withTimeout(120_000) { awaitCancellation() } }
+            } else {
+                val old = current()
+                assertEquals(app.filesDir.resolve("parallel-ready").readText(), old.id)
+                assertEquals(AgentTaskStatus.INTERRUPTED, old.status)
+                tap("agent-task-${old.id}")
+                tap("restart-task")
+                waitFor("confirm-task-recovery")
+                compose.onNodeWithTag("confirm-task-recovery").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitUntil(20_000) { current().runId != old.runId }
+                awaitDecision()
+                val read = calls().last()
+                assertEquals("web_fetch", read.name)
+                assertEquals("""{"url":"https://junelegency.github.io/ai-elements-kotlin/guides/harness/"}""", read.input)
+                assertNotEquals(calls().first { it.name == "web_fetch" }.id, read.id)
+                runBlocking { assertTrue(app.tasks.decide(old.id, current().runId, read.id, ToolDecision(true))) }
+                compose.waitUntil(90_000) { !current().isActive || current().approvalId?.let { it != read.id } == true }
+                assertEquals(summary(), AgentTaskStatus.COMPLETED, current().status)
+                assertEquals(1, calls().count { it.name == "search_knowledge" })
+                assertEquals(2, calls().count { it.name == "web_search" })
+                assertEquals(summary(), ToolState.OUTPUT_AVAILABLE, calls().last().state)
+                val text = current().messages.last().text
+                assertTrue("Missing validated citations", text.split("https://junelegency.github.io/").size >= 3)
+                assertFalse(text.contains(app.getString(R.string.evidence_match)))
+                shot("checked")
+                val finished = current()
+                runBlocking {
+                    assertEquals(2, app.runtime.spendEntries(finished).size)
+                    assertEquals(3, app.runtime.toolSpendEntries(finished).size)
+                    assertTrue(app.agents.saveResearch(app.agents.settings.value.research, ResearchSettings()))
+                }
+                assertTrue(runCatching { app.runtime.taskPolicy(finished) }.isFailure)
+            }
+        }
+    }
+}

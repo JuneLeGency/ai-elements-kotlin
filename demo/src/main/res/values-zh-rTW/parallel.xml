@@ -36,4 +36,15 @@
     <string name="cost_audit">中斷後已增加獨立複核</string>
     <string name="cost_verified">彙總已通過回執驗算</string>
     <string name="cost_local">本機驗算</string>
+    <string name="evidence_title">來源核驗</string>
+    <string name="evidence_setup">請選擇個人助理、支援工具的直連模型和預設推理強度。允許背景任務使用外部搜尋、網頁閱讀和指南知識庫。</string>
+    <string name="evidence_notice">只輸入公開關鍵字。搜尋服務收到原詞及至多一次縮短查詢，模型可能收到關鍵字和原文摘錄。最多讀取兩個經確認的網頁，可能產生費用。</string>
+    <string name="evidence_query">公開關鍵字</string>
+    <string name="evidence_same">同站資料一致，缺少獨立來源。</string>
+    <string name="evidence_match">模型判斷跨站資料一致，請核對原文。</string>
+    <string name="evidence_conflict">資料可能衝突，請核對原文。</string>
+    <string name="evidence_unclear">無法確認一致，請人工核對。</string>
+    <string name="evidence_incomplete">缺少網頁或知識庫原文，無法核驗。</string>
+    <string name="evidence_guide">內建指南</string>
+    <string name="evidence_page">網頁原文</string>
 </resources>

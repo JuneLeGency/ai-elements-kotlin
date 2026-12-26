@@ -36,4 +36,15 @@
     <string name="cost_audit">Extra check after interruption</string>
     <string name="cost_verified">Receipt total verified</string>
     <string name="cost_local">Local verification</string>
+    <string name="evidence_title">Check sources</string>
+    <string name="evidence_setup">Use personal mode and a direct tool model with default reasoning. Enable task access to external search, web reading and the guide library.</string>
+    <string name="evidence_notice">Use public keywords only. The search provider gets the query and at most one shorter version. The model may receive the query and excerpts. Up to two approved pages can be read. Fees may apply.</string>
+    <string name="evidence_query">Public keywords</string>
+    <string name="evidence_same">Passages agree on the same site. Independent confirmation is missing.</string>
+    <string name="evidence_match">The model found agreement across sites. Check both excerpts.</string>
+    <string name="evidence_conflict">Possible conflict. Review both excerpts.</string>
+    <string name="evidence_unclear">Insufficient agreement. Review the original material.</string>
+    <string name="evidence_incomplete">Missing page or guide evidence. No verified conclusion.</string>
+    <string name="evidence_guide">Bundled guide</string>
+    <string name="evidence_page">Web page</string>
 </resources>

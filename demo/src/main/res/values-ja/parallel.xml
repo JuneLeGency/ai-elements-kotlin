@@ -36,4 +36,15 @@
     <string name="cost_audit">中断後に再検算を追加しました</string>
     <string name="cost_verified">記録の合計を検証済み</string>
     <string name="cost_local">ローカル検算</string>
+    <string name="evidence_title">出典照合</string>
+    <string name="evidence_setup">個人モードでツール対応の直接接続と標準推論を選択し、タスクに外部検索、ウェブ閲覧、ガイド検索を許可してください。</string>
+    <string name="evidence_notice">公開キーワードのみ入力してください。検索には原文と最大1回の短縮語、モデルには検索語や抜粋が送られます。承認した最大2ページを読みます。料金が発生する場合があります。</string>
+    <string name="evidence_query">公開キーワード</string>
+    <string name="evidence_same">同一サイト内で一致。独立した確認はありません。</string>
+    <string name="evidence_match">モデルは別サイトの内容が一致すると判断しました。原文を確認してください。</string>
+    <string name="evidence_conflict">内容が矛盾する可能性があります。</string>
+    <string name="evidence_unclear">一致を確認できません。原文を確認してください。</string>
+    <string name="evidence_incomplete">ウェブまたはガイドの根拠が不足しています。</string>
+    <string name="evidence_guide">内蔵ガイド</string>
+    <string name="evidence_page">ウェブ本文</string>
 </resources>

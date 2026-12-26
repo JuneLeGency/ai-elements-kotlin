@@ -193,6 +193,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    internal fun launchEvidence(query: String, target: String, finished: (Boolean) -> Unit) {
+        val conversation = conversationId.value
+        viewModelScope.launch {
+            finished(taskAction {
+                check(runtime.evidenceAgent() == target)
+                openTasks(taskRuntime.submit(conversation, target, query))
+                true
+            })
+        }
+    }
+
     internal fun launchParallel(spec: ParallelSpec, expectedAgent: String, finished: (Boolean) -> Unit) {
         val conversation = conversationId.value
         viewModelScope.launch {

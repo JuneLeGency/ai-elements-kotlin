@@ -26,6 +26,15 @@ Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPla
 - In development builds, a normal model finish with queued follow-ups and an unconfirmed `EDIT`, `DELETE`, `MOVE` or `EXECUTE` in the latest reply leaves the task `INTERRUPTED`. Check the external result and obtain user confirmation before calling `resumeFollowUps` or `resumeFollowUpsCoalesced`. Previous turns remain visible locally and are excluded from the resumed prompt. Set accurate tool categories. Hosts can also check names with `planFollowUpRecheck`.
 - `reviewBeforeDelivery` pairs with `verifyPostWriteObservation` (ordered post-write read-back checks with optional exact `ToolPart.location` matching and `requiredTools` completion) and `TaskOutbox.flushClassified` (`PARENT_BUSY`, `TRANSIENT_FAILURE`, `AUTHORIZATION_REVOKED`, `PERMANENT_FAILURE`). `BudgetWatch` tracks restart-safe one-shot warnings, ceiling-bounded extensions, and single-use no-tool wrap-up claims. `ExecutionWindow` and `evaluateEventTriage` in `harness-scheduler-runtime` add allowed trigger hours, `SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` missed-window handling, and cooldown/rate-limit rules.
 
+### Source checks { #evidence-task }
+
+In personal mode, select a direct tool model with default reasoning. Enable external search, web reading and the guide library for background tasks and set allowed hosts. Select **Check sources** in the task center. Enter public keywords only. The search service receives the query. The primary model may receive keywords and both excerpts.
+
+- Search the bundled guides and the configured provider. If no eligible link is found and the search limit permits it, try one shorter substring of the original query. An invalid proposal falls back to removing the final word.
+- Only allowlisted HTTPS links are eligible. Search candidates take priority over guide links. If reading fails, try at most one other page with fresh approval. Denial, retargeting or revocation stops execution.
+- Search snippets are discovery aids only. The model selects excerpt indices and a relation. The host supplies quotes and links from receipts. Different numbers prevent an agreement label. Same-site matches are flagged. Separate sites can still share a source. Review conflicts and uncertain findings manually.
+- After process loss, confirm recovery to reuse completed reads. Pending page approvals must be renewed. The task pins the original model, credential generation, search and reading grants, and configured budget.
+
 ### Parallel execution and join { #parallel-goal }
 
 In the development Demo, choose **Parallel task → Plan expenses**. Enter 2–5 positive whole amounts or quantity × price pairs in the same currency, in order, with no dates or unrelated numbers. For example, enter “3 tickets at 86 each, 2 nights at 175 each”. The primary model proposes terms without tools. Local checks restrict each factor to six digits, compare the ordered numbers and validate arithmetic against tool calls. Inspect the generated terms to check the interpretation. This mode does not handle tax rules, decimals, refunds or payments.

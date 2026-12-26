@@ -36,4 +36,15 @@
     <string name="cost_audit">中断后已增加独立复核</string>
     <string name="cost_verified">汇总已通过回执验算</string>
     <string name="cost_local">本地验算</string>
+    <string name="evidence_title">来源核验</string>
+    <string name="evidence_setup">请选择个人助理、支持工具的直连模型和默认推理强度。允许后台任务使用外部搜索、网页阅读和指南知识库。</string>
+    <string name="evidence_notice">仅输入公开关键词。搜索服务收到原词及至多一次缩短查询，模型可能收到关键词和正文摘录。最多读取两个经确认的网页，可能产生费用。</string>
+    <string name="evidence_query">公开关键词</string>
+    <string name="evidence_same">同站材料一致，缺少独立来源。</string>
+    <string name="evidence_match">模型判断跨站材料一致，请核对原文。</string>
+    <string name="evidence_conflict">材料可能冲突，请核对原文。</string>
+    <string name="evidence_unclear">无法确认一致，请人工核对。</string>
+    <string name="evidence_incomplete">缺少网页或知识库正文，无法核验。</string>
+    <string name="evidence_guide">内置指南</string>
+    <string name="evidence_page">网页正文</string>
 </resources>
