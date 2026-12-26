@@ -46,6 +46,14 @@ Add the optional `harness-scheduler-runtime` bridge. Implement `ReadRecoveryWork
 
 After `WAIT_FOR_NETWORK`, call `ReadRecoveryWorker.enqueue(context, ReadWake::class.java, taskId, runId)` with the latest verified run. Only opaque IDs enter WorkManager. Pending wakes for the same pair coalesce. The system requires connectivity and can delay delivery. Only an offline outcome requests another wake, up to three worker attempts. A stale wake stops. If a retry creates a new run that goes offline, explicitly schedule the new pair before returning. Revocation must also close the host grant. Cancelling a wake does not cancel a running tool.
 
+### Demo · Run text tasks when connected { #connected-text }
+
+In **Settings → In-app agent**, use a direct model with tool support, configure a task budget and turn off model fallback. Enable **Run text tasks when connected** and manually delegate a new personal task. The switch defaults to off. Existing tasks, classic chat, automatic delegation, remote devices and schedules keep their original paths.
+
+WorkManager waits for connectivity. Only the task's own text conversation is used. No identity, memory, user profile, other chats or tools are attached. Model charges may apply. Turning off the switch revokes queued access. Reauthorize after changing the model, credentials or budget. Admission expires 24 hours after task creation. Android may delay cleanup. Already sent requests are neither recalled nor automatically replayed.
+
+Pass `gatedTaskPolicy(policy, waitingFor)` directly as the runtime policy. A resource name keeps the task queued without holding capacity or reserving resources. Reinstall the gate on reopen and call `restore()` when conditions change. Use opaque IDs for scheduling. Callbacks execute under the runtime lock and must not perform I/O.
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision

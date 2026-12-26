@@ -1,0 +1,7 @@
+<resources>
+    <string name="connected_text">联网后执行纯文本任务</string>
+    <string name="connected_text_detail">对 %1$s · %2$s 的新手动个人任务生效，最多等待联网 24 小时。仅发送任务文本，不使用工具或记忆。可能产生模型费用。关闭将撤销排队任务。</string>
+    <string name="connected_text_setup">请先选择直连模型，设置任务预算，并关闭备用模型。</string>
+    <string name="connected_text_changed">模型或预算已变更，请关闭后重新授权。</string>
+    <string name="connected_text_wait">等待联网调度</string>
+</resources>

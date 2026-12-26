@@ -181,10 +181,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Capture the destination before suspending, even if the user opens another chat. */
     internal fun delegate(text: String, onComplete: (Boolean) -> Unit) {
         val parent = conversationId.value
-        val agent = runtime.chatTaskAgent()
+        val agent = runCatching {
+            if (settings.personalMode.value && runtime.selectedDevice.value == null &&
+                agents.settings.value.onlineOwner.isNotEmpty()) runtime.onlineAgent() else runtime.chatTaskAgent()
+        }
         viewModelScope.launch {
             onComplete(taskAction {
-                taskRuntime.submit(parent, agent, text.trim())
+                taskRuntime.submit(parent, agent.getOrThrow(), text.trim())
                 true
             })
         }

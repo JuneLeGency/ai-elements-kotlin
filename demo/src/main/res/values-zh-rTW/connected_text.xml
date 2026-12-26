@@ -1,0 +1,7 @@
+<resources>
+    <string name="connected_text">連線後執行純文字任務</string>
+    <string name="connected_text_detail">適用於 %1$s · %2$s 的新手動個人任務，最多等待連線 24 小時。僅傳送任務文字，不使用工具或記憶。可能產生模型費用。關閉會撤銷排隊任務。</string>
+    <string name="connected_text_setup">請先選擇直連模型、設定任務預算並關閉備用模型。</string>
+    <string name="connected_text_changed">模型或預算已變更，請關閉後重新授權。</string>
+    <string name="connected_text_wait">等待連線排程</string>
+</resources>

@@ -78,6 +78,10 @@ LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkl
 LIVE_BAILIAN=1 LIVE_SEARCH_FALLBACK=1 ./gradlew :harness:harness-web-search:testDebugUnitTest --rerun --tests '*SearchFallbackTest*'
 ```
 
+### 联网文本模式 { #connected-text-eval }
+
+按下节步骤构建新的独立验收包，在运行脚本时加上 `--connected-text`。该场景使用正式设置页、预算账本和 WorkManager，向百炼发送一条固定的合成问题。中继拒绝附加工具、额外消息和第二次请求。检查开关撤销、过期及凭据变化。此模式不重启设备，不模拟整机断网。
+
 ### 百炼行程预算恢复 { #goal-recovery }
 
 通过 `tools/eval-demo.gradle` 生成的独立包注册开机复核接收器。脚本在重启前首次打开应用，向 WorkManager 重复登记同一轮并断言只有一份待执行工作。系统重启后先恢复回环连接，等 Worker 核验住宿回执才运行后续测试。普通 Demo 未注册此接收器。计算步骤由中继要求百炼调用已批准的计算器，返回回执后禁用工具，规划和重规划仍由模型提出。

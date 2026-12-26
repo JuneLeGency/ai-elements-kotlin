@@ -239,6 +239,16 @@ internal fun PersonalTaskActions(
         Modifier.widthIn(max = 840.dp).padding(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        val options by viewModel.agents.settings.collectAsStateWithLifecycle()
+        val device by viewModel.runtime.selectedDevice.collectAsStateWithLifecycle()
+        if (device == null && options.onlineOwner.isNotEmpty()) {
+            Text(
+                stringResource(if (options.onlineOwner == viewModel.runtime.onlineOwner())
+                    R.string.connected_text else R.string.connected_text_changed),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.testTag("connected-text-mode"),
+            )
+        }
         val report = currentTasks.lastOrNull { it.needsAttention }
         if (showReport && report != null) {
             AgentTaskCard(report.asView(), onOpen = {
@@ -638,7 +648,8 @@ private fun TaskQueueStatusNotice(
                 stringResource(
                     R.string.queue_position_reason,
                     info.position,
-                    stringResource(queueReasonLabelRes(info.reason)),
+                    stringResource(if (dev.ai.elements.demo.ConnectedTextQueue.RESOURCE in info.waitingForResources)
+                        R.string.connected_text_wait else queueReasonLabelRes(info.reason)),
                 ),
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -648,7 +659,7 @@ private fun TaskQueueStatusNotice(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (info.waitingForResources.isNotEmpty()) {
+            if (info.waitingForResources.isNotEmpty() && dev.ai.elements.demo.ConnectedTextQueue.RESOURCE !in info.waitingForResources) {
                 Text(
                     stringResource(R.string.queue_waiting_resources, info.waitingForResources.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,

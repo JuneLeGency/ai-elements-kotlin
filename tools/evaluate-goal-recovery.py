@@ -1,5 +1,6 @@
 """Run inside android-sim-share phone, with fresh recovery APKs and a host-only Bailian key."""
 import http.server
+import sys
 import json
 import os
 from pathlib import Path
@@ -53,13 +54,20 @@ class Relay(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
-                self.headers.get("X-Evaluation") != self.server.fixture):
+                not (self.headers.get("X-Evaluation") == self.server.fixture or (
+                    self.server.phase == "connected" and
+                    self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
         request = json.loads(body)
         if request.get("model") != MODEL or not request.get("stream"):
             return self.send_error(400)
         phase = self.server.phase
+        if phase == "connected":
+            expected = [{"role": "user", "content": "How many minutes are in 3 hours? Return only the integer."}]
+            if self.server.calls or request.get("tools") or request.get("messages") != expected:
+                self.server.rejected = True
+                return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
         if phase == "prepare" and "2 * 175" in prompt:
             self.server.paused.set()
@@ -179,7 +187,8 @@ def main():
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
-                "-e", "class", "dev.ai.elements.demo.GoalRecoveryEvaluationTest",
+                "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
                 "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
                 stdout=stream, stderr=subprocess.STDOUT)
@@ -239,6 +248,11 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--connected-text" in sys.argv:
+                server.rejected = False
+                instrument("connected")
+                require(server.calls == 1 and not server.rejected, "Unexpected request content or duplicate dispatch")
+                return
             instrument("prepare")
             instrument("offline")
             require(server.cut.is_set(), "No interrupted socket")

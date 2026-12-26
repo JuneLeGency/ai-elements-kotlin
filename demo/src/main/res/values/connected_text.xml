@@ -1,0 +1,7 @@
+<resources>
+    <string name="connected_text">Run text tasks when connected</string>
+    <string name="connected_text_detail">New manual personal tasks on %1$s · %2$s wait for a network for up to 24 hours. Only task text goes to the model. No tools or memory. Model charges may apply. Turn off to revoke queued work.</string>
+    <string name="connected_text_setup">Select a direct model, set a task budget and disable model fallback first.</string>
+    <string name="connected_text_changed">The model or budget changed. Turn off and authorize again.</string>
+    <string name="connected_text_wait">Waiting for network scheduling</string>
+</resources>

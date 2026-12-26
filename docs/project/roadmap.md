@@ -13,6 +13,8 @@ Development builds pause queued follow-ups after an uncertain write. [Recovery g
 
 The [optional read-only runner](../guides/personal-agent.md#read-recovery) handles interruptions and disconnects in the Bailian trip evaluation. It records provider error classes and respects Retry-After. Hosts still own wake-ups, consent and confirmation of transient failures.
 
+The Demo can [queue text tasks until connected](../guides/personal-agent.md#connected-text). This is off by default. Waiting holds no execution slot. Admission checks the model, credentials, budget and 24-hour deadline.
+
 The Demo now offers [optional search fallback](../guides/harness.md#search-fallback) with separate credentials, per-query approval and revocable background access. It counts attempts per provider and reserves one logical search fee.
 
 [Trip budget recovery](../develop/testing.md#goal-recovery) passed on API 36 with two process kills, a dropped test connection and an emulator reboot. The host reconciled the final receipt without another model call. The isolated fixture now verifies the hotel result in WorkManager before foreground testing resumes. The host rechecks the pending wake at boot. Long offline periods and vendor background restrictions remain untested.

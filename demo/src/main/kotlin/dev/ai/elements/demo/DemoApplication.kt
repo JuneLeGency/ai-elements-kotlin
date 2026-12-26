@@ -15,6 +15,7 @@ import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.demo.tools.ClipboardTool
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.gatedTaskPolicy
 import dev.ai.elements.harness.scheduler.ScheduledRoute
 import dev.ai.elements.harness.scheduler.ScheduledTask
 import dev.ai.elements.harness.scheduler.ScheduledTaskRuntimeHost
@@ -64,10 +65,11 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     }
 
     private val taskScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val connectedText by lazy { ConnectedTextQueue(this) }
     val tasks: TaskRuntime by lazy {
         TaskRuntime(
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
-            policy = runtime::taskPolicy,
+            policy = gatedTaskPolicy(runtime::taskPolicy, connectedText::waitingFor),
             cancelRemote = runtime::cancelRemote,
             canReconnect = runtime::canReconnect,
             backend = runtime::taskBackend,
@@ -96,6 +98,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             } catch (_: Exception) {
                 // The runtime exposes this through storageError. Keep Classic usable.
             }
+            connectedText.observe()
         }
     }
 

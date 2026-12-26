@@ -13,6 +13,8 @@
 
 新增可选的[只读恢复执行器](../guides/personal-agent.md#read-recovery)。百炼行程评测已用它处理进程中断和断连，并验证了限流等待。生产环境的唤醒、授权和暂时故障确认仍由宿主负责。
 
+正式 Demo 支持[联网后执行纯文本任务](../guides/personal-agent.md#connected-text)。默认关闭。等待期间不占执行名额，发出请求前复核原模型、凭据、预算和 24 小时有效期。
+
 Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立密钥、逐次审批和后台授权撤销。默认关闭。现阶段按服务限制请求次数，按一次逻辑搜索预留费用。
 
 [行程预算恢复](../develop/testing.md#goal-recovery)已在 API 36 验证两次进程终止、一次测试连接中断和一次系统重启，最后核对回执没有增加模型调用。隔离验收包在开机后复核登记，WorkManager 在前台测试继续前完成住宿费用核验。长期离线和厂商后台限制仍待验证。

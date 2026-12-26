@@ -594,6 +594,42 @@ class AgentRuntime(
         }
     }
 
+    /** An opt-in text task has a fixed model, credential revision and monetary allowance. */
+    internal fun onlineOwner(): String? {
+        val owner = wakeOwner() ?: return null
+        val spend = agents.settings.value.spending[providers.selected.id] ?: return null
+        return "$owner:${spend.revision}"
+    }
+
+    internal fun onlineAgent(): String {
+        val snapshot = agents.settings.value
+        val profile = providers.selected
+        val owner = requireNotNull(onlineOwner())
+        require(snapshot.onlineOwner == owner && snapshot.onlineRevision.isNotBlank())
+        return profile.taskKey() + "/parent:${routeOwner(profile)}/connected:${snapshot.onlineRevision}" +
+            spendGrant(profile, snapshot)
+    }
+
+    private fun onlineValid(task: AgentTask): Boolean =
+        (appContext as? DemoApplication)?.settings?.personalMode?.value == true &&
+            runCatching { task.agent == onlineAgent() }.getOrDefault(false) &&
+            connectedTextRemaining(task.createdAt, System.currentTimeMillis()) > 0
+
+    private fun onlineBackend(task: AgentTask): ChatBackend {
+        check(onlineValid(task))
+        val profile = providers.selected
+        val spend = agents.settings.value.spending.getValue(profile.id)
+        val binding = spendLedger(spendAccount(profile)).model(
+            task, modelRouter(profile, null), profile.copy(systemPrompt = ""), spend.limits(), spend.rates(profile.model),
+            stillAuthorized = {
+                providers.selected == profile && agents.settings.value.spending[profile.id] == spend &&
+                    onlineValid(task)
+            },
+            apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
+        )
+        return binding.backend(emptyList(), "", ToolApprover { false })
+    }
+
     internal fun mayWake(task: AgentTask): Boolean {
         if ("/wake:" !in task.agent) return false
         val owner = wakeOwner() ?: return false
@@ -1018,6 +1054,11 @@ class AgentRuntime(
 
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
+        if (task.isConnectedText) {
+            check(onlineValid(task))
+            return TaskPolicy(timeoutMillis = 180_000L, maxToolCalls = 0, allowedTools = emptySet(),
+                maxTaskMillis = 600_000L, maxTaskTokens = 100_000L)
+        }
         if (remoteEndpoint(task.agent) != null) return TaskPolicy(
             timeoutMillis = 30 * 60_000L, maxTaskMillis = 90 * 60_000L, confirmRemoteCancel = true,
         )
@@ -1077,6 +1118,7 @@ class AgentRuntime(
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
     fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
+        if (task.isConnectedText) return onlineBackend(task)
         val scheduled = task.agent.startsWith("scheduled:")
         val key = task.agent.removePrefix("scheduled:")
         if (!scheduled) remoteEndpoint(key)?.let { return remoteTask(task, it, approver) }

@@ -1,0 +1,7 @@
+<resources>
+    <string name="connected_text">接続後にテキストタスクを実行</string>
+    <string name="connected_text_detail">%1$s · %2$s の新しい手動個人タスクは接続を最大 24 時間待ちます。タスクの文章のみを送信し、ツールとメモリは使いません。モデル料金が発生する場合があります。オフにすると待機中の許可を取り消します。</string>
+    <string name="connected_text_setup">直接接続のモデルを選択し、タスク予算を設定して予備モデルをオフにしてください。</string>
+    <string name="connected_text_changed">モデルまたは予算が変更されました。オフにして再度許可してください。</string>
+    <string name="connected_text_wait">ネットワーク接続待ち</string>
+</resources>

@@ -75,6 +75,8 @@ data class CapabilitySettings(
     val toolSteps: Boolean = false,
     val toolStepsRevision: String = "",
     val backgroundReads: Map<String, BackgroundReadGrant> = emptyMap(),
+    val onlineOwner: String = "",
+    val onlineRevision: String = "",
     val limitHistory: Boolean = false,
     val compactToolOutputs: Boolean = false,
     val historySearch: Boolean = false,
@@ -115,6 +117,8 @@ class AgentsStore(context: Context) {
 
     private fun versioned(previous: CapabilitySettings, proposed: CapabilitySettings) =
         proposed.copy(
+            onlineRevision = if (proposed.onlineOwner == previous.onlineOwner) previous.onlineRevision
+                else UUID.randomUUID().toString(),
             spending = proposed.spending.mapValues { (profile, value) ->
                 if (previous.spending[profile] == value) value else value.copy(revision = UUID.randomUUID().toString())
             },
@@ -164,6 +168,11 @@ class AgentsStore(context: Context) {
 
     suspend fun saveFallback(expected: ModelFallback, next: ModelFallback): Boolean =
         savePolicy { if (it.fallback == expected) it.copy(fallback = next) else null }
+
+    suspend fun saveOnlineOwner(expected: CapabilitySettings, owner: String): Boolean = savePolicy { current ->
+        if (current.onlineRevision != expected.onlineRevision || current.onlineOwner != expected.onlineOwner ||
+            (owner.isNotEmpty() && current.spending != expected.spending)) null else current.copy(onlineOwner = owner)
+    }
 
     suspend fun saveBackgroundReads(expected: CapabilitySettings, owner: String, enabled: Boolean): Boolean =
         savePolicy { current ->

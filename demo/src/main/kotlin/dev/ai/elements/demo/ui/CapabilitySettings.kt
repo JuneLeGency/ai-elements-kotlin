@@ -132,6 +132,31 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
         item { ModelFallbackRow(viewModel, settings) }
         item { TaskSpendRow(viewModel, settings) }
         item {
+            val selected by viewModel.providers.selectedId.collectAsStateWithLifecycle()
+            val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
+            val profile = profiles.firstOrNull { it.id == selected } ?: return@item
+            val owner = viewModel.runtime.onlineOwner()
+            val checked = settings.onlineOwner.isNotEmpty()
+            val eligible = owner != null && (!checked || settings.onlineOwner == owner)
+            CapabilitySwitch(
+                DemoIcons.Hub, R.string.connected_text,
+                if (eligible) stringResource(R.string.connected_text_detail, profile.name, profile.model)
+                else stringResource(if (checked) R.string.connected_text_changed else R.string.connected_text_setup),
+                checked, "cap-connected-text",
+            ) { enable ->
+                val expected = settings
+                scope.launch {
+                    val saved = withContext(NonCancellable) {
+                        if (!enable) viewModel.agents.saveOnlineOwner(expected, "")
+                        else owner != null && viewModel.runtime.onlineOwner() == owner &&
+                            viewModel.agents.saveOnlineOwner(expected, owner)
+                    }
+                    if (!saved) Toast.makeText(context, if (!eligible) R.string.connected_text_setup
+                        else R.string.research_save_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        item {
             CapabilitySwitch(
                 DemoIcons.Checklist, R.string.cap_tool_steps, stringResource(R.string.cap_tool_steps_desc),
                 settings.toolSteps, "cap-tool-steps",
