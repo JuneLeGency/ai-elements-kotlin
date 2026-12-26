@@ -6,6 +6,10 @@ import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.ReadOnlyTaskRunner
+import dev.ai.elements.harness.runtime.ReadRecoveryResult
+import dev.ai.elements.harness.runtime.ReadRecoverySignal
+import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.ModelBinding
 import dev.ai.elements.harness.runtime.TaskWakeups
 import dev.ai.elements.harness.runtime.TaskRuntime
@@ -29,6 +33,27 @@ import org.junit.rules.TemporaryFolder
 
 class RunProgressConsumerTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test fun confirmedTransportFailureRetriesAndRetainsBothAttempts() = runBlocking<Unit> {
+        val file = directory.root.resolve("reads.json")
+        var calls = 0
+        val runner = ReadOnlyTaskRunner(this, FileTaskStore(file), policy = {
+            TaskPolicy(allowLocalRestart = true, allowedTools = emptySet(), maxTaskMillis = 30_000)
+        }, signal = { ReadRecoverySignal.TRANSIENT_FAILURE }, maxRetries = 1, initialDelayMillis = 5) { _, _ ->
+            ChatBackend { flow {
+                if (++calls == 1) throw java.io.IOException("fixture disconnect")
+                emit(ChatEvent.TextDelta("result", "ready"))
+            } }
+        }
+        val id = runner.runtime.submit("chat", "reader", "status")
+        val first = runner.runtime.tasks.value.single().runId
+        assertEquals(ReadRecoveryResult.COMPLETED, runner.recover(id, first))
+        val saved = FileTaskStore(file).load().single()
+        assertEquals(listOf(AgentTaskStatus.FAILED, AgentTaskStatus.COMPLETED), saved.attempts.map { it.status })
+        assertEquals(first, saved.attempts.last().restartedFrom)
+        assertEquals(ReadRecoveryResult.STALE, runner.recover(id, first))
+        assertEquals(2, calls)
+    }
 
     @Test fun oneRunTransitionsFromReadOnlyProgressToReopenableHistory() = runBlocking<Unit> {
         val file = directory.root.resolve("tasks.json")
