@@ -3,7 +3,9 @@ allprojects { p ->
     if (p.path == ':demo') {
         p.pluginManager.withPlugin('com.android.application') {
             p.androidComponents.finalizeDsl { dsl ->
-                dsl.defaultConfig.applicationId = 'dev.ai.elements.demo.eval'
+                def run = p.providers.gradleProperty('recoveryFixture').orNull
+                if (run != null && !(run ==~ /[a-z][a-z0-9]{5,24}/)) throw new GradleException("Invalid recovery fixture")
+                dsl.defaultConfig.applicationId = run == null ? 'dev.ai.elements.demo.eval' : "dev.ai.elements.demo.recovery.${run}".toString()
             }
         }
     }

@@ -11,6 +11,8 @@
 
 开发版在写入结果未确认时暂停排队追问。[恢复说明](../guides/personal-agent.md)介绍了人工确认与继续执行。跨后端工具分类仍需验证。[九项个人助理评测](../develop/testing.md#personal-eval)已在 Qwen4、Muse Glimmer 1.5 和百炼 Qwen3.6 Flash 各通过一轮，包含模拟订票回执丢失后的只读查单。
 
+[行程预算恢复](../develop/testing.md#goal-recovery)已在 API 36 验证两次进程终止、一次测试连接中断和一次系统重启，最后核对回执没有增加模型调用。此次由测试驱动拉起应用，开机自启仍待验证。
+
 以下记录按工作项保留当时的版本和验证环境。
 
 

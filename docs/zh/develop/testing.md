@@ -70,6 +70,19 @@ LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHar
 LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
 ```
 
+### 百炼行程预算恢复 { #goal-recovery }
+
+仅供已安装共享设备和 JDK 包装脚本的 macOS 主机。先用 `~/.local/bin/android-sim-share list` 核对 Pixel 9 API 36、arm64、4 KiB 页。主机需配置 `BAILIAN_API_KEY`，调用真实模型可能计费。每轮生成独立包名，拒绝覆盖，保留测试包和日志。脚本会重启本轮独占的模拟器，不能在已有实例上执行。
+
+```bash
+fixture="r$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
+~/.local/bin/gradle-share 21 -- ./gradlew --no-configuration-cache -I tools/eval-demo.gradle \
+  -PrecoveryFixture="$fixture" :demo:assembleDebug :demo:assembleDebugAndroidTest
+~/.local/bin/android-sim-share phone -- python3 tools/evaluate-goal-recovery.py
+```
+
+模型提议三步依赖图。宿主核验步骤和依赖，计算器只运行绑定的算式。酒店请求发出时终止应用进程，随后仅在回环中继切断该任务连接。系统重启后复用车票回执，再让模型调整汇总目标。最后在净额回执落盘后再次终止进程，检查补记完成状态时没有再次请求模型。
+
 ## Android 端到端测试
 
 **仅使用可清空数据的专用测试环境。** Demo 测试会重置服务配置、已保存的对话和工具设置。文件选择器用例会在共享存储中读写测试文件。连接无个人数据的模拟器，保持解锁、亮屏和竖屏。将下方示例序列号换成 `adb devices -l` 列出的目标。命令默认沿用同一个终端中的 `ANDROID_SERIAL`。

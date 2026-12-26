@@ -74,6 +74,19 @@ LIVE_HARNESS_EXTRA=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*LiveHar
 LIVE_SHELL_EVAL=1 ./gradlew :demo:testDebugUnitTest --rerun --tests '*ShellWorkloadEvalTest*'
 ```
 
+### Bailian trip budget recovery { #goal-recovery }
+
+This opt-in macOS workflow needs the shared device and JDK wrappers. Check `~/.local/bin/android-sim-share list` first. Use the Pixel 9 phone with API 36, arm64 and 4 KiB pages. Set `BAILIAN_API_KEY` on the host. Live calls may incur charges. Each run installs and retains fresh fixture packages and logs, refuses existing packages and reboots only the emulator it starts under the exclusive lock.
+
+```bash
+fixture="r$(python3 -c 'import secrets; print(secrets.token_hex(5))')"
+~/.local/bin/gradle-share 21 -- ./gradlew --no-configuration-cache -I tools/eval-demo.gradle \
+  -PrecoveryFixture="$fixture" :demo:assembleDebug :demo:assembleDebugAndroidTest
+~/.local/bin/android-sim-share phone -- python3 tools/evaluate-goal-recovery.py
+```
+
+The model proposes a three-step graph. The host checks prerequisites and binds approved calculations. The runner kills the app during a hotel request and cuts only the test relay connection on retry. After a system reboot it reuses the rail receipt and requests a revised plan. A second kill after the net amount has been recorded checks that reconciling the original claim makes no additional model request.
+
 ## Android end-to-end tests
 
 **Use a disposable test environment.** Demo tests reset providers, saved chats and tool settings. The picker tests read and write test files in shared storage. Connect an emulator with no personal data and keep it awake, unlocked and in portrait. Replace the example serial with the target shown by `adb devices -l`. The following sections reuse `ANDROID_SERIAL` in this terminal.

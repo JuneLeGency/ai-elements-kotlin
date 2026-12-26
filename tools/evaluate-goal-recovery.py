@@ -1,0 +1,212 @@
+"""Run inside android-sim-share phone, with fresh recovery APKs and a host-only Bailian key."""
+import http.server
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+APK = ROOT / "demo/build/outputs/apk"
+MODEL = "qwen3.6-flash"
+URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+
+
+def require(ok, why):
+    if not ok:
+        raise RuntimeError(why)
+
+
+def fixture(subdir):
+    meta = json.loads((APK / subdir / "output-metadata.json").read_text())
+    return meta["applicationId"], APK / subdir / meta["elements"][0]["outputFile"]
+
+
+def free_port():
+    for port in range(5554, 5682, 2):
+        try:
+            with socket.socket() as console, socket.socket() as transport:
+                console.bind(("127.0.0.1", port))
+                transport.bind(("127.0.0.1", port + 1))
+                return port
+        except OSError:
+            continue
+    raise RuntimeError("No free emulator port pair")
+
+
+class Relay(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
+                self.headers.get("X-Evaluation") != self.server.fixture):
+            return self.send_error(403)
+        body = self.rfile.read(size)
+        request = json.loads(body)
+        if request.get("model") != MODEL or not request.get("stream"):
+            return self.send_error(400)
+        phase = self.server.phase
+        prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
+        if phase == "prepare" and "2 * 175" in prompt:
+            self.server.paused.set()
+            self.server.release.wait(90)
+            return
+        if phase == "reconcile":
+            self.server.calls += 1
+            return self.send_error(409)
+        if phase == "offline":
+            self.server.cut.set()
+            self.connection.shutdown(socket.SHUT_RDWR)
+            return
+        self.server.calls += 1
+        if self.server.calls > 12:
+            return self.send_error(429)
+        req = urllib.request.Request(URL, data=body, headers={
+            "Content-Type": "application/json", "Authorization": "Bearer " + self.server.key})
+        try:
+            with urllib.request.urlopen(req, timeout=80) as result:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for line in result:
+                    self.wfile.write(line)
+                    self.wfile.flush()
+        except OSError as exc:
+            print("Upstream transport failure", type(exc).__name__, flush=True)
+            self.close_connection = True
+
+
+def main():
+    avd = os.environ["SHARED_AVD"]
+    require(avd == "Pixel_9", "Expected shared phone")
+    app, apk = fixture("debug")
+    test, test_apk = fixture("androidTest/debug")
+    require(re.fullmatch(r"dev\.ai\.elements\.demo\.recovery\.[a-z][a-z0-9]{5,24}", app)
+            and test == app + ".test" and apk.is_file() and test_apk.is_file(), "Check fixture build")
+    if "SSL_CERT_FILE" not in os.environ and Path("/etc/ssl/cert.pem").is_file():
+        os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
+    key = os.environ.pop("BAILIAN_API_KEY").strip()
+    require(key, "Missing Bailian key")
+    os.environ.pop("BAILIAN_KEY", None)
+    logs = Path(tempfile.mkdtemp(prefix="ae-goal-"))
+    port = free_port()
+    serial = f"emulator-{port}"
+    adb = [os.environ["SHARED_ADB"], "-s", serial]
+    print("Evidence", logs, app, serial, flush=True)
+
+    def device(*args, check=True):
+        return subprocess.run(adb + list(args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, check=check, timeout=90).stdout.strip()
+
+    def matches():
+        return avd in device("emu", "avd", "name", check=False).splitlines()
+
+    def boot(previous=None):
+        for _ in range(180):
+            require(process.poll() is None, "Owned emulator exited")
+            if matches() and device("shell", "getprop", "sys.boot_completed", check=False) == "1":
+                boot_id = device("shell", "cat", "/proc/sys/kernel/random/boot_id")
+                if boot_id != previous and re.fullmatch("[a-f0-9-]{36}", boot_id):
+                    info = device("shell", "getprop ro.build.version.sdk; getprop ro.product.cpu.abi; getconf PAGE_SIZE; getprop ro.build.characteristics")
+                    require(info.splitlines()[:3] == ["36", "arm64-v8a", "4096"], info)
+                    print("Boot", boot_id, info.replace("\n", " "), flush=True)
+                    return boot_id
+            time.sleep(1)
+        raise RuntimeError("Boot or identity check failed")
+
+    def instrument(phase):
+        server.phase = phase
+        output = logs / (phase + ".log")
+        with output.open("w") as stream:
+            proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
+                "-e", "class", "dev.ai.elements.demo.GoalRecoveryEvaluationTest",
+                "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
+                "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
+                stdout=stream, stderr=subprocess.STDOUT)
+            try:
+                if phase in ("prepare", "recover"):
+                    ready = False
+                    for _ in range(190):
+                        if proc.poll() is not None:
+                            break
+                        if phase == "prepare":
+                            ready = server.paused.wait(1)
+                        else:
+                            time.sleep(1)
+                            ready = device("shell", "run-as", app, "cat", "files/trip/receipt-ready",
+                                           check=False) == "ready"
+                        if ready:
+                            break
+                    require(ready, "Checkpoint not reached. Inspect " + str(output))
+                    pid = device("shell", "pidof", app)
+                    require(pid.isdigit() and matches(), "Unexpected PID or AVD")
+                    device("shell", "run-as", app, "kill", "-9", pid)
+                    print("Killed at", phase, pid, flush=True)
+                    server.release.set()
+                proc.wait(timeout=210)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait()
+        if phase in ("prepare", "recover"):
+            require(not device("shell", "pidof", app, check=False), "App still running")
+        else:
+            require("OK (1 test)" in output.read_text() and "INSTRUMENTATION_STATUS_CODE: 0" in output.read_text(),
+                    "Inspect " + str(output))
+        print(phase, "OK, upstream requests", server.calls, flush=True)
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
+        server.key = key
+        server.fixture = secrets.token_hex(16)
+        server.calls = 0
+        server.phase = "prepare"
+        server.paused, server.release, server.cut = (threading.Event() for _ in range(3))
+        mapping = f"tcp:{server.server_port}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        with (logs / "emulator.log").open("w") as log:
+            process = subprocess.Popen([os.environ["SHARED_EMULATOR"], "-avd", avd, "-port", str(port),
+                "-no-window", "-no-audio", "-no-snapshot-load", "-no-snapshot-save"], stdout=log, stderr=log)
+        mapped = False
+        try:
+            first = boot()
+            packages = device("shell", "pm", "list", "packages", "-u", app)
+            require(not packages, "Package already exists. Build a fresh fixture.")
+            for path in (apk, test_apk):
+                require("Success" in device("install", "-t", str(path)), "Installation failed")
+            device("reverse", "--no-rebind", mapping, mapping)
+            mapped = True
+            instrument("prepare")
+            instrument("offline")
+            require(server.cut.is_set(), "No interrupted socket")
+            device("reverse", "--remove", mapping)
+            mapped = False
+            require(matches() and process.poll() is None, "Device changed")
+            device("reboot")
+            time.sleep(3)
+            boot(first)
+            device("reverse", "--no-rebind", mapping, mapping)
+            mapped = True
+            instrument("recover")
+            calls = server.calls
+            instrument("reconcile")
+            require(server.calls == calls, "Reconciliation tried to invoke the model")
+        finally:
+            server.release.set()
+            server.shutdown()
+            if process.poll() is None and matches():
+                if mapped:
+                    device("reverse", "--remove", mapping, check=False)
+                device("emu", "kill", check=False)
+            process.wait()
+
+
+if __name__ == "__main__":
+    main()
