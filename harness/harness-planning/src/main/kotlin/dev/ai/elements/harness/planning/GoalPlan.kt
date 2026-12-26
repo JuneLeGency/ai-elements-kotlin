@@ -88,7 +88,7 @@ class GoalPlan(
                 return@evaluate null to false
             }
             val inputs = parents.getValue(stepId).associateWith { requireNotNull(state.getValue(it).first.stamp) }
-            Step(step.item.copy(status = TaskStatus.IN_PROGRESS), run, inputs, priorOwners = step.priorOwners) to true
+            step.copy(item = step.item.copy(status = TaskStatus.IN_PROGRESS), runId = run, inputs = inputs) to true
         }
 
     /**
@@ -190,7 +190,7 @@ class GoalPlan(
             rows.map { step ->
                 if (step.item.id !in reset) step else Step(
                     step.item.copy(status = TaskStatus.PENDING), revision,
-                    priorOwners = step.priorOwners + step.runId,
+                    priorOwners = step.priorOwners + step.runId, parents = step.parents,
                 )
             } to invalid
         }
@@ -226,14 +226,18 @@ class GoalPlan(
             old.copy(runId = run, priorOwners = old.priorOwners + old.runId, transferId = null)
         } else {
             val stamps = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
-            Step(old.item.copy(status = TaskStatus.IN_PROGRESS), run, stamps, priorOwners = old.priorOwners)
+            old.copy(item = old.item.copy(status = TaskStatus.IN_PROGRESS), runId = run, inputs = stamps)
         }
         claimed to GoalDispatch(claimed.item, run, inputs)
     }
 
+    private fun matchesDefinition(step: Step) =
+        step.item.copy(status = TaskStatus.PENDING) == approved[step.item.id] &&
+            (step.parents == null || step.parents == parents[step.item.id])
+
     private fun evaluate(rows: List<Step>): Map<String, Pair<Step, GoalStepState>> {
         val byId = rows.associateBy { it.item.id }
-        check(byId.keys == approved.keys && rows.all { it.item.copy(status = TaskStatus.PENDING) == approved[it.item.id] }) {
+        check(byId.keys == approved.keys && rows.all(::matchesDefinition)) {
             "The plan changed. Review the current steps before continuing."
         }
         val states = mutableMapOf<String, Pair<Step, GoalStepState>>()
@@ -272,11 +276,20 @@ class GoalPlan(
         revisedSteps: List<PlanItem>,
         revisedPrerequisites: Map<String, Set<String>>,
         revisedVerify: (stepId: String, runId: String, reference: String) -> Boolean = verify,
+    ): GoalReplanResult = replanGuarded(store, revisedSteps, revisedPrerequisites, revisedVerify) { true }
+
+    internal suspend fun replanGuarded(
+        store: TaskPlanStore,
+        revisedSteps: List<PlanItem>,
+        revisedPrerequisites: Map<String, Set<String>>,
+        revisedVerify: (stepId: String, runId: String, reference: String) -> Boolean,
+        authorized: () -> Boolean,
     ): GoalReplanResult {
         val candidate = GoalPlan(revisedSteps, revisedPrerequisites, revisedVerify)
         return store.replaceAll { rows, revisionRun ->
+            check(authorized())
             val oldById = rows.associateBy { it.item.id }
-            check(oldById.keys == approved.keys && rows.all { it.item.copy(status = TaskStatus.PENDING) == approved[it.item.id] }) {
+            check(oldById.keys == approved.keys && rows.all(::matchesDefinition)) {
                 "The plan changed. Review the current steps before continuing."
             }
             val newById = candidate.approved
@@ -342,7 +355,14 @@ class GoalPlan(
                 activeConflictIds = conflicts.toList(),
             )
             if (conflicts.isNotEmpty()) null to summary
-            else revisedSteps.map { nextSteps.getValue(it.id) } to summary
+            else {
+                check(authorized())
+                val pinned = rows.any { it.parents != null }
+                revisedSteps.map {
+                    val next = nextSteps.getValue(it.id)
+                    if (pinned) next.copy(parents = candidate.parents.getValue(it.id)) else next
+                } to summary
+            }
         }
     }
 }

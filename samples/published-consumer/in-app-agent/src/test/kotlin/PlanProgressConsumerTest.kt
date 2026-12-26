@@ -1,5 +1,10 @@
 package dev.ai.elements.samples.inappagent
 
+import dev.ai.elements.harness.planning.CandidateReview
+import dev.ai.elements.harness.planning.GoalDraftStep
+import dev.ai.elements.harness.planning.ReviewDecision
+import dev.ai.elements.harness.planning.prepareGoal
+import dev.ai.elements.harness.planning.reviewCandidates
 import dev.ai.elements.harness.planning.ClaimTransfer
 import dev.ai.elements.harness.planning.executeReady
 import dev.ai.elements.harness.planning.GoalPlan
@@ -16,6 +21,28 @@ import org.junit.rules.TemporaryFolder
 
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
+
+    @Test fun workflowReopensFromPublishedArtifactWithoutDemoOrRuntime() = runBlocking<Unit> {
+        fun store(run: String) = TaskPlanStore(files.root, "inspection", run)
+        val draft = GoalPlanDraft(listOf(GoalDraftStep("read", "inspect"),
+            GoalDraftStep("report", "summarize", setOf("read"))))
+        val verify = { _: String, run: String, ref: String -> run == ref }
+        val work = store("first").prepareGoal({ true }, { it.steps == draft.steps }, verify) { draft }
+        val interrupted = work.execute(1, 1) { null }.progress.first()
+        val restored = store("next").prepareGoal({ true }, { it.steps == draft.steps }, verify) {
+            error("plan already stored")
+        }
+        restored.reconcile { _, run -> run.takeIf { it == interrupted.runId } }
+        val result = restored.execute(1, 1) { job ->
+            assertEquals(interrupted.runId, job.inputs.single().reference)
+            val selected = reviewCandidates(listOf("empty", "usable"), 2, { true }) { item ->
+                CandidateReview(if (item == "empty") ReviewDecision.NEXT else ReviewDecision.ACCEPT, item)
+            }
+            assertEquals(ReviewDecision.ACCEPT, selected?.decision)
+            job.runId
+        }
+        assertTrue(result.completed)
+    }
 
     @Test fun verifiedForkJoinsFromPublishedCoordinates() = runBlocking<Unit> {
         val items = listOf("rail", "hotel", "net").map { PlanItem(it, "verify $it") }

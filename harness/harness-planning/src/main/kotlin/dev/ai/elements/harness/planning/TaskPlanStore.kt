@@ -80,6 +80,7 @@ class TaskPlanStore(private val directory: File, private val taskId: String, pri
                 if (expected.status == status) return@withFileLock false
                 val target = Step(expected.copy(status = status), runId)
                 if (current == target) return@withFileLock true
+                if (current.parents != null) return@withFileLock false
                 if (current.item != expected || current.runId != expectedRunId) return@withFileLock false
                 write(steps.map { if (it === current) target else it })
                 true
@@ -106,6 +107,7 @@ class TaskPlanStore(private val directory: File, private val taskId: String, pri
                 val result = block(items)
                 val next = result.first
                 if (next != null && next != items) {
+                    check(previous.none { it.parents != null }) { "Use the approved workflow to change this plan" }
                     require(next.distinctBy { it.id }.size == next.size && next.none { it.id.isBlank() }) { "Invalid plan step IDs" }
                     val byId = previous.associateBy { it.item.id }
                     write(next.map { item -> byId[item.id]?.takeIf { it.item == item } ?: Step(item, runId) })
@@ -122,6 +124,7 @@ class TaskPlanStore(private val directory: File, private val taskId: String, pri
         val stamp: String? = null,
         val priorOwners: List<String> = emptyList(),
         val transferId: String? = null,
+        val parents: Set<String>? = null,
     ) {
         init {
             require(priorOwners.none { it.isBlank() || it == runId } && priorOwners.distinct().size == priorOwners.size)
@@ -173,6 +176,7 @@ class TaskPlanStore(private val directory: File, private val taskId: String, pri
                 record["priorOwners"]?.jsonArray?.map { it.jsonPrimitive.also { value -> require(value.isString) }.content }
                     .orEmpty(),
                 record["transferId"]?.let { text("transferId") },
+                record["parents"]?.jsonArray?.map { it.jsonPrimitive.also { p -> require(p.isString) }.content }?.toSet(),
             )
         }.also { steps ->
             require(steps.all { it.item.id.isNotBlank() && it.runId.isNotBlank() } &&
@@ -190,6 +194,9 @@ class TaskPlanStore(private val directory: File, private val taskId: String, pri
                 put("runId", step.runId)
                 if (step.priorOwners.isNotEmpty()) {
                     put("priorOwners", JsonArray(step.priorOwners.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                }
+                step.parents?.let { ids ->
+                    put("parents", JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) }))
                 }
                 step.transferId?.let { put("transferId", it) }
                 step.inputs?.let { inputs ->

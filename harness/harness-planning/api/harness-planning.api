@@ -1,3 +1,14 @@
+public final class dev/ai/elements/harness/planning/CandidateReview {
+	public fun <init> (Ldev/ai/elements/harness/planning/ReviewDecision;Ljava/lang/Object;)V
+	public final fun getDecision ()Ldev/ai/elements/harness/planning/ReviewDecision;
+	public final fun getValue ()Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/planning/CandidateReviewKt {
+	public static final fun reviewCandidates (Ljava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun reviewCandidates$default (Ljava/util/List;ILkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/planning/ClaimTransfer : java/lang/Enum {
 	public static final field ACQUIRED Ldev/ai/elements/harness/planning/ClaimTransfer;
 	public static final field ALREADY_ACQUIRED Ldev/ai/elements/harness/planning/ClaimTransfer;
@@ -143,6 +154,21 @@ public final class dev/ai/elements/harness/planning/GoalStepState : java/lang/En
 	public static fun values ()[Ldev/ai/elements/harness/planning/GoalStepState;
 }
 
+public final class dev/ai/elements/harness/planning/GoalWorkflow {
+	public final fun execute (IILjava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun execute$default (Ldev/ai/elements/harness/planning/GoalWorkflow;IILjava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getDraft ()Ldev/ai/elements/harness/planning/GoalPlanDraft;
+	public final fun progress (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reconcile (Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun revise (Ldev/ai/elements/harness/planning/GoalPlanDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/planning/GoalWorkflowKt {
+	public static final fun prepareGoal (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun prepareGoal$default (Ldev/ai/elements/harness/planning/TaskPlanStore;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun propose (Ldev/ai/elements/core/chat/ChatBackend;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/planning/InMemoryPlanStore : dev/ai/elements/harness/planning/PlanStore {
 	public fun <init> ()V
 	public fun get (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -172,6 +198,10 @@ public abstract interface class dev/ai/elements/harness/planning/PlanStore {
 	public abstract fun set (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/planning/PlannedReadKt {
+	public static final fun executePlannedRead (Ldev/ai/elements/core/agent/AgentTool;Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;Ldev/ai/elements/core/chat/ToolApprover;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class dev/ai/elements/harness/planning/Planning : dev/ai/elements/core/agent/Capability {
 	public static final field ADD_TASK Ljava/lang/String;
 	public static final field Companion Ldev/ai/elements/harness/planning/Planning$Companion;
@@ -194,6 +224,15 @@ public final class dev/ai/elements/harness/planning/Planning : dev/ai/elements/c
 
 public final class dev/ai/elements/harness/planning/Planning$Companion {
 	public final fun render (Ljava/util/List;)Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/planning/ReviewDecision : java/lang/Enum {
+	public static final field ACCEPT Ldev/ai/elements/harness/planning/ReviewDecision;
+	public static final field NEXT Ldev/ai/elements/harness/planning/ReviewDecision;
+	public static final field STOP Ldev/ai/elements/harness/planning/ReviewDecision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/planning/ReviewDecision;
+	public static fun values ()[Ldev/ai/elements/harness/planning/ReviewDecision;
 }
 
 public final class dev/ai/elements/harness/planning/TaskPlanStore : dev/ai/elements/harness/planning/PlanStore {
