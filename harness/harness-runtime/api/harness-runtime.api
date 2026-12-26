@@ -515,6 +515,10 @@ public final class dev/ai/elements/harness/runtime/QueueStatusKt {
 	public static final fun detectResourceWaitCycle (Ljava/util/Map;Ljava/util/Map;)Ljava/util/List;
 }
 
+public final class dev/ai/elements/harness/runtime/QueuedReadRetryKt {
+	public static final fun queuedRetryParent (Ldev/ai/elements/harness/runtime/AgentTask;)Ldev/ai/elements/harness/runtime/TaskAttempt;
+}
+
 public final class dev/ai/elements/harness/runtime/QueuedTaskInfo {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/QueueBlockReason;Ljava/util/List;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;

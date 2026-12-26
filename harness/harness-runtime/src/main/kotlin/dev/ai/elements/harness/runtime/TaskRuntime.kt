@@ -55,7 +55,7 @@ fun gatedTaskPolicy(
     waitingFor: (AgentTask) -> String?,
 ): (AgentTask) -> TaskPolicy = GatedPolicy(policy, waitingFor)
 
-private class GatedPolicy(
+internal class GatedPolicy(
     val policy: (AgentTask) -> TaskPolicy,
     val waitingFor: (AgentTask) -> String?,
 ) : (AgentTask) -> TaskPolicy {

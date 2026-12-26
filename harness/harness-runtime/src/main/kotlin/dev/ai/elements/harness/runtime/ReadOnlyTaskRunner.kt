@@ -6,6 +6,7 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,6 +32,9 @@ enum class ReadRecoveryResult {
  * Supply only deterministic, non-mutating tools, guarded by [selectedCapabilities]. The host owns
  * billing consent, grant checks and signal classification. [policy] must recheck grants and limits
  * at each admission, including after process death. Return an explicit allowedTools set.
+ * Both callbacks must be fast, side-effect free and non-reentrant. For a restored queued retry,
+ * inspect [queuedRetryParent] and match the prior wake before recovering the current queued ID.
+ * Never call restart again for a retry that is already in the durable queue.
  *
  * Call [recover] on host wake-up. No timer, Android dependency or implicit network observer is installed.
  * Neither cancelling the observer nor losing connectivity cancels already dispatched work.
@@ -54,19 +58,37 @@ class ReadOnlyTaskRunner(
         val allowed = requireNotNull(limits.allowedTools).toSet()
         val reads = limits.readOnlyTools.toSet()
         require(reads.containsAll(allowed) && !limits.confirmRemoteCancel)
+        if ((task.id to task.runId) in observing && task.status == AgentTaskStatus.QUEUED) {
+            check(resumeBlocker(task, allowed) == null)
+        }
         return limits.copy(allowedTools = allowed, readOnlyTools = reads)
     }
+
+    // A stale wake must not drain a successor merely by loading the journal.
+    private val restoredRetries = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+    private val observing = ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     // On process loss the transient approval/input handle disappears. Preserve that boundary
     // before TaskRuntime normalizes the stored attempt to INTERRUPTED.
     private val guarded = object : TaskStore by store {
         override suspend fun load() = store.load().map {
+            if (it.status == AgentTaskStatus.QUEUED && it.attempts.lastOrNull()?.restartedFrom != null) {
+                restoredRetries.add(it.id to it.runId)
+            }
             if (it.needsAttention) it.copy(restartable = false) else it
         }
     }
 
     private val owner = scope.coroutineContext[Job]
-    val runtime = TaskRuntime(scope, guarded, policy = ::restricted) { task, approver ->
+    private val admission = gatedTaskPolicy(::restricted) { task ->
+        val key = task.id to task.runId
+        when {
+            key in restoredRetries && key !in observing -> "recovery:confirmation"
+            else -> (policy as? GatedPolicy)?.waitingFor?.invoke(task)
+        }
+    }
+
+    val runtime = TaskRuntime(scope, guarded, policy = admission) { task, approver ->
         ChatBackend { history ->
             // A collector or checkpoint failure must never be mistaken for a provider rejection.
             flow { emitAll(backend(task, approver).stream(history)) }.catch { error ->
@@ -85,14 +107,53 @@ class ReadOnlyTaskRunner(
         val observer = coroutineContext.job
         val handle = owner?.invokeOnCompletion { observer.cancel() }
         try {
-            observe(taskId, runId)
+            runtime.restore()
+            val key = taskId to runId
+            if (key !in restoredRetries) return@coroutineScope observe(taskId, runId)
+            val row = runtime.tasks.value.singleOrNull { it.id == taskId && it.runId == runId }
+                ?: return@coroutineScope ReadRecoveryResult.STALE
+            if (row.status != AgentTaskStatus.QUEUED) return@coroutineScope observe(taskId, runId)
+            val stop = try {
+                resumeBlocker(row, restricted(row).allowedTools.orEmpty())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ReadRecoveryResult.POLICY_BLOCKED
+            }
+            if (stop != null) return@coroutineScope stop
+            if (!observing.add(key)) return@coroutineScope ReadRecoveryResult.STALE
+            try {
+                runtime.restore()
+                observe(taskId, runId)
+            } finally {
+                observing.remove(key)
+            }
         } finally {
             handle?.dispose()
         }
     }
 
+    private fun resumeBlocker(row: AgentTask, allowed: Set<String>): ReadRecoveryResult? {
+        val prior = row.queuedRetryParent() ?: return ReadRecoveryResult.NEEDS_REVIEW
+        if (row.attempts.count { it.restartedFrom != null } > maxRetries) return ReadRecoveryResult.RETRY_LIMIT
+        if (row.hasUnsafeRetryHistory(allowed)) return ReadRecoveryResult.NEEDS_REVIEW
+        val kind = prior.readFailureKind
+        if ((kind != null && kind.retryable != true) || (prior.status == AgentTaskStatus.FAILED &&
+                kind == null && prior.failure != RunFailure.BACKEND.name)) return ReadRecoveryResult.POLICY_BLOCKED
+        val wait = prior.readRetryAfterMillis ?: 0L
+        if (wait > (System.currentTimeMillis() - requireNotNull(prior.finishedAt)).coerceAtLeast(0L)) {
+            return ReadRecoveryResult.NEEDS_REVIEW
+        }
+        return when (signal(row)) {
+            ReadRecoverySignal.STOP -> ReadRecoveryResult.POLICY_BLOCKED
+            ReadRecoverySignal.OFFLINE -> ReadRecoveryResult.WAIT_FOR_NETWORK
+            ReadRecoverySignal.AVAILABLE ->
+                if (prior.status == AgentTaskStatus.INTERRUPTED) null else ReadRecoveryResult.NEEDS_REVIEW
+            ReadRecoverySignal.TRANSIENT_FAILURE -> null
+        }
+    }
+
     private suspend fun observe(taskId: String, runId: String): ReadRecoveryResult {
-        runtime.restore()
         var expected = runId
         while (true) {
             val (task, error) = runtime.tasks.combine(runtime.storageError) { tasks, error ->

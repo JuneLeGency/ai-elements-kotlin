@@ -36,6 +36,91 @@ class ReadOnlyTaskRunnerTest {
         attempts = listOf(TaskAttempt("one", status, 1, startedAt = 2)),
     )
 
+    @Test fun onlyTheExactQueuedRetryCanResumeOnceAfterReopen() = runTest {
+        val store = Store(listOf(interrupted()))
+        var calls = 0
+        var gate = true
+        var online = false
+        fun owner() = ReadOnlyTaskRunner(this, store, gatedTaskPolicy({ policy }) {
+            if (gate) "network" else null
+        }, { if (online) ReadRecoverySignal.AVAILABLE else ReadRecoverySignal.OFFLINE }) { _, _ ->
+            ChatBackend { flow { calls++; emit(ChatEvent.TextDelta("t", "ok")) } }
+        }
+        val first = owner()
+        first.runtime.restore()
+        assertTrue(first.runtime.restart("trip", "one"))
+        runCurrent()
+        val queued = store.rows.single()
+        assertEquals("one", queued.queuedRetryParent()?.runId)
+        assertEquals(0, calls)
+        gate = false
+        val second = owner()
+        second.runtime.restore()
+        runCurrent()
+        assertEquals(0, calls)
+        assertEquals(ReadRecoveryResult.STALE, second.recover("trip", "one"))
+        assertEquals(ReadRecoveryResult.WAIT_FOR_NETWORK, second.recover("trip", queued.runId))
+        assertEquals(0, calls)
+        online = true
+        val outcomes = List(2) { async { second.recover("trip", queued.runId) } }.map { it.await() }
+        assertTrue(ReadRecoveryResult.COMPLETED in outcomes)
+        assertEquals(1, calls)
+        assertEquals(queued.runId, store.rows.single().runId)
+        assertEquals(2, store.rows.single().attempts.size)
+        assertNull(store.rows.single().queuedRetryParent())
+    }
+
+    @Test fun queuedRetryRejectsChangedPromptWrongLineageAndExhaustedBudget() = runTest {
+        val store = Store(listOf(interrupted()))
+        val first = ReadOnlyTaskRunner(this, store, gatedTaskPolicy({ policy }) { "hold" },
+            { ReadRecoverySignal.AVAILABLE }) { _, _ -> error("unexpected dispatch") }
+        assertTrue(first.runtime.restart("trip", "one"))
+        val queued = store.rows.single()
+        val next = queued.attempts.last()
+        assertNotNull(queued.queuedRetryParent())
+        assertNull(queued.copy(attempts = queued.attempts.dropLast(1) + next.copy(startedAt = 3)).queuedRetryParent())
+        assertNull(queued.copy(attempts = queued.attempts.dropLast(1) + next.copy(restartedFrom = "other")).queuedRetryParent())
+        assertNull(queued.copy(followUps = listOf("change")).queuedRetryParent())
+        val altered = queued.copy(messages = queued.messages.dropLast(1) +
+            Message("bad", Role.USER, listOf(TextPart("t", "wrong"))))
+        assertNull(altered.queuedRetryParent())
+        suspend fun recover(task: AgentTask, limit: Int, signal: ReadRecoverySignal) =
+            ReadOnlyTaskRunner(this, Store(listOf(task)), { policy }, { signal }, maxRetries = limit) { _, _ ->
+                error("unexpected dispatch")
+            }.recover(task.id, task.runId)
+        assertEquals(ReadRecoveryResult.NEEDS_REVIEW, recover(altered, 1, ReadRecoverySignal.AVAILABLE))
+        assertEquals(ReadRecoveryResult.POLICY_BLOCKED, recover(queued, 1, ReadRecoverySignal.STOP))
+        assertEquals(ReadRecoveryResult.RETRY_LIMIT, recover(queued, 0, ReadRecoverySignal.AVAILABLE))
+    }
+
+    @Test fun laterDayWakeRechecksExpiredGrantBudgetAndToolReceipts() = runTest {
+        val store = Store(listOf(interrupted()))
+        val before = ReadOnlyTaskRunner(this, store, gatedTaskPolicy({ policy }) { "network" },
+            { ReadRecoverySignal.AVAILABLE }) { _, _ -> error("blocked") }
+        assertTrue(before.runtime.restart("trip", "one"))
+        val queued = store.rows.single()
+        var calls = 0
+        suspend fun reopen(row: AgentTask, limits: TaskPolicy, hour: Int): ReadRecoveryResult {
+            val owner = ReadOnlyTaskRunner(this, Store(listOf(row)), {
+                check(hour < 24)
+                limits
+            }, { ReadRecoverySignal.AVAILABLE }) { _, _ ->
+                calls++
+                ChatBackend { flow { emit(ChatEvent.TextDelta("t", "wrong")) } }
+            }
+            return owner.recover(row.id, row.runId)
+        }
+        val write = ToolPart("unsafe", "read", ToolState.OUTPUT_ERROR, category = ToolCategory.EDIT)
+        val dirty = queued.copy(historyStart = 2, messages = listOf(queued.messages.first(),
+            Message("m", Role.ASSISTANT, listOf(write)), queued.messages.last()))
+        assertEquals(ReadRecoveryResult.NEEDS_REVIEW, reopen(dirty, policy, 1))
+        assertEquals(ReadRecoveryResult.NEEDS_REVIEW, reopen(queued, policy, 24))
+        assertEquals(ReadRecoveryResult.NEEDS_REVIEW, reopen(queued, policy.copy(maxTaskTokens = 0), 1))
+        val pending = queued.attempts.first().copy(decisions = listOf(TaskDecisionRecord("decision", "DENIED", 1)))
+        assertNull(queued.copy(attempts = listOf(pending, queued.attempts.last())).queuedRetryParent())
+        assertEquals(0, calls)
+    }
+
     @Test fun offlineWaitAndConcurrentWakeupsOnlyDispatchOnce() = runTest {
         var online = false
         var calls = 0

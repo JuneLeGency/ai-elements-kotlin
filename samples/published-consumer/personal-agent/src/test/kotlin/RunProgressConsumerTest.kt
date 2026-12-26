@@ -11,6 +11,7 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.gatedTaskPolicy
+import dev.ai.elements.harness.runtime.queuedRetryParent
 import dev.ai.elements.harness.runtime.ReadOnlyTaskRunner
 import dev.ai.elements.harness.runtime.ReadRecoveryResult
 import dev.ai.elements.harness.runtime.ReadRecoverySignal
@@ -38,6 +39,37 @@ import org.junit.rules.TemporaryFolder
 
 class RunProgressConsumerTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test fun recoveredRetryKeepsItsExecutionIdAndRejectsTheOldWake() = runBlocking<Unit> {
+        val file = directory.root.resolve("pending-retry.json")
+        var calls = 0
+        fun runner(hold: Boolean) = ReadOnlyTaskRunner(
+            this, FileTaskStore(file),
+            policy = gatedTaskPolicy({ TaskPolicy(allowLocalRestart = true, allowedTools = emptySet()) }) {
+                if (hold && it.attempts.size > 1) "network" else null
+            },
+            signal = { ReadRecoverySignal.TRANSIENT_FAILURE },
+            maxRetries = 1,
+        ) { _, _ ->
+            ChatBackend { flow {
+                if (++calls == 1) throw ChatBackendException("fixture unavailable", 503, null)
+                emit(ChatEvent.TextDelta("answer", "ready"))
+            } }
+        }
+        val before = runner(true)
+        val id = before.runtime.submit("chat", "reader", "check status")
+        val first = before.runtime.tasks.value.single().runId
+        assertEquals(AgentTaskStatus.FAILED, before.runtime.await(id, first)?.status)
+        assertTrue(before.runtime.restart(id, first))
+        val saved = FileTaskStore(file).load().single()
+        assertEquals(first, saved.queuedRetryParent()?.runId)
+        val after = runner(false)
+        assertEquals(ReadRecoveryResult.STALE, after.recover(id, first))
+        assertEquals(1, calls)
+        assertEquals(ReadRecoveryResult.COMPLETED, after.recover(id, saved.runId))
+        assertEquals(2, calls)
+        assertEquals(saved.runId, FileTaskStore(file).load().single().runId)
+    }
 
     @Test fun anExternalGateCanReopenAnUnstartedQueue() = runBlocking<Unit> {
         val file = directory.root.resolve("deferred.json")
