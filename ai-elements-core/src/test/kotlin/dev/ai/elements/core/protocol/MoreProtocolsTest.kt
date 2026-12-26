@@ -354,4 +354,77 @@ class MoreProtocolsTest {
             AgUiBackend("$base/agui").events().filterIsInstance<ChatEvent.Usage>(),
         )
     }
+
+    @Test
+    fun openAiChat_preservesAssistantContentSplitsToolNameAndSetsReasoningEffort() {
+        respond(
+            """
+            data: {"choices":[{"delta":{"content":"Checking "}}]}
+
+            data: {"choices":[{"delta":{"content":"math."}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"cal","arguments":""}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"culate"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"expression\":\"2+3\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+            data: [DONE]
+            """,
+        )
+        respond(
+            """
+            data: {"choices":[{"delta":{"content":"5"}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+
+            data: [DONE]
+            """,
+        )
+        val events = OpenAiChatBackend(base, "m", tools = BuiltinTools).withReasoningEffort("low").events()
+        assertTrue(requests.all { it.contains(""""reasoning_effort":"low"""") })
+        assertEquals(listOf(ChatEvent.ToolInputStart("c1", "calculate")), events.filterIsInstance<ChatEvent.ToolInputStart>())
+        assertEquals("5", events.filterIsInstance<ChatEvent.ToolOutput>().single().output)
+        assertTrue(requests[1], requests[1].contains(""""role":"assistant","content":"Checking math.","tool_calls":"""))
+    }
+
+    @Test
+    fun openAiChat_failsOnLengthTruncation() {
+        var executed = false
+        val tool = object : AgentTool {
+            override val name = "save_note"
+            override val description = "Save note"
+            override val parameters: JsonObject = buildJsonObject { put("type", "object") }
+            override suspend fun execute(arguments: JsonObject): String {
+                executed = true
+                return "saved"
+            }
+        }
+        respond(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"save_note","arguments":"{\"text\":\"cut"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"length"}]}
+
+            data: [DONE]
+            """,
+        )
+        val truncatedTool = runCatching { OpenAiChatBackend(base, "m", tools = listOf(tool)).events() }.exceptionOrNull()
+        assertTrue(truncatedTool is ChatBackendException)
+        assertTrue(!executed)
+
+        respond(
+            """
+            data: {"choices":[{"delta":{"reasoning_content":"still thinking"}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"length"}]}
+
+            data: [DONE]
+            """,
+        )
+        val truncatedEmpty = runCatching { OpenAiChatBackend(base, "m").events() }.exceptionOrNull()
+        assertTrue(truncatedEmpty is ChatBackendException)
+    }
 }

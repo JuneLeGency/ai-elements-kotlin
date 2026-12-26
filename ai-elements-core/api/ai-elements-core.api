@@ -1297,6 +1297,7 @@ public final class dev/ai/elements/core/provider/openai/OpenAiChatBackend : dev/
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;ILokhttp3/OkHttpClient;Ljava/util/Map;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/ai/elements/core/chat/ToolApprover;ILokhttp3/OkHttpClient;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun stream (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
+	public final fun withReasoningEffort (Ljava/lang/String;)Ldev/ai/elements/core/chat/ChatBackend;
 }
 
 public final class dev/ai/elements/core/provider/openai/OpenAiResponsesBackend : dev/ai/elements/core/chat/ChatBackend {

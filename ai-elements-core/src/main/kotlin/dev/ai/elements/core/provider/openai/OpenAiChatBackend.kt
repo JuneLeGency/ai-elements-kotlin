@@ -63,9 +63,25 @@ class OpenAiChatBackend(
     private val extraHeaders: Map<String, String> = emptyMap(),
 ) : ChatBackend {
 
-    private class PendingCall(var id: String, var name: String, val args: StringBuilder = StringBuilder())
+    private class PendingCall(
+        var id: String = "",
+        val name: StringBuilder = StringBuilder(),
+        val args: StringBuilder = StringBuilder(),
+        var started: Boolean = false,
+        var argsBufferedBeforeStart: Boolean = false,
+    )
 
-    override fun stream(history: List<Message>): Flow<ChatEvent> = flow {
+    private class StepResult(val text: String, val calls: List<PendingCall>)
+
+    /** Apply a provider-supported `reasoning_effort` value to each request in this model's tool loop. */
+    fun withReasoningEffort(effort: String): ChatBackend {
+        require(effort.isNotBlank())
+        return ChatBackend { history -> stream(history, effort) }
+    }
+
+    override fun stream(history: List<Message>): Flow<ChatEvent> = stream(history, null)
+
+    private fun stream(history: List<Message>, reasoningEffort: String?): Flow<ChatEvent> = flow {
         val messages = buildJsonArray {
             if (systemPrompt.isNotBlank()) addJsonObject { put("role", "system"); put("content", systemPrompt) }
             history.inlineModelContext().filter { it.hasContent }.forEach { m ->
@@ -76,35 +92,38 @@ class OpenAiChatBackend(
             }
         }.toMutableList()
 
-        val steps = ToolSteps.begin("openai-chat", baseUrl, model, systemPrompt, tools, approver, messages)
+        val steps = ToolSteps.begin(
+            "openai-chat", baseUrl, model, systemPrompt, tools, approver, messages,
+            enabled = reasoningEffort == null,
+        )
         steps.loop(this, model, messages, maxSteps) { input, step ->
-            val calls = streamStep(input, step)
-            ToolBatch(calls.map { call ->
-                ToolInvocation(call.id, call.name, call.args.toString())
+            val result = streamStep(input, step, reasoningEffort)
+            ToolBatch(result.calls.map { call ->
+                ToolInvocation(call.id, call.name.toString(), call.args.toString())
             }) { target, results ->
                 target += buildJsonObject {
                     put("role", "assistant")
-                    put("content", "")
+                    put("content", result.text)
                     putJsonArray("tool_calls") {
-                        calls.forEach { call ->
+                        result.calls.forEach { call ->
                             addJsonObject {
                                 put("id", call.id)
                                 put("type", "function")
                                 putJsonObject("function") {
-                                    put("name", call.name)
+                                    put("name", call.name.toString())
                                     put("arguments", call.args.toString().ifBlank { "{}" })
                                 }
                             }
                         }
                     }
                 }
-                val content = calls.zip(results).flatMap { (call, result) ->
+                val content = result.calls.zip(results).flatMap { (call, toolResult) ->
                     target += buildJsonObject {
                         put("role", "tool")
                         put("tool_call_id", call.id)
-                        put("content", result.text)
+                        put("content", toolResult.text)
                     }
-                    result.content
+                    toolResult.content
                 }
                 // What tools returned for the model (screenshots…) follows as a user message.
                 if (content.isNotEmpty()) target += buildJsonObject {
@@ -115,10 +134,15 @@ class OpenAiChatBackend(
         }
     }.flowOn(Dispatchers.IO)
 
-    /** One model call; returns the tool calls it requested (empty = final answer). */
-    private suspend fun FlowCollector<ChatEvent>.streamStep(messages: JsonArray, step: Int): List<PendingCall> {
+    /** One model call; returns emitted text and any requested tool calls (empty = final answer). */
+    private suspend fun FlowCollector<ChatEvent>.streamStep(
+        messages: JsonArray,
+        step: Int,
+        reasoningEffort: String?,
+    ): StepResult {
         val body = buildJsonObject {
             put("model", model)
+            if (reasoningEffort != null) put("reasoning_effort", reasoningEffort)
             put("stream", true)
             putJsonObject("stream_options") { put("include_usage", true) }
             put("messages", messages)
@@ -127,9 +151,22 @@ class OpenAiChatBackend(
         val headers = extraHeaders + ("Authorization" to if (apiKey.isBlank()) "" else "Bearer $apiKey")
         val textId = "text-$step-${UUID.randomUUID()}"
         val reasoningId = "reasoning-$step-${UUID.randomUUID()}"
+        val stepText = StringBuilder()
         var reasoningOpen = false
         var textOpen = false
+        var finishReason: String? = null
         val calls = sortedMapOf<Int, PendingCall>()
+
+        suspend fun startIfReady(call: PendingCall) {
+            if (call.started || call.name.isEmpty()) return
+            if (call.id.isEmpty()) call.id = "call_${UUID.randomUUID()}"
+            call.started = true
+            emit(ChatEvent.ToolInputStart(call.id, call.name.toString()))
+            if (call.argsBufferedBeforeStart && call.args.isNotEmpty()) {
+                call.argsBufferedBeforeStart = false
+                emit(ChatEvent.ToolInputDelta(call.id, call.args.toString()))
+            }
+        }
 
         client.sse(jsonPost(baseUrl.trimEnd('/') + "/chat/completions", body, headers)).collect { sse ->
             if (sse.data == "[DONE]") return@collect
@@ -150,7 +187,9 @@ class OpenAiChatBackend(
                     emit(ChatEvent.Usage(input ?: 0, output ?: 0))
                 }
             }
-            val delta = (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject?.obj("delta") ?: return@collect
+            val choice = (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@collect
+            choice.str("finish_reason")?.takeIf { it.isNotEmpty() }?.let { finishReason = it }
+            val delta = choice.obj("delta") ?: return@collect
 
             val reasoning = delta.str("reasoning_content") ?: delta.str("reasoning")
             if (!reasoning.isNullOrEmpty()) {
@@ -161,28 +200,46 @@ class OpenAiChatBackend(
             if (!content.isNullOrEmpty()) {
                 if (reasoningOpen) { reasoningOpen = false; emit(ChatEvent.ReasoningEnd(reasoningId)) }
                 textOpen = true
+                stepText.append(content)
                 emit(ChatEvent.TextDelta(textId, content))
             }
             (delta["tool_calls"] as? JsonArray)?.forEach { element ->
                 val tc = element.jsonObject
                 val index = tc.int("index") ?: calls.size
                 val fn = tc.obj("function")
-                val call = calls.getOrPut(index) { PendingCall("", "") }
+                val call = calls.getOrPut(index) { PendingCall() }
                 tc.str("id")?.takeIf { it.isNotEmpty() }?.let { call.id = it }
-                fn?.str("name")?.takeIf { it.isNotEmpty() }?.let { name ->
+                fn?.str("name")?.takeIf { it.isNotEmpty() }?.let { chunkName ->
                     if (call.id.isEmpty()) call.id = "call_${UUID.randomUUID()}"
-                    call.name = name
-                    emit(ChatEvent.ToolInputStart(call.id, name))
+                    call.name.append(chunkName)
                 }
                 fn?.str("arguments")?.takeIf { it.isNotEmpty() }?.let { args ->
                     call.args.append(args)
-                    if (call.id.isNotEmpty()) emit(ChatEvent.ToolInputDelta(call.id, args))
+                    if (call.started) {
+                        emit(ChatEvent.ToolInputDelta(call.id, args))
+                    } else if (call.name.isNotEmpty()) {
+                        // Defer start until arguments arrive (or stream end) so split function names stay intact.
+                        call.argsBufferedBeforeStart = true
+                        startIfReady(call)
+                    } else {
+                        call.argsBufferedBeforeStart = true
+                    }
                 }
             }
         }
+        calls.values.forEach { startIfReady(it) }
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))
         if (textOpen) emit(ChatEvent.TextEnd(textId))
-        return calls.values.filter { it.name.isNotEmpty() }
+        val validCalls = calls.values.filter { it.name.isNotEmpty() }
+        if (finishReason == "length") {
+            if (validCalls.isNotEmpty()) {
+                throw ChatBackendException("Model output reached the length limit before completing tool call arguments.")
+            }
+            if (stepText.isEmpty()) {
+                throw ChatBackendException("Model output reached the length limit before producing a reply.")
+            }
+        }
+        return StepResult(stepText.toString(), validCalls)
     }
 }
 
