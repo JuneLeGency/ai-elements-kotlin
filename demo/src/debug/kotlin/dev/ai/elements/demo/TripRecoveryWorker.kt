@@ -19,6 +19,7 @@ import dev.ai.elements.harness.runtime.ReadRecoveryResult
 import dev.ai.elements.harness.runtime.ReadRecoverySignal
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.readFailureKind
+import dev.ai.elements.harness.runtime.queuedRetryParent
 import dev.ai.elements.harness.scheduler.ReadRecoveryWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,21 +62,25 @@ class TripRecoveryWorker(context: Context, params: WorkerParameters) : ReadRecov
         stage.writeText("checking")
         val journal = FileTaskStore(root.resolve("tasks.json"))
         val rows = journal.load()
-        val failed = rows.singleOrNull { it.id == taskId && it.runId == runId && it.agent == "hotel" }
+        val target = rows.singleOrNull { it.id == taskId && it.agent == "hotel" && it.conversationId == "trip" }
             ?: return@withContext ReadRecoveryResult.STALE
-        check(failed.conversationId == "trip" && failed.status == AgentTaskStatus.FAILED &&
-            failed.attempts.size == 2 && failed.attempts.last().readFailureKind == ProviderErrorKind.NETWORK)
-        check(rows.none { it.isActive })
+        val queued = target.runId != runId
+        val prior = if (queued) target.queuedRetryParent() else target.attempts.lastOrNull()
+        if (prior == null || prior.runId != runId || prior.status != AgentTaskStatus.FAILED ||
+            prior.readFailureKind != ProviderErrorKind.NETWORK || target.attempts.getOrNull(1) != prior ||
+            rows.any { it.isActive && it.id != taskId }) return@withContext ReadRecoveryResult.STALE
         val approved = tripDraft(root.resolve("approved.json").readText())
         val plan = approved.approve(true) { id, owner, reference ->
             valid() && tripProof(rows, id, owner, reference)
         }
         val owner = TaskPlanStore(root, "trip", "hotel-3")
-        // Both paths require the original failed task run above. A successor, ambiguous
-        // result or changed authorization must not be replayed just because a transfer exists.
+        // The original wake may attach only to its immediate, still-unstarted successor.
+        if (queued && owner.executionFor("hotel") != "hotel-3") return@withContext ReadRecoveryResult.STALE
         val transfer = plan.transferInterrupted(owner, "hotel", "hotel-2", runId, valid())
         root.resolve("transfer-result").writeText(transfer.name)
-        if (transfer == ClaimTransfer.REJECTED) return@withContext ReadRecoveryResult.NEEDS_REVIEW
+        if (transfer == ClaimTransfer.REJECTED || queued && transfer != ClaimTransfer.ALREADY_ACQUIRED) {
+            return@withContext ReadRecoveryResult.NEEDS_REVIEW
+        }
         stage.writeText("running")
         val outcome = withTimeout(150_000L) {
             val runner = ReadOnlyTaskRunner(this, journal, maxRetries = 3, policy = { task ->
@@ -83,14 +88,25 @@ class TripRecoveryWorker(context: Context, params: WorkerParameters) : ReadRecov
                 TaskPolicy(allowLocalRestart = true, allowedTools = setOf("calculate"),
                     readOnlyTools = setOf("calculate"), maxToolCalls = 1)
             }, signal = { task ->
-                if (valid() && task.attempts.last().readFailureKind in
+                val evidence = task.queuedRetryParent() ?: task.attempts.last()
+                if (valid() && evidence.readFailureKind in
                     setOf(ProviderErrorKind.NETWORK, ProviderErrorKind.RATE_LIMITED)) ReadRecoverySignal.TRANSIENT_FAILURE
                 else ReadRecoverySignal.STOP
             }) { _, approver ->
+                stage.writeText("model")
                 OpenAiChatBackend("http://127.0.0.1:$port/v1", "qwen3.6-flash",
                     tools = listOf(CalculatorTool), approver = approver, extraHeaders = mapOf("X-Evaluation" to fixture))
             }
-            runner.recover(taskId, runId)
+            if (queued) {
+                stage.writeText("checking-stale")
+                val oldWake = runner.recover(taskId, runId)
+                stage.writeText("old-" + oldWake.name.lowercase().replace('_', '-'))
+                check(oldWake == ReadRecoveryResult.STALE)
+                check(runner.runtime.tasks.value.single { it.id == taskId }.queuedRetryParent()?.runId == runId)
+                root.resolve("reused-queue").writeText("verified")
+            }
+            stage.writeText("resuming")
+            runner.recover(taskId, target.runId)
         }
         stage.writeText(outcome.name.lowercase().replace('_', '-'))
         if (outcome != ReadRecoveryResult.COMPLETED) return@withContext outcome

@@ -184,7 +184,7 @@ def main():
 
     def instrument(phase):
         server.phase = phase
-        handoff = "--handoff" in sys.argv
+        handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
         kill_at_checkpoint = phase in ("prepare", "recover") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
@@ -193,6 +193,7 @@ def main():
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
                 "-e", "handoff", str(handoff).lower(),
+                "-e", "queuedRetry", str("--queued-retry" in sys.argv).lower(),
                 "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
                 stdout=stream, stderr=subprocess.STDOUT)
             try:
@@ -272,11 +273,19 @@ def main():
             mapped = True
             # No Activity or instrumentation may start the app until WorkManager has committed.
             for tick in range(180):
-                if tick in (15, 55, 120):
+                if tick in (15, 35, 70, 120, 175):
                     diagnostics("postboot-" + str(tick))
                     stage = device("shell", "run-as", app, "cat", "files/trip/wake-stage", check=False)
                     if re.fullmatch(r"[a-z-]+", stage):
-                        print("Worker stage", stage, flush=True)
+                        print("Worker stage", stage, "calls", server.calls, "delay", server.retry_elapsed, flush=True)
+                    # Only retain status codes and counts from the synthetic task journal.
+                    raw = device("shell", "run-as", app, "cat", "files/trip/tasks.json", check=False)
+                    if raw.startswith("["):
+                        for row in json.loads(raw):
+                            if row.get("agent") == "hotel":
+                                states = [(a.get("status"), a.get("failure")) for a in row.get("attempts", [])]
+                                print("Hotel states", states, flush=True)
+                                (logs / f"attempts-{tick}.json").write_text(json.dumps(states))
                 marker = device("shell", "run-as", app, "cat", "files/trip/worker-done", check=False)
                 if re.fullmatch(r"verified \d+ \d+", marker):
                     break
@@ -285,7 +294,11 @@ def main():
                 raise RuntimeError("No verified background receipt after reboot")
             require(server.calls == 5, "Unexpected model requests before foreground recovery")
             transfer = device("shell", "run-as", app, "cat", "files/trip/transfer-result")
-            expected = "ALREADY_ACQUIRED" if "--handoff" in sys.argv else "ACQUIRED"
+            if "--queued-retry" in sys.argv:
+                reused = device("shell", "run-as", app, "cat", "files/trip/reused-queue")
+                require(reused == "verified", "Old wake did not preserve queued successor")
+                (logs / "queued.log").write_text("stale wake rejected, queued retry retained\n")
+            expected = "ALREADY_ACQUIRED" if {"--handoff", "--queued-retry"}.intersection(sys.argv) else "ACQUIRED"
             require(transfer == expected, "Unexpected handoff state")
             print("Plan handoff", transfer, flush=True)
             (logs / "handoff.log").write_text(transfer + "\n")

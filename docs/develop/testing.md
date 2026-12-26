@@ -90,6 +90,8 @@ Build a fresh fixture as described below and append `--connected-text` to the Py
 
 Append `--handoff` to the Python command to kill the app once more after ownership changes but before the retry enters the queue. The worker must recover the original failed run, recognize the same transfer and preserve the model request count. Use a fresh fixture for each run.
 
+Use `--queued-retry` instead to kill the process after the retry is durably queued but before it starts. Require the original failed wake to return stale, then match the queued ID to the first post-boot attempt. The test also checks 429 backoff and completion without repeating the final call.
+
 The isolated manifest supplied by `tools/eval-demo.gradle` registers a boot receiver. Before reboot the script opens the fresh fixture once and checks that two wake submissions leave one pending work item. After reboot the host reconnects the relay and waits for the worker to verify the hotel receipt before starting instrumentation again. Normal Demo manifests omit the receiver. The relay requires the approved calculator for arithmetic and disables further tools once a receipt exists. Plan proposals remain model-driven.
 
 After reboot the relay rejects the first hotel request locally with HTTP 429 and a five-second Retry-After. It checks elapsed time with a monotonic clock and fails on early retry. The rejected request never reaches Bailian.

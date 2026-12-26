@@ -21,6 +21,7 @@
 - 每次执行使用全新编号。`GoalPlan.claimNext(store)` 在同一把计划锁内检查回执，按批准顺序领取一个就绪步骤。返回空也可能表示正在等待，交付前要检查 `progress`。
 - 恢复时先查已有回执，能核验就用原执行编号调用 `complete`。只有确认旧执行者已停止、授权仍有效且操作可安全重试后，才能向 `retryInterrupted` 传入新执行编号对应的存储句柄与预期旧编号。接管只更新归属，不启动任务，也不能撤销外部写入。写入结果未知时应先向服务方核对。
 - 如果进程可能在接管后、入队前退出，使用 `GoalPlan.transferInterrupted`。先持久化唯一的不透明操作编号。重开后传入相同的步骤、原执行者、新执行者及操作编号。`ACQUIRED` 表示刚完成交接，`ALREADY_ACQUIRED` 表示已完成同一次交接。两者都须先核对持久队列和回执。`REJECTED` 时停止。宿主应统一协调计划和队列，计划锁不能保证外部副作用只发生一次。
+- 开发版支持 `GoalPlan.refreshInvalidatedReads(store, approvedReadSteps)`。使用新的修订编号和当前可安全重算的只读步骤白名单。返回值按依赖顺序列出重置的步骤，空列表表示无需修复，null 表示整次变更需复核。此操作不派单，领取前仍须检查权限。
 - `TaskRuntime.queueStatus()`、`TaskRuntime.setConversationPriority` 与 `detectResourceWaitCycle` 提供无载荷的排队诊断、保留 FIFO 顺序的会话优先级与等待环检测。开启 `TaskRuntime.setCoalesceFollowUps(true)` 或调用 `resumeFollowUpsCoalesced` 可经 `formatCoalescedFollowUps` 将多条待处理追问合并为单轮 XML 转义的 `<follow_up_constraints>` 重检。
 - 开发版中，后台已有追问排队且最新回复含未确认的 `EDIT`、`DELETE`、`MOVE` 或 `EXECUTE` 时，即使模型正常结束，任务也会转为 `INTERRUPTED`。先核实外部结果，用户确认后用 `resumeFollowUps` 或 `resumeFollowUpsCoalesced` 继续。旧轮次仍可查看，恢复时不会发送旧指令。自定义工具应声明准确的 `category`。宿主还可用 `planFollowUpRecheck` 按工具名复核。
 - `reviewBeforeDelivery` 可配合 `verifyPostWriteObservation`（校验写后存在非变更性重新观察，支持按 `ToolPart.location` 精确匹配与 `requiredTools` 校验）及 `TaskOutbox.flushClassified`（区分 `PARENT_BUSY`、`TRANSIENT_FAILURE`、`AUTHORIZATION_REVOKED` 与 `PERMANENT_FAILURE`）使用。`BudgetWatch` 支持跨重启单次预警、带上限的延长审批与单次无工具收尾认领。`harness-scheduler-runtime` 的 `ExecutionWindow` 与 `evaluateEventTriage` 提供允许触发时段、`SKIP`/`RUN_ONCE_COALESCE`/`EXPIRE` 错过窗口策略及冷却限频。
@@ -40,6 +41,12 @@
 宿主在自己的协程中调用 `runner.recover(taskId, runId)`。默认每个任务最多重试两次，依次等待 1 秒和 2 秒，已持久化的重启也计入上限。`AVAILABLE` 只允许恢复被中断的执行，后端失败或超时需要宿主确认 `TRANSIENT_FAILURE`。收到 `WAIT_FOR_NETWORK` 后由宿主安排唤醒，并核对最新轮次。遇到 `STALE`、`POLICY_BLOCKED`、`RETRY_LIMIT` 或 `NEEDS_REVIEW` 时停止自动重试。交付前另行核验回执。执行器自身不调度 Android 后台任务。
 
 在信号回调中读取 `TaskAttempt.readFailureKind` 和 `readRetryAfterMillis`。鉴权失败、配额耗尽、无效请求及未知 HTTP 错误会阻止自动重试。允许重试时，执行器在本地退避与服务端剩余等待时间中取较长者。剩余时间超过 60 秒或提示无法解析时返回 `NEEDS_REVIEW`。对有效的长等待，宿主可安排稍后复核。无法确认费用时，不可仅凭状态码重发请求。
+
+### 接续已入队的重试 { #queued-retry }
+
+专用 `ReadOnlyTaskRunner` 重开任务库时会暂停尚未启动的排队重试。只调用 `runtime.restore()` 或唤醒上一轮不会启动该重试。先核对 `row.queuedRetryParent()?.runId` 与唤醒记录绑定的失败编号，复核计划交接和当前授权，然后用**队列已有的执行编号**调用 `runner.recover(row.id, row.runId)`。不要再次调用 `restart`。信号回调收到的是队列记录，原始故障证据从上一轮读取。
+
+提示不匹配、已启动或已完成、新增追问或不安全的工具历史都不能作为排队重试接续。仅恢复联网无法证明上次请求可重试。重建执行器时需要重新安装宿主的外部资源条件。普通任务的准入方式保持不变。
 
 ### 网络恢复后唤醒只读任务 { #read-wake }
 

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- A restored read-only retry now waits for its own run ID and a fresh host decision. Use `queuedRetryParent()` before resuming. Add opt-in `GoalPlan.refreshInvalidatedReads` and `VectorKnowledge.withLocalFallback` for scoped recovery.
+
 - Preserve queued instructions when the latest write is unconfirmed. Demo recovery merges them after confirmation and uses fresh context. A ninth live personal-agent scenario checks one synthetic booking, a lost acknowledgement, stale approval rejection and a read-only receipt lookup after reopening the journal.
 - Limit interactive shell input waits to five seconds. Cancellation requests termination even when the child never reads stdin. Live shell tests now accept only fixed fixture scripts and clear the child environment.
 

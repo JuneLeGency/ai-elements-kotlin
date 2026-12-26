@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 只读重试重开后等待原排队编号和当前授权，使用 `queuedRetryParent()` 核对。新增 `GoalPlan.refreshInvalidatedReads` 局部重算和 `VectorKnowledge.withLocalFallback` 同源文档本地检索。
+
 - 最新写操作未确认时保留排队追问。Demo 确认恢复后合并追问并隔离旧上下文。新增第九个个人助理实测场景，模拟订票回执丢失、拒绝旧审批和重开后只读查单。
 - 交互式 Shell 输入最多等待五秒。即使子进程不读取输入，取消时也会请求终止。真实模型评测只接受指定脚本并清空子进程继承的环境。
 

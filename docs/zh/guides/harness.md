@@ -304,6 +304,7 @@ Demo 的原生路径只开放给使用官方 OpenAI API Key、启用工具的 GP
 
 - `EmbeddingProvider` 与 `OpenAiEmbeddings` 对接任意兼容 OpenAI 的 `/embeddings` 端点（OpenAI、Ollama `/v1`、vLLM、LiteLLM）。远端地址强制 HTTPS，仅回环地址可通过 `allowInsecureLocalhost = true` 允许明文 HTTP。客户端按 `index` 还原顺序、校验维度一致与有限浮点数、默认限制单响应 `maxResponseBytes` 为 4 MiB，并在出错时剥离服务端响应正文。发起远端请求的宿主应用需自行在清单中声明 `INTERNET`。
 - `VectorKnowledge` 在纯 Kotlin 中对不可变、按授权作用域隔离的文档集执行精确余弦相似度排序。宿主可传入持久化后的 `precomputed` 向量，或在首次查询时于互斥锁下懒嵌入一次。不同授权范围请使用独立实例。
+- 开发版的 `withLocalFallback(stillAuthorized, allowLocal)` 在向量服务明确拒绝请求且宿主批准后，将同一文档快照切换为本地关键词检索，直到该实例结束。仅接受带有服务编号且类别匹配的 402 额度、429 限流或 503 不可用。宿主仍需检查服务身份、计费和授权。已完成的索引请求可能计费，外部重排和发送给模型需要另行授权。
 - `KnowledgeProvider.withRerank` 从原始 `KnowledgeProvider` 拉取有界授权候选池（`min(limit * candidateMultiplier, 20)`），经 `RerankProvider` 排序后去重，并丢弃一切不在原候选池内的条目，防止重排器注入未授权或伪造片段。
 - `HttpReranker` 对接标准 `/rerank` 接口（Cohere v1/v2、Jina、vLLM、LiteLLM、SiliconFlow、Qwen3-Reranker），强制 HTTPS（仅回环地址可选明文 HTTP），拦截越界索引、重复索引及非有限分值，并剥离服务端错误正文。
 

@@ -12,6 +12,8 @@ import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.harness.ProviderErrorKind
 import dev.ai.elements.harness.runHeadless
 import dev.ai.elements.harness.runtime.readFailureKind
+import dev.ai.elements.harness.runtime.gatedTaskPolicy
+import dev.ai.elements.harness.runtime.queuedRetryParent
 import dev.ai.elements.harness.runtime.readRetryAfterMillis
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.FileTaskStore
@@ -41,9 +43,12 @@ class GoalRecoveryEvaluationTest {
         val root = app.filesDir.resolve("trip").apply { mkdirs() }
         val draftFile = root.resolve("approved.json")
         fun store(writer: String) = TaskPlanStore(root, "trip", writer)
-        val runner = ReadOnlyTaskRunner(this, FileTaskStore(root.resolve("tasks.json")), maxRetries = 3, policy = {
+        val queueFault = args.getString("queuedRetry") == "true"
+        val runner = ReadOnlyTaskRunner(this, FileTaskStore(root.resolve("tasks.json")), maxRetries = 3, policy = gatedTaskPolicy({
             TaskPolicy(allowLocalRestart = true, allowedTools = setOf("calculate"),
                 readOnlyTools = setOf("calculate"), maxToolCalls = 1)
+        }) { row ->
+            if (queueFault && phase == "offline" && row.attempts.size == 3) "fixture-hold" else null
         }, signal = { task ->
             // Only this fixture knows which request was dropped by the relay.
             when {
@@ -147,6 +152,12 @@ class GoalRecoveryEvaluationTest {
                     // after the plan changes ownership and before any new attempt can start.
                     assertEquals(ClaimTransfer.ACQUIRED,
                         plan.transferInterrupted(store("hotel-3"), "hotel", "hotel-2", failed.runId, true))
+                    if (queueFault) {
+                        check(runtime.restart(failed.id, failed.runId))
+                        val persisted = FileTaskStore(root.resolve("tasks.json")).load().single { it.id == failed.id }
+                        assertEquals(failed.runId, persisted.queuedRetryParent()?.runId)
+                        root.resolve("queued-id").writeText(persisted.runId)
+                    }
                     root.resolve("handoff-ready").writeText("ready")
                     kotlinx.coroutines.awaitCancellation()
                 }
@@ -165,6 +176,7 @@ class GoalRecoveryEvaluationTest {
             assertEquals(4, done.attempts.size)
             val rejected = done.attempts[2]
             assertEquals(done.attempts[1].runId, rejected.restartedFrom)
+            if (queueFault) assertEquals(root.resolve("queued-id").readText(), rejected.runId)
             assertEquals(ProviderErrorKind.RATE_LIMITED, rejected.readFailureKind)
             assertEquals(5_000L, rejected.readRetryAfterMillis)
             assertEquals(rejected.runId, done.attempts.last().restartedFrom)
