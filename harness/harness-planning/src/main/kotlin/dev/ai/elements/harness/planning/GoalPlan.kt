@@ -104,6 +104,42 @@ class GoalPlan(
         }
     }
 
+    /**
+     * Atomically claim the first ready step in the approved order. Use a fresh store run ID
+     * for each execution. A null result may indicate blocked or running work, not completion.
+     */
+    suspend fun claimNext(store: TaskPlanStore): GoalStepProgress? = store.evaluate { rows, run ->
+        val state = evaluate(rows)
+        val id = approved.keys.firstOrNull { state.getValue(it).second == GoalStepState.READY }
+            ?: return@evaluate null to null
+        if (rows.any { it.runId == run }) return@evaluate null to null
+        val item = state.getValue(id).first.item.copy(status = TaskStatus.IN_PROGRESS)
+        val inputs = parents.getValue(id).associateWith { requireNotNull(state.getValue(it).first.stamp) }
+        Step(item, run, inputs) to GoalStepProgress(item, run, GoalStepState.RUNNING)
+    }
+
+    /**
+     * Transfer an interrupted claim to a fresh execution, preserving its exact input stamps.
+     * The host must verify the old worker has stopped, authorization is current and repeating
+     * the operation is safe. Never retry an uncertain write. If a receipt exists, reconcile it
+     * with [complete] on the original run instead. This operation starts no worker.
+     */
+    suspend fun retryInterrupted(
+        store: TaskPlanStore,
+        stepId: String,
+        expectedRunId: String,
+        confirmedSafeToRetry: Boolean,
+    ): Boolean {
+        if (!confirmedSafeToRetry) return false
+        return store.evaluate { rows, run ->
+            val (step, status) = evaluate(rows)[stepId] ?: return@evaluate null to false
+            if (status != GoalStepState.RUNNING || step.runId != expectedRunId || rows.any { it.runId == run }) {
+                return@evaluate null to false
+            }
+            step.copy(runId = run) to true
+        }
+    }
+
     private fun evaluate(rows: List<Step>): Map<String, Pair<Step, GoalStepState>> {
         val byId = rows.associateBy { it.item.id }
         check(byId.keys == approved.keys && rows.all { it.item.copy(status = TaskStatus.PENDING) == approved[it.item.id] }) {

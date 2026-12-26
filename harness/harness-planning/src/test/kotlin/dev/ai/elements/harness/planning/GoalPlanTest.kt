@@ -28,6 +28,42 @@ class GoalPlanTest {
         assertFalse(graph().complete(store(run), id, "other"))
     }
 
+    @Test fun concurrentClaimsAndInterruptedRecoveryFenceOldWorkers() = runBlocking<Unit> {
+        store("seed").set(plan)
+        val claims = (1..8).map { i -> async(Dispatchers.IO) { graph().claimNext(store("run-$i")) } }
+            .awaitAll().filterNotNull()
+        assertEquals(2, claims.size)
+        assertEquals(setOf("left", "right"), claims.map { it.item.id }.toSet())
+        val old = claims.single { it.item.id == "left" }.runId
+        assertFalse(graph().retryInterrupted(store("no"), "left", old, false))
+        assertFalse(graph().retryInterrupted(store(old), "left", old, true))
+        val owners = (1..8).map { i -> async(Dispatchers.IO) {
+            val next = "retry-$i"
+            next.takeIf { graph().retryInterrupted(store(next), "left", old, true) }
+        } }.awaitAll().filterNotNull()
+        val next = owners.single()
+        facts.add(Triple("left", old, "late"))
+        assertFalse(graph().complete(store(old), "left", "late"))
+        facts.add(Triple("left", next, "ok"))
+        assertTrue(graph().complete(store(next), "left", "ok"))
+        assertFalse(graph().retryInterrupted(store("again"), "left", next, true))
+        assertNull(graph().claimNext(store("blocked")))
+    }
+
+    @Test fun revokedInputPreventsTransferAndDownstreamClaims() = runBlocking<Unit> {
+        store("seed").set(plan)
+        assertEquals("left", graph().claimNext(store("a"))?.item?.id)
+        assertNull(graph().claimNext(store("a")))
+        facts.add(Triple("left", "a", "ref"))
+        assertTrue(graph().complete(store("a"), "left", "ref"))
+        finish("right", "b")
+        assertEquals("join", graph().claimNext(store("c"))?.item?.id)
+        facts.remove(Triple("left", "a", "ref"))
+        assertFalse(graph().retryInterrupted(store("d"), "join", "c", true))
+        assertEquals(GoalStepState.NEEDS_REVIEW, states()["join"])
+        assertNull(graph().claimNext(store("e")))
+    }
+
     @Test fun forkJoinRechecksReceiptsAcrossRestartAndRecomputation() = runBlocking<Unit> {
         store("seed").set(plan)
         assertEquals(listOf("left", "right"), states().filterValues { it == GoalStepState.READY }.keys.toList())

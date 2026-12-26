@@ -15,6 +15,21 @@ import org.junit.rules.TemporaryFolder
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
 
+    @Test fun onlyConfirmedRecoveryCanReplaceTheActiveOwner() = runBlocking<Unit> {
+        val items = listOf(PlanItem("rail", "estimate fare"), PlanItem("trip", "total cost"))
+        val goal = GoalPlan(items, mapOf("trip" to setOf("rail"))) { _, _, reference -> reference == "verified" }
+        fun plan(run: String) = TaskPlanStore(files.root, "trip", run)
+        plan("seed").set(items)
+        val claimed = requireNotNull(goal.claimNext(plan("first")))
+        assertEquals("rail", claimed.item.id)
+        assertNull(goal.claimNext(plan("second")))
+        assertFalse(goal.retryInterrupted(plan("replacement"), "rail", claimed.runId, false))
+        assertTrue(goal.retryInterrupted(plan("replacement"), "rail", claimed.runId, true))
+        assertFalse(goal.complete(plan("first"), "rail", "verified"))
+        assertTrue(goal.complete(plan("replacement"), "rail", "verified"))
+        assertEquals("trip", goal.claimNext(plan("last"))?.item?.id)
+    }
+
     @Test fun aVerifiedResultReleasesTheDependentStep() = runBlocking<Unit> {
         val items = listOf(PlanItem("read", "read notes"), PlanItem("write", "prepare draft"))
         val goal = GoalPlan(items, mapOf("write" to setOf("read"))) { step, run, ref ->
