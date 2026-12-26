@@ -19,6 +19,8 @@ The Demo now offers [optional search fallback](../guides/harness.md#search-fallb
 
 [Trip budget recovery](../develop/testing.md#goal-recovery) passed on API 36 with two process kills, a dropped test connection and an emulator reboot. The host reconciled the final receipt without another model call. The isolated fixture now verifies the hotel result in WorkManager before foreground testing resumes. The host rechecks the pending wake at boot. Long offline periods and vendor background restrictions remain untested.
 
+The [handoff fault test](../develop/testing.md#goal-recovery) adds a third process kill before retry submission. WorkManager recognized the durable transfer and verified the failed run before continuing.
+
 The records below retain their original version and test environment.
 
 

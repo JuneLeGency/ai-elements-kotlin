@@ -5,6 +5,7 @@ import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.harness.scheduler.ReadRecoveryWorker
 import dev.ai.elements.core.provider.openai.OpenAiChatBackend
+import dev.ai.elements.harness.planning.ClaimTransfer
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.GoalStepState
 import dev.ai.elements.harness.planning.TaskPlanStore
@@ -141,9 +142,20 @@ class GoalRecoveryEvaluationTest {
                 val work = androidx.work.WorkManager.getInstance(app)
                     .getWorkInfosByTag(TripRecoveryWorker::class.java.name).get(10, java.util.concurrent.TimeUnit.SECONDS)
                 assertEquals(androidx.work.WorkInfo.State.ENQUEUED, work.single().state)
+                if (args.getString("handoff") == "true") {
+                    // The task journal still points to the failed run. Lose the process just
+                    // after the plan changes ownership and before any new attempt can start.
+                    assertEquals(ClaimTransfer.ACQUIRED,
+                        plan.transferInterrupted(store("hotel-3"), "hotel", "hotel-2", failed.runId, true))
+                    root.resolve("handoff-ready").writeText("ready")
+                    kotlinx.coroutines.awaitCancellation()
+                }
                 return@withTimeout
             }
             assertTrue(root.resolve("worker-done").isFile)
+            if (args.getString("handoff") == "true") {
+                assertEquals(ClaimTransfer.ALREADY_ACQUIRED.name, root.resolve("transfer-result").readText())
+            }
             assertEquals(GoalStepState.VERIFIED, before.getValue("hotel").state)
             assertEquals(GoalStepState.READY, before.getValue("total").state)
             val old = "hotel-2"
@@ -152,6 +164,7 @@ class GoalRecoveryEvaluationTest {
             val done = hotel
             assertEquals(4, done.attempts.size)
             val rejected = done.attempts[2]
+            assertEquals(done.attempts[1].runId, rejected.restartedFrom)
             assertEquals(ProviderErrorKind.RATE_LIMITED, rejected.readFailureKind)
             assertEquals(5_000L, rejected.readRetryAfterMillis)
             assertEquals(rejected.runId, done.attempts.last().restartedFrom)

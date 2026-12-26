@@ -19,6 +19,8 @@ Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立�
 
 [行程预算恢复](../develop/testing.md#goal-recovery)已在 API 36 验证两次进程终止、一次测试连接中断和一次系统重启，最后核对回执没有增加模型调用。隔离验收包在开机后复核登记，WorkManager 在前台测试继续前完成住宿费用核验。长期离线和厂商后台限制仍待验证。
 
+[交接中断测试](../develop/testing.md#goal-recovery)在重试入队前额外终止一次进程。WorkManager 识别已有交接，核对原失败轮次后继续执行。
+
 以下记录按工作项保留当时的版本和验证环境。
 
 

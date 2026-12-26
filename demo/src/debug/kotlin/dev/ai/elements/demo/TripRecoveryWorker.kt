@@ -9,6 +9,7 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.core.provider.openai.OpenAiChatBackend
 import dev.ai.elements.harness.ProviderErrorKind
+import dev.ai.elements.harness.planning.ClaimTransfer
 import dev.ai.elements.harness.planning.GoalPlanDraft
 import dev.ai.elements.harness.planning.TaskPlanStore
 import dev.ai.elements.harness.runtime.AgentTask
@@ -70,9 +71,11 @@ class TripRecoveryWorker(context: Context, params: WorkerParameters) : ReadRecov
             valid() && tripProof(rows, id, owner, reference)
         }
         val owner = TaskPlanStore(root, "trip", "hotel-3")
-        if (!plan.retryInterrupted(owner, "hotel", "hotel-2", valid())) {
-            return@withContext ReadRecoveryResult.NEEDS_REVIEW
-        }
+        // Both paths require the original failed task run above. A successor, ambiguous
+        // result or changed authorization must not be replayed just because a transfer exists.
+        val transfer = plan.transferInterrupted(owner, "hotel", "hotel-2", runId, valid())
+        root.resolve("transfer-result").writeText(transfer.name)
+        if (transfer == ClaimTransfer.REJECTED) return@withContext ReadRecoveryResult.NEEDS_REVIEW
         stage.writeText("running")
         val outcome = withTimeout(150_000L) {
             val runner = ReadOnlyTaskRunner(this, journal, maxRetries = 3, policy = { task ->

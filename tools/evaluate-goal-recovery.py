@@ -184,16 +184,19 @@ def main():
 
     def instrument(phase):
         server.phase = phase
+        handoff = "--handoff" in sys.argv
+        kill_at_checkpoint = phase in ("prepare", "recover") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
+                "-e", "handoff", str(handoff).lower(),
                 "-e", "fixtureId", server.fixture, test + "/androidx.test.runner.AndroidJUnitRunner"],
                 stdout=stream, stderr=subprocess.STDOUT)
             try:
-                if phase in ("prepare", "recover"):
+                if kill_at_checkpoint:
                     ready = False
                     for _ in range(190):
                         if proc.poll() is not None:
@@ -202,7 +205,8 @@ def main():
                             ready = server.paused.wait(1)
                         else:
                             time.sleep(1)
-                            ready = device("shell", "run-as", app, "cat", "files/trip/receipt-ready",
+                            marker = "handoff-ready" if phase == "offline" else "receipt-ready"
+                            ready = device("shell", "run-as", app, "cat", "files/trip/" + marker,
                                            check=False) == "ready"
                         if ready:
                             break
@@ -217,7 +221,7 @@ def main():
                 if proc.poll() is None:
                     proc.terminate()
                     proc.wait()
-        if phase in ("prepare", "recover"):
+        if kill_at_checkpoint:
             require(not device("shell", "pidof", app, check=False), "App still running")
         else:
             require("OK (1 test)" in output.read_text() and "INSTRUMENTATION_STATUS_CODE: 0" in output.read_text(),
@@ -280,6 +284,11 @@ def main():
             else:
                 raise RuntimeError("No verified background receipt after reboot")
             require(server.calls == 5, "Unexpected model requests before foreground recovery")
+            transfer = device("shell", "run-as", app, "cat", "files/trip/transfer-result")
+            expected = "ALREADY_ACQUIRED" if "--handoff" in sys.argv else "ACQUIRED"
+            require(transfer == expected, "Unexpected handoff state")
+            print("Plan handoff", transfer, flush=True)
+            (logs / "handoff.log").write_text(transfer + "\n")
             broadcast = device("shell", "run-as", app, "cat", "files/trip/boot-observed", check=False)
             observed = broadcast if broadcast in ("received", "registered") else "not-observed"
             evidence = f"WorkManager {marker} boot={observed} upstream requests={server.calls}"
