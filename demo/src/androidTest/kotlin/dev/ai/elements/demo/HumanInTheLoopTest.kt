@@ -1,5 +1,10 @@
 package dev.ai.elements.demo
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -83,13 +88,17 @@ class HumanInTheLoopTest {
         // The server asks for the details (MCP elicitation) in a form built from its schema.
         waitForTag("input-request")
         scrollToText("Booking a table at Hoshi")
-        compose.onNodeWithTag("input-field-party_size").performTextInput("4")
-        compose.onNodeWithTag("input-field-time").performTextInput("19:30")
+        compose.onNodeWithTag("input-field-party_size").performTextReplacement("4")
+        compose.onNodeWithTag("input-field-party_size").assertTextContains("4")
+        compose.onNodeWithTag("input-field-time").performTextReplacement("19:30")
+        compose.onNodeWithTag("input-field-time").assertTextContains("19:30")
         scenario!!.hideKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithTag("conversation").performScrollToNode(hasText("outdoor"))
-        compose.onNodeWithTag("input-option-seating-outdoor").performClick()
-        compose.onNodeWithTag("input-submit").performClick()
+        // The form can exceed the viewport when the keyboard closes. Address each control
+        // by its semantic action and verify the selection before submitting exactly once.
+        compose.onNodeWithTag("input-option-seating-outdoor")
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
+        compose.onNodeWithTag("input-submit").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
 
         scrollToText("Booked a table for 4 at Hoshi, 19:30, outdoor.")
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("input-request").fetchSemanticsNodes().isEmpty() }
