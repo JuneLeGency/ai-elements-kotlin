@@ -23,6 +23,18 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+// A real second JVM owns the OS lock until terminated. No Android or Gradle worker classpath required.
+object DeliveryLockOwner {
+    @JvmStatic fun main(args: Array<String>) {
+        java.io.RandomAccessFile(args.single(), "rw").use {
+            it.channel.lock()
+            println("locked")
+            System.out.flush()
+            System.`in`.read()
+        }
+    }
+}
+
 class TaskReliabilityTest {
     @get:Rule val temp = TemporaryFolder()
     private val queue get() = temp.root.resolve("outbox.json")
@@ -30,6 +42,61 @@ class TaskReliabilityTest {
     private val task = AgentTask("task", "chat", "run", "agent", "private goal", 1L,
         AgentTaskStatus.COMPLETED, messages = listOf(Message("a", Role.ASSISTANT, listOf(TextPart("t", "private")))))
     private fun ledger() = EffectJournal(effects)
+
+    @Test fun exitingOwnerReleasesFlushWithoutBlockingNewEnqueues() = runBlocking<Unit> {
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        val classpath = listOf(DeliveryLockOwner::class.java, Unit::class.java)
+            .joinToString(java.io.File.pathSeparator) { java.io.File(requireNotNull(it.protectionDomain?.codeSource).location.toURI()).path }
+        val process = ProcessBuilder(
+            java.io.File(System.getProperty("java.home"), "bin/java").path, "-cp", classpath,
+            DeliveryLockOwner::class.java.name, temp.root.resolve(".outbox.json.delivery.lock").path,
+        ).redirectErrorStream(true).start()
+        try {
+            assertEquals("locked", process.inputStream.bufferedReader().readLine())
+            val sent = mutableListOf<String>()
+            val takeover = async { box.flush { sent += it.taskId; true } }
+            kotlinx.coroutines.delay(150)
+            assertFalse(takeover.isCompleted)
+            withTimeout(5000) { box.enqueue(task.copy(id = "other"), setOf(DeliveryChannel.CHAT)) }
+            assertTrue(sent.isEmpty())
+            process.destroyForcibly()
+            assertTrue(withTimeout(5000) { takeover.await() }.isEmpty())
+            assertEquals(setOf("task", "other"), sent.toSet())
+            assertEquals(2, sent.size)
+        } finally {
+            process.destroyForcibly().waitFor()
+        }
+    }
+
+    @Test fun lateReceiptOnlyClosesTheMatchingAuthorizedFailure() = runBlocking<Unit> {
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        box.flushClassified(maxAttempts = 1) { item ->
+            item.deliverReconciled(ledger(), { true }, { EffectStatus.UNKNOWN }, { error("unexpected") })
+        }
+        val failure = box.failures().single()
+        val row = ledger().pending().single()
+        val at = requireNotNull(row.recordedAtMs)
+        assertTrue(ledger().overdue(100, at + 99).isEmpty())
+        assertEquals(row.key, ledger().overdue(100, at + 100).single().key)
+        assertEquals(row.key, ledger().overdue(Long.MAX_VALUE, at - 1).single().key)
+        assertFalse(box.confirmLateDelivery(failure, ledger()) { true })
+        ledger().reconcile(row, { true }) { EffectStatus.APPLIED }
+        assertTrue(ledger().overdue(0).isEmpty())
+        assertFalse(box.confirmLateDelivery(failure, ledger()) { false })
+        assertFalse(box.confirmLateDelivery(failure.copy(runId = "another"), ledger()) { true })
+        assertTrue(TaskOutbox(queue).confirmLateDelivery(failure, ledger()) { true })
+        assertFalse(box.confirmLateDelivery(failure, ledger()) { true })
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        assertTrue(box.flush { error("duplicate") }.isEmpty())
+        assertTrue(box.failures().isEmpty())
+    }
+
+    @Test fun legacyUnknownIntentIsNeverSilentlyExpired() = runBlocking<Unit> {
+        effects.writeText("""{"op":{"operationId":"op","taskId":"task","runId":"run","key":"123","status":"UNKNOWN"}}""")
+        assertEquals("op", ledger().overdue(Long.MAX_VALUE).single().operationId)
+    }
 
     @Test fun lostAcknowledgementIsLookedUpWithoutPublishingAgain() = runBlocking<Unit> {
         val a = TaskOutbox(queue)

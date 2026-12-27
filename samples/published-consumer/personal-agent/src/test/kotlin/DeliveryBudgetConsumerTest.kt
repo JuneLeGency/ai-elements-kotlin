@@ -50,6 +50,23 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun lateAcknowledgementClearsExhaustedDeliveryAcrossReopens() = runBlocking<Unit> {
+        val queue = temp.root.resolve("late-queue.json")
+        val ledger = temp.root.resolve("late-journal.json")
+        val task = AgentTask("job", "room", "run", "worker", "report", 1, AgentTaskStatus.COMPLETED)
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        box.flushClassified(maxAttempts = 1) {
+            it.deliverReconciled(EffectJournal(ledger), { true }, { EffectStatus.UNKNOWN }, { error("First call") })
+        }
+        val row = EffectJournal(ledger).overdue(0).single()
+        assertTrue(row.recordedAtMs != null)
+        EffectJournal(ledger).reconcile(row, { true }) { EffectStatus.APPLIED }
+        val failed = TaskOutbox(queue).failures().single()
+        assertTrue(TaskOutbox(queue).confirmLateDelivery(failed, EffectJournal(ledger)) { true })
+        assertTrue(box.failures().isEmpty())
+    }
+
     @Test fun ambiguousPublicationReconcilesFromAnotherInstance() = runBlocking<Unit> {
         val effectFile = temp.root.resolve("external.json")
         val queue = temp.root.resolve("queue.json")
@@ -64,6 +81,7 @@ class DeliveryBudgetConsumerTest {
             item.deliverReconciled(EffectJournal(effectFile), { authorized && item.matches(task) },
                 { external = it.key; EffectStatus.UNKNOWN }, { error("First call") })
         }
+        assertTrue(EffectJournal(effectFile).overdue(0).single().key == external)
         var checked = false
         val left = TaskOutbox(queue).flushClassified(nowMs = 2L) { item ->
             item.deliverReconciled(EffectJournal(effectFile), { authorized && item.matches(task) },

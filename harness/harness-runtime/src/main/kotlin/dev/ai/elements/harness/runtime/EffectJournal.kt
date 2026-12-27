@@ -43,6 +43,8 @@ class EffectReceipt internal constructor(
     val runId: String,
     val key: String,
     val status: EffectStatus,
+    /** First durable intent, in epoch milliseconds. Absent in legacy records. */
+    val recordedAtMs: Long? = null,
 )
 
 /**
@@ -64,9 +66,27 @@ class EffectJournal(private val file: File) {
         }
     }
 
+    internal suspend fun applied(failure: DeliveryFailure): Boolean = file.recordTransaction {
+        val row = read()[failure.key]
+        row != null && row.status == EffectStatus.APPLIED && row.taskId == failure.taskId && row.runId == failure.runId
+    }
+
     /** Reopen unresolved work for an authorized host. No network request is made. */
     suspend fun pending(): List<EffectReceipt> = file.recordTransaction {
         read().values.filter { it.status == EffectStatus.UNKNOWN }
+    }
+
+    /**
+     * Oldest unresolved intents first. Legacy or future timestamps require immediate review.
+     * Age alone never authorizes a new dispatch, deletion or a negative verdict.
+     */
+    suspend fun overdue(maxAgeMillis: Long, nowMs: Long = System.currentTimeMillis()): List<EffectReceipt> {
+        require(maxAgeMillis >= 0 && nowMs >= 0)
+        fun age(row: EffectReceipt): Long {
+            val at = row.recordedAtMs ?: return Long.MAX_VALUE
+            return if (at in 0..nowMs) nowMs - at else Long.MAX_VALUE
+        }
+        return pending().filter { age(it) >= maxAgeMillis }.sortedByDescending(::age)
     }
 
     suspend fun perform(
@@ -87,7 +107,7 @@ class EffectJournal(private val file: File) {
                 require(existing.taskId == taskId) { "Operation belongs to another task" }
                 existing
             } else {
-                val claim = EffectReceipt(operationId, taskId, runId, key, EffectStatus.UNKNOWN)
+                val claim = EffectReceipt(operationId, taskId, runId, key, EffectStatus.UNKNOWN, System.currentTimeMillis())
                 file.replaceSnapshot(Json.encodeToString(rows + (operationId to claim)))
                 claim
             }
@@ -159,7 +179,7 @@ class EffectJournal(private val file: File) {
                 result == EffectStatus.UNKNOWN || result == live.status -> live
                 live.status != EffectStatus.UNKNOWN -> error("Conflicting external receipts")
                 else -> {
-                    val confirmed = EffectReceipt(live.operationId, live.taskId, live.runId, live.key, result)
+                    val confirmed = EffectReceipt(live.operationId, live.taskId, live.runId, live.key, result, live.recordedAtMs)
                     file.replaceSnapshot(Json.encodeToString(rows + (live.operationId to confirmed)))
                     confirmed
                 }

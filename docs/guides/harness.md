@@ -451,7 +451,7 @@ match. Already issued runs keep their own stop controls in the task center.
 
 ### Delivery and quiet hours
 
-Keep one delivery owner process per account and private receipt file. Call `enqueue` with a set of channels and `flush`
+Use one private receipt file per account. Cooperating processes hold an exclusive sidecar lock during each flush. Exit releases ownership. Enqueue can continue during delivery. Bound destination calls with a timeout and avoid nested flushes. Never delete lock files while the account is live. Call `enqueue` with a set of channels and `flush`
 to deliver due items. Return `true` to acknowledge each part. Failed items remain pending and
 each chat attachment has its own receipt. Before delivery, check `TaskDelivery.matches` against
 the live task and use `key` for deduplication. Retain referenced files until delivery or explicit

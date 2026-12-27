@@ -4,6 +4,9 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Role
 import java.io.File
+import java.io.RandomAccessFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -93,14 +96,33 @@ private data class Receipts(
 
 /**
  * Use one app-private [file] per account, separate from [FileTaskStore]. Snapshot updates are
- * serialized across handles and processes. Use one delivery owner process and deduplicate
+ * serialized across handles and processes. Flush ownership is released on process exit. Deduplicate
  * by [TaskDelivery.key] at the destination, including after a crash before acknowledgement.
  * Only references and receipts are stored. Keep referenced artifacts until delivery or [forget].
  * Call [flush] on startup after task recovery, when connectivity returns and after quiet hours.
  * The host owns the wake-up mechanism and the implementation of each destination.
  */
 class TaskOutbox(private val file: File) {
-    private val flushing = sharedFlush(file.canonicalPath)
+    private val target = file.canonicalFile
+    private val flushing = sharedFlush(target.path)
+
+    // Separate from snapshot transactions so enqueue and quiet-hour edits can proceed during I/O.
+    private suspend fun <T> withOwner(block: suspend () -> T): T = flushing.withLock {
+        var handle: RandomAccessFile? = null
+        try {
+            withContext(Dispatchers.IO) {
+                val dir = requireNotNull(target.parentFile)
+                check(dir.isDirectory || dir.mkdirs() || dir.isDirectory)
+                val opened = RandomAccessFile(dir.resolve(".${target.name}.delivery.lock"), "rw")
+                handle = opened
+                while (opened.channel.tryLock() == null) delay(50)
+            }
+            currentCoroutineContext().ensureActive()
+            block()
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { handle?.close() }
+        }
+    }
 
     private companion object {
         private val locks = mutableMapOf<String, java.lang.ref.WeakReference<Mutex>>()
@@ -166,7 +188,7 @@ class TaskOutbox(private val file: File) {
      * propagate. Concurrent flushes are serialized; [deliver] must not call [flush] recursively.
      */
     suspend fun flush(nowMs: Long = System.currentTimeMillis(), deliver: suspend (TaskDelivery) -> Boolean): List<TaskDelivery> =
-        flushing.withLock {
+        withOwner {
             val batch = file.recordTransaction { read().pending.keys }
             for (key in batch) {
                 currentCoroutineContext().ensureActive()
@@ -212,7 +234,7 @@ class TaskOutbox(private val file: File) {
         retryDelayMillis: Long = 30_000L,
         busyDelayMillis: Long = 5_000L,
         deliver: suspend (TaskDelivery) -> DeliveryOutcome,
-    ): List<TaskDelivery> = flushing.withLock {
+    ): List<TaskDelivery> = withOwner {
         require(maxAttempts >= 1 && retryDelayMillis >= 0L && busyDelayMillis >= 0L)
         val batch = file.recordTransaction { read().pending.keys }
         for (key in batch) {
@@ -284,6 +306,29 @@ class TaskOutbox(private val file: File) {
 
     /** Inspect deliveries that stopped retrying, together with their failure reason and attempt count. */
     suspend fun failures(): List<DeliveryFailure> = file.recordTransaction { read().failed.values.toList() }
+
+    /**
+     * Close an exhausted transient delivery only after the original journal confirms application.
+     * No network I/O or resend. Supply the same account/destination journal and a live grant check.
+     * A crash between reconciliation and this step is safe: the terminal journal entry is retained.
+     */
+    suspend fun confirmLateDelivery(
+        failure: DeliveryFailure,
+        journal: EffectJournal,
+        authorized: () -> Boolean,
+    ): Boolean {
+        if (failure.reason != DeliveryOutcome.TRANSIENT_FAILURE || !authorized()) return false
+        if (!journal.applied(failure)) return false
+        return file.recordTransaction {
+            val state = read()
+            if (state.failed[failure.key] != failure || !authorized()) return@recordTransaction false
+            save(state.copy(
+                failed = state.failed - failure.key,
+                delivered = state.delivered + (failure.key to failure.taskId),
+            ))
+            true
+        }
+    }
 
     /** Remove pending items, retry counters, failures and receipts when the host deletes a task. */
     suspend fun forget(taskId: String) = file.recordTransaction {
