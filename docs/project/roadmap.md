@@ -1,6 +1,8 @@
 # Roadmap
 
-✅ **Parent chat** · Verified two simultaneous requests, direct responses, denial and explicit recovery with fresh approval after process death on API 37 using Qwen4 and sample search. Automatic delegation, privacy, billing and navigation passed local fixtures. Follow-ups include proactive summaries and ambiguous reply handling.
+✅ **Coordination** · Verified on API 37 with Ubuntu Qwen4. Two authorized results reached the parent, an ambiguous follow-up changed only the selected task, a replacement required new approval and a simulated failure surfaced without another model request.
+
+✅ **Parent chat** · Verified two simultaneous requests, direct responses, denial and explicit recovery with fresh approval after process death on API 37 using Qwen4 and sample search. Automatic delegation, privacy, billing and navigation passed local fixtures.
 
 ✅ **Scheduled receipt checks** · Verified on API 37 with Qwen4 and a simulated receiver. After process death WorkManager performed two checks, then stopped for review. One simulated approval allowed one read. Compaction preserved replay protection. Both independent Maven hosts passed.
 

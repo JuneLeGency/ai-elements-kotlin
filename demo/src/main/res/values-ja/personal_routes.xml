@@ -2,7 +2,7 @@
 <resources>
     <string name="route_device">実行デバイス</string>
     <string name="route_controls">タスクの操作</string>
-    <string name="route_usage">パーソナルアシスタントまたは自動モードで使用できます。\n\n/status\nこの会話のタスクを確認。\n\n/follow レポート | 価格も追加\nレポートに指示を追加。\n\n/stop レポート\n対象を確認して停止。\n\n名前を省略すると一覧から選べます。</string>
+    <string name="route_usage">パーソナルアシスタントまたは自動モードで使用できます。\n\n/status\nこの会話のタスクを確認。\n\n/follow レポート | 価格も追加\nレポートに指示を追加。\n\n/stop レポート\n対象を確認して停止。\n\n名前を省略すると一覧から選べます。\n\nパーソナルアシスタント\n/summary で結果を一覧表示。\n/revise レポート | 価格を比較\n変更を確認すると以前の承認は失効します。</string>
     <string name="route_confirm_stop">このタスクを停止しますか？</string>
     <string name="route_confirm_follow">この指示を追加しますか？</string>
     <string name="route_no_match">この会話に該当するタスクがありません。</string>

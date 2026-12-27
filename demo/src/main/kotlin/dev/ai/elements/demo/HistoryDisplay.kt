@@ -62,7 +62,7 @@ private val assignment = Regex(
 )
 private val urlCredentials = Regex("""(?i)(https?://)[^/\s]+@""")
 
-private fun maskText(value: String): String {
+internal fun maskText(value: String): String {
     val text = urlCredentials.replace(value) { it.groupValues[1] + MASK + "@" }
     return assignment.replace(bearer.replace(text) { it.groupValues[1] + " " + MASK }) { it.groupValues[1] + "=" + MASK }
 }

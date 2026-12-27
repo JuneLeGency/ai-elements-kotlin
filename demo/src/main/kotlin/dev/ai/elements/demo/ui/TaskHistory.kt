@@ -97,6 +97,9 @@ internal fun progressRows(
     }
 }
 
+internal fun httpStatus(error: String?): String? =
+    Regex("""^HTTP ([45][0-9]{2})\b""").find(error.orEmpty())?.value?.plus(" · ")
+
 /** The task ledger stores the full trace. Only delivered summaries become local timeline rows. */
 internal fun reportsFor(
     conversationId: String,
@@ -119,11 +122,16 @@ internal fun reportsFor(
                 report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)) + report.sources,
                 metadata = SourceDetails.metadata(report.sourceDetails),
             )),
-            error = task.error.takeIf { current },
+            // Never project arbitrary HTTP bodies or provider diagnostics into parent chat.
+            error = null,
         )
         ConversationReport(report.runId, report.finishedAt) {
             Box(Modifier.testTag("chat-report-${report.runId}")) {
-                AgentReport(snapshot.asView(), onOpen = { onOpen(task.id, report.runId) })
+                val safe = if (report.status == AgentTaskStatus.FAILED) {
+                    val code = if (current) httpStatus(task.error) else null
+                    snapshot.copy(error = code.orEmpty() + stringResource(R.string.coord_check))
+                } else snapshot
+                AgentReport(safe.asView(), onOpen = { onOpen(task.id, report.runId) })
             }
         }
     }

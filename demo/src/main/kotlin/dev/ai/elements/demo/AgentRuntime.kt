@@ -848,6 +848,11 @@ class AgentRuntime(
         !task.inlinePending && !task.reportedInline && sharedWithChat(task) &&
             task.parentKey() == routeOwner(providers.selected)
 
+    internal fun coordinates(task: AgentTask): Boolean =
+        ownsChatTask(task) && !task.agent.startsWith("scheduled:") && !task.isParallelGoal &&
+            !task.isEvidenceTask && !task.isInterpreted && "/connected:" !in task.agent &&
+            task.agent.substringBefore('/') == providers.selected.taskKey()
+
     internal fun withHumanFeedback(
         conversationId: String, profile: ProviderProfile, backend: ChatBackend,
     ): ChatBackend {
@@ -1068,7 +1073,9 @@ class AgentRuntime(
                 providers.selected == profile && identities.valid(profile, identity)
             }
         }
-        return router.withTaskContext(conversationId, withBackgroundToolResults(conversationId, profile, dispatch), ::sameProvider)
+        return router.withCoordinatedContext(conversationId, withBackgroundToolResults(conversationId, profile, dispatch), 3) {
+            sameProvider(it) && it.parentKey().isNotEmpty()
+        }
     }
 
     private fun workerFor(key: String): Worker {

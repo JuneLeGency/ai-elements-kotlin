@@ -1,4 +1,13 @@
 <resources>
+    <string name="coord_summary">Task summary</string>
+    <string name="coord_counts">Done %1$d · Active %2$d · Failed or interrupted %3$d</string>
+    <string name="coord_change">Change goal</string>
+    <string name="coord_confirm">Replace the goal and start a new run? Prior actions cannot be undone. Pending approvals will expire.</string>
+    <string name="coord_goal">New goal</string>
+    <string name="coord_revised">Goal updated</string>
+    <string name="coord_sent">Follow-up sent</string>
+    <string name="coord_empty">No tasks available in this chat</string>
+    <string name="coord_check">Check the original run before retrying. No automatic retry.</string>
     <string name="parent_respond">Respond here</string>
     <string name="parent_next">Next · %1$d/%2$d</string>
     <string name="task_focus_attention">Needs you</string>

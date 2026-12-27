@@ -1,4 +1,13 @@
 <resources>
+    <string name="coord_summary">任務彙整</string>
+    <string name="coord_counts">已完成 %1$d · 進行中 %2$d · 異常 %3$d</string>
+    <string name="coord_change">修改目標</string>
+    <string name="coord_confirm">確認取代目標並開始新一輪？原核准將失效，已執行的操作無法撤回。</string>
+    <string name="coord_goal">新目標</string>
+    <string name="coord_revised">已更新目標</string>
+    <string name="coord_sent">已提交追問</string>
+    <string name="coord_empty">目前對話沒有可彙整的任務</string>
+    <string name="coord_check">請先查看原執行紀錄，未自動重試。</string>
     <string name="parent_respond">在此處理</string>
     <string name="parent_next">下一項 · %1$d/%2$d</string>
     <string name="task_focus_attention">需要你處理</string>

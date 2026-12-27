@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("coord", "background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,18 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase.startswith("parent"):
+        if phase == "coord":
+            require(not self.server.key, "Coordination only uses the local fixture")
+            if "COORD_FAILURE" in prompt:
+                self.server.faults += 1
+                return self.send_error(400)
+            if self.server.calls:
+                require("OLD_ONLY" not in json.dumps(request["messages"]), "Replaced goal leaked into fresh run")
+            if "Combine both report codes" in prompt:
+                require(all(code in prompt for code in ("CEDAR42", "ORCHID71")), "Missing task result")
+                self.server.summaries += 1
+            print("Coordination turn", self.server.calls + 1, flush=True)
+        elif phase.startswith("parent"):
             require(not self.server.key, "Local parent evaluation only")
             roles = [item["role"] for item in request["messages"]]
             require(roles.count("user") == 1, "Unexpected parent or sibling history")
@@ -200,7 +211,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         if self.server.key:
             request["enable_thinking"] = False
-        if request.get("tools") and not self.server.cost and phase not in ("background", "parent", "parent-reopen"):
+        if request.get("tools") and not self.server.cost and phase not in ("coord", "background", "parent", "parent-reopen"):
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -257,11 +268,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive", "--background", "--parent"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"]),
-                "Choose one of --cost, --interpret, --adaptive, --background, --parent or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"]),
+                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -333,7 +344,8 @@ def main():
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo." + fixture_case if fixture_case else
-                                "dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                "dev.ai.elements.demo.CoordinationEvaluationTest" if phase == "coord"
+                                else "dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
                                 else "dev.ai.elements.demo.ParentInteractionEvaluationTest" if phase.startswith("parent")
                                 else "dev.ai.elements.demo.BackgroundSendEvaluationTest" if phase.startswith("background")
                                 else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence or phase == "interpret"
@@ -429,6 +441,18 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--coord" in sys.argv:
+                server.summaries = server.faults = 0
+                instrument("coord")
+                require(server.calls == 6 and server.summaries == server.faults == 1,
+                        "Unexpected inference, summary or fault count")
+                for name in ("change", "summary", "clarify", "alert", "failures"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}.png"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing coordination capture")
+                    (logs / f"{name}.png").write_bytes(image)
+                instrument("commands", "TaskCommandTest#chatCommands_confirmSameNameAndRejectStaleAndForeignActions")
+                return
             if "--parent" in sys.argv:
                 instrument("parent")
                 require(server.calls == 7, "Unexpected pre-interruption inference count")

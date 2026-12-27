@@ -1035,6 +1035,22 @@ fun frontDesk(
 }
 // --8<-- [end:task-router]
 
+// --8<-- [start:coordination]
+fun coordinatedParent(
+    router: dev.ai.elements.harness.runtime.TaskRouter,
+    conversationId: String,
+    backend: ChatBackend,
+    mayShare: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+) = router.withCoordinatedContext(conversationId, backend, 3, mayShare)
+
+suspend fun replaceConfirmedGoal(
+    runtime: TaskRuntime,
+    displayed: dev.ai.elements.harness.runtime.AgentTask,
+    newGoal: String,
+    mayRevise: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+) = runtime.reviseGoal(displayed, newGoal, mayRevise)
+// --8<-- [end:coordination]
+
 // --8<-- [start:attach-existing-task]
 suspend fun attachExistingTask(
     tasks: dev.ai.elements.harness.runtime.TaskRuntime,

@@ -120,8 +120,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A recognized command stays local. Explicit IDs take priority over goal matching. */
     internal fun routeCommand(text: String): Boolean {
-        val intent = taskIntent(text) ?: return false
         val owner = conversationId.value
+        if (settings.personalMode.value) {
+            if (wantsSummary(text)) {
+                showSummary()
+                return true
+            }
+            val coordination = coordinationIntent(text)
+            if (coordination != null) {
+                val owned = taskRuntime.tasks.value.filter {
+                    it.conversationId == owner && runtime.coordinates(it) &&
+                        (it.isActive || it.status == AgentTaskStatus.COMPLETED)
+                }
+                val choices = coordination.candidates(owned)
+                if (choices.isEmpty() || coordination.instruction.isBlank()) {
+                    Toast.makeText(demo, R.string.route_no_match, Toast.LENGTH_LONG).show()
+                    return true
+                }
+                pendingCommand.value = TaskCommand(owner, TaskAction.FOLLOW_UP, coordination.instruction,
+                    choices, target = choices.singleOrNull(), conversational = true, revise = coordination.revise)
+                return true
+            }
+        }
+        val intent = taskIntent(text) ?: return false
         runtime.detach(owner)
         viewModelScope.launch {
             if (intent.action == TaskAction.CLARIFY) {
@@ -148,7 +169,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    internal fun dismissCommand() { pendingCommand.value = null }
+    private val summaryOwner = MutableStateFlow<String?>(null)
+    internal val summary = summaryOwner.asStateFlow()
+    internal fun showSummary() { summaryOwner.value = conversationId.value }
+    internal fun dismissSummary() { summaryOwner.value = null }
+    internal fun dismissCommand() { pendingCommand.value = null; dismissSummary() }
 
     internal fun selectCommandTarget(prompt: TaskCommand, task: AgentTask) {
         if (pendingCommand.value !== prompt || conversationId.value != prompt.conversationId) return
@@ -163,19 +188,38 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun confirmCommand(prompt: TaskCommand) {
+    internal fun editGoal(task: AgentTask) {
+        val current = taskRuntime.tasks.value.singleOrNull {
+            it.id == task.id && it.runId == task.runId && it.conversationId == conversationId.value
+        } ?: return
+        if (!runtime.coordinates(current)) return
+        dismissSummary()
+        pendingCommand.value = TaskCommand(current.conversationId, TaskAction.FOLLOW_UP, "",
+            listOf(current), current, conversational = true, revise = true)
+    }
+
+    internal fun confirmCommand(prompt: TaskCommand, replacement: String = prompt.text) {
         val task = prompt.target ?: return
         if (pendingCommand.value !== prompt || conversationId.value != prompt.conversationId) return
         dismissCommand()
         viewModelScope.launch {
             val accepted = taskAction {
+                if (conversationId.value != prompt.conversationId) return@taskAction false
+                if (prompt.revise) return@taskAction taskRuntime.reviseGoal(task, replacement) {
+                    conversationId.value == prompt.conversationId && runtime.coordinates(it)
+                }
+                if (prompt.conversational && !runtime.coordinates(task)) return@taskAction false
                 when (prompt.action) {
                     TaskAction.STOP -> runtime.router.cancel(prompt.conversationId, task.id, task.runId)
                     TaskAction.FOLLOW_UP -> runtime.router.followUp(prompt.conversationId, task.id, task.runId, prompt.text)
                     else -> false
                 }
             }
-            if (accepted && conversationId.value == prompt.conversationId) openTasks(task.id)
+            if (accepted && conversationId.value == prompt.conversationId) {
+                if (prompt.conversational) Toast.makeText(demo,
+                    if (prompt.revise) R.string.coord_revised else R.string.coord_sent, Toast.LENGTH_SHORT).show()
+                else openTasks(task.id)
+            }
         }
     }
 

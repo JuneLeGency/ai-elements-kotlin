@@ -2,7 +2,7 @@
 <resources>
     <string name="route_device">執行裝置</string>
     <string name="route_controls">任務指令</string>
-    <string name="route_usage">在個人助理模式或由助理決定時，可直接輸入任務指令。\n\n查看任務\n查看本對話的任務。\n\n補充任務 週報：加上價格\n為名為「週報」的任務追加要求。\n\n停止任務 週報\n確認目標後停止任務。\n\n省略任務名稱即可從清單選擇。</string>
+    <string name="route_usage">在個人助理模式或由助理決定時，可直接輸入任務指令。\n\n查看任務\n查看本對話的任務。\n\n補充任務 週報：加上價格\n為名為「週報」的任務追加要求。\n\n停止任務 週報\n確認目標後停止任務。\n\n省略任務名稱即可從清單選擇。\n\n個人助理模式\n輸入「彙整任務」查看結果。\n「追問飯店：有哪些房型？」會先核對任務。\n「把飯店任務改成只查週末」須確認，舊核准會失效。</string>
     <string name="route_confirm_stop">停止這項任務？</string>
     <string name="route_confirm_follow">追加以下要求？</string>
     <string name="route_no_match">目前對話沒有相符的任務。</string>

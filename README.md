@@ -57,7 +57,7 @@ Development builds of `harness-planning` support [recoverable workflows](docs/gu
 
 [Read-only goals](docs/guides/personal-agent.md#interpreted-goal) use a host-approved tool catalog, verified receipts and a separate model assessment.
 
-In the development Demo, select Personal assistant and send eligible text to the background. Respond to eligible approvals or questions [in the same chat](docs/guides/personal-agent.md#human-feedback). Open progress or results for tool history. The development runtime supports scheduled checks, one approved review and retention after settlement. WorkManager integration is optional. See [reliable delivery and reconciliation](docs/guides/personal-agent.md#effect-delivery).
+In the development Demo, select Personal assistant and send eligible text to the background. Respond to eligible approvals or questions [in the same chat](docs/guides/personal-agent.md#human-feedback). Open progress or results for tool history. Use [task coordination](docs/guides/personal-agent.md#coordination) to review failures and change a goal. The development runtime supports scheduled checks, one approved review and retention after settlement. WorkManager integration is optional. See [reliable delivery and reconciliation](docs/guides/personal-agent.md#effect-delivery).
 
 Development builds can add a read when evidence is insufficient and correct a confirmed failed read under host policy.
 

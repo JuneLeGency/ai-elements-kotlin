@@ -3,6 +3,14 @@ package dev.ai.elements.demo.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.demo.TaskReport
+import dev.ai.elements.demo.maskText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,15 +38,81 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
+internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<AgentTask>, reports: List<TaskReport>) {
+    val shown by vm.summary.collectAsStateWithLifecycle()
+    val panel by vm.taskPanel.collectAsStateWithLifecycle()
+    if (panel != null) return
+    val delivered = reports.filter { it.conversationId == owner }.associateBy { it.taskId to it.runId }
+    fun problem(t: AgentTask) = t.status == AgentTaskStatus.FAILED || t.status == AgentTaskStatus.INTERRUPTED
+    val rows = tasks.filter {
+        it.conversationId == owner && vm.runtime.ownsChatTask(it) &&
+            (it.isActive || delivered[it.id to it.runId]?.status == it.status)
+    }.sortedWith(compareByDescending<AgentTask> { problem(it) }.thenByDescending { it.finishedAt ?: it.createdAt })
+    val alerts = rows.filter(::problem)
+    val done = rows.count { it.status == AgentTaskStatus.COMPLETED }
+    val counts = stringResource(R.string.coord_counts, done, rows.count { it.isActive }, alerts.size)
+    if (alerts.any { it.unread } || done >= 2 || (done == 1 && rows.size > 1)) {
+        val urgent = alerts.firstOrNull { it.unread }
+        TextButton(onClick = vm::showSummary, modifier = Modifier.testTag("coord-summary")) {
+            Text(if (urgent == null) counts else stringResource(statusLabel(urgent.status)) + " · " + maskText(urgent.goal),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (urgent == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        }
+    }
+    if (shown != owner) return
+    AlertDialog(
+        onDismissRequest = vm::dismissSummary,
+        title = { Text(stringResource(R.string.coord_summary)) },
+        text = {
+            Column {
+                Text(if (rows.isEmpty()) stringResource(R.string.coord_empty) else counts)
+                LazyColumn(Modifier.heightIn(max = 400.dp).testTag("coord-results")) {
+                    items(rows, key = { it.runId }) { task ->
+                        val report = delivered[task.id to task.runId]
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("coord-row-${task.runId}")) {
+                            Text(maskText(task.goal), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(statusLabel(task.status)), color = if (problem(task))
+                                MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            if (problem(task)) {
+                                Text(stringResource(R.string.coord_check))
+                            } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
+                                Text(maskText(report.summary), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row {
+                                TextButton(onClick = {
+                                    vm.dismissSummary()
+                                    vm.openRun(owner, task.id, task.runId, allowLive = true)
+                                }) { Text(stringResource(R.string.route_open_task)) }
+                                if (vm.runtime.coordinates(task) && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
+                                    TextButton(onClick = { vm.editGoal(task) }, Modifier.testTag("coord-edit-${task.id}")) {
+                                        Text(stringResource(R.string.coord_change))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = vm::dismissSummary, modifier = Modifier.testTag("coord-close")) {
+            Text(stringResource(R.string.close))
+        } },
+    )
+}
+
+@Composable
 internal fun TaskCommandDialog(viewModel: ChatViewModel) {
     val command by viewModel.command.collectAsStateWithLifecycle()
     val request = command ?: return
     val current by viewModel.taskSummaries.collectAsStateWithLifecycle()
     val target = request.target
+    var replacement by remember(request) { mutableStateOf(request.text) }
     fun valid(task: AgentTask) = current.any { it.id == task.id && it.runId == task.runId && it.conversationId == request.conversationId }
     val stopping = request.action == TaskAction.STOP
     val title = when {
         target == null -> R.string.route_choose
+        request.revise -> R.string.coord_change
         stopping -> R.string.route_confirm_stop
         else -> R.string.route_confirm_follow
     }
@@ -68,7 +142,11 @@ internal fun TaskCommandDialog(viewModel: ChatViewModel) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(target.goal)
                     Text(taskIdentity(target), style = MaterialTheme.typography.labelMedium)
-                    if (!stopping) Text(request.text, style = MaterialTheme.typography.bodyMedium)
+                    if (request.revise) {
+                        Text(stringResource(R.string.coord_confirm))
+                        OutlinedTextField(replacement, { replacement = it }, label = { Text(stringResource(R.string.coord_goal)) },
+                            modifier = Modifier.fillMaxWidth().testTag("coord-goal"))
+                    } else if (!stopping) Text(request.text, style = MaterialTheme.typography.bodyMedium)
                     if (!valid(target)) Text(stringResource(R.string.personal_task_changed), color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -76,11 +154,12 @@ internal fun TaskCommandDialog(viewModel: ChatViewModel) {
         confirmButton = {
             if (target != null) {
                 TextButton(
-                    onClick = { viewModel.confirmCommand(request) },
-                    enabled = valid(target),
+                    onClick = { viewModel.confirmCommand(request, replacement) },
+                    enabled = valid(target) && (!request.revise || (replacement.isNotBlank() && replacement.trim() != target.goal.trim())),
                     modifier = Modifier.testTag("task-command-confirm"),
                 ) {
                     Text(stringResource(when {
+                        request.revise -> R.string.coord_change
                         stopping -> R.string.personal_stop
                         target.isActive -> R.string.personal_queue
                         else -> R.string.personal_send

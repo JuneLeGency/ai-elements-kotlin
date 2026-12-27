@@ -396,7 +396,8 @@ private fun ChatPane(
     fun submit(text: String, target: SendTarget = routing.primary) {
         if (submittingTask == text) return
         if (routing.acceptCommands && viewModel.routeCommand(text)) {
-            input = ""
+            // Keep an unmatched local request editable instead of dropping it or delegating it.
+            if (!personal || viewModel.command.value != null || dev.ai.elements.demo.coordinationIntent(text) == null) input = ""
             return
         }
         maybeAskForNotifications()
@@ -519,6 +520,7 @@ private fun ChatPane(
                     onSendNow = { viewModel.sendQueuedNow(it.id) },
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
+                if (personal) CoordinationPanel(viewModel, conversationId, currentTasks, deliveries)
                 ParentInteraction(viewModel, conversationId, currentTasks, requests, selectedRun,
                     { selectedRun = it }, compactHeight || WindowInsets.isImeVisible)
                 if (routing.showTaskControls) {

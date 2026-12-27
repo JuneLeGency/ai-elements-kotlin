@@ -403,8 +403,10 @@ internal class TaskAlertDelivery(
         if (previousRun == runId) return null
         val attempt = attempts.firstOrNull { it.runId == previousRun } ?: return null
         if (attempt.status != AgentTaskStatus.COMPLETED || attempt.continued || attempt.reportedInline) return null
-        val reply = runSnapshot(previousRun)?.messages?.single() ?: return null
+        val snapshot = runSnapshot(previousRun) ?: return null
+        val reply = snapshot.messages.singleOrNull() ?: return null
         return copy(
+            goal = snapshot.goal,
             runId = previousRun, status = attempt.status, finishedAt = attempt.finishedAt, messages = listOf(reply),
             historyStart = 0, followUps = emptyList(),
             unread = false, approvalId = null, input = null, error = null, inlinePending = false, reportedInline = false,

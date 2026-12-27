@@ -374,6 +374,18 @@ Use one owner per private file. After restoring tasks and receipts, and whenever
 
 Human requests take priority over failures and interruptions. Successes wait five seconds for batching. Up to eight events in one conversation share one read-only update. The model gets fixed instructions and status counts. The leading task and its account pay for at most one additional request. For a waiting task the ledger checks for one additional request worth of headroom for continuation. A durable claim precedes inference. Budget refusal, failure or uncertain outcomes after a crash do not trigger retries. Original reports and decision controls remain independent.
 
+## Development build · Coordinate tasks { #coordination }
+
+In Personal assistant mode type `/summary` to inspect the current chat's delivered results. Unread failures or interruptions surface above the composer. Open the original run for diagnostics. No model call is needed for this local summary. Auto routing can include up to three recent authorized results from the same direct connection on the next turn. The total result excerpt budget is 1,200 characters. Existing `withTaskContext` callers still receive at most one result.
+
+- Use `follow up on Report: include prices` to add a turn. A vague reference such as `what about that task?` asks you to choose if several local assignments qualify. Confirmation targets one run. The Demo uses conservative local patterns, not a general language classifier.
+- Use `/revise Report | Compare only weekend prices` or **Change goal**. Confirm the replacement. It retains history and task budgets, cancels the superseded active run and starts a new run with only the new prompt. No approval carries over. Already completed actions remain effective.
+- Supply a fast, side-effect-free live grant predicate. Replacements require restart-safe local policy. Stale targets, queued follow-ups, remote handoffs and uncertain writes must be resolved first. On refusal refresh the snapshot. A failed replacement checkpoint leaves the old request intact.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:coordination"
+```
+
 ## Human decisions and the main agent { #human-feedback }
 
 In 0.7.0 the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.

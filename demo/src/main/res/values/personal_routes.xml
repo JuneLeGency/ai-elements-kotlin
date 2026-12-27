@@ -2,7 +2,7 @@
 <resources>
     <string name="route_device">Execution device</string>
     <string name="route_controls">Task commands</string>
-    <string name="route_usage">For task commands, use Personal assistant or Auto.\n\n/status\nReview a task in this chat.\n\n/follow Report | Add the prices\nAdd an instruction to a task named Report.\n\n/stop Report\nReview the selected task before stopping.\n\nOmit the task name to choose from a list.</string>
+    <string name="route_usage">For task commands, use Personal assistant or Auto.\n\n/status\nReview a task in this chat.\n\n/follow Report | Add the prices\nAdd an instruction to a task named Report.\n\n/stop Report\nReview the selected task before stopping.\n\nOmit the task name to choose from a list.\n\nPersonal assistant\n/summary shows the results in this chat.\n/revise Report | Compare prices instead\nConfirm a new goal. Old approvals expire.</string>
     <string name="route_confirm_stop">Stop this task?</string>
     <string name="route_confirm_follow">Add these instructions?</string>
     <string name="route_no_match">No matching task in this chat.</string>
