@@ -82,12 +82,10 @@ class DurableGoalEvaluationTest {
                 val second = tasks().single { it.approvalId != null }
                 fun after(label: String, manual: Boolean): AgentTask {
                     val instruction = "$label 请只列出两个报告里的英文数字代号，不要解释。"
-                    if (manual) {
-                        node("coord-summary").performClick()
-                        node("goal-create").performClick()
-                        node("goal-instruction").performTextReplacement(instruction)
-                        scenario.hideKeyboard()
-                    } else submit("等这些任务都完成后，$instruction")
+                    // Both commands use the composer. Wait for the previous dialog to leave
+                    // the semantics tree before clicking the next send button.
+                    compose.waitForIdle()
+                    submit("等这些任务都完成后，$instruction")
                     compose.waitUntil(10_000) { vm.goalDraft.value != null }
                     node("goal-source-${first.id}").performScrollTo().performClick()
                     node("goal-source-${second.id}").performScrollTo().performClick()
@@ -159,7 +157,10 @@ class DurableGoalEvaluationTest {
                 assertTrue(tasks().all { it.attempts.size == 1 })
                 app.settings.setExecutionMode(ExecutionMode.BACKGROUND)
                 val source = tasks().single { it.goal.startsWith("第一份报告") }
-                submit("/after STALE_JOIN 请汇总原结果")
+                node("coord-summary").performClick()
+                node("goal-create").performClick()
+                node("goal-instruction").performTextReplacement("STALE_JOIN 请汇总原结果")
+                scenario.hideKeyboard()
                 node("goal-source-${source.id}").performScrollTo().performClick()
                 node("goal-review").performScrollTo().performClick()
                 node("goal-commit").performClick()
