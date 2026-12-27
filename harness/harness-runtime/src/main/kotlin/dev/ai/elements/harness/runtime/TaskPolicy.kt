@@ -140,12 +140,13 @@ private suspend fun selectGroups(
                         check(currentCoroutineContext()[RunBudget] === budget) { "Tool belongs to a different run" }
                         authorize()
                         if (budget != null) {
+                            budget.verifyGrants()
                             budget.enter(tool.name)
-                            budget.cachedRead(tool, arguments)?.let { authorize(); return it }
+                            budget.cachedRead(tool, arguments)?.let { budget.verifyGrants(); return it }
                             budget.beforeExecution(tool.name)
                             currentCoroutineContext().ensureActive()
                         }
-                        return checked { tool.execute(arguments) }
+                        return checked { tool.execute(arguments) }.also { budget?.verifyGrants() }
                     }
                 }
             }

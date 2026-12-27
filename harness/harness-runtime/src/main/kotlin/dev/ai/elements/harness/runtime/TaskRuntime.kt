@@ -53,13 +53,33 @@ interface TaskStore {
 fun gatedTaskPolicy(
     policy: (AgentTask) -> TaskPolicy,
     waitingFor: (AgentTask) -> String?,
-): (AgentTask) -> TaskPolicy = GatedPolicy(policy, waitingFor)
+): (AgentTask) -> TaskPolicy = GatedPolicy(policy, waitingFor, (policy as? GatedPolicy)?.grant)
+
+/**
+ * Pin execution to a revocable host grant. Install again on restore. The check must be fast,
+ * non-blocking, thread-safe and non-reentrant. Check the persisted recipient and grant generation,
+ * not the currently visible screen. The gate composes with [gatedTaskPolicy]. Already dispatched
+ * external effects still require reconciliation. Guard the destination separately before delivery.
+ */
+fun guardedTaskPolicy(
+    policy: (AgentTask) -> TaskPolicy,
+    currentGrant: (AgentTask) -> Boolean,
+): (AgentTask) -> TaskPolicy {
+    val existing = policy as? GatedPolicy
+    return GatedPolicy(policy, existing?.waitingFor ?: { null }) { task ->
+        existing?.grant?.invoke(task) != false && currentGrant(task)
+    }
+}
 
 internal class GatedPolicy(
     val policy: (AgentTask) -> TaskPolicy,
     val waitingFor: (AgentTask) -> String?,
+    val grant: ((AgentTask) -> Boolean)?,
 ) : (AgentTask) -> TaskPolicy {
-    override fun invoke(task: AgentTask) = policy(task)
+    override fun invoke(task: AgentTask): TaskPolicy {
+        check(grant?.invoke(task) != false) { "Task authorization changed" }
+        return policy(task)
+    }
 }
 
 /**
@@ -575,10 +595,20 @@ class TaskRuntime(
     private suspend fun <T> resolve(
         task: AgentTask, id: String, outcome: String, mayAct: Boolean, pending: CompletableDeferred<T>, value: T,
     ): Boolean {
+        if (mayAct && active[task.id]?.hasExecutionGrant() != true) {
+            pending.completeExceptionally(RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task authorization changed"))
+            return false
+        }
         // Persist first, but never publish a provisional approval to the parent.
         // The waiter clears its handle under the same lock before it can act.
         val next = replace(task.decision(id, outcome, mayAct))
         persist(next)
+        // Authorization can change while the durable decision is being written.
+        if (mayAct && active[task.id]?.hasExecutionGrant() != true) {
+            pending.completeExceptionally(RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task authorization changed"))
+            checkpoint(replace(task.decision(id, "EXPIRED", mayAct = false)))
+            return false
+        }
         if (pending.complete(value)) {
             if (mayAct) active[task.id]?.trackApprovedRead(task, id, value as? ToolDecision)
             snapshots.value = next
@@ -753,6 +783,26 @@ class TaskRuntime(
             } else emptyList(),
             ::beforeTool,
         )
+        init {
+            if ((policy as? GatedPolicy)?.grant != null) {
+                budget.guard {
+                    if (!hasExecutionGrant()) throw RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task authorization changed")
+                }
+            }
+        }
+
+        fun hasExecutionGrant(): Boolean = try {
+            (policy as? GatedPolicy)?.grant?.invoke(task) != false
+        } catch (_: Exception) {
+            false
+        }
+
+        private fun allGrantsValid(): Boolean = try {
+            budget.verifyGrants()
+        } catch (_: Exception) {
+            false
+        }
+
         private var terminal = AgentTaskStatus.CANCELLED
         private var reason: RunFailure? = null
 
@@ -805,11 +855,13 @@ class TaskRuntime(
         }
 
         /** Persist the safety boundary before a tool can produce a side effect. */
-        private suspend fun beforeTool(name: String) = lock.withLock {
+        private suspend fun beforeTool(name: String): Unit = lock.withLock {
+            budget.verifyGrants()
             val current = current()
             if (name !in limits.readOnlyTools) approvedRead = null
             val next = current.accounted().copy(restartable = current.restartable && name in limits.readOnlyTools)
             if (next != current) save(replace(next))
+            budget.verifyGrants()
         }
 
         override suspend fun approve(toolCallId: String): Boolean = decide(toolCallId).approved
@@ -882,6 +934,7 @@ class TaskRuntime(
             var reply = checkpoint?.copy(parts = emptyList(), usage = null)
                 ?: Message(newId(), Role.ASSISTANT, createdAt = System.currentTimeMillis())
             withContext(budget) {
+                budget.verifyGrants()
                 val bound = backend(task, this@Run).withDeliveryCheck(budget::verifyGrants)
                 bound.stream(if (checkpoint == null) history.drop(task.historyStart) else emptyList()).collect { event ->
                     budget.observe(event)
@@ -941,15 +994,19 @@ class TaskRuntime(
                                 it.state != ToolState.OUTPUT_DENIED &&
                                 (it.state != ToolState.OUTPUT_AVAILABLE || it.preliminary)
                         } == true
+                    // A provider may close without emitting Finish after its final token.
+                    val revoked = !interrupted && failure == null && !allGrantsValid()
+                    if (revoked) reason = RunFailure.TOOL_NOT_ALLOWED
                     val status = when {
+                        revoked -> AgentTaskStatus.FAILED
                         interrupted -> AgentTaskStatus.INTERRUPTED
                         pauseFollowUps && failure == null -> AgentTaskStatus.INTERRUPTED
                         failure != null -> AgentTaskStatus.FAILED
                         else -> AgentTaskStatus.COMPLETED
                     }
                     val accounted = current.accounted()
-                    val ended = (if (pauseFollowUps) accounted.copy(restartable = false) else accounted)
-                        .ended(status, reason, readFailure).copy(error = failure.takeUnless { interrupted })
+                    val ended = (if (pauseFollowUps || revoked) accounted.copy(restartable = false) else accounted)
+                        .ended(status, reason, readFailure).copy(error = if (revoked) "Task authorization changed" else failure.takeUnless { interrupted })
                     terminal = status
                     val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
                         if (coalesceFollowUpsEnabled && current.followUps.size > 1) {

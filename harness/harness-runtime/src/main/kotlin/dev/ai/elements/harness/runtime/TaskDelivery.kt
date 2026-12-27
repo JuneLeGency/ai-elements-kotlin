@@ -6,7 +6,6 @@ import dev.ai.elements.core.model.Role
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -93,15 +92,23 @@ private data class Receipts(
 )
 
 /**
- * Single-owner outbox. Use one app-private [file] per account, separate from [FileTaskStore].
+ * Use one app-private [file] per account, separate from [FileTaskStore]. Snapshot updates are
+ * serialized across handles and processes. Use one delivery owner process and deduplicate
+ * by [TaskDelivery.key] at the destination, including after a crash before acknowledgement.
  * Only references and receipts are stored. Keep referenced artifacts until delivery or [forget].
  * Call [flush] on startup after task recovery, when connectivity returns and after quiet hours.
  * The host owns the wake-up mechanism and the implementation of each destination.
  */
 class TaskOutbox(private val file: File) {
-    private val lock = Mutex()
-    private val flushing = Mutex()
-    private var cached: Receipts? = null
+    private val flushing = sharedFlush(file.canonicalPath)
+
+    private companion object {
+        private val locks = mutableMapOf<String, java.lang.ref.WeakReference<Mutex>>()
+        @Synchronized fun sharedFlush(path: String): Mutex {
+            locks.entries.removeAll { it.value.get() == null }
+            return locks[path]?.get() ?: Mutex().also { locks[path] = java.lang.ref.WeakReference(it) }
+        }
+    }
 
     /**
      * Register a snapshot before attempting any delivery. Chat receives a main report and one
@@ -128,7 +135,7 @@ class TaskOutbox(private val file: File) {
                 }
             }
         }
-        lock.withLock {
+        file.recordTransaction {
             val current = read()
             val next = current.pending.toMutableMap()
             for (item in items) {
@@ -140,7 +147,7 @@ class TaskOutbox(private val file: File) {
     }
 
     /** Recalculate outstanding alert deadlines after a time zone or quiet-hours preference change. */
-    suspend fun rescheduleAlerts(notBeforeMs: Long) = lock.withLock {
+    suspend fun rescheduleAlerts(notBeforeMs: Long) = file.recordTransaction {
         require(notBeforeMs >= 0)
         val current = read()
         val revised = current.pending.mapValues { (_, item) ->
@@ -160,12 +167,12 @@ class TaskOutbox(private val file: File) {
      */
     suspend fun flush(nowMs: Long = System.currentTimeMillis(), deliver: suspend (TaskDelivery) -> Boolean): List<TaskDelivery> =
         flushing.withLock {
-            val batch = lock.withLock { read().pending.keys }
+            val batch = file.recordTransaction { read().pending.keys }
             for (key in batch) {
                 currentCoroutineContext().ensureActive()
                 // Another channel may have taken long enough for a quiet-hours edit or a
                 // deletion. Use the live receipt at the instant this item is admitted.
-                val item = lock.withLock { read().pending[key] } ?: continue
+                val item = file.recordTransaction { read().pending[key] } ?: continue
                 if (item.notBeforeMs > nowMs) continue
                 val accepted = try {
                     deliver(item)
@@ -177,7 +184,7 @@ class TaskOutbox(private val file: File) {
                 if (accepted) withContext(NonCancellable) {
                     // The destination already acted. Finish just this acknowledgement even
                     // if the owner was stopped while a different writer held the lock.
-                    lock.withLock {
+                    file.recordTransaction {
                         val current = read()
                         if (key in current.pending) {
                             save(
@@ -191,7 +198,7 @@ class TaskOutbox(private val file: File) {
                     }
                 }
             }
-            lock.withLock { read().pending.values.toList() }
+            file.recordTransaction { read().pending.values.toList() }
         }
 
     /**
@@ -207,10 +214,10 @@ class TaskOutbox(private val file: File) {
         deliver: suspend (TaskDelivery) -> DeliveryOutcome,
     ): List<TaskDelivery> = flushing.withLock {
         require(maxAttempts >= 1 && retryDelayMillis >= 0L && busyDelayMillis >= 0L)
-        val batch = lock.withLock { read().pending.keys }
+        val batch = file.recordTransaction { read().pending.keys }
         for (key in batch) {
             currentCoroutineContext().ensureActive()
-            val item = lock.withLock { read().pending[key] } ?: continue
+            val item = file.recordTransaction { read().pending[key] } ?: continue
             if (item.notBeforeMs > nowMs) continue
             val outcome = try {
                 deliver(item)
@@ -220,9 +227,9 @@ class TaskOutbox(private val file: File) {
                 DeliveryOutcome.TRANSIENT_FAILURE
             }
             withContext(NonCancellable) {
-                lock.withLock {
+                file.recordTransaction {
                     val current = read()
-                    val live = current.pending[key] ?: return@withLock
+                    val live = current.pending[key] ?: return@recordTransaction
                     when (outcome) {
                         DeliveryOutcome.ACCEPTED -> save(
                             current.copy(
@@ -272,14 +279,14 @@ class TaskOutbox(private val file: File) {
                 }
             }
         }
-        lock.withLock { read().pending.values.toList() }
+        file.recordTransaction { read().pending.values.toList() }
     }
 
     /** Inspect deliveries that stopped retrying, together with their failure reason and attempt count. */
-    suspend fun failures(): List<DeliveryFailure> = lock.withLock { read().failed.values.toList() }
+    suspend fun failures(): List<DeliveryFailure> = file.recordTransaction { read().failed.values.toList() }
 
     /** Remove pending items, retry counters, failures and receipts when the host deletes a task. */
-    suspend fun forget(taskId: String) = lock.withLock {
+    suspend fun forget(taskId: String) = file.recordTransaction {
         val current = read()
         val removed = current.pending.filterValues { it.taskId == taskId }.keys
         val next = Receipts(
@@ -291,19 +298,18 @@ class TaskOutbox(private val file: File) {
         if (next != current) save(next)
     }
 
-    private suspend fun read(): Receipts = cached ?: withContext(Dispatchers.IO) {
-        if (!file.exists()) return@withContext Receipts()
-        Json.decodeFromString<Receipts>(file.readText()).also { state ->
-            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered && key !in state.failed }) {
+    private fun read(): Receipts {
+        if (!file.exists()) return Receipts()
+        return Json.decodeFromString<Receipts>(file.readText()).also { state ->
+            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered && key !in state.failed } &&
+                state.failed.all { (key, item) -> key == item.key && key !in state.delivered } &&
+                state.attempts.all { (key, count) -> key in state.pending && count >= 0 }) {
                 "Inconsistent task delivery snapshot"
             }
         }
-    }.also { cached = it }
+    }
 
-    private suspend fun save(next: Receipts) {
-        withContext(NonCancellable + Dispatchers.IO) {
-            file.replaceSnapshot(Json.encodeToString(next))
-            cached = next
-        }
+    private fun save(next: Receipts) {
+        file.replaceSnapshot(Json.encodeToString(next))
     }
 }

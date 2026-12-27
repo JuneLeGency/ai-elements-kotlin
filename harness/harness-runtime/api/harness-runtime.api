@@ -330,6 +330,50 @@ public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang
 	public static fun values ()[Ldev/ai/elements/harness/runtime/DiscrepancyReason;
 }
 
+public final class dev/ai/elements/harness/runtime/EffectJournal {
+	public fun <init> (Ljava/io/File;)V
+	public final fun pending (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun perform (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reconcile (Ldev/ai/elements/harness/runtime/EffectReceipt;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/EffectJournalKt {
+	public static final fun deliverReconciled (Ldev/ai/elements/harness/runtime/TaskDelivery;Ldev/ai/elements/harness/runtime/EffectJournal;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/ai/elements/harness/runtime/EffectReceipt {
+	public static final field Companion Ldev/ai/elements/harness/runtime/EffectReceipt$Companion;
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getOperationId ()Ljava/lang/String;
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getStatus ()Ldev/ai/elements/harness/runtime/EffectStatus;
+	public final fun getTaskId ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/harness/runtime/EffectReceipt$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/runtime/EffectReceipt$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/runtime/EffectReceipt;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/runtime/EffectReceipt;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/EffectReceipt$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/EffectStatus : java/lang/Enum {
+	public static final field APPLIED Ldev/ai/elements/harness/runtime/EffectStatus;
+	public static final field NOT_APPLIED Ldev/ai/elements/harness/runtime/EffectStatus;
+	public static final field UNKNOWN Ldev/ai/elements/harness/runtime/EffectStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/EffectStatus;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/EffectStatus;
+}
+
 public final class dev/ai/elements/harness/runtime/EvidenceCheckResult {
 	public fun <init> (ZLjava/util/List;Ljava/util/List;Ljava/util/List;)V
 	public final fun component1 ()Z
@@ -985,6 +1029,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 
 public final class dev/ai/elements/harness/runtime/TaskRuntimeKt {
 	public static final fun gatedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static final fun guardedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskSourcesKt {

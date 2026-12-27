@@ -18,6 +18,10 @@ import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.InterruptedTailKind
 import dev.ai.elements.harness.runtime.QueueBlockReason
 import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.EffectJournal
+import dev.ai.elements.harness.runtime.EffectStatus
+import dev.ai.elements.harness.runtime.deliverReconciled
+import dev.ai.elements.harness.runtime.guardedTaskPolicy
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.TaskStore
@@ -45,6 +49,33 @@ import org.junit.rules.TemporaryFolder
 
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun ambiguousPublicationReconcilesFromAnotherInstance() = runBlocking<Unit> {
+        val effectFile = temp.root.resolve("external.json")
+        val queue = temp.root.resolve("queue.json")
+        val task = AgentTask("opaque", "room", "attempt", "worker", "deliver", 1, AgentTaskStatus.COMPLETED)
+        var authorized = true
+        val policy = guardedTaskPolicy({ TaskPolicy() }) { authorized }
+        policy(task)
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        var external = ""
+        box.flushClassified(nowMs = 1L, retryDelayMillis = 1L) { item ->
+            item.deliverReconciled(EffectJournal(effectFile), { authorized && item.matches(task) },
+                { external = it.key; EffectStatus.UNKNOWN }, { error("First call") })
+        }
+        var checked = false
+        val left = TaskOutbox(queue).flushClassified(nowMs = 2L) { item ->
+            item.deliverReconciled(EffectJournal(effectFile), { authorized && item.matches(task) },
+                { error("Already applied") }) {
+                checked = it.key == external
+                EffectStatus.APPLIED
+            }
+        }
+        assertTrue(checked && left.isEmpty())
+        authorized = false
+        assertTrue(runCatching { policy(task) }.isFailure)
+    }
 
     @Test fun runtimeReviewBudgetRetryAndTailDiagnosticsWorkThroughPublishedCoordinates() = runBlocking<Unit> {
         val write = ToolPart("w1", "publish", ToolState.OUTPUT_ERROR, category = ToolCategory.OTHER)

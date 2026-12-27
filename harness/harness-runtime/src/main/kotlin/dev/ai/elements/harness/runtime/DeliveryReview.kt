@@ -163,13 +163,14 @@ fun reviewBeforeDelivery(
     val reasons = linkedSetOf<DeliveryBlockReason>()
     val unconfirmed = linkedSetOf<String>()
 
-    val grantOk = try {
+    fun granted() = try {
         currentGrant()
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         false
     }
+    val grantOk = granted()
     if (!grantOk) reasons += DeliveryBlockReason.AUTHORIZATION_CHANGED
 
     if (task.isActive) reasons += DeliveryBlockReason.TASK_NOT_TERMINAL
@@ -213,7 +214,7 @@ fun reviewBeforeDelivery(
         }
     }
 
-    val evidenceOk = try {
+    val evidenceOk = if (!grantOk) true else try {
         verifyEvidence(task, replyTools)
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -221,6 +222,7 @@ fun reviewBeforeDelivery(
         false
     }
     if (!evidenceOk) reasons += DeliveryBlockReason.EVIDENCE_UNVERIFIED
+    if (grantOk && !granted()) reasons += DeliveryBlockReason.AUTHORIZATION_CHANGED
 
     val replayAllowed = task.restartable &&
         !executedWrite &&
