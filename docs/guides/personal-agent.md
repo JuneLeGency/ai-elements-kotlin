@@ -374,6 +374,18 @@ Use one owner per private file. After restoring tasks and receipts, and whenever
 
 Human requests take priority over failures and interruptions. Successes wait five seconds for batching. Up to eight events in one conversation share one read-only update. The model gets fixed instructions and status counts. The leading task and its account pay for at most one additional request. For a waiting task the ledger checks for one additional request worth of headroom for continuation. A durable claim precedes inference. Budget refusal, failure or uncertain outcomes after a crash do not trigger retries. Original reports and decision controls remain independent.
 
+## Development build · Independent review and memory { #autonomous-review }
+
+Ordinary tasks return an answer in the conversation. Only explicit composer sends create a user bubble. The answer replaces progress and has a link to the original run. The task center retains the draft, live requests, failures, receipts and tool calls. `AsyncReply` belongs to the UI artifact and does not dispatch work or edit model history.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:reviewed-run"
+```
+
+- **Review.** Opt into independent review on a staged goal. The Demo authorizes at most five tool-free calls including the draft. A separate request compares the answer with the goal and reports, without the producer's self-assessment or main note. It uses the same selected model. Only an explicit revision verdict allows a second candidate and check. Rejection, malformed evidence, lost transport, cancellation and revocation cannot publish a candidate or retry a write.
+- **Memory.** Enable task sharing for the main note and opt in on the goal. A pin ties the note version to the original credential and grant generation. Only a masked preference excerpt (up to 600 characters) goes to the producer. Recheck the note at each request. A result can be submitted for separate approval in the memory center. It is never committed automatically.
+- **Resources.** Apply host capacities at startup and on changes. Unspecified keys remain exclusive and zero stops new admissions. Reducing capacity never interrupts active runs. The Demo moves the local inference pool from two slots to one in power saver mode.
+
 ## Development build · Staged goals { #staged-goals }
 
 Choose **Review in two stages** to authorize two tool-free model calls. The draft quotes each selected report. The second call checks the draft against those same pinned reports. The Demo checks the verdict, quote order and exact excerpts before publishing either response. This verifies source presence, not the truth of each claim. The final answer proposes one next step. Adopting it opens an editable draft and does not submit a third call.

@@ -81,6 +81,18 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.source_faults += 1
                 return self.send_error(400)
             context = json.dumps(request["messages"], ensure_ascii=False)
+            if self.server.loop:
+                system = " ".join(m["content"] for m in request["messages"] if m["role"] == "system")
+                verifying = "INDEPENDENT_CHECK" in system
+                if verifying:
+                    require("FORMAT_842" not in context and "next-action" not in prompt and not request.get("tools"),
+                            "Verifier received memory or tools")
+                    self.server.reviews += 1
+                    if self.server.simulate_revision and self.server.reviews == 1:
+                        # Fault injection is confined to the opt-in test relay, never the app.
+                        request["messages"][0]["content"] = 'Review drill. Respond only with {"verdict":"revise"}.'
+                elif "DRAFT_STAGE" in system or "FINAL_REVIEW" in system:
+                    require("FORMAT_842" in context, "Authorized preference missing")
             for kind in ("DRAFT_STAGE", "FINAL_REVIEW"):
                 if kind in context:
                     require(not request.get("tools"), "Stage must be tool free")
@@ -290,13 +302,15 @@ def main():
     if "SSL_CERT_FILE" not in os.environ and Path("/etc/ssl/cert.pem").is_file():
         os.environ["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
     local = "--local" in sys.argv
+    loop = "--loop" in sys.argv
+    chat = "--chat" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord", "--durable", "--staged"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord", "--durable", "--staged", "--loop", "--chat"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"], ["--durable", "--local"], ["--local", "--staged"]),
-                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord, --durable, --staged or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"], ["--durable", "--local"], ["--local", "--staged"], ["--local", "--loop"], ["--chat", "--local"]),
+                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord, --durable, --staged, --loop, --chat or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -363,7 +377,7 @@ def main():
         server.evidence = "--evidence" in sys.argv
         server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent", "durable", "staged") or (handoff and phase == "offline")
+        kill_at_checkpoint = not (loop or chat) and phase in ("prepare", "recover", "parallel-start", "background", "parent", "durable", "staged") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
@@ -377,6 +391,7 @@ def main():
                                 else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence or phase == "interpret"
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
+                "-e", "exercise", "loop" if loop else "chat" if chat else "standard",
                 "-e", "modelId", model, "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
                 "-e", "evidence", str(server.evidence).lower(), "-e", "adaptive", str(server.adaptive).lower(),
                 "-e", "dag", str(server.dag).lower(), "-e", "cost", str(server.cost).lower(),
@@ -449,6 +464,8 @@ def main():
         server.model, server.endpoint = model, endpoint
         server.opener = urllib.request.build_opener(NoRedirect(), *([urllib.request.ProxyHandler({})] if local else []))
         server.fixture = secrets.token_hex(16)
+        server.loop = server.simulate_revision = loop
+        server.reviews = 0
         server.calls = 0
         server.throttled_at = server.retry_elapsed = None
         server.phase = "prepare"
@@ -473,6 +490,18 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if loop:
+                server.stages = []
+                server.source_faults = 0
+                instrument("staged")
+                require(server.calls == 7 and server.reviews == 2 and
+                        server.stages == ["DRAFT_STAGE", "FINAL_REVIEW", "FINAL_REVIEW"], "Unexpected review loop")
+                for name in ("plan", "schedule", "next", "conversation", "answer"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}.png"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing loop capture")
+                    (logs / f"{name}.png").write_bytes(image)
+                return
             if "--staged" in sys.argv:
                 server.stages = []
                 server.source_faults = 0
@@ -544,23 +573,28 @@ def main():
                     instrument(label, case)
                 require(server.calls == 9, "Unexpected inference in offline fixtures")
                 return
-            if "--background" in sys.argv:
+            if "--background" in sys.argv or chat:
                 server.branches = []
                 server.foreground_finished = lambda: device(
                     "shell", "run-as", app, "cat", "files/foreground-finished", check=False) == "ready"
                 instrument("background")
-                instrument("background-reopen")
+                if not chat:
+                    instrument("background-reopen")
                 require(server.calls == 3, "Unexpected inference during recovery")
                 require(server.branches == ["foreground", "background", "receipt"], "Unexpected task order")
                 (logs / "branches.json").write_text(json.dumps(server.branches))
-                polls = device("shell", "run-as", app, "cat", "files/polls")
-                require(re.fullmatch(r"1 [0-9]+\s+2 [0-9]+", polls), "Unexpected recovery checks")
-                (logs / "polls.txt").write_text(polls + "\n")
+                if not chat:
+                    polls = device("shell", "run-as", app, "cat", "files/polls")
+                    require(re.fullmatch(r"1 [0-9]+\s+2 [0-9]+", polls), "Unexpected recovery checks")
+                    (logs / "polls.txt").write_text(polls + "\n")
                 for name in ("running.png", "center.png", "report.png", "history.png"):
                     image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/" + name],
                                            capture_output=True, timeout=30, check=True).stdout
                     require(image.startswith(b"\x89PNG"), "Missing background task capture")
                     (logs / name).write_bytes(image)
+                if chat:
+                    instrument("history", "RunHistoryFlowTest#olderReportUsesItsOwnToolsAndCannotApproveThePendingFollowUp")
+                    instrument("timeline", "TaskCommandTest#chatReceipts_surviveReadAndReopen_withoutEnteringTheModelHistory")
                 return
             if "--interpret" in sys.argv or "--adaptive" in sys.argv:
                 instrument("interpret")

@@ -43,6 +43,25 @@ internal fun AgentTask.dependencies(): TaskDependencies {
 
 internal class DependentGoals(private val app: DemoApplication) {
     private val automation get() = app.personalAutomation
+    @Volatile private var testClock: java.time.Clock? = null
+    fun clock(): java.time.Clock = testClock ?: java.time.Clock.systemDefaultZone()
+
+    internal fun useFixtureClock(value: java.time.Clock) {
+        check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
+        testClock = value
+    }
+
+    suspend fun recoverDeadline(taskId: String, runId: String): ReadRecoveryResult {
+        app.tasks.restore()
+        val task = app.tasks.tasks.value.singleOrNull { it.id == taskId && it.runId == runId }
+            ?: return ReadRecoveryResult.STALE
+        if (!task.isFinalStage || task.stageDeadline == 0L || task.status != AgentTaskStatus.QUEUED)
+            return ReadRecoveryResult.STALE
+        if (clock().millis() < task.stageDeadline) return ReadRecoveryResult.WAIT_FOR_NETWORK
+        return kotlinx.coroutines.withTimeoutOrNull(210_000) {
+            releaseTimed(task)
+        } ?: ReadRecoveryResult.NEEDS_REVIEW
+    }
     // Never persist a reusable approval. Process death before admission requires fresh consent.
     private val released = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -61,8 +80,8 @@ internal class DependentGoals(private val app: DemoApplication) {
         }
     }
 
-    suspend fun releaseTimed(task: AgentTask): ReadRecoveryResult {
-        if (task.stageDeadline > System.currentTimeMillis() || !valid(task) ||
+    private suspend fun releaseTimed(task: AgentTask): ReadRecoveryResult {
+        if (task.stageDeadline > clock().millis() || !valid(task) ||
             !released.add(task.runId)) return ReadRecoveryResult.STALE
         try {
             app.tasks.restore()
@@ -92,7 +111,7 @@ internal class DependentGoals(private val app: DemoApplication) {
         return when (progress(task).state) {
             DependencyState.READY -> when {
                 task.reviewBeforeJoin && task.runId !in released -> "goal:review"
-                task.stageDeadline > 0 && (task.runId !in released || System.currentTimeMillis() < task.stageDeadline) -> "goal:time"
+                task.stageDeadline > 0 && (task.runId !in released || clock().millis() < task.stageDeadline) -> "goal:time"
                 else -> null
             }
             DependencyState.WAITING -> "goal:receipts"
@@ -120,6 +139,13 @@ internal class DependentGoals(private val app: DemoApplication) {
                 add(buildJsonObject {
                     put("goal", maskText(report.goal).take(120))
                     put("result", excerpt)
+                    if (task.isDraftStage || task.isFinalStage) {
+                        // A verbatim anchor avoids punctuation or whitespace changes in long excerpts.
+                        val anchor = Regex("""[A-Za-z0-9_-]{4,32}""").find(excerpt)?.value
+                            ?: excerpt.trim().lineSequence().firstOrNull { it.length >= 4 }?.take(24)
+                            ?: excerpt.take(24)
+                        put("quoteHint", anchor.dropLastWhile { it.isHighSurrogate() })
+                    }
                 })
             }
         }
@@ -141,10 +167,10 @@ internal class DependentGoals(private val app: DemoApplication) {
             if (runs.isNotEmpty()) {
                 app.tasks.restore()
                 for (task in app.tasks.tasks.value) {
-                    if (task.runId !in runs || !task.isFinalStage || task.status != AgentTaskStatus.QUEUED ||
+                    if (testClock != null || task.runId !in runs || !task.isFinalStage || task.status != AgentTaskStatus.QUEUED ||
                         task.stageDeadline <= 0 || !valid(task)) continue
                     ReadRecoveryWorker.enqueue(app, GoalStageWorker::class.java, task.id, task.runId,
-                        (task.stageDeadline - System.currentTimeMillis()).coerceAtLeast(0))
+                        (task.stageDeadline - clock().millis()).coerceAtLeast(0))
                 }
             }
         }.retry { cause ->

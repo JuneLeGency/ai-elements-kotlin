@@ -1,4 +1,19 @@
 <resources>
+    <string name="reply_now">这次直接答</string>
+    <string name="reply_combine">帮我汇总这几份结果</string>
+    <string name="reply_working">我在整理，稍后回复你…</string>
+    <string name="reply_wait">等资料齐了我再继续</string>
+    <string name="reply_approval">有一步需要你确认</string>
+    <string name="reply_question">我还想确认一个细节</string>
+    <string name="reply_continue">收到，我继续处理…</string>
+    <string name="reply_failed">这次没能完成。可以点开看看原因。</string>
+    <string name="reply_interrupted">上次中途停下了，先看看已保存的进度吧。</string>
+    <string name="reply_empty">结果已经放在详情里了。</string>
+    <string name="reply_details">查看过程  ›</string>
+    <string name="goal_verify_loop">独立验收 · 最多共 5 次模型调用</string>
+    <string name="goal_memory_opt">参考已共享的主记忆偏好（前 600 字）</string>
+    <string name="goal_memory_add">提议记住这条结论</string>
+    <string name="goal_memory_pending">已送至记忆中心待审核，尚未写入笔记。</string>
     <string name="stage_enable">分阶段验收 · 两次模型调用</string>
     <string name="stage_tomorrow">明天当地时间 09:00 后复核</string>
     <string name="stage_draft">阶段一 · 草稿</string>
@@ -88,7 +103,7 @@
     <string name="goal_notice">最多执行三次本地读取，含补查和修正。目标和结果摘录会发送给模型，追加推理可能增加费用。</string>
     <string name="goal_supported">模型判断回执支持此目标，请核对以下结果。</string>
     <string name="goal_missing">证据不足，无法确认目标已完成。</string>
-    <string name="send_background">发送到后台任务 · 点击任务查看工具记录</string>
+    <string name="send_background">后台回复</string>
     <string name="send_auto">发送后由助理决定执行方式</string>
     <string name="send_attached">含附件，本次在对话中执行</string>
     <string name="send_foreground">发送后在对话中执行</string>

@@ -82,6 +82,17 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
 
     override fun onCreate() {
         super.onCreate()
+        val power = getSystemService(android.os.PowerManager::class.java)
+        fun resize() {
+            taskScope.launch {
+                tasks.setResourceCapacities(mapOf("local-inference" to if (power.isPowerSaveMode) 1 else 2))
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) = resize()
+        }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        resize()
         taskScope.launch { observeTaskNotifications() }
         taskScope.launch { personalAutomation.start() }
         taskScope.launch { dependentGoals.observe() }

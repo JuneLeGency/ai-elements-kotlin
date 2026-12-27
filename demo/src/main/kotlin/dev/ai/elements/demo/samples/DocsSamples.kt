@@ -1035,6 +1035,23 @@ fun frontDesk(
 }
 // --8<-- [end:task-router]
 
+// --8<-- [start:reviewed-run]
+suspend fun reviewedRead(
+    runtime: TaskRuntime,
+    valid: () -> Boolean,
+    produce: suspend (Int) -> String,
+    assess: suspend (String) -> dev.ai.elements.harness.runtime.Assessment,
+): String? {
+    runtime.setResourceCapacities(mapOf("inference" to 2, "workspace" to 1))
+    return dev.ai.elements.harness.runtime.reviewCandidates(2, valid, produce, assess).accepted
+}
+
+@Composable
+fun ShowAsyncAnswer(text: String, showSteps: () -> Unit) {
+    AsyncReply(text, "View steps", showSteps)
+}
+// --8<-- [end:reviewed-run]
+
 // --8<-- [start:stage-admission]
 suspend fun admitReviewedGoal(
     runtime: TaskRuntime,

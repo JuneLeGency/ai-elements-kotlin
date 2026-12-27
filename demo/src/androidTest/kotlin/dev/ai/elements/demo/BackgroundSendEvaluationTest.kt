@@ -136,6 +136,8 @@ class BackgroundSendEvaluationTest {
             compose.waitUntil(20_000) { task()?.status == AgentTaskStatus.RUNNING }
             val run = requireNotNull(task()).runId
             compose.waitUntilAtLeastOneExists(hasTestTag("chat-run-$run"), 20_000)
+            val inChat = hasAnyAncestor(hasTestTag("conversation"))
+            compose.onNode(hasText("请在后台调用 calculate", substring = true) and inChat).assertIsDisplayed()
             assertTrue(vm.chatState.value.messages.isEmpty())
             assertFalse(vm.chatState.value.isBusy)
             compose.submitTaskText("只回复 READY", action = "inline-once")
@@ -172,11 +174,14 @@ class BackgroundSendEvaluationTest {
             tap("mode-classic")
             assertEquals(ExecutionMode.INLINE, app.settings.executionMode.value)
             compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("chat-report-$run"))
+            compose.onAllNodes(hasText("已完成") and inChat).assertCountEquals(0)
+            compose.onNode(hasText("37873565", substring = true) and inChat).assertIsDisplayed()
             shot("report")
             tap("chat-report-$run")
             compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 20_000)
             compose.waitUntilAtLeastOneExists(hasTestTag("tool-calculate"), 20_000)
             shot("history", true)
+            if (args.getString("exercise") == "chat") return@use
             runBlocking {
                 box.enqueue(end, setOf(DeliveryChannel.NOTIFY))
                 box.flushClassified { item ->

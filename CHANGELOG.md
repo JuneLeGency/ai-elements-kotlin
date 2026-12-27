@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Render late answers with the UI-only `AsyncReply` component. Add `reviewCandidates` and adjustable resource capacities to the runtime. Demo goals can opt into isolated verification, bounded correction and versioned notebook preferences.
+
 - Admit a bounded set of stages in one checkpoint and plan repairs using exact receipts. The Demo adds an opt-in draft and review flow, next-day scheduling and suggested follow-ups.
 
 - Pin prerequisite runs with `TaskDependencies`. The Demo supports durable goals, optional review before synthesis, model-suggested changes and masked parent receipts.

@@ -82,7 +82,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         tasks.map { task ->
             if (task.isActive) {
                 val prompt = task.messages.lastOrNull { it.role == Role.USER }?.text
-                task.copy(goal = prompt?.takeIf { it.isNotBlank() } ?: task.goal, messages = emptyList(), followUps = emptyList())
+                val origin = task.messages.firstOrNull()?.takeIf { "/composed" in task.agent && it.role == Role.USER }
+                task.copy(goal = prompt?.takeIf { it.isNotBlank() } ?: task.goal,
+                    messages = listOfNotNull(origin), followUps = emptyList())
             } else task
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -175,9 +177,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         pendingGoal.value = draft
     }
 
+    internal fun nextReviewTime() = demo.dependentGoals.clock().let { nextGoalMorning(it.millis(), it.zone) }
+
     internal fun confirmGoal(
         draft: GoalDraft, ids: Set<String>, text: String, review: Boolean,
-        staged: Boolean = false, finalAt: Long = 0,
+        staged: Boolean = false, finalAt: Long = 0, loop: Boolean = false, useNote: Boolean = false,
     ) {
         if (pendingGoal.value !== draft || !pendingGoal.compareAndSet(draft, null)) return
         viewModelScope.launch {
@@ -185,6 +189,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (conversationId.value != draft.conversation || !settings.personalMode.value ||
                     runtime.routeOwner(providers.selected) != draft.owner || text.trim().length !in 1..2000 ||
                     ids.size !in 1..4) return@taskAction false
+                val note = if (useNote) runtime.pinGoalNote() else ""
+                if (conversationId.value != draft.conversation || runtime.routeOwner(providers.selected) != draft.owner)
+                    return@taskAction false
                 val sources = draft.candidates.filter { it.id in ids }
                 val live = taskRuntime.tasks.value
                 if (sources.size != ids.size || sources.any { expected ->
@@ -198,13 +205,39 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     taskRuntime.submitStagesOnce(draft.conversation, "review-" + draft.nonce,
                         if (staged) 2 else 1, draft.repairOf) { index, earlier ->
                         check(runtime.routeOwner(providers.selected) == draft.owner)
-                        val key = if (index == 0) runtime.goalRoute(plan, review, draft = staged) else {
+                        val key = if (index == 0) runtime.goalRoute(plan, review, draft = staged, note = note) else {
                             val links = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources + earlier)
-                            runtime.goalRoute(links, false, finalAt = finalAt)
+                            runtime.goalRoute(links, false, finalAt = finalAt, loop = loop, note = note)
                         }
                         dev.ai.elements.harness.runtime.TaskStage(key, text.trim())
                     }
-                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review), text.trim(), "after-" + draft.nonce)
+                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review, note = note), text.trim(), "after-" + draft.nonce)
+                true
+            }
+        }
+    }
+
+    internal fun proposeGoalMemory(task: AgentTask) {
+        viewModelScope.launch {
+            taskAction {
+                val owner = runtime.notebooks.owner(providers.selected)
+                val current = taskRuntime.tasks.value.singleOrNull {
+                    it.conversationId == conversationId.value && it.id == task.id && it.runId == task.runId &&
+                        it.isFinalStage && it.status == AgentTaskStatus.COMPLETED && runtime.coordinates(it)
+                } ?: return@taskAction false
+                val answer = current.messages.last().parts.filterIsInstance<TextPart>().single { it.id == "checked" }.text
+                val text = maskText(answer).take(360)
+                val candidate = dev.ai.elements.harness.memory.MemoryCandidate(
+                    id = "goal-${current.runId}", file = "goals.md",
+                    action = dev.ai.elements.harness.memory.MemoryAction.ADD, proposedText = text,
+                    source = dev.ai.elements.harness.memory.MemorySource(
+                        current.conversationId, current.messages.last().id, current.id, current.runId, text,
+                        System.currentTimeMillis(),
+                    ),
+                )
+                val result = runtime.notebooks.proposeCandidate(owner, candidate)
+                if (result.status != dev.ai.elements.harness.memory.ProposalStatus.QUEUED) return@taskAction false
+                Toast.makeText(demo, R.string.goal_memory_pending, Toast.LENGTH_LONG).show()
                 true
             }
         }

@@ -83,7 +83,6 @@ import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.genui.a2ui.A2uiPresentationCatalog
 import dev.ai.elements.genui.a2ui.a2uiRenderer
 import dev.ai.elements.genui.a2ui.displayText
-import dev.ai.elements.ui.chat.AgentTaskBar
 import dev.ai.elements.ui.chat.AgentTaskCard
 import dev.ai.elements.ui.chat.AgentTaskDetail
 import dev.ai.elements.ui.chat.AgentTaskList
@@ -359,13 +358,8 @@ internal fun PersonalTaskActions(
             )
         }
         val focus = remember(currentTasks) { taskFocusOrder(currentTasks).firstOrNull() }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(routeLabel, style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).testTag("send-destination"))
-            if (!showReport || focus?.needsAttention != true) {
-                TaskFocusAction(focus, "chat-task-focus") { viewModel.openTasks(it) }
-            }
-        }
+        if (!background) Text(routeLabel, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("send-destination"))
         val report = focus?.takeIf { it.needsAttention }
         if (showReport && report != null && !viewModel.runtime.canRespondInChat(report)) {
             AgentTaskCard(report.asView(), onOpen = {
@@ -377,20 +371,30 @@ internal fun PersonalTaskActions(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AgentTaskBar(tasks.map { it.asView() }, onOpen = { viewModel.openTasks() }, modifier = Modifier.weight(1f))
+            TextButton(onClick = { viewModel.openTasks() }, modifier = Modifier.testTag("agent-task-bar")) {
+                val inbox = tasks.count { it.needsAttention || it.unread }
+                Text(stringResource(R.string.personal_center) + if (inbox > 0) " · $inbox" else "")
+            }
+            if (background) Text(routeLabel, modifier = Modifier.weight(1f).testTag("send-destination"),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if ((!showReport || focus?.needsAttention != true) && !canSubmit &&
+                (focus?.isActive == true || currentTasks.count { it.status == AgentTaskStatus.COMPLETED } < 2)) {
+                TaskFocusAction(focus, "chat-task-focus") { viewModel.openTasks(it) }
+            }
             if (canDetach) {
                 FilledTonalButton(
                     onClick = { viewModel.runtime.detach(viewModel.conversationId.value) },
                     modifier = Modifier.testTag("detach-task"),
                 ) { Text(stringResource(R.string.personal_detach)) }
-            } else if (canDelegate) {
-                FilledTonalButton(
+            } else if (canDelegate && (canSubmit || !background)) {
+                TextButton(
                     onClick = onSubmit,
                     enabled = canSubmit,
                     modifier = Modifier.testTag(if (background) "inline-once" else "delegate-task"),
-                ) { Text(stringResource(if (background) R.string.personal_inline else R.string.personal_delegate)) }
+                ) { Text(stringResource(if (background) R.string.reply_now else R.string.personal_delegate)) }
             } else {
-                Text(stringResource(R.string.personal_provider_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                if (!canDelegate) Text(stringResource(R.string.personal_provider_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             }
         }
     }

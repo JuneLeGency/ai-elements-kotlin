@@ -42,22 +42,57 @@ import dev.ai.elements.harness.runtime.diagnoseInterruptedTail
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.model.Message
-import dev.ai.elements.core.model.SourceDetails
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.isParallelGoal
+import dev.ai.elements.demo.isDraftStage
+import dev.ai.elements.demo.isFinalStage
+import dev.ai.elements.demo.nextSuggestion
+import dev.ai.elements.demo.dependencies
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskReport
 import dev.ai.elements.harness.runtime.TaskBrief
 import dev.ai.elements.ui.R as UiR
-import dev.ai.elements.ui.chat.AgentReport
+import dev.ai.elements.ui.chat.AsyncReply
+import dev.ai.elements.ui.chat.UserMessage
+import dev.ai.elements.demo.maskText
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import dev.ai.elements.ui.chat.ConversationReport
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-/** The same run ID lets the delivered report replace its in-progress entry. */
+/** A plan has one visible reply. Keep the intermediate result in its own trace. */
+internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
+    val drafts = tasks.filter { it.isDraftStage }.associateBy { it.id }
+    return tasks.filterNot { task ->
+        when {
+            task.isDraftStage -> task.status == AgentTaskStatus.COMPLETED
+            task.isFinalStage && task.status == AgentTaskStatus.QUEUED -> {
+                val input = runCatching { task.dependencies().required.last() }.getOrNull()
+                input != null && drafts[input.taskId]?.let { it.runId == input.runId && it.isActive } == true
+            }
+            else -> false
+        }
+    }
+}
+
+/** User bubbles are created only for explicit composer sends, never for an autonomous action. */
+internal fun submittedRows(tasks: List<AgentTask>, visibleRuns: Set<String>): List<ConversationReport> =
+    tasks.mapNotNull { task ->
+        val initial = task.attempts.firstOrNull() ?: return@mapNotNull null
+        if ("/composed" !in task.agent || initial.runId !in visibleRuns) return@mapNotNull null
+        val prompt = task.messages.firstOrNull()?.takeIf { it.role == Role.USER }?.text
+            ?: task.goal.takeIf { task.runId == initial.runId } ?: return@mapNotNull null
+        ConversationReport("asked-${initial.runId}", initial.queuedAt) {
+            UserMessage(Message("request-${initial.runId}", Role.USER, listOf(TextPart("text", maskText(prompt)))),
+                modifier = Modifier.padding(bottom = 8.dp))
+        }
+    }
+
+/** The same run ID replaces progress with the reply. Labels never become input to the model. */
 internal fun progressRows(
     runs: List<AgentTaskView>,
     feedback: List<TaskHumanFeedback>,
@@ -67,31 +102,28 @@ internal fun progressRows(
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
     ConversationReport(run.runId, run.createdAt) {
-        Surface(
-            onClick = { onOpen(run.id, run.runId) },
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth().testTag("chat-run-${run.runId}"),
-        ) {
-            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(DemoIcons.Schedule, null, tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
-                    Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                    val decision = receipt?.lastDecision?.takeUnless { run.needsAttention }
-                    val status = stringResource(statusLabel(run.status))
-                    Text(if (decision == null) status else stringResource(decisionLabel(decision)) + " · " + status,
-                        style = MaterialTheme.typography.bodySmall)
+        val label = when {
+            run.status == AgentTaskStatus.WAITING_APPROVAL -> R.string.reply_approval
+            run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
+            run.status == AgentTaskStatus.QUEUED -> R.string.reply_wait
+            receipt?.lastDecision == "APPROVED" -> R.string.reply_continue
+            else -> R.string.reply_working
+        }
+        Row(Modifier.fillMaxWidth().testTag("chat-run-${run.runId}").clickable {
+            onOpen(run.id, run.runId)
+        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(DemoIcons.Schedule, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (run.needsAttention) {
+                TextButton(onClick = { respond(run.id, run.runId) },
+                    modifier = Modifier.testTag("respond-run-${run.runId}")) {
+                    Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond))
                 }
-                if (run.needsAttention) {
-                    TextButton(
-                        onClick = { respond(run.id, run.runId) },
-                        modifier = Modifier.testTag("respond-run-${run.runId}"),
-                    ) { Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond)) }
-                } else {
-                    Text(stringResource(R.string.route_progress), style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary)
-                }
+            } else if (runs.size > 1) {
+                Text(run.goal, modifier = Modifier.weight(0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -100,38 +132,47 @@ internal fun progressRows(
 internal fun httpStatus(error: String?): String? =
     Regex("""^HTTP ([45][0-9]{2})\b""").find(error.orEmpty())?.value?.plus(" · ")
 
-/** The task ledger stores the full trace. Only delivered summaries become local timeline rows. */
+/** This projection has no editable tools, decisions or model history of its own. */
 internal fun reportsFor(
     conversationId: String,
     tasks: List<AgentTask>,
     deliveries: List<TaskReport>,
     onOpen: (String, String) -> Unit,
+    onNext: ((AgentTask) -> Unit)? = null,
+    promptTimes: List<Long> = emptyList(),
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
+    val questions = java.util.TreeSet(promptTimes)
+    owned.values.filter { "/composed" in it.agent }.forEach { questions.add(it.createdAt) }
     return deliveries.mapNotNull { report ->
         val task = owned[report.taskId] ?: return@mapNotNull null
         if (report.conversationId != conversationId) return@mapNotNull null
-        val current = task.runId == report.runId
-        val snapshot = task.copy(
-            runId = report.runId,
-            goal = dev.ai.elements.demo.maskText(report.goal),
-            status = report.status,
-            finishedAt = report.finishedAt,
-            unread = current && task.unread,
-            messages = listOf(Message(
-                report.runId, Role.ASSISTANT, listOf(TextPart("summary", dev.ai.elements.demo.maskText(report.summary))) + report.sources,
-                metadata = SourceDetails.metadata(report.sourceDetails),
-            )),
-            // Never project arbitrary HTTP bodies or provider diagnostics into parent chat.
-            error = null,
-        )
+        val composed = "/composed" in task.agent && task.attempts.firstOrNull()?.runId == report.runId
+        val interleaved = questions.higher(task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
+            val answer = when (report.status) {
+                AgentTaskStatus.FAILED -> stringResource(R.string.reply_failed) + " " +
+                    httpStatus(task.error.takeIf { task.runId == report.runId }).orEmpty().removeSuffix(" · ")
+                AgentTaskStatus.INTERRUPTED -> stringResource(R.string.reply_interrupted)
+                else -> maskText(report.summary).ifBlank { stringResource(R.string.reply_empty) }
+                    .let { if (task.isFinalStage) it.replace(Regex("(?<!\\n)\\n(?!\\n)"), "\n\n") else it }
+            }
+            val open = { onOpen(task.id, report.runId) }
             Box(Modifier.testTag("chat-report-${report.runId}")) {
-                val safe = if (report.status == AgentTaskStatus.FAILED) {
-                    val code = if (current) httpStatus(task.error) else null
-                    snapshot.copy(error = code.orEmpty() + stringResource(R.string.coord_check))
-                } else snapshot
-                AgentReport(safe.asView(), onOpen = { onOpen(task.id, report.runId) })
+                AsyncReply(answer, stringResource(R.string.reply_details), open,
+                    modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
+                    context = when {
+                        task.isFinalStage || composed && !interleaved -> null
+                        composed -> "↳ " + maskText(report.goal).take(64)
+                        else -> maskText(report.goal).take(90)
+                    },
+                    sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
+                    if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
+                        TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
+                            Text(stringResource(R.string.stage_adopt))
+                        }
+                    }
+                }
             }
         }
     }

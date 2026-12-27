@@ -1,4 +1,19 @@
 <resources>
+    <string name="reply_now">Reply now</string>
+    <string name="reply_combine">Compare these results</string>
+    <string name="reply_working">I’m putting this together…</string>
+    <string name="reply_wait">Waiting for the inputs…</string>
+    <string name="reply_approval">I need your approval.</string>
+    <string name="reply_question">I have a question.</string>
+    <string name="reply_continue">Thanks, I’ll continue.</string>
+    <string name="reply_failed">I couldn’t finish this. Open the details to see why.</string>
+    <string name="reply_interrupted">I was interrupted. Check what’s saved before continuing.</string>
+    <string name="reply_empty">The result is available in the details.</string>
+    <string name="reply_details">View steps  ›</string>
+    <string name="goal_verify_loop">Independent review · up to 5 calls total</string>
+    <string name="goal_memory_opt">Use the shared main note for preferences (first 600 characters)</string>
+    <string name="goal_memory_add">Propose for memory</string>
+    <string name="goal_memory_pending">Sent for review in Memory. Not saved as a note yet.</string>
     <string name="stage_enable">Review in two stages · two model calls</string>
     <string name="stage_tomorrow">Review tomorrow at 09:00 local time</string>
     <string name="stage_draft">Stage 1 · Draft</string>
@@ -88,7 +103,7 @@
     <string name="goal_notice">Up to three local reads, including follow-up checks and corrections. The model receives your goal and result excerpts. Additional model calls may cost more.</string>
     <string name="goal_supported">The model found support in the receipts. Check the results below.</string>
     <string name="goal_missing">Insufficient evidence to confirm the goal.</string>
-    <string name="send_background">Send → Background task</string>
+    <string name="send_background">Background</string>
     <string name="send_auto">Send → Assistant chooses</string>
     <string name="send_attached">Attachments → In chat</string>
     <string name="send_foreground">Send → In chat</string>

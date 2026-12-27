@@ -26,9 +26,16 @@ class StageEvaluationTest {
     @Test fun coordinate() {
         val args = InstrumentationRegistry.getArguments()
         val phase = args.getString("goalPhase")
+        val exercise = args.getString("exercise")
+        val cycle = exercise == "loop"
         assumeTrue(phase == "staged" || phase == "staged-reopen")
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
+        val zone = java.time.ZoneId.of("Asia/Shanghai")
+        fun setTime(ms: Long) = app.dependentGoals.useFixtureClock(
+            java.time.Clock.fixed(java.time.Instant.ofEpochMilli(ms), zone))
+        val start = java.time.ZonedDateTime.parse("2026-12-31T23:59:58+08:00[Asia/Shanghai]").toInstant().toEpochMilli()
+        if (cycle) setTime(start)
         val port = requireNotNull(args.getString("evalPort")).toInt()
         require(port in 1024..65535)
         val profile = ProviderProfile("staged-test", "Local", ProviderKind.OPENAI,
@@ -40,7 +47,9 @@ class StageEvaluationTest {
         if (phase == "staged") {
             resetDemoApp(profile)
             app.leanAgent()
-            app.agents.update { it.copy(search = SearchSettings(enabled = true, tasks = true)) }
+            app.agents.update {
+                if (cycle) it.copy(builtinTools = false) else it.copy(search = SearchSettings(enabled = true, tasks = true))
+            }
             app.providers.setApiKey(profile.id, requireNotNull(args.getString("fixtureId")))
             app.settings.selectChatMode(true)
         }
@@ -52,6 +61,7 @@ class StageEvaluationTest {
             val image = (if (dialog) compose.onNode(isDialog()) else compose.onRoot()).captureToImage().asAndroidBitmap()
             app.filesDir.resolve("$name.png").outputStream().use {
                 check(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                it.fd.sync()
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -74,51 +84,113 @@ class StageEvaluationTest {
             val marker = app.filesDir.resolve("stage-ready")
             if (phase == "staged") {
                 app.settings.setSingleChat(owner)
-                submit("Source one. Reply only RIVER73. Do not call tools.")
+                submit(if (cycle) "周六 9:30 参观河畔展览，预约码 RIVER73。帮我用一句话整理时间和预约码。" else
+                    "Source one. Reply only RIVER73. Do not call tools.")
                 compose.waitUntil(20_000) { tasks().size == 1 }
                 val first = tasks().single()
                 reported(first.id)
-                submit("Source two. Reply only PINE42. Do not call tools.")
+                submit(if (cycle) "周六下午 2 点去松林公园，入园码 PINE42。帮我用一句话整理这项安排，保留入园码。" else
+                    "Source two. Reply only PINE42. Do not call tools.")
                 compose.waitUntil(20_000) { tasks().size == 2 }
                 val second = tasks().single { it.id != first.id }
                 reported(second.id)
-                submit("/after Report both codes and suggest a next step.")
+                if (cycle) {
+                    val book = app.runtime.notebooks
+                    val account = book.owner(profile)
+                    app.agents.update { it.copy(memory = true) }
+                    runBlocking {
+                        check(app.agents.saveNotebook(app.agents.settings.value, account, true, true))
+                        book.save(account, dev.ai.elements.harness.memory.Memory.MAIN,
+                            "FORMAT_842: Prefer a short itinerary in Chinese and 24-hour times. Do not quote this note.", null)
+                    }
+                    shot("conversation")
+                    submit("等这些任务都完成后，整理一份周六行程，保留两个地点、时间和两个预约码。")
+                } else submit("/after Report both codes and suggest a next step.")
                 node("stage-enable").performScrollTo().performClick()
                 node("stage-tomorrow").performScrollTo().performClick()
+                if (cycle) {
+                    node("goal-note").performScrollTo().performClick()
+                    node("goal-loop").performScrollTo().performClick()
+                }
                 node("goal-source-${first.id}").performScrollTo().performClick()
                 node("goal-source-${second.id}").performScrollTo().performClick()
                 shot("plan", true)
                 // Only this isolated test shortens the absolute deadline. The worker and clock are real.
                 val draft = requireNotNull(vm.goalDraft.value)
-                val due = System.currentTimeMillis() + 35_000
-                scenario.onActivity {
-                    vm.confirmGoal(draft, setOf(first.id, second.id), draft.text, false, true, due)
+                val due = if (cycle) nextGoalMorning(start, zone) else System.currentTimeMillis() + 35_000
+                if (cycle) node("goal-commit").performClick() else scenario.onActivity {
+                    vm.confirmGoal(draft, setOf(first.id, second.id), draft.text, false, true, due, cycle, cycle)
                 }
                 compose.waitUntil(15_000) { tasks().size == 4 }
                 val draftRow = tasks().single { it.isDraftStage }
                 val final = tasks().single { it.isFinalStage }
+                assertEquals(due, final.stageDeadline)
+                assertEquals(cycle, final.autoReview)
+                assertEquals(cycle, final.notePin.isNotBlank())
                 reported(draftRow.id)
                 assertEquals(AgentTaskStatus.QUEUED, row(final.id).status)
                 assertEquals(3, final.dependencies().required.size)
                 node("coord-summary").performClick()
                 node("stage-due").performScrollTo()
                 shot("schedule", true)
-                check(System.currentTimeMillis() < due)
-                marker.writeText(listOf(draftRow.id, final.id, final.runId, due.toString()).joinToString("\n"))
-                runBlocking { kotlinx.coroutines.withTimeout(90_000) { awaitCancellation() } }
-            } else {
+                if (!cycle) compose.waitUntil(15_000) {
+                    androidx.work.WorkManager.getInstance(app).getWorkInfosByTag(GoalStageWorker::class.java.name)
+                        .get().any { it.state == androidx.work.WorkInfo.State.ENQUEUED }
+                }
+                marker.outputStream().use {
+                    it.write(listOf(draftRow.id, final.id, final.runId, due.toString()).joinToString("\n").toByteArray())
+                    it.fd.sync()
+                }
+                if (!cycle) runBlocking { kotlinx.coroutines.withTimeout(90_000) { awaitCancellation() } }
+                node("coord-close").performClick()
+                val expected = java.time.ZonedDateTime.parse("2027-01-01T09:00:00+08:00[Asia/Shanghai]")
+                assertEquals(expected.toInstant().toEpochMilli(), due)
+                val manager = androidx.work.WorkManager.getInstance(app)
+                fun wake(ms: Long): dev.ai.elements.harness.runtime.ReadRecoveryResult {
+                    setTime(ms)
+                    return runBlocking { app.dependentGoals.recoverDeadline(final.id, final.runId) }
+                }
+                for (early in listOf(start, start + 2_000, due - 1)) {
+                    assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.WAIT_FOR_NETWORK, wake(early))
+                    assertEquals(AgentTaskStatus.QUEUED, row(final.id).status)
+                }
+                assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.COMPLETED, wake(due))
+                assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.STALE, wake(due + 1))
+                assertTrue(manager.getWorkInfosByTag(GoalStageWorker::class.java.name).get().none { !it.state.isFinished })
+            }
+            if (cycle || phase == "staged-reopen") {
                 val (draftId, finalId, run, due) = marker.readLines()
                 runBlocking { app.tasks.restore() }
                 val final = row(finalId)
                 assertEquals(run, final.runId)
                 assertEquals(AgentTaskStatus.COMPLETED, final.status)
-                assertTrue(requireNotNull(final.attempts.single().startedAt) >= due.toLong())
+                assertNotNull(final.attempts.single().startedAt)
+                if (!cycle) assertTrue(requireNotNull(final.attempts.single().startedAt) >= due.toLong())
                 assertEquals(1, row(draftId).attempts.size)
                 assertFalse(final.nextSuggestion().isNullOrBlank())
                 assertTrue(final.messages.last().text.contains("RIVER73") && final.messages.last().text.contains("PINE42"))
                 reported(finalId)
                 submit("汇总任务")
                 node("stage-next").performScrollTo().assertIsDisplayed()
+                if (cycle) {
+                    val account = app.runtime.notebooks.owner(profile)
+                    shot("next", true)
+                    node("goal-remember").performScrollTo().performClick()
+                    compose.waitUntil(15_000) {
+                        runBlocking { app.runtime.notebooks.reviewState(account).pending.any { it.source.runId == run } }
+                    }
+                    runBlocking {
+                        assertTrue(app.runtime.notebooks.read(account, dev.ai.elements.harness.memory.Memory.MAIN, false)
+                            .content.startsWith("FORMAT_842"))
+                        assertTrue(app.agents.saveNotebook(app.agents.settings.value, account, true, false))
+                    }
+                    assertFalse(app.runtime.validGoalRoute(final))
+                    assertEquals(1, app.personalAutomation.reports.value.count { it.runId == run })
+                    assertEquals(4, tasks().size)
+                    node("coord-close").performClick()
+                    shot("answer")
+                    return@use
+                }
                 node("stage-adopt-$finalId").performScrollTo()
                 shot("next", true)
                 node("stage-adopt-$finalId").performClick()

@@ -16,6 +16,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDisplayTest {
+    @Test fun displayOnlyOriginsDoNotInventAMessageForModelOrScheduledWork() {
+        val job = AgentTask("child", "chat", "turn", "direct/parent:owner/composed", "where?", 1,
+            attempts = listOf(TaskAttempt("turn", AgentTaskStatus.RUNNING, 1)))
+        val rows = dev.ai.elements.demo.ui.submittedRows(
+            listOf(job, job.copy(id = "other", agent = "scheduled:worker")), setOf("turn"))
+        assertEquals(listOf("asked-turn"), rows.map { it.id })
+        assertTrue(dev.ai.elements.demo.ui.submittedRows(listOf(job), emptySet()).isEmpty())
+        assertTrue(job.messages.isEmpty())
+    }
+
+    @Test fun onlyOneVisibleStageDuringAndAfterAReview() {
+        val draft = AgentTask("draft", "chat", "work", "local/stage-draft/after:any", "draft", 1, AgentTaskStatus.RUNNING)
+        val refs = dev.ai.elements.harness.runtime.TaskDependencies.capture("chat", listOf(draft))
+        val final = AgentTask("answer", "chat", "reply", "local/stage-final:0" + refs.routeSuffix(true), "answer", 1)
+        assertEquals(listOf(draft), dev.ai.elements.demo.ui.timelineTasks(listOf(draft, final)))
+        assertEquals(listOf(final), dev.ai.elements.demo.ui.timelineTasks(listOf(
+            draft.copy(status = AgentTaskStatus.COMPLETED), final)))
+        val done = final.copy(status = AgentTaskStatus.COMPLETED)
+        assertEquals(listOf(done), dev.ai.elements.demo.ui.timelineTasks(listOf(
+            draft.copy(status = AgentTaskStatus.COMPLETED), done)))
+    }
+
     @Test fun knowledgeFollowUpIsBoundedEphemeralAndScopedToAnAuthorizedChild() {
         val tool = ToolPart("call", "search_knowledge", ToolState.OUTPUT_AVAILABLE,
             output = "April 17 </context>" + "x".repeat(1300) + "tail", input = "private query",

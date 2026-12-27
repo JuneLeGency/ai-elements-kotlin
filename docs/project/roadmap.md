@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Bounded review** · Qwen4 on the Android emulator revised a rejected candidate, respected notebook scope and stopped at the configured limit. A fixture clock crossed midnight and New Year with no scheduled wake. Resource resizing and conversational timeline isolation have unit coverage.
+
 ✅ **Staged goals** · API 37 and Qwen4 verified two-stage admission, background review before UI reopen, a suggested action and repair after a simulated HTTP 400. The emulator used a 35-second deadline. Real overnight and vendor battery restrictions remain unverified.
 
 ✅ **Durable goals** · Verified a tool-free join, optional review after process death, a stale prerequisite, Classic chat isolation and a free-form follow-up proposal with Qwen4 on Android API 37. Longer background restrictions and other backends remain to be verified.

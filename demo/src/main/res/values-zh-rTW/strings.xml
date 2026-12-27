@@ -289,7 +289,7 @@
     <string name="personal_background">在背景執行</string>
     <string name="personal_auto">由助理決定</string>
     <string name="personal_detach">轉到背景</string>
-    <string name="personal_task_prompt">交給背景處理的任務</string>
+    <string name="personal_task_prompt">想讓我幫你做什麼？</string>
     <string name="personal_reconnect">查詢遠端任務狀態</string>
     <string name="task_send_remote">將此任務傳送到 %1$s？\n%2$s</string>
 </resources>

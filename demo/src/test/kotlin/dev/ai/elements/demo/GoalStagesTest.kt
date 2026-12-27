@@ -39,6 +39,32 @@ class GoalStagesTest {
         assertSame(ChatEvent.Finish, result.last())
     }
 
+    @Test fun revisedRunNeverPublishesFirstCandidateOrExposesNotesToTheReviewer() = runBlocking<Unit> {
+        var drafts = 0
+        var reviews = 0
+        val original = reviewPrompt("private-note", inputs, "preference")
+        val events = reviewedStage("Compare", inputs, listOf(original), "Next", { true }) { rules, history ->
+            val text = if (rules.contains("INDEPENDENT_CHECK")) {
+                val visible = history.single().text
+                assertFalse(visible.contains("private-note"))
+                assertFalse(visible.contains("Check weather"))
+                if (++reviews == 1) """{"verdict":"revise"}""" else """{"verdict":"accept"}"""
+            } else {
+                assertEquals(original, history.single())
+                if (++drafts == 1) valid.replace("First RIVER73, then PINE42", "wrong") else valid
+            }
+            flowOf(ChatEvent.TextDelta("x", text), ChatEvent.Usage(10, 5), ChatEvent.Finish)
+        }.toList()
+        assertEquals(2, drafts)
+        assertEquals(2, reviews)
+        assertEquals(4, events.filterIsInstance<ChatEvent.Usage>().size)
+        val result = events.filterIsInstance<ChatEvent.TextDelta>().joinToString { it.delta }
+        assertFalse("wrong" in result)
+        assertTrue("RIVER73" in result && "Check weather" in result)
+        assertTrue(runCatching { verdict("""{"verdict":"accept","tool":"write"}""") }.isFailure)
+        assertTrue(runCatching { verdict("""{"verdict":"maybe"}""") }.isFailure)
+    }
+
     @Test fun tomorrowIsLocalNineAcrossMidnightYearChangeAndDst() {
         for ((source, expected) in listOf(
             "2026-12-31T23:59:58+08:00[Asia/Shanghai]" to "2027-01-01T09:00+08:00[Asia/Shanghai]",

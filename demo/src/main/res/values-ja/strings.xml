@@ -289,7 +289,7 @@
     <string name="personal_background">バックグラウンドで実行</string>
     <string name="personal_auto">エージェントに任せる</string>
     <string name="personal_detach">バックグラウンドで続行</string>
-    <string name="personal_task_prompt">タスクを入力してください</string>
+    <string name="personal_task_prompt">何をお手伝いしましょうか？</string>
     <string name="personal_reconnect">リモートタスクの状態を確認</string>
     <string name="task_send_remote">このタスクを %1$s に送信しますか？\n%2$s</string>
 </resources>

@@ -289,7 +289,7 @@
     <string name="personal_background">在后台执行</string>
     <string name="personal_auto">由助理决定</string>
     <string name="personal_detach">转到后台</string>
-    <string name="personal_task_prompt">交给后台处理的任务</string>
+    <string name="personal_task_prompt">想让我帮你做什么？</string>
     <string name="personal_reconnect">查询远程任务状态</string>
     <string name="task_send_remote">将此任务发送到 %1$s？\n%2$s</string>
 </resources>

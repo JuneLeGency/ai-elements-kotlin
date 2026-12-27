@@ -1,4 +1,19 @@
 <resources>
+    <string name="reply_now">這次直接回答</string>
+    <string name="reply_combine">幫我彙整這些結果</string>
+    <string name="reply_working">我在整理，稍後回覆你…</string>
+    <string name="reply_wait">資料齊全後我會繼續</string>
+    <string name="reply_approval">有一步需要你確認</string>
+    <string name="reply_question">我還想確認一個細節</string>
+    <string name="reply_continue">收到，我會繼續…</string>
+    <string name="reply_failed">這次沒能完成，可查看原因。</string>
+    <string name="reply_interrupted">上次中斷了，請先查看進度。</string>
+    <string name="reply_empty">結果已放在詳情中。</string>
+    <string name="reply_details">查看過程  ›</string>
+    <string name="goal_verify_loop">獨立驗收 · 最多共 5 次模型呼叫</string>
+    <string name="goal_memory_opt">參考已分享的主記憶偏好（前 600 字）</string>
+    <string name="goal_memory_add">提議記住這項結論</string>
+    <string name="goal_memory_pending">已送至記憶中心待審核。</string>
     <string name="stage_enable">分階段驗收 · 兩次模型呼叫</string>
     <string name="stage_tomorrow">明天當地時間 09:00 後複核</string>
     <string name="stage_draft">階段一 · 草稿</string>
@@ -88,7 +103,7 @@
     <string name="goal_notice">最多執行三次本機讀取，含補查與修正。目標和結果摘錄會傳送給模型，追加推理可能增加費用。</string>
     <string name="goal_supported">模型判斷回執支持此目標，請核對以下結果。</string>
     <string name="goal_missing">證據不足，無法確認目標已完成。</string>
-    <string name="send_background">傳送至背景任務 · 點選任務查看工具紀錄</string>
+    <string name="send_background">背景回覆</string>
     <string name="send_auto">傳送後由助理決定執行方式</string>
     <string name="send_attached">含附件，本次在對話中執行</string>
     <string name="send_foreground">傳送後在對話中執行</string>

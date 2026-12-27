@@ -11,7 +11,6 @@ import dev.ai.elements.demo.reviewBeforeJoin
 import dev.ai.elements.demo.isDraftStage
 import dev.ai.elements.demo.isFinalStage
 import dev.ai.elements.demo.stageDeadline
-import dev.ai.elements.demo.nextGoalMorning
 import dev.ai.elements.demo.nextSuggestion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +52,8 @@ import java.util.Date
 private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<AgentTask>) {
     var review by remember(draft.nonce) { mutableStateOf(draft.review) }
     var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
+    var loop by remember(draft.nonce) { mutableStateOf(false) }
+    var useNote by remember(draft.nonce) { mutableStateOf(false) }
     var tomorrow by remember(draft.nonce) { mutableStateOf(draft.tomorrow) }
     var selected by remember(draft.nonce) { mutableStateOf(draft.selected) }
     var text by remember(draft.nonce) { mutableStateOf(draft.text) }
@@ -85,6 +86,16 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Checkbox(tomorrow, null)
                     Text(stringResource(R.string.stage_tomorrow))
                 }
+                if (staged) Row(Modifier.fillMaxWidth().testTag("goal-loop").toggleable(loop) { loop = it },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(loop, null)
+                    Text(stringResource(R.string.goal_verify_loop))
+                }
+                if (vm.runtime.canUseGoalNote()) Row(Modifier.fillMaxWidth().testTag("goal-note")
+                    .toggleable(useNote) { useNote = it }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(useNote, null)
+                    Text(stringResource(R.string.goal_memory_opt))
+                }
                 for (task in draft.candidates) {
                     val checked = task.id in selected
                     Row(Modifier.fillMaxWidth().testTag("goal-source-${task.id}")
@@ -102,7 +113,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
             }
         },
         confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
-                if (staged && tomorrow) nextGoalMorning(System.currentTimeMillis()) else 0L) },
+                if (staged && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
                 (draft.repairCount == null || selected.size >= draft.selected.size + draft.repairCount) &&
                 draft.candidates.filter { it.id in selected }.all(::valid),
@@ -178,8 +189,8 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
                 stringResource(R.string.stage_suggest_repair) + " · " + maskText(urgent.goal)
             urgent != null -> stringResource(statusLabel(urgent.status)) + " · " + maskText(urgent.goal)
             waiting != null -> stringResource(R.string.goal_release) + " · " + maskText(waiting.goal)
-            advice != null -> stringResource(R.string.stage_next) + " · " + maskText(advice)
-            else -> counts
+            advice != null -> stringResource(R.string.coord_summary)
+            else -> stringResource(R.string.reply_combine)
         }
         TextButton(onClick = vm::showSummary, modifier = Modifier.testTag("coord-summary")) {
             Text(label,
@@ -211,7 +222,9 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
                             if (problem(task)) {
                                 Text(stringResource(if (task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null) R.string.goal_after_blocked else R.string.coord_check))
                             } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
-                                Text(maskText(report.summary), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                val text = if (task.nextSuggestion() != null) report.summary.substringBeforeLast("\n\n").substringBeforeLast("\n\n")
+                                    else report.summary
+                                Text(maskText(text), maxLines = 5, overflow = TextOverflow.Ellipsis)
                             }
                             if (task.isDependentGoal && task.status == AgentTaskStatus.FAILED && vm.runtime.coordinates(task)) {
                                 Text(stringResource(R.string.stage_issue), style = MaterialTheme.typography.bodySmall)
@@ -225,6 +238,11 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
                                     style = MaterialTheme.typography.bodyMedium)
                                 TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-adopt-${task.id}")) {
                                     Text(stringResource(R.string.stage_adopt))
+                                }
+                                if (vm.runtime.canUseGoalNote()) {
+                                    TextButton(onClick = { vm.proposeGoalMemory(task) }, Modifier.testTag("goal-remember")) {
+                                        Text(stringResource(R.string.goal_memory_add))
+                                    }
                                 }
                             }
                             Row {

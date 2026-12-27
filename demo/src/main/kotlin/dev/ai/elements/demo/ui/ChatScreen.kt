@@ -350,12 +350,17 @@ private fun ChatPane(
         taskFocusOrder(waitingRequests.filter { it.conversationId == conversationId && viewModel.runtime.canRespondInChat(it) })
     }
     val directRuns = requests.mapTo(mutableSetOf()) { it.runId }
-    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback, briefs, directRuns) {
+    val promptTimes = state.messages.filter { it.role == dev.ai.elements.core.model.Role.USER }.map { it.createdAt }
+    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
-        progressRows(policy.backgroundRuns(conversationId, currentTasks), feedback, open, directRuns, respond = { taskId, runId ->
+        val visibleTasks = timelineTasks(currentTasks)
+        val running = policy.backgroundRuns(conversationId, visibleTasks)
+        val visible = running.map { it.runId } + deliveries.filter { it.conversationId == conversationId }.map { it.runId }
+        submittedRows(currentTasks, visible.toSet()) +
+        progressRows(running, feedback, open, directRuns, respond = { taskId, runId ->
             if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
-            reportsFor(conversationId, currentTasks, deliveries, open) +
+            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes) +
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
     }
