@@ -19,6 +19,12 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import dev.ai.elements.ui.icons.AiIcons
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +40,7 @@ import androidx.webkit.WebViewStartupException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -142,6 +149,7 @@ internal fun AutoHeightWebView(
             .onVisibilityChanged(minFractionVisible = 0f) { if (it) hasEnteredViewport = true }
             .onVisibilityChanged(minFractionVisible = 1f) { fullyVisible = it }
         else Modifier
+        var pageZoom by remember(key) { mutableFloatStateOf(1f) }
         val webView = remember(key) { arrayOfNulls<WebView>(1) }
         // Window bounds of the live WebView, clipped by every ancestor (the list viewport, panes).
         val host = remember(key) { arrayOfNulls<LayoutCoordinates>(1) }
@@ -243,7 +251,7 @@ internal fun AutoHeightWebView(
                 factory = { context ->
                     android.os.Trace.beginSection("Inline WebView create")
                     try {
-                        createWebView(context, html, fitWidth, key) { state = it }.also { webView[0] = it }
+                        createWebView(context, html, fitWidth, key, onZoom = { pageZoom = it }) { state = it }.also { webView[0] = it }
                     } finally {
                         android.os.Trace.endSection()
                     }
@@ -261,10 +269,39 @@ internal fun AutoHeightWebView(
                 modifier = Modifier.fillMaxSize(),
             )
             if (rendered == null) LoadingIndicator(Modifier.size(40.dp))
+            if (!fitWidth && rendered != null) {
+                // Use the live page scale so pinch gestures and single-tap controls stay in sync.
+                Row(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+                    ZoomButton(AiIcons.Remove, R.string.ai_zoom_out, enabled = pageZoom > 1.01f) {
+                        webView[0]?.zoomBy(maxOf(0.8f, 1f / pageZoom))
+                    }
+                    ZoomButton(
+                        AiIcons.FitScreen, R.string.ai_fit_screen, Modifier.testTag("diagram-fit"),
+                        enabled = kotlin.math.abs(pageZoom - 1f) > 0.01f,
+                    ) { webView[0]?.zoomBy((1f / pageZoom).coerceIn(0.01f, 100f)) }
+                    ZoomButton(AiIcons.Add, R.string.ai_zoom_in, enabled = pageZoom < 4.99f) {
+                        webView[0]?.zoomBy(minOf(1.25f, 5f / pageZoom))
+                    }
+                }
+            }
             if (onClick != null) {
                 Box(Modifier.matchParentSize().clickable(onClickLabel = onClickLabel, onClick = onClick))
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ZoomButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: Int,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    FilledTonalIconButton(onClick, modifier = modifier, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        Icon(icon, stringResource(label))
     }
 }
 
@@ -274,6 +311,7 @@ private fun createWebView(
     html: String,
     fitWidth: Boolean,
     key: String,
+    onZoom: (Float) -> Unit,
     onState: (RenderState) -> Unit,
 ): WebView = WebView(context).apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -283,6 +321,10 @@ private fun createWebView(
     settings.allowContentAccess = false
     settings.allowFileAccess = false
     webViewClient = object : android.webkit.WebViewClient() {
+        override fun onScaleChanged(view: WebView, oldScale: Float, newScale: Float) {
+            if (!fitWidth && newScale > 0f) onZoom(newScale / view.resources.displayMetrics.density)
+        }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest) = true
     }
     settings.setSupportZoom(!fitWidth)

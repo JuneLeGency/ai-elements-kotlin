@@ -253,7 +253,7 @@ Demo 为每轮任务绑定独立沙箱。工具 `publish_artifact` 只创建 HTM
 
 ### 富文本执行记录（开发版）
 
-使用 `AgentRunTranscript` 展示已授权的单轮执行，正文与聊天复用同一套 Markdown 分块渲染。生成时展开服务端返回的思考摘要，流式修补末尾未写完的标记。完成后可重新展开摘要。如果模型没有返回摘要，组件不会推测或补写。Mermaid 代码块闭合后才绘图，支持全屏查看。终态仍未闭合的代码块按源码展示。
+使用 `AgentRunTranscript` 展示已授权的单轮执行，正文与聊天复用同一套 Markdown 分块渲染。生成时展开服务端返回的思考摘要，流式修补末尾未写完的标记。完成后可重新展开摘要。如果模型没有返回摘要，组件不会推测或补写。Mermaid 代码块闭合后才绘图，支持全屏查看。内置查看器可双指缩放，也可以点底部的加减按钮。点中间的适宽按钮恢复整图宽度。终态仍未闭合的代码块按源码展示。
 
 宿主必须只传入当前用户可以查看的内容。Demo 对顶层思考摘要脱敏，不展示嵌套工具中的思考内容。打开历史不会激活审批、应用自定义代码渲染器、远程 Markdown 图片或外链跳转。原有 `AgentRunHistory` 与 `AgentRunProgress` 保留简版展示和默认隐藏思考内容的行为。参考[纯 UI 接入示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt)。
 

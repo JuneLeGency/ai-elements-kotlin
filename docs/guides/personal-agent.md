@@ -269,7 +269,7 @@ HTML runs only on demand with network loads, file access and navigation blocked.
 
 ### Formatted read-only transcripts (development build)
 
-Use `AgentRunTranscript` to show one authorized run with the same block rendering as chat. While the model is writing, the detail page shows supplied reasoning summaries expanded and repairs unfinished Markdown in the last block. Completed summaries can be opened again. No summary is inferred if a provider did not supply one. A Mermaid diagram is drawn only after its fence closes. An incomplete fence in an ended run stays as code.
+Use `AgentRunTranscript` to show one authorized run with the same block rendering as chat. While the model is writing, the detail page shows supplied reasoning summaries expanded and repairs unfinished Markdown in the last block. Completed summaries can be opened again. No summary is inferred if a provider did not supply one. A Mermaid diagram is drawn only after its fence closes. In the built-in full-screen viewer, pinch or use the zoom buttons. The center button restores the diagram to the width of the screen. An incomplete fence in an ended run stays as code.
 
 Only supply parts intended for the viewer. The Demo masks sensitive values and only passes top-level reasoning summaries to this surface. Local diagrams support full-screen viewing. Opening a run does not enable approvals, custom code renderers, remote Markdown images or link navigation. `AgentRunHistory` and `AgentRunProgress` keep their earlier minimal display and omit reasoning. See the [UI-only consumer](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt).
 

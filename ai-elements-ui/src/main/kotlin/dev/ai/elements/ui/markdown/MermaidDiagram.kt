@@ -218,7 +218,7 @@ private fun buildHtml(code: String, dark: Boolean, fitWidth: Boolean, sizing: Me
         <style>
           html,body{margin:0;padding:0;background:transparent;${if (fitWidth) "" else "height:100%;"}}
           #c{display:flex;justify-content:center;align-items:center;box-sizing:border-box;
-             ${if (fitWidth) "" else "min-height:100%;padding:64px 12px 12px;"}}
+             ${if (fitWidth) "" else "min-height:100%;padding:72px 12px;"}}
           #c svg{$svgCss}
         </style>
         $ERROR_BRIDGE_JS

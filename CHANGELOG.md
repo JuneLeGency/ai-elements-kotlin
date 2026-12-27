@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add zoom and fit-to-width buttons to the built-in full-screen Mermaid viewer. Pinch and pan remain available.
+
 - Add `AgentRunTranscript` for rich, read-only streaming Markdown, offline Mermaid and supplied reasoning summaries. The Demo uses it for execution details. Existing minimal history and progress APIs keep their previous behavior.
 
 - Add `PromptReferences`, `LocalToolSummary` and `TaskRuntime.submitWithContext`. The Demo supports explicit, version-bound source excerpts and groups eligible tool calls into one timeline.

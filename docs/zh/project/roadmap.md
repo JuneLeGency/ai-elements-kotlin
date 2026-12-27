@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[手机执行详情](../guides/personal-agent.md#run-progress)**　小米 12 Pro（API 35）实测百炼 Qwen4-Max，从主聊天回看原结果无需再次请求模型。内置离线图表支持点按缩放与恢复适宽。另用本地工具验证从聊天和任务历史查看上一轮计算结果，下一轮的待审批请求保持不变。
+
 ✅ **[富文本执行详情](../guides/personal-agent.md#run-progress)**　API 37 与百炼 Qwen4-Max 实测模型摘要实时显示、Markdown 排版和 Mermaid 全屏查看。可控流验证分段追加、闭合后绘图、历史重开及只读隔离。
 
 ✅ **[上下文引用](../guides/elements.md#prompt-references)**　API 37 与百炼 Qwen4-Max 验证四类来源、生成 v2 后引用 v1、任务回执带回经典对话、下一次请求不再附加引用。第二次计算结果的精确引用和七项设备回归通过。

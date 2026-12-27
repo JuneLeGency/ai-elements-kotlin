@@ -2,7 +2,6 @@ package dev.ai.elements.demo
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,13 +35,17 @@ class RunTranscriptEvaluationTest {
         app.leanAgent()
         app.providers.setApiKey(profile.id, requireNotNull(args.getString("fixtureId")))
         app.settings.selectChatMode(true)
+        val evidence = args.getString("evidenceId")?.let {
+            require(it.matches(Regex("[a-zA-Z0-9]{1,32}")))
+            app.filesDir.resolve("proof-$it").also { dir -> check(dir.mkdir()) }
+        } ?: app.filesDir
         fun shot(name: String) {
             Thread.sleep(400)
-            app.filesDir.resolve("$name.png").outputStream().use {
+            evidence.resolve("$name.png").outputStream().use {
                 check(inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        fun mark(name: String) = app.filesDir.resolve(name).writeText("ok")
+        fun mark(name: String) = evidence.resolve(name).writeText("ok")
         fun waitFor(matcher: SemanticsMatcher, timeout: Long = 15000) {
             compose.waitUntil(timeout) {
                 if (!compose.mainClock.autoAdvance) compose.mainClock.advanceTimeBy(50)
@@ -50,9 +53,9 @@ class RunTranscriptEvaluationTest {
             }
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            lateinit var vm: ChatViewModel
-            scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
-            fun task() = app.tasks.tasks.value.singleOrNull()
+            // A physical test phone may retain earlier runs. Never select or clear them.
+            val previous = app.tasks.tasks.value.mapTo(mutableSetOf()) { it.runId }
+            fun task() = app.tasks.tasks.value.singleOrNull { it.runId !in previous }
             try {
                 compose.submitTaskText("请用 Markdown 简洁介绍周末路线。以二级标题「周末路线」开头，包含加粗文字、一个 mermaid 代码块（flowchart LR，车站到美术馆再到公园）和两行表格。不要调用工具。")
                 scenario.hideKeyboard()
@@ -102,7 +105,7 @@ class RunTranscriptEvaluationTest {
                 check(task()?.status == AgentTaskStatus.COMPLETED)
                 if (live) {
                     val supplied = task()?.messages?.lastOrNull()?.parts?.any { it is ReasoningPart && it.text.isNotBlank() } == true
-                    app.filesDir.resolve("stream-proof").writeText("supplied=$supplied visible=$sawStreamingSummary")
+                    evidence.resolve("stream-proof").writeText("supplied=$supplied visible=$sawStreamingSummary")
                 }
                 waitFor(hasTestTag("agent-run-history"))
                 val list = compose.onNodeWithTag("agent-run-history")
@@ -111,12 +114,16 @@ class RunTranscriptEvaluationTest {
                 Thread.sleep(800)
                 shot("completed")
                 compose.onNodeWithTag("close-tasks").performClick()
-                scenario.onActivity { vm.openRun(vm.conversationId.value, requireNotNull(task()).id, run) }
+                val receipt = hasTestTag("agent-task-${requireNotNull(task()).id}") and
+                    hasAnyAncestor(hasTestTag("chat-report-$run"))
+                waitFor(receipt)
+                compose.onNode(receipt).performClick()
+                waitFor(hasTestTag("run-detail-$run"))
                 waitFor(hasTestTag("agent-run-history"))
                 list.performScrollToNode(hasTestTag("mermaid"))
-                Thread.sleep(1500)
-                shot("replay")
                 val inHistory = hasAnyAncestor(hasTestTag("agent-run-history"))
+                waitFor(hasTestTag("inline-rendered") and hasAnyAncestor(hasTestTag("mermaid")) and inHistory)
+                shot("replay")
                 if (!live) {
                     val reason = hasClickAction() and hasAnyAncestor(hasTestTag("reasoning")) and inHistory
                     list.performScrollToNode(hasTestTag("reasoning"))
@@ -130,7 +137,22 @@ class RunTranscriptEvaluationTest {
                 waitFor(hasTestTag("mermaid-fullscreen"))
                 waitFor(hasTestTag("inline-rendered") and hasAnyAncestor(hasTestTag("mermaid-fullscreen")))
                 shot("fullscreen")
-                check(app.tasks.tasks.value.single().runId == run)
+                val fit = hasTestTag("diagram-fit")
+                waitFor(fit and isNotEnabled())
+                val zoomIn = app.getString(dev.ai.elements.ui.R.string.ai_zoom_in)
+                compose.onNodeWithContentDescription(zoomIn).performClick()
+                waitFor(fit and isEnabled())
+                shot("zoomed")
+                compose.onNode(fit).performClick()
+                waitFor(fit and isNotEnabled())
+                val out = compose.onNodeWithContentDescription(app.getString(dev.ai.elements.ui.R.string.ai_zoom_out))
+                out.assertIsNotEnabled()
+                compose.onNodeWithContentDescription(zoomIn).performClick()
+                waitFor(fit and isEnabled())
+                out.assertIsEnabled().performClick()
+                waitFor(fit and isNotEnabled())
+                shot("restored")
+                check(task()?.runId == run)
             } catch (e: Throwable) {
                 shot("failure")
                 throw e
