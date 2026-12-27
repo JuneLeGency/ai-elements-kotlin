@@ -8,4 +8,8 @@
     <string name="art_error">檔案無法使用或驗證失敗</string>
     <string name="art_script_error">網頁執行錯誤，外部資源已停用</string>
     <string name="art_source">已產生網頁原始碼，儲存後可預覽。</string>
+    <string name="art_more">展開說明</string>
+    <string name="art_less">收起說明</string>
+    <string name="art_page_ready">網頁做好了，點「離線執行」就能開啟。</string>
+    <string name="art_ready">檔案已儲存，可以直接預覽。</string>
 </resources>

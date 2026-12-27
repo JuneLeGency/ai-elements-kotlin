@@ -8,4 +8,8 @@
     <string name="art_error">文件不可用或校验失败</string>
     <string name="art_script_error">网页运行出错，外部资源已禁用</string>
     <string name="art_source">已生成网页源码，保存后可预览。</string>
+    <string name="art_more">展开说明</string>
+    <string name="art_less">收起说明</string>
+    <string name="art_page_ready">网页做好了，点「离线运行」就能打开。</string>
+    <string name="art_ready">文件已保存，可以直接预览。</string>
 </resources>

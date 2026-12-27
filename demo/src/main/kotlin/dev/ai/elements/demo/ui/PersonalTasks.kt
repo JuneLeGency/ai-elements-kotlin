@@ -1040,6 +1040,9 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         AgentRunProgress(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend)
+                if (!snapshot.isActive && snapshot.messages.singleOrNull().hasPublishedFile()) {
+                    TaskFiles(task, runId, null, history = true)
+                }
                 ToolSpendSummary(fees?.filter { it.runId == runId }, runId)
                 TaskIdentitySummary(viewModel, task)
                 ToolCheckpointSummary(viewModel, task, runId)

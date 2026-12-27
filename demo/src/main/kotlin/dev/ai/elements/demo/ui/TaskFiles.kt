@@ -24,12 +24,15 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
 @Composable
-internal fun TaskFiles(task: AgentTask, run: String, source: String?) {
+internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: Boolean = false) {
     val app = LocalContext.current.applicationContext as? DemoApplication ?: return
     val settings by app.agents.settings.collectAsState()
     val version by app.providers.tokenVersion.collectAsState()
     val profiles by app.providers.profiles.collectAsState()
-    if (!settings.workspaceFiles || !app.runtime.hasParentGrant(task)) return
+    if (!settings.workspaceFiles || !app.runtime.hasParentGrant(task)) {
+        Text(stringResource(R.string.art_error))
+        return
+    }
     key(task.id, run, version, profiles) {
         val store = remember { artifactStore(app.filesDir, task.id, run) }
         val allowed = {
@@ -54,9 +57,14 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?) {
                 } }
             }) { Text(stringResource(R.string.art_save)) }
         }
+        if (!history && files?.isNotEmpty() == true) {
+            val web = files?.singleOrNull()?.mediaType == "text/html"
+            Text(stringResource(if (web) R.string.art_page_ready else R.string.art_ready),
+                modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyLarge)
+        }
         files.orEmpty().forEach { file ->
             Artifact(file.label.orEmpty(), description = stringResource(R.string.art_saved, file.sizeBytes)) {
-                TextButton(modifier = Modifier.testTag("preview-$run"), onClick = {
+                TextButton(modifier = Modifier.testTag(if (history) "history-preview-$run" else "preview-$run"), onClick = {
                     scope.launch { load {
                         val body = requireNotNull(store.read(file.id, allowed)).decodeToString()
                         val page = if (file.mediaType == "text/html") withContext(Dispatchers.IO) {
@@ -73,7 +81,7 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?) {
                 }) { Text(stringResource(if (file.mediaType == "text/html") R.string.art_run else R.string.art_read)) }
             }
         }
-        if (failed) Text(stringResource(R.string.art_error), color = MaterialTheme.colorScheme.error)
+        if (failed || (files?.isEmpty() == true && source == null)) Text(stringResource(R.string.art_error), color = MaterialTheme.colorScheme.error)
         preview?.let { (type, data) ->
             Dialog(onDismissRequest = { preview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxSize()) {

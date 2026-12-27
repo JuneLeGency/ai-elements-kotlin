@@ -8,4 +8,8 @@
     <string name="art_error">File unavailable or verification failed</string>
     <string name="art_script_error">Page error. External resources are blocked.</string>
     <string name="art_source">HTML source ready. Save to preview.</string>
+    <string name="art_more">Show instructions</string>
+    <string name="art_less">Collapse</string>
+    <string name="art_page_ready">Your page is ready to open offline.</string>
+    <string name="art_ready">Your files are ready to preview.</string>
 </resources>

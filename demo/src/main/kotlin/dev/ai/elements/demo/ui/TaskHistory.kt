@@ -67,6 +67,10 @@ import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.core.model.ToolPart
 import kotlinx.coroutines.launch
 
+internal fun Message?.hasPublishedFile() = this?.parts?.any {
+    it is ToolPart && it.name == "publish_artifact" && it.state == dev.ai.elements.core.model.ToolState.OUTPUT_AVAILABLE
+} == true
+
 /** A plan has one visible reply. Keep the intermediate result in its own trace. */
 internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
     val drafts = tasks.filter { it.isDraftStage }.associateBy { it.id }
@@ -167,14 +171,22 @@ internal fun reportsFor(
             }
             val open = { onOpen(task.id, report.runId) }
             val reply = remember(task, report.runId) { task.runSnapshot(report.runId)?.messages?.singleOrNull() }
-            val published = reply?.parts?.filterIsInstance<ToolPart>()?.any { it.name == "publish_artifact" } == true
+            val published = reply.hasPublishedFile()
             val source = remember(reply) {
                 if (published || report.status != AgentTaskStatus.COMPLETED) null
                 else savedPageCandidate(reply?.text.orEmpty())
             }
             val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls
             Column(Modifier.testTag("chat-report-${report.runId}")) {
-                AsyncReply(if (source != null) stringResource(R.string.art_source) else answer,
+                if (published || source != null) TaskFiles(task, report.runId, source)
+                val fold = published && answer.length > 160 && report.status == AgentTaskStatus.COMPLETED &&
+                    report.sources.isEmpty() && task.nextSuggestion() == null
+                val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
+                AsyncReply(when {
+                    source != null -> stringResource(R.string.art_source)
+                    fold && !expanded.value -> ""
+                    else -> answer
+                },
                     stringResource(R.string.reply_details), open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
@@ -188,13 +200,18 @@ internal fun reportsFor(
                             Text(stringResource(R.string.art_calls, count))
                         }
                     }
+                    if (fold) {
+                        TextButton(onClick = { expanded.value = !expanded.value },
+                            modifier = Modifier.testTag("instructions-${report.runId}")) {
+                            Text(stringResource(if (expanded.value) R.string.art_less else R.string.art_more))
+                        }
+                    }
                     if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
                         TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
                             Text(stringResource(R.string.stage_adopt))
                         }
                     }
                 }
-                if (published || source != null) TaskFiles(task, report.runId, source)
             }
         }
     }

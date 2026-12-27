@@ -86,8 +86,18 @@ class ArtifactEvaluationTest {
                 app.filesDir.resolve("game.html").writeText(html)
                 app.filesDir.resolve("verified").writeText("${saved.sizeBytes} ${saved.sha256} ${calls.size}")
             }
+            compose.onNodeWithTag("preview-$run").assertIsDisplayed()
+            compose.onNodeWithText(app.getString(R.string.art_page_ready)).assertIsDisplayed()
+            if (compose.onAllNodesWithTag("instructions-$run").fetchSemanticsNodes().isNotEmpty()) {
+                tap("instructions-$run")
+                compose.onNodeWithText(app.getString(R.string.art_less)).assertExists()
+                tap("instructions-$run")
+            }
             tap("tool-history-$run")
             compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 10000)
+            tap("history-preview-$run")
+            compose.waitUntilAtLeastOneExists(hasTestTag("offline-page"), 10000)
+            tap("close-preview")
             compose.onNodeWithTag("agent-run-history").performScrollToNode(hasTestTag("tool-publish_artifact"))
             tap("tool-publish_artifact")
             shot("history")

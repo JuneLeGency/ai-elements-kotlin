@@ -3,7 +3,9 @@ package dev.ai.elements.ui.chat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -42,10 +44,11 @@ fun AsyncReply(
             SelectionContainer { MarkdownContent(answer, citations = sources) }
             if (sources.isNotEmpty()) InlineCitation(sources.distinctBy { it.url }.take(6))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(detailsLabel, modifier = Modifier.clickable(role = Role.Button, onClick = onOpen)
-                .padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium)
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.clickable(role = Role.Button, onClick = onOpen).sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                contentAlignment = Alignment.CenterStart) {
+                Text(detailsLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            }
             actions()
         }
     }

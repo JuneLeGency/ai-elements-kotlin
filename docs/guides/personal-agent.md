@@ -253,7 +253,7 @@ In 0.7.0, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`Too
 
 ## Task files { #task-files }
 
-In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Open **View progress** while it runs. Tap the tool count in the reply to inspect the original attempt. Open **Run offline** on the file card to launch the page.
+In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Open **View progress** while it runs. Tap the tool count in the reply to inspect the original attempt. Open **Run offline** from chat or the original run history. Long instructions can be expanded below the file.
 
 The host binds `publish_artifact` to one task and run. File names are labels. The tool can create HTML, Markdown, plain text, JSON and CSV up to 512 KiB per file, eight files and 2 MiB per run. It cannot edit workspace paths. The Demo checks the saved bytes with `FileArtifactStore`, uses the UI-only `Artifact` card and deletes the sandbox when forgetting the task. A verified file does not establish that the program works.
 

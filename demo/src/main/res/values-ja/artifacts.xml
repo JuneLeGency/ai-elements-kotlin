@@ -8,4 +8,8 @@
     <string name="art_error">ファイルを検証できません</string>
     <string name="art_script_error">ページエラー。外部リソースは無効です。</string>
     <string name="art_source">HTML を保存してプレビューできます。</string>
+    <string name="art_more">説明を表示</string>
+    <string name="art_less">折りたたむ</string>
+    <string name="art_page_ready">ページをオフラインで開けます。</string>
+    <string name="art_ready">保存したファイルをプレビューできます。</string>
 </resources>
