@@ -1,6 +1,8 @@
 package dev.ai.elements.demo
 
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import android.content.Context
@@ -171,16 +173,32 @@ class CapabilitiesFlowTest {
     /** Generative UI round trip: the agent sends an A2UI form, the user fills and submits it, the agent acts on it. */
     private fun a2uiBookingRoundTrip(kind: ProviderKind) {
         launchWith(kind)
+        lateinit var model: ChatViewModel
+        requireNotNull(scenario).onActivity { model = ViewModelProvider(it)[ChatViewModel::class.java] }
         send("Find me a hotel in Kyoto.")
-        compose.waitUntil(60_000) { runCatching { scrollTo("a2ui-surface-booking-kyoto") }.isSuccess }
-        compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("a2ui-book"))
-        compose.onNodeWithTag("a2ui-book").assertIsNotEnabled() // the guest name is required
-        compose.onNodeWithTag("a2ui-guest").performTextReplacement("Jane")
+        requireNotNull(scenario).hideKeyboard()
+        // createSurface may precede updateComponents. Wait for the settled turn and
+        // both controls on this surface, not a transient row during streaming.
+        val surface = hasTestTag("a2ui-surface-booking-kyoto")
+        val book = hasTestTag("a2ui-book") and hasAnyAncestor(surface)
+        val guest = hasTestTag("a2ui-guest") and hasAnyAncestor(surface)
+        compose.waitUntil(60_000) {
+            val state = model.chatState.value
+            !state.isBusy && state.messages.any { message ->
+                message.parts.filterIsInstance<DataPart>().any { it.name == DataPart.A2UI }
+            } && runCatching {
+                compose.onNodeWithTag("conversation").performScrollToNode(book)
+                compose.onNode(guest).assertExists()
+                compose.onNode(book).assertExists()
+            }.isSuccess
+        }
+        compose.onNode(book).assertIsNotEnabled() // the guest name is required
+        compose.onNode(guest).performTextReplacement("Jane")
         // Close the keyboard first: on a tablet it re-lays out the screen and would move the button.
         scenario!!.hideKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("a2ui-book"))
-        compose.onNodeWithTag("a2ui-book").assertIsEnabled().performClick()
+        compose.onNodeWithTag("conversation").performScrollToNode(book)
+        compose.onNode(book).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         // The action's userMessage becomes the user's turn; wait for the agent's tool call on it
         // (an earlier turn's actions row would satisfy awaitTurnEnd too early).
         compose.waitUntil(60_000) { runCatching { scrollTo("tool-confirm_booking") }.isSuccess }
