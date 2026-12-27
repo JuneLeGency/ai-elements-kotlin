@@ -251,6 +251,14 @@ In 0.7.0, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`Too
 - `reconcile(vendorCharges, now)` matches vendor statement rows by `callId`, transitions matched entries to `RECONCILED` (releasing excess holds), stays idempotent on identical re-imports, and reports `OVERCHARGED`, `UNDERCHARGED`, `MISSING_LOCAL`, `MISSING_VENDOR`, `DUPLICATE_VENDOR_REF`, or `CONFLICT` discrepancies without overwriting conflicting records.
 - `reconcileUsage(localRecords, vendorCharges)` reconciles neutral `UsageRecord` items across both `MODEL` and `TOOL` ledgers using exact decimal USD arithmetic.
 
+## Task files { #task-files }
+
+In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Open **View progress** while it runs. Tap the tool count in the reply to inspect the original attempt. Open **Run offline** on the file card to launch the page.
+
+The host binds `publish_artifact` to one task and run. File names are labels. The tool can create HTML, Markdown, plain text, JSON and CSV up to 512 KiB per file, eight files and 2 MiB per run. It cannot edit workspace paths. The Demo checks the saved bytes with `FileArtifactStore`, uses the UI-only `Artifact` card and deletes the sandbox when forgetting the task. A verified file does not establish that the program works.
+
+HTML runs only on demand with network loads, file access and navigation blocked. Inline scripts and the bundled Three.js r128 script at `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js` are supported. Other external dependencies require a different host policy. A single complete HTML code block in an earlier reply can be saved manually from the original snapshot. A truncated summary cannot be used as a file.
+
 ## Inspect a background run { #run-progress }
 
 In **0.7.0**, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.

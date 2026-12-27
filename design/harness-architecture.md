@@ -118,6 +118,14 @@ flowchart TD
 3. `AgentRunProgress` 仅依赖中立视图。活动轮次可提供中间输出，完成后展示保存下来的结果。原始参数、输出和内嵌文件的查看授权由宿主控制。Demo 复用历史脱敏策略，隐藏敏感字段和推理，不渲染审批表单。完整的审批与追问仍由实时任务页持有。
 4. 使用任务、会话和轮次三项标识固定导航。查看旧轮次不会把新轮次标记为已读。跨轮次后台工具回传和持久事件审计另行设计。
 
+## Personal Agent · 每轮成果交付
+
+1. Harness 提供 `ArtifactStore`、`ArtifactHandle` 与 `runSnapshot`。宿主用任务标识的摘要选择私有目录，以执行轮次划分存储范围。执行状态、工具回执、文件完整性与交互验收各自独立，不能互相替代。
+2. Demo 在非定时、本地助理且开启工作区文件时注册 `publish_artifact`。工具接收文件名和文本，通过注入的存储发布，校验回读后返回简短回执。同轮重试同名同内容复用文件，同名异内容拒绝。工具没有任意路径、覆盖和执行权限。其他产品可替换格式策略或存储，不依赖本 Demo 的工具名。
+3. 主聊天进度和工具次数打开同一轮记录。宿主从原始快照识别工具调用，再从本地存储读取元数据交给 UI 的 `Artifact`。外部后端声称写入文件、模型输出路径或聊天摘要都不能凭空生成本地成果。旧版完整 HTML 可由用户手动保存，不补写虚构的工具调用。
+4. 用户主动运行时再次校验文件。Demo 使用随机来源、无网络和无原生接口的 WebView，只提供当前文档及内嵌的 Three.js r128。关闭时销毁页面。文件与任务一同清理，预览期间的游戏状态不持久化。
+5. 第一阶段覆盖单文件交付。多文件依赖清单、远程成果下载、跨设备同步和持久化游戏进度需要各自的授权与验证，保持独立。
+
 ## E2 · 先筛选模型，再判断是否能切换
 
 参考 [Pydantic AI Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/)、[Vercel AI Gateway 的提供商限制与排序](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options)、[AWS 对重试层次和次数的建议](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_limit_retries.html) 和 [RFC 9110 section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)。分开处理宿主授权、模型兼容性和故障证据。首版限定同一配置的直接模型客户端。宿主确认候选名单，模型不能指定备用地址或凭证。

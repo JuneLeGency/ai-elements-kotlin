@@ -235,6 +235,14 @@ Demo 每次至多三个步骤。使用计算器和本地知识库，不访问外
 - `reconcile(vendorCharges, now)` 按 `callId` 核对厂商账单明细，将匹配记录转为 `RECONCILED`（释放多余预留），相同账单重复导入保持幂等，冲突记录返回 `OVERCHARGED`、`UNDERCHARGED`、`MISSING_LOCAL`、`MISSING_VENDOR`、`DUPLICATE_VENDOR_REF` 或 `CONFLICT` 差异且不覆盖既有已对账记录。
 - `reconcileUsage(localRecords, vendorCharges)` 使用精确十进制美元跨 `MODEL` 与 `TOOL` 账本统一对账。
 
+## 任务文件 { #task-files }
+
+开发版 Demo 开启工作区文件，使用个人助理后台模式，选择支持工具调用的应用内模型。比如请它用 Three.js 做一个支持触屏的魔方网页。发送后点「查看进度」，回复中点工具调用次数查看原轮次记录，点文件卡的「离线运行」打开页面。
+
+Demo 为每轮任务绑定独立沙箱。工具 `publish_artifact` 只创建 HTML、Markdown、纯文本、JSON 和 CSV，文件名仅作标签，不接受路径。单文件上限 512 KiB，每轮最多 8 个、合计 2 MiB。Harness 的 `FileArtifactStore` 负责存储和校验，UI 的 `Artifact` 负责呈现，Demo 删除任务时清理文件。文件校验通过只表明内容写入成功，游戏还需交互验证。
+
+网页预览默认禁止联网、文件访问和导航。用户点击后运行内联脚本，支持本地替换 `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`，其他外部依赖不可用。旧回复中唯一完整的 HTML 代码块可从执行快照手动保存，截断的摘要不能生成文件。
+
 ## 查看后台任务执行过程 { #run-progress }
 
 在 **0.7.0**中打开「聊天模式与任务」。经典对话和个人助理共用执行方式。切换界面只改变操作入口，后台任务仍继续运行。

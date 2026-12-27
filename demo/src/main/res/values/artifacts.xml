@@ -1,0 +1,11 @@
+<resources>
+    <string name="art_progress">View progress</string>
+    <string name="art_calls">%1$d tool calls</string>
+    <string name="art_save">Save HTML in sandbox</string>
+    <string name="art_saved">Task sandbox · %1$d bytes</string>
+    <string name="art_run">Run offline</string>
+    <string name="art_read">Preview</string>
+    <string name="art_error">File unavailable or verification failed</string>
+    <string name="art_script_error">Page error. External resources are blocked.</string>
+    <string name="art_source">HTML source ready. Save to preview.</string>
+</resources>

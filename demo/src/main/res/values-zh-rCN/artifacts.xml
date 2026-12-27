@@ -1,0 +1,11 @@
+<resources>
+    <string name="art_progress">查看进度</string>
+    <string name="art_calls">工具调用 %1$d 次</string>
+    <string name="art_save">保存网页到沙箱</string>
+    <string name="art_saved">任务沙箱 · %1$d 字节</string>
+    <string name="art_run">离线运行</string>
+    <string name="art_read">预览</string>
+    <string name="art_error">文件不可用或校验失败</string>
+    <string name="art_script_error">网页运行出错，外部资源已禁用</string>
+    <string name="art_source">已生成网页源码，保存后可预览。</string>
+</resources>

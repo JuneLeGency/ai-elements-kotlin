@@ -985,6 +985,7 @@ class AgentRuntime(
                 parallelGoal(task.id).clear()
                 parallelGoals.remove(task.id)
             }
+            withContext(Dispatchers.IO) { check(artifactRoot(appContext.filesDir, task.id).deleteRecursively()) }
             stepStore(task)?.clear(task)
             taskPlan(task).clear()
             notebooks.clear(task)
@@ -1284,7 +1285,7 @@ class AgentRuntime(
             (assignment.user == null || validUser(profile, assignment.user, task = true)) &&
             providers.profiles.value.any { it == profile } &&
             ("builtin" !in groups || current.builtinTools) &&
-            ("files" !in groups || current.workspaceFiles) &&
+            (("files" !in groups && "artifacts" !in groups) || current.workspaceFiles) &&
             ("search" !in groups || current.search == pinned.search) &&
             ("reading" !in groups || current.research == pinned.research) &&
             (assignment.historyOwner == null || historyGrant(profile, task = true) == assignment.historyOwner) &&
@@ -1471,6 +1472,16 @@ class AgentRuntime(
                 "memory" to { notebooks.forTask(task, requireNotNull(memoryGrant)) },
                 "role" to { StaticCapability(instructions = worker.instructions) },
                 "files" to { fileSystem },
+                "artifacts" to {
+                    val store = artifactStore(appContext.filesDir, task.id, task.runId)
+                    val publish = PublishArtifact(store) {
+                        agents.settings.value.workspaceFiles && hasParentGrant(task) &&
+                            (appContext as DemoApplication).tasks.tasks.value.any {
+                                it.id == task.id && it.runId == task.runId && it.isActive
+                            }
+                    }
+                    StaticCapability(tools = listOf(publish), instructions = ARTIFACT_GUIDE)
+                },
                 "device" to { DeviceTools(appContext, PermissionBroker, features = setOf(DeviceFeature.INFO)) },
                 "browser" to { WebBrowser(appContext).also { sessionBrowser = it } },
             )
@@ -1500,6 +1511,7 @@ class AgentRuntime(
                     when (group) {
                         "search" -> current.search == snapshot.search && current.koogRuntime == snapshot.koogRuntime
                         "reading" -> current.research == snapshot.research
+                        "artifacts" -> current.workspaceFiles && hasParentGrant(task)
                         "history" -> historyAuthorized()
                         else -> true
                     }

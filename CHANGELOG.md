@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Demo personal tasks can publish run-scoped files and open offline HTML previews from chat. Progress and tool counts link to the original attempt.
+
 - Render late answers with the UI-only `AsyncReply` component. Add `reviewCandidates` and adjustable resource capacities to the runtime. Demo goals can opt into isolated verification, bounded correction and versioned notebook preferences.
 
 - Admit a bounded set of stages in one checkpoint and plan repairs using exact receipts. The Demo adds an opt-in draft and review flow, next-day scheduling and suggested follow-ups.

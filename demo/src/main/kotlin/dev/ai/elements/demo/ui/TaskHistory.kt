@@ -57,11 +57,14 @@ import dev.ai.elements.ui.R as UiR
 import dev.ai.elements.ui.chat.AsyncReply
 import dev.ai.elements.ui.chat.UserMessage
 import dev.ai.elements.demo.maskText
+import dev.ai.elements.demo.savedPageCandidate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import dev.ai.elements.ui.chat.ConversationReport
 import java.text.DateFormat
 import java.util.Date
+import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.core.model.ToolPart
 import kotlinx.coroutines.launch
 
 /** A plan has one visible reply. Keep the intermediate result in its own trace. */
@@ -116,6 +119,11 @@ internal fun progressRows(
             Icon(DemoIcons.Schedule, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(label), style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!run.needsAttention) {
+                TextButton(onClick = { onOpen(run.id, run.runId) }, modifier = Modifier.testTag("progress-${run.runId}")) {
+                    Text(stringResource(R.string.art_progress))
+                }
+            }
             if (run.needsAttention) {
                 TextButton(onClick = { respond(run.id, run.runId) },
                     modifier = Modifier.testTag("respond-run-${run.runId}")) {
@@ -158,8 +166,16 @@ internal fun reportsFor(
                     .let { if (task.isFinalStage) it.replace(Regex("(?<!\\n)\\n(?!\\n)"), "\n\n") else it }
             }
             val open = { onOpen(task.id, report.runId) }
-            Box(Modifier.testTag("chat-report-${report.runId}")) {
-                AsyncReply(answer, stringResource(R.string.reply_details), open,
+            val reply = remember(task, report.runId) { task.runSnapshot(report.runId)?.messages?.singleOrNull() }
+            val published = reply?.parts?.filterIsInstance<ToolPart>()?.any { it.name == "publish_artifact" } == true
+            val source = remember(reply) {
+                if (published || report.status != AgentTaskStatus.COMPLETED) null
+                else savedPageCandidate(reply?.text.orEmpty())
+            }
+            val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls
+            Column(Modifier.testTag("chat-report-${report.runId}")) {
+                AsyncReply(if (source != null) stringResource(R.string.art_source) else answer,
+                    stringResource(R.string.reply_details), open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
                         task.isFinalStage || composed && !interleaved -> null
@@ -167,12 +183,18 @@ internal fun reportsFor(
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
+                    if (count != null && count > 0) {
+                        TextButton(onClick = open, modifier = Modifier.testTag("tool-history-${report.runId}")) {
+                            Text(stringResource(R.string.art_calls, count))
+                        }
+                    }
                     if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
                         TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
                             Text(stringResource(R.string.stage_adopt))
                         }
                     }
                 }
+                if (published || source != null) TaskFiles(task, report.runId, source)
             }
         }
     }
