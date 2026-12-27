@@ -374,6 +374,18 @@ Use one owner per private file. After restoring tasks and receipts, and whenever
 
 Human requests take priority over failures and interruptions. Successes wait five seconds for batching. Up to eight events in one conversation share one read-only update. The model gets fixed instructions and status counts. The leading task and its account pay for at most one additional request. For a waiting task the ledger checks for one additional request worth of headroom for continuation. A durable claim precedes inference. Budget refusal, failure or uncertain outcomes after a crash do not trigger retries. Original reports and decision controls remain independent.
 
+## Development build · Staged goals { #staged-goals }
+
+Choose **Review in two stages** to authorize two tool-free model calls. The draft quotes each selected report. The second call checks the draft against those same pinned reports. The Demo checks the verdict, quote order and exact excerpts before publishing either response. This verifies source presence, not the truth of each claim. The final answer proposes one next step. Adopting it opens an editable draft and does not submit a third call.
+
+Optional next-day review fixes the earliest start at 09:00 on the following local calendar date when you confirm. A network-constrained WorkManager request carries only task and run IDs. The OS may delay execution. The queue survives process loss and rechecks authorization and dependencies. The host re-registers outstanding wakes at startup. Queue persistence and system scheduling are separate transactions. Already-started interrupted calls require explicit review.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:stage-admission"
+```
+
+`submitStagesOnce` saves up to 16 assignments in one snapshot. Use a stable occurrence ID, a pure non-blocking builder and a host gate that checks the pinned inputs. The runtime supplies admission and deduplication. The host supplies evaluation, dates, budgets and wake-ups. Keep the full occurrence during its retry window. Use `repair` to retain accepted references and identify replacements. After confirmation, pass `repairOf` to mark the failed assignment read in the same snapshot as its replacement. Never silently substitute a newer run.
+
 ## Development build · Durable goals { #dependent-goals }
 
 In Personal assistant mode type “After both tasks finish, compare the two options” or use **New dependent goal** in the summary. Select one to four runs and confirm. The Demo stores the exact references with the task. Waiting consumes no execution slot. After all approved reports arrive the same direct model receives their bounded summaries for a single tool-free turn. When you choose **Wait for my approval**, the goal remains queued across process death. Confirm in the summary. Revising or failing an input blocks synthesis. Select the new runs explicitly.

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Admit a bounded set of stages in one checkpoint and plan repairs using exact receipts. The Demo adds an opt-in draft and review flow, next-day scheduling and suggested follow-ups.
+
 - Pin prerequisite runs with `TaskDependencies`. The Demo supports durable goals, optional review before synthesis, model-suggested changes and masked parent receipts.
 
 - Add opt-in bounded result sharing and confirmed goal changes to the task runtime. The Demo groups current results, flags exceptions and clarifies ambiguous follow-ups inside the parent chat.

@@ -144,7 +144,41 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun confirmGoal(draft: GoalDraft, ids: Set<String>, text: String, review: Boolean) {
+    internal fun suggestPlan(task: AgentTask) {
+        val owner = conversationId.value
+        val live = taskRuntime.tasks.value
+        val actual = live.singleOrNull { it.id == task.id && it.runId == task.runId &&
+            it.conversationId == owner && runtime.coordinates(it) } ?: return
+        val choices = candidates(owner)
+        val proposal = actual.nextSuggestion()
+        val draft = if (proposal != null) {
+            GoalDraft(owner, runtime.routeOwner(providers.selected), proposal, choices, selected = setOf(actual.id))
+        } else {
+            if (actual.status != AgentTaskStatus.FAILED || !actual.isDependentGoal) return
+            val repair = actual.dependencies().repair(live) { source ->
+                runtime.coordinates(source) && automation.reports.value.any {
+                    it.taskId == source.id && it.runId == source.runId && it.summary.isNotBlank()
+                }
+            }
+            // A replacement reruns the review chain and never treats the stale draft as evidence.
+            val oldDraft = actual.dependencies().required.last().taskId.takeIf { actual.isFinalStage }
+            val keep = repair.retained.map { it.taskId }.filterNot { it == oldDraft }.toSet()
+            val replace = repair.unresolved.filterNot { it.taskId == oldDraft }.map { it.taskId }
+            GoalDraft(owner, runtime.routeOwner(providers.selected), actual.goal,
+                choices.filterNot { it.id == oldDraft }.sortedByDescending { it.id in replace },
+                nonce = "repair-${actual.id}-${actual.runId}",
+                repairOf = dev.ai.elements.harness.runtime.TaskDependency(actual.id, actual.runId),
+                selected = keep, repairCount = replace.size, staged = actual.isDraftStage || actual.isFinalStage,
+                review = actual.reviewBeforeJoin, tomorrow = actual.stageDeadline > 0)
+        }
+        dismissSummary()
+        pendingGoal.value = draft
+    }
+
+    internal fun confirmGoal(
+        draft: GoalDraft, ids: Set<String>, text: String, review: Boolean,
+        staged: Boolean = false, finalAt: Long = 0,
+    ) {
         if (pendingGoal.value !== draft || !pendingGoal.compareAndSet(draft, null)) return
         viewModelScope.launch {
             taskAction {
@@ -158,7 +192,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             it.conversationId == draft.conversation && runtime.coordinates(it) }
                     }) return@taskAction false
                 val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources)
-                taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review), text.trim(), "after-" + draft.nonce)
+                if (draft.repairCount != null && ids.size < draft.selected.size + draft.repairCount) return@taskAction false
+                if (staged || draft.repairOf != null) {
+                    require(finalAt >= 0)
+                    taskRuntime.submitStagesOnce(draft.conversation, "review-" + draft.nonce,
+                        if (staged) 2 else 1, draft.repairOf) { index, earlier ->
+                        check(runtime.routeOwner(providers.selected) == draft.owner)
+                        val key = if (index == 0) runtime.goalRoute(plan, review, draft = staged) else {
+                            val links = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources + earlier)
+                            runtime.goalRoute(links, false, finalAt = finalAt)
+                        }
+                        dev.ai.elements.harness.runtime.TaskStage(key, text.trim())
+                    }
+                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review), text.trim(), "after-" + draft.nonce)
                 true
             }
         }

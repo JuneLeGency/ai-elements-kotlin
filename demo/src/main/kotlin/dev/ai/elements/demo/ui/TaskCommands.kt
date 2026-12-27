@@ -8,6 +8,11 @@ import dev.ai.elements.demo.GoalDraft
 import dev.ai.elements.demo.dependencies
 import dev.ai.elements.demo.isDependentGoal
 import dev.ai.elements.demo.reviewBeforeJoin
+import dev.ai.elements.demo.isDraftStage
+import dev.ai.elements.demo.isFinalStage
+import dev.ai.elements.demo.stageDeadline
+import dev.ai.elements.demo.nextGoalMorning
+import dev.ai.elements.demo.nextSuggestion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,8 +51,10 @@ import java.util.Date
 
 @Composable
 private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<AgentTask>) {
-    var review by remember(draft.nonce) { mutableStateOf(false) }
-    var selected by remember(draft.nonce) { mutableStateOf(emptySet<String>()) }
+    var review by remember(draft.nonce) { mutableStateOf(draft.review) }
+    var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
+    var tomorrow by remember(draft.nonce) { mutableStateOf(draft.tomorrow) }
+    var selected by remember(draft.nonce) { mutableStateOf(draft.selected) }
     var text by remember(draft.nonce) { mutableStateOf(draft.text) }
     val live = current.map { it.id to it.runId }.toSet()
     fun valid(task: AgentTask) = task.id to task.runId in live && vm.runtime.coordinates(task)
@@ -56,6 +63,10 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
         title = { Text(stringResource(R.string.goal_create_after)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("goal-selection")) {
+                draft.repairCount?.let {
+                    Text(stringResource(R.string.stage_repair_detail, draft.selected.size, it),
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("stage-repair-info"))
+                }
                 Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.goal_after_prompt)) },
                     modifier = Modifier.fillMaxWidth().testTag("goal-instruction"))
@@ -63,6 +74,16 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(review, null)
                     Text(stringResource(R.string.goal_hold))
+                }
+                Row(Modifier.fillMaxWidth().testTag("stage-enable").toggleable(staged) { staged = it },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(staged, null)
+                    Text(stringResource(R.string.stage_enable))
+                }
+                if (staged) Row(Modifier.fillMaxWidth().testTag("stage-tomorrow").toggleable(tomorrow) { tomorrow = it },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(tomorrow, null)
+                    Text(stringResource(R.string.stage_tomorrow))
                 }
                 for (task in draft.candidates) {
                     val checked = task.id in selected
@@ -80,8 +101,10 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review) },
+        confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
+                if (staged && tomorrow) nextGoalMorning(System.currentTimeMillis()) else 0L) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
+                (draft.repairCount == null || selected.size >= draft.selected.size + draft.repairCount) &&
                 draft.candidates.filter { it.id in selected }.all(::valid),
             modifier = Modifier.testTag("goal-commit")) { Text(stringResource(R.string.goal_after_start)) } },
         dismissButton = { TextButton(onClick = vm::dismissGoal) { Text(stringResource(R.string.cancel)) } },
@@ -91,6 +114,14 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
 @Composable
 private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTask>, reports: List<TaskReport>) {
     val links = runCatching { task.dependencies().required }.getOrNull() ?: return
+    if (task.isDraftStage || task.isFinalStage) {
+        Text(stringResource(if (task.isDraftStage) R.string.stage_draft else R.string.stage_verify),
+            color = MaterialTheme.colorScheme.primary)
+        if (task.stageDeadline > 0L && task.isActive) {
+            Text(stringResource(R.string.stage_time, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                .format(Date(task.stageDeadline))), modifier = Modifier.testTag("stage-due"))
+        }
+    }
     val count = links.count { link ->
         val current = tasks.any { it.id == link.taskId && it.runId == link.runId && it.status == AgentTaskStatus.COMPLETED }
         current && reports.any {
@@ -141,9 +172,13 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
     if (alerts.any { it.unread } || done >= 2 || (done == 1 && rows.size > 1) || rows.any { it.isDependentGoal }) {
         val urgent = alerts.firstOrNull { it.unread }
         val waiting = rows.firstOrNull(::waitingReview)
+        val advice = rows.firstOrNull { it.unread && it.nextSuggestion() != null }?.nextSuggestion()
         val label = when {
+            urgent?.isDependentGoal == true && urgent.status == AgentTaskStatus.FAILED ->
+                stringResource(R.string.stage_suggest_repair) + " · " + maskText(urgent.goal)
             urgent != null -> stringResource(statusLabel(urgent.status)) + " · " + maskText(urgent.goal)
             waiting != null -> stringResource(R.string.goal_release) + " · " + maskText(waiting.goal)
+            advice != null -> stringResource(R.string.stage_next) + " · " + maskText(advice)
             else -> counts
         }
         TextButton(onClick = vm::showSummary, modifier = Modifier.testTag("coord-summary")) {
@@ -177,6 +212,20 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
                                 Text(stringResource(if (task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null) R.string.goal_after_blocked else R.string.coord_check))
                             } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
                                 Text(maskText(report.summary), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (task.isDependentGoal && task.status == AgentTaskStatus.FAILED && vm.runtime.coordinates(task)) {
+                                Text(stringResource(R.string.stage_issue), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-repair-${task.id}")) {
+                                    Text(stringResource(R.string.stage_repair))
+                                }
+                            }
+                            if (task.nextSuggestion() != null && vm.runtime.coordinates(task)) {
+                                Text(stringResource(R.string.stage_next), style = MaterialTheme.typography.labelLarge)
+                                Text(maskText(requireNotNull(task.nextSuggestion())), Modifier.testTag("stage-next"),
+                                    style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-adopt-${task.id}")) {
+                                    Text(stringResource(R.string.stage_adopt))
+                                }
                             }
                             Row {
                                 TextButton(onClick = {

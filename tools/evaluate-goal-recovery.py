@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("durable", "durable-reopen", "coord", "background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("staged", "staged-reopen", "durable", "durable-reopen", "coord", "background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,19 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase.startswith("durable"):
+        if phase.startswith("staged"):
+            require(not self.server.key, "Staged fixture is local only")
+            if "FAULT_SOURCE" in prompt and any(m["role"] == "tool" for m in request["messages"]):
+                self.server.source_faults += 1
+                return self.send_error(400)
+            context = json.dumps(request["messages"], ensure_ascii=False)
+            for kind in ("DRAFT_STAGE", "FINAL_REVIEW"):
+                if kind in context:
+                    require(not request.get("tools"), "Stage must be tool free")
+                    require("RIVER73" in prompt and "PINE42" in prompt, "Missing original results")
+                    self.server.stages.append(kind)
+            print("Stage request", self.server.calls + 1, self.server.stages, flush=True)
+        elif phase.startswith("durable"):
             require(not self.server.key, "Local goal evaluation only")
             require("STALE_JOIN" not in prompt, "Stale dependency reached inference")
             if "Selected task results." in prompt and ("AUTO_JOIN" in prompt or "REVIEW_JOIN" in prompt):
@@ -223,7 +235,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         if self.server.key:
             request["enable_thinking"] = False
-        if request.get("tools") and not self.server.cost and phase not in ("durable", "durable-reopen", "coord", "background", "parent", "parent-reopen"):
+        if request.get("tools") and not self.server.cost and phase not in ("staged", "staged-reopen", "durable", "durable-reopen", "coord", "background", "parent", "parent-reopen"):
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -280,11 +292,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord", "--durable"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord", "--durable", "--staged"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"], ["--durable", "--local"]),
-                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord, --durable or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"], ["--durable", "--local"], ["--local", "--staged"]),
+                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord, --durable, --staged or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -351,12 +363,13 @@ def main():
         server.evidence = "--evidence" in sys.argv
         server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent", "durable") or (handoff and phase == "offline")
+        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent", "durable", "staged") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo." + fixture_case if fixture_case else
-                                "dev.ai.elements.demo.DurableGoalEvaluationTest" if phase.startswith("durable")
+                                "dev.ai.elements.demo.StageEvaluationTest" if phase.startswith("staged")
+                                else "dev.ai.elements.demo.DurableGoalEvaluationTest" if phase.startswith("durable")
                                 else "dev.ai.elements.demo.CoordinationEvaluationTest" if phase == "coord"
                                 else "dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
                                 else "dev.ai.elements.demo.ParentInteractionEvaluationTest" if phase.startswith("parent")
@@ -382,6 +395,9 @@ def main():
                             marker = device("shell", "run-as", app, "cat", "files/parallel-ready", check=False)
                             ready = (bool(re.fullmatch("[a-f0-9-]{36}", marker)) if server.evidence else
                                      server.paused.is_set() and marker == "ready")
+                        elif phase == "staged":
+                            time.sleep(1)
+                            ready = len(device("shell", "run-as", app, "cat", "files/stage-ready", check=False).splitlines()) == 4
                         elif phase == "durable":
                             time.sleep(1)
                             ready = len(device("shell", "run-as", app, "cat", "files/durable-ready", check=False).splitlines()) == 4
@@ -457,6 +473,34 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--staged" in sys.argv:
+                server.stages = []
+                server.source_faults = 0
+                instrument("staged")
+                require(server.calls == 3 and server.stages == ["DRAFT_STAGE"], "Premature review")
+                _, task_id, run_id, due = device("shell", "run-as", app, "cat", "files/stage-ready").splitlines()
+                for _ in range(145):
+                    time.sleep(1)
+                    state = json.loads(device("shell", "run-as", app, "cat", "files/personal-tasks.json"))
+                    target = next(t for t in state if t["id"] == task_id and t["runId"] == run_id)
+                    if target.get("status") in ("COMPLETED", "FAILED", "INTERRUPTED"):
+                        break
+                else:
+                    diagnostics("stage-delay")
+                    raise RuntimeError("Timed worker did not finish")
+                require(target.get("status") == "COMPLETED", "Worker failed acceptance")
+                elapsed = target["attempts"][-1]["startedAt"] - int(due)
+                require(elapsed >= 0 and server.calls == 4, "Early or duplicated timed work")
+                print("Background review committed before reopening, delay ms", elapsed, flush=True)
+                instrument("staged-reopen")
+                require(server.source_faults == 1 and server.stages == ["DRAFT_STAGE", "FINAL_REVIEW"] and server.calls == 6,
+                        "Unexpected stage replay or unapproved request")
+                for name in ("plan", "schedule", "next", "repair", "repaired"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}.png"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing stage capture")
+                    (logs / f"{name}.png").write_bytes(image)
+                return
             if "--durable" in sys.argv:
                 server.joins = server.classic = 0
                 instrument("durable")

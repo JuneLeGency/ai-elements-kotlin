@@ -1035,6 +1035,23 @@ fun frontDesk(
 }
 // --8<-- [end:task-router]
 
+// --8<-- [start:stage-admission]
+suspend fun admitReviewedGoal(
+    runtime: TaskRuntime,
+    chatId: String,
+    occurrence: String,
+    goal: String,
+    draftRoute: String,
+    routeForReview: (dev.ai.elements.harness.runtime.TaskDependencies) -> String,
+) = runtime.submitStagesOnce(chatId, occurrence, 2) { index, earlier ->
+    val route = if (index == 0) draftRoute else {
+        val inputs = dev.ai.elements.harness.runtime.TaskDependencies.capture(chatId, earlier)
+        routeForReview(inputs)
+    }
+    dev.ai.elements.harness.runtime.TaskStage(route, goal)
+}
+// --8<-- [end:stage-admission]
+
 // --8<-- [start:prerequisites]
 fun selectedRuns(
     conversationId: String,

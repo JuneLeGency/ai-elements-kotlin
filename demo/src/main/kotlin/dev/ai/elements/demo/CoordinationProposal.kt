@@ -17,6 +17,12 @@ internal data class GoalDraft(
     val text: String,
     val candidates: List<AgentTask>,
     val nonce: String = UUID.randomUUID().toString(),
+    val selected: Set<String> = emptySet(),
+    val repairCount: Int? = null,
+    val repairOf: dev.ai.elements.harness.runtime.TaskDependency? = null,
+    val staged: Boolean = false,
+    val review: Boolean = false,
+    val tomorrow: Boolean = false,
 )
 
 internal fun dependentInstruction(text: String): String? {

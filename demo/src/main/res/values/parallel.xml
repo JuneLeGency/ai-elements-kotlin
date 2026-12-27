@@ -1,8 +1,19 @@
 <resources>
+    <string name="stage_enable">Review in two stages · two model calls</string>
+    <string name="stage_tomorrow">Review tomorrow at 09:00 local time</string>
+    <string name="stage_draft">Stage 1 · Draft</string>
+    <string name="stage_verify">Stage 2 · Evidence review</string>
+    <string name="stage_next">Next step</string>
+    <string name="stage_time">Review after %1$s</string>
+    <string name="stage_repair">Revise plan</string>
+    <string name="stage_repair_detail">Retained %1$d · Replace %2$d. Confirm the new inputs before continuing.</string>
+    <string name="stage_adopt">Use suggestion</string>
+    <string name="stage_issue">Check stage evidence or replace the failed input.</string>
+    <string name="stage_suggest_repair">Suggest a new plan</string>
     <string name="goal_hold">Wait for my approval when ready</string>
     <string name="goal_release">Synthesize now</string>
     <string name="goal_create_after">New dependent goal</string>
-    <string name="goal_after_help">Choose up to four tasks. After these runs deliver, their summaries go to the same model for one tool-free task. Changed or failed inputs stop it.</string>
+    <string name="goal_after_help">Choose up to four tasks. After these runs deliver, their summaries go to the same model for tool-free synthesis. Changed or failed inputs stop it.</string>
     <string name="goal_after_prompt">What should the assistant produce?</string>
     <string name="goal_after_start">Start goal</string>
     <string name="goal_after_progress">Results ready %1$d/%2$d</string>

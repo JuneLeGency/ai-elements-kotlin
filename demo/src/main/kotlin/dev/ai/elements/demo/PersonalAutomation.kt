@@ -282,8 +282,13 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         // Persist the delivered turn's evidence in the same record as its summary. A later
         // follow-up may replace the active turn before this report is opened again.
         val sources = task.reportSources()
+        val title = when {
+            task.isDraftStage -> app.getString(R.string.stage_draft) + " · " + task.goal
+            task.isFinalStage -> app.getString(R.string.stage_verify) + " · " + task.goal
+            else -> task.goal
+        }
         val record = TaskReport(
-            task.id, task.runId, task.conversationId, task.status, maskText(task.goal), summary,
+            task.id, task.runId, task.conversationId, task.status, maskText(title), summary,
             task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(),
         )
         saveHistory(history.value + record) {

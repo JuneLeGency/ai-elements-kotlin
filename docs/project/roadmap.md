@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Staged goals** · API 37 and Qwen4 verified two-stage admission, background review before UI reopen, a suggested action and repair after a simulated HTTP 400. The emulator used a 35-second deadline. Real overnight and vendor battery restrictions remain unverified.
+
 ✅ **Durable goals** · Verified a tool-free join, optional review after process death, a stale prerequisite, Classic chat isolation and a free-form follow-up proposal with Qwen4 on Android API 37. Longer background restrictions and other backends remain to be verified.
 
 ✅ **Coordination** · Verified on API 37 with Ubuntu Qwen4. Two authorized results reached the parent, an ambiguous follow-up changed only the selected task, a replacement required new approval and a simulated failure surfaced without another model request.
