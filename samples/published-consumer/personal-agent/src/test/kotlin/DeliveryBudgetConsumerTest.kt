@@ -56,6 +56,20 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun stageAdmissionAndRepairDoNotRequireTheAndroidScheduler() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) { assertEquals(2, tasks.size) }
+        }
+        val runtime = TaskRuntime(this, store,
+            policy = dev.ai.elements.harness.runtime.gatedTaskPolicy({ TaskPolicy() }) { "waiting" }) { _, _ -> error("paused") }
+        val refs = runtime.submitStagesOnce("room", "review", 2) { index, earlier ->
+            dev.ai.elements.harness.runtime.TaskStage(if (index == 0) "first" else earlier.single().runId, "goal")
+        }
+        val links = dev.ai.elements.harness.runtime.TaskDependencies.capture("room", runtime.tasks.value)
+        assertEquals(refs, links.repair(runtime.tasks.value) { true }.unresolved)
+    }
+
     @Test fun dependentsReceiveReferencesOnlyWhenEveryResultIsReady() {
         val job = AgentTask("job", "room", "first", "worker", "read", 1, AgentTaskStatus.COMPLETED)
         val links = dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(job))

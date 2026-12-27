@@ -47,6 +47,81 @@ class TaskDependenciesTest {
         assertEquals(DependencyState.STALE, saved.evaluate(listOf(b), { true }, { true }).state)
     }
 
+    @Test fun stageBatchIsAllOrNothingAndReopeningCannotDuplicateIt() = runBlocking<Unit> {
+        val file = temp.root.resolve("batch")
+        val store = FileTaskStore(file)
+        var failWrite = true
+        var writes = 0
+        val outer = object : TaskStore {
+            override suspend fun load() = store.load()
+            override suspend fun save(tasks: List<AgentTask>) {
+                writes++
+                if (failWrite) error("disk full")
+                store.save(tasks)
+            }
+        }
+        fun open() = TaskRuntime(this, outer, policy = gatedTaskPolicy({ TaskPolicy() }) { "paused" }) { _, _ ->
+            error("unexpected dispatch")
+        }
+        val rt = open()
+        fun stage(index: Int, earlier: List<AgentTask>) =
+            TaskStage(if (index == 0) "draft" else earlier.single().runId, "stage $index")
+        assertTrue(runCatching { rt.submitStagesOnce("room", "x", 2, build = ::stage) }.isFailure)
+        assertTrue(rt.tasks.value.isEmpty())
+        assertTrue(store.load().isEmpty())
+        failWrite = false
+        val refs = rt.submitStagesOnce("room", "x", 2, build = ::stage)
+        assertEquals(2, writes)
+        val saved = store.load()
+        assertEquals(2, saved.size)
+        assertEquals(saved.first().runId, saved.last().agent)
+        val reopened = open()
+        assertEquals(refs, reopened.submitStagesOnce("room", "x", 2, build = ::stage))
+        assertTrue(runCatching { reopened.submitStagesOnce("room", "x", 3, build = ::stage) }.isFailure)
+        assertTrue(runCatching { reopened.submitStagesOnce("room", "x", 2) { _, _ -> TaskStage("other", "goal") } }.isFailure)
+        assertEquals(2, writes)
+        reopened.setConversationLimit("room", null, 3)
+        assertTrue(runCatching { reopened.submitStagesOnce("room", "y", 2, build = ::stage) }.isFailure)
+        assertEquals(saved, store.load())
+    }
+
+    @Test fun repairAcknowledgementAndNewAssignmentShareOneCommit() = runBlocking<Unit> {
+        var fail = true
+        val prior = a.copy(status = AgentTaskStatus.FAILED, unread = true)
+        var saved = listOf(prior)
+        val store = object : TaskStore {
+            override suspend fun load() = saved
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (fail) error("disk")
+                saved = tasks
+            }
+        }
+        val rt = TaskRuntime(this, store, policy = gatedTaskPolicy({ TaskPolicy() }) { "held" }) { _, _ -> error("held") }
+        rt.restore()
+        suspend fun repair(run: String) = rt.submitStagesOnce("room", "repair", 1, TaskDependency(prior.id, run)) {
+            _, _ -> TaskStage("worker", "replacement")
+        }
+        assertTrue(runCatching { repair(prior.runId) }.isFailure)
+        assertTrue(rt.tasks.value.single().unread)
+        fail = false
+        assertTrue(runCatching { repair("stale") }.isFailure)
+        val replacement = repair(prior.runId)
+        assertEquals(2, saved.size)
+        assertFalse(saved.first().unread)
+        assertEquals(replacement, repair(prior.runId))
+        assertEquals(2, saved.size)
+    }
+
+    @Test fun repairRetainsOnlyApprovedReceiptsAndNeverSubstitutesMatchingNames() {
+        val next = a.copy(runId = "other")
+        val result = plan.repair(listOf(next, b)) { true }
+        assertEquals(listOf(TaskDependency(b.id, b.runId)), result.retained)
+        assertEquals(listOf(TaskDependency(a.id, a.runId)), result.unresolved)
+        assertTrue(plan.repair(listOf(a, b)) { false }.retained.isEmpty())
+        assertTrue(plan.repair(listOf(a.copy(conversationId = "other"), b.copy(followUps = listOf("more")))) { true }
+            .retained.isEmpty())
+    }
+
     @Test fun gatedAssignmentSurvivesReopeningAndDuplicateWakeups() = runBlocking<Unit> {
         val file = File(temp.root, "tasks")
         var ready = false

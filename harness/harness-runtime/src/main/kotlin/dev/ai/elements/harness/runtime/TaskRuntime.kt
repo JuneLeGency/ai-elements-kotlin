@@ -340,6 +340,57 @@ class TaskRuntime(
         return command { enqueue(UUID.nameUUIDFromBytes(key.toByteArray()).toString(), conversationId, agent, goal).id }
     }
 
+    /**
+     * Atomically admit a bounded multi-stage occurrence. The pure [build] callback runs under
+     * the queue lock, in order, and receives earlier assignments so the host can pin their runs
+     * in its private routing key. Install a gated policy to enforce readiness and acceptance.
+     * No backend starts before the entire snapshot commits. A retained occurrence can be
+     * retried with the same specification, but missing stages are never silently recreated.
+     * [repairOf] optionally acknowledges an exact failed run in this same commit.
+     */
+    suspend fun submitStagesOnce(
+        conversationId: String,
+        occurrenceId: String,
+        count: Int,
+        repairOf: TaskDependency? = null,
+        build: (index: Int, earlier: List<AgentTask>) -> TaskStage,
+    ): List<TaskDependency> = command {
+        require(conversationId.isNotBlank() && occurrenceId.isNotBlank() && count in 1..16)
+        val prefix = "stages:${conversationId.length}:$conversationId:${occurrenceId.length}:$occurrenceId:"
+        val ids = List(16) { UUID.nameUUIDFromBytes("$prefix$it".toByteArray()).toString() }
+        val present = snapshots.value.filter { it.id in ids }.associateBy { it.id }
+        if (present.isNotEmpty()) {
+            check(present.keys == ids.take(count).toSet()) { "Incomplete or changed stage set" }
+        } else {
+            conversationLimits[conversationId]?.queued?.let { limit ->
+                val queued = snapshots.value.count { it.conversationId == conversationId && it.status == AgentTaskStatus.QUEUED }
+                check(count <= limit - queued) { "Not enough room for all stages" }
+            }
+        }
+        val stages = mutableListOf<AgentTask>()
+        repeat(count) { index ->
+            val spec = build(index, stages.toList())
+            val old = present[ids[index]]
+            if (old != null) {
+                check(old.conversationId == conversationId && old.agent == spec.agent && old.goal == spec.goal) {
+                    "Stage no longer matches the confirmed occurrence"
+                }
+                stages += old
+            } else {
+                stages += newTask(ids[index], conversationId, spec.agent, spec.goal, userMessage(spec.goal))
+            }
+        }
+        if (present.isEmpty()) {
+            val base = if (repairOf == null) snapshots.value else {
+                val previous = requireNotNull(find(repairOf.taskId, repairOf.runId))
+                require(previous.conversationId == conversationId && previous.status == AgentTaskStatus.FAILED)
+                replace(previous.copy(unread = false))
+            }
+            save(base + stages)
+        }
+        stages.map { TaskDependency(it.id, it.runId) }
+    }
+
     private suspend fun enqueue(
         id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
     ): AgentTask {

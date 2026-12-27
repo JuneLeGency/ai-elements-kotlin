@@ -3,6 +3,17 @@ package dev.ai.elements.harness.runtime
 import dev.ai.elements.core.chat.AgentTaskStatus
 import kotlinx.serialization.Serializable
 
+/** Host-owned route and goal for one stage. Contains no executable callback. */
+class TaskStage(val agent: String, val goal: String) {
+    init { require(agent.isNotBlank() && goal.isNotBlank()) }
+}
+
+/** Retain only results whose exact original receipt still passes the host's checks. */
+class DependencyRepair internal constructor(
+    val retained: List<TaskDependency>,
+    val unresolved: List<TaskDependency>,
+)
+
 /** An exact prerequisite. A follow-up or replacement never satisfies this reference. */
 @Serializable
 data class TaskDependency(val taskId: String, val runId: String) {
@@ -55,6 +66,16 @@ class TaskDependencies private constructor(
             }
         }
         return DependencyProgress(state, ready.size, if (state == DependencyState.READY) ready.toList() else emptyList())
+    }
+
+    /** Suggest the smallest set of inputs to repair. This never rebinds to a different run. */
+    fun repair(tasks: List<AgentTask>, accepted: (AgentTask) -> Boolean): DependencyRepair {
+        val (keep, missing) = entries.partition { ref ->
+            val row = tasks.singleOrNull { it.id == ref.taskId && it.conversationId == conversationId }
+            row != null && row.runId == ref.runId && row.status == AgentTaskStatus.COMPLETED &&
+                !row.inlinePending && row.followUps.isEmpty() && accepted(row)
+        }
+        return DependencyRepair(keep, missing)
     }
 
     companion object {

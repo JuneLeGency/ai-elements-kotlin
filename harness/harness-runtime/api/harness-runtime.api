@@ -324,6 +324,11 @@ public final class dev/ai/elements/harness/runtime/DependencyProgress {
 	public final fun getState ()Ldev/ai/elements/harness/runtime/DependencyState;
 }
 
+public final class dev/ai/elements/harness/runtime/DependencyRepair {
+	public final fun getRetained ()Ljava/util/List;
+	public final fun getUnresolved ()Ljava/util/List;
+}
+
 public final class dev/ai/elements/harness/runtime/DependencyState : java/lang/Enum {
 	public static final field BLOCKED Ldev/ai/elements/harness/runtime/DependencyState;
 	public static final field READY Ldev/ai/elements/harness/runtime/DependencyState;
@@ -912,6 +917,7 @@ public final class dev/ai/elements/harness/runtime/TaskDependencies {
 	public final fun evaluate (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/runtime/DependencyProgress;
 	public final fun getConversationId ()Ljava/lang/String;
 	public final fun getRequired ()Ljava/util/List;
+	public final fun repair (Ljava/util/List;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/runtime/DependencyRepair;
 }
 
 public final synthetic class dev/ai/elements/harness/runtime/TaskDependencies$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
@@ -1123,6 +1129,8 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun setConversationPriority (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submit (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submitOnce (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun submitStagesOnce (Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/TaskDependency;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun submitStagesOnce$default (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/TaskDependency;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskRuntimeKt {
@@ -1143,6 +1151,12 @@ public final class dev/ai/elements/harness/runtime/TaskSpendEntry {
 	public final fun getReservedUsd ()Ljava/math/BigDecimal;
 	public final fun getRunId ()Ljava/lang/String;
 	public final fun getTaskId ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskStage {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getAgent ()Ljava/lang/String;
+	public final fun getGoal ()Ljava/lang/String;
 }
 
 public abstract interface class dev/ai/elements/harness/runtime/TaskStore {
