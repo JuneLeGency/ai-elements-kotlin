@@ -211,6 +211,20 @@ class TaskRouter(private val runtime: TaskRuntime) {
         conversationId: String,
         backend: ChatBackend,
         include: (AgentTask) -> Boolean,
+    ): ChatBackend = withCoordinatedContext(conversationId, backend, 1, include)
+
+    /** Opt in to several authorized latest results within the same total excerpt budget. */
+    fun withCoordinatedContext(
+        conversationId: String, backend: ChatBackend, resultLimit: Int,
+        include: (AgentTask) -> Boolean,
+    ): ChatBackend {
+        require(resultLimit in 1..4)
+        return frontDesk(conversationId, backend, resultLimit, include)
+    }
+
+    private fun frontDesk(
+        conversationId: String, backend: ChatBackend, resultLimit: Int,
+        include: (AgentTask) -> Boolean,
     ): ChatBackend = ChatBackend { history ->
         flow {
             val replies = InlineReplies(this@TaskRouter, conversationId)
@@ -219,7 +233,7 @@ class TaskRouter(private val runtime: TaskRuntime) {
             try {
                 // Only the backend runs with the turn marker. Keep downstream emits in the
                 // collector's context so wrapping another flow preserves Flow's invariants.
-                backend.stream(runtime.tasks.value.withBoard(conversationId, history, include)).flowOn(replies).collect { event ->
+                backend.stream(runtime.tasks.value.withBoard(conversationId, history, include, resultLimit = resultLimit)).flowOn(replies).collect { event ->
                     emit(event)
                     when (event) {
                         is ChatEvent.Error -> failed = true

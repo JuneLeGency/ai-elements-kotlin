@@ -56,6 +56,28 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun revisedTaskAndScopedSummariesUseRuntimeOnly() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, _ ->
+            ChatBackend { history -> flow { emit(ChatEvent.TextDelta("text", history.single().text)) } }
+        }
+        val router = TaskRouter(runtime)
+        val first = router.dispatch("room", "local", "old", 5000)
+        assertTrue(runtime.reviseGoal(first, "fresh") { it.conversationId == "room" })
+        val updated = withTimeout(5000) { runtime.tasks.first { !it.single().isActive }.single() }
+        assertEquals("fresh", updated.messages.last().text)
+        assertFalse(runtime.reviseGoal(first, "stale") { true })
+        val backend = ChatBackend { history -> flow {
+            assertTrue(history.last().parts.size > 1)
+            emit(ChatEvent.Finish)
+        } }
+        router.withCoordinatedContext("room", backend, 2) { true }
+            .stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "status"))))).first()
+    }
+
     @Test fun parentCanDeliverOnlyToItsOwnLiveInteraction() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

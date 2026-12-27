@@ -503,6 +503,51 @@ class TaskRuntime(
         true
     }
 
+    /**
+     * Replace a local goal after host confirmation of this exact snapshot. A fresh run starts
+     * with only the new prompt. Prior receipts and cumulative budgets stay with the task.
+     * Requires a restart-safe host. Never supersede a remote operation, an uncertain write,
+     * a pending follow-up or a request that changed while the host was confirming it.
+     */
+    suspend fun reviseGoal(
+        expected: AgentTask,
+        goal: String,
+        allowed: (AgentTask) -> Boolean,
+    ): Boolean = command {
+        val task = find(expected.id, expected.runId) ?: return@command false
+        val text = goal.trim()
+        if (text.isEmpty() || text == task.goal.trim() || task.conversationId != expected.conversationId ||
+            task.agent != expected.agent || task.goal != expected.goal || task.status != expected.status ||
+            task.approvalId != expected.approvalId || task.input?.id != expected.input?.id ||
+            task.currentAttempt().decisions != expected.currentAttempt().decisions ||
+            task.followUps.isNotEmpty() || task.inlinePending || task.id to task.runId in stoppingRemote ||
+            task.status == AgentTaskStatus.CANCELLED || mayReconnect(task) ||
+            task.messages.lastOrNull()?.hasReceiptMetadata() == true
+        ) return@command false
+        val limits = policy(task)
+        if (!limits.allowLocalRestart || limits.confirmRemoteCancel) return@command false
+        if (task.status == AgentTaskStatus.COMPLETED && !reviewBeforeDelivery(task, { true }).mayDeliver) return@command false
+        val queued = task.status == AgentTaskStatus.QUEUED
+        if (queued && task.messages.lastOrNull()?.role != Role.USER) return@command false
+        if (!queued && task.status != AgentTaskStatus.COMPLETED && !task.restartable) return@command false
+        if (!queued && conversationLimits[task.conversationId]?.queued?.let { cap ->
+                snapshots.value.count { it.conversationId == task.conversationId && it.status == AgentTaskStatus.QUEUED } >= cap
+            } == true) return@command false
+        val running = if (task.isActive && !queued) active[task.id] ?: return@command false else null
+        if (running != null && (!running.limits.allowLocalRestart || running.limits.confirmRemoteCancel ||
+                !running.hasExecutionGrant())) return@command false
+        val prior = if (task.isActive) (running?.accountForRevision(task) ?: task).ended(AgentTaskStatus.CANCELLED) else task
+        val revised = prior.nextAttempt().copy(
+            goal = text, messages = prior.messages + userMessage(text), historyStart = prior.messages.size,
+        )
+        if (!allowed(task)) return@command false
+        // One durable transition. On storage failure the original waiter remains live.
+        save(atTail(revised))
+        running?.job?.cancel()
+        if (task.isActive) settle(prior)
+        true
+    }
+
     /** Revoke pending decisions and cancel the backend. Capacity returns only after cleanup. */
     suspend fun cancel(taskId: String, runId: String): Boolean {
         val hook = cancelRemote
@@ -843,6 +888,8 @@ class TaskRuntime(
         private val questions = Mutex()
         private val seenApprovals = mutableSetOf<String>()
         private val seenInputs = mutableSetOf<String>()
+
+        fun accountForRevision(snapshot: AgentTask): AgentTask = snapshot.accounted()
 
         private fun AgentTask.accounted(): AgentTask = record(currentAttempt().copy(
             toolCalls = budget.toolCalls, tokens = budget.tokens, status = status,

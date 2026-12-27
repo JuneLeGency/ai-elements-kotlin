@@ -183,6 +183,101 @@ class HumanFeedbackTest {
         assertTrue(runtime.cancel(first.id, first.runId))
     }
 
+    @Test fun revisionIsOneCheckpointAndOldApprovalCannotAuthorizeTheNewPrompt() = runTest {
+        val store = Store()
+        val histories = mutableListOf<List<String>>()
+        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, approver ->
+            ChatBackend { messages -> flow {
+                histories += messages.map { it.text }
+                if (approver.approve("reused")) emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val old = TaskRouter(runtime).dispatch("parent", "local", "old", 2000)
+        val request = requireNotNull(old.interactionFor("parent"))
+        assertFalse(runtime.reviseGoal(old.copy(conversationId = "other"), "new") { true })
+        assertFalse(runtime.reviseGoal(old, "new") { false })
+        assertTrue(runtime.reviseGoal(old, "new") { true })
+        runCurrent()
+        val next = runtime.tasks.value.single()
+        assertEquals(listOf(listOf("old"), listOf("new")), histories)
+        assertEquals(old.id, next.id)
+        assertNotEquals(old.runId, next.runId)
+        assertEquals(AgentTaskStatus.CANCELLED, next.attempts.first().status)
+        assertEquals(AgentTaskStatus.WAITING_APPROVAL, next.status)
+        assertFalse(runtime.decideFromParent(request, true) { true })
+        assertFalse(runtime.reviseGoal(old, "again") { true })
+        assertTrue(runtime.decideFromParent(requireNotNull(next.interactionFor("parent")), true) { true })
+        runCurrent()
+        assertEquals(AgentTaskStatus.COMPLETED, store.saved.single().status)
+    }
+
+    @Test fun failedRevisionPreservesWaiterAndCannotBypassAnApprovedAction() = runTest {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (tasks.single().goal == "uncommitted") error("disk")
+            }
+        }
+        val release = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, approver ->
+            ChatBackend { flow {
+                assertTrue(approver.approve("write"))
+                release.await()
+                emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val old = TaskRouter(runtime).dispatch("parent", "local", "old", 2000)
+        assertTrue(runCatching { runtime.reviseGoal(old, "uncommitted") { true } }.isFailure)
+        assertEquals(old, runtime.tasks.value.single())
+        runtime.restore()
+        assertTrue(runtime.decideFromParent(requireNotNull(old.interactionFor("parent")), true) { true })
+        runCurrent()
+        assertFalse(runtime.reviseGoal(runtime.tasks.value.single(), "new") { true })
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("old", runtime.tasks.value.single().goal)
+    }
+
+    @Test fun goalChangesNeverEraseAmbiguousWritesOrQueuedFollowUps() = runTest {
+        val write = dev.ai.elements.core.model.ToolPart("w", "save", dev.ai.elements.core.model.ToolState.OUTPUT_ERROR,
+            category = dev.ai.elements.core.model.ToolCategory.EDIT)
+        val failedWrite = AgentTask("one", "parent", "a", "local", "old", 1, AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m", Role.ASSISTANT, listOf(write))))
+        val store = Store().apply { saved = listOf(failedWrite) }
+        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, approver ->
+            ChatBackend { flow { approver.approve("pending"); emit(ChatEvent.TextDelta("answer", "done")) } }
+        }
+        assertFalse(runtime.reviseGoal(failedWrite, "changed") { true })
+        val pending = TaskRouter(runtime).dispatch("parent", "local", "question", 2000)
+        assertTrue(runtime.followUp(pending.id, pending.runId, "keep me"))
+        assertFalse(runtime.reviseGoal(pending, "new") { true })
+        assertEquals(listOf("keep me"), runtime.tasks.value.single { it.id == pending.id }.followUps)
+        assertTrue(runtime.cancel(pending.id, pending.runId))
+    }
+
+    @Test fun summariesAreScopedFilteredBoundedAndOptIn() = runTest {
+        val runtime = TaskRuntime(this, Store()) { task, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("a", task.goal + "-result" + "x".repeat(1500))) } }
+        }
+        val router = TaskRouter(runtime)
+        for (name in listOf("a", "b", "blocked", "foreign")) {
+            router.dispatch(if (name == "foreign") "other" else "parent", "local", name, 2000)
+        }
+        val data = mutableListOf<String>()
+        val main = ChatBackend { history ->
+            data += history.single().parts.filterIsInstance<DataPart>().single().data.toString()
+            flowOf(ChatEvent.Finish)
+        }
+        router.withCoordinatedContext("parent", main, 3) { it.goal != "blocked" }.stream(listOf(prompt)).toList()
+        val board = data.single()
+        assertTrue("a-result" in board && "b-result" in board)
+        assertFalse("foreign" in board || "blocked" in board)
+        assertFalse("x".repeat(601) in board)
+        router.withTaskContext("parent", main) { it.goal != "blocked" }.stream(listOf(prompt)).toList()
+        assertEquals(1, Regex("-result").findAll(data.last()).count())
+        assertEquals(1, prompt.parts.size)
+    }
+
     @Test fun expiryDuringCommitNeverAnnouncesAProvisionalApproval() = runTest {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

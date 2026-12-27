@@ -63,20 +63,20 @@ internal fun AgentTask.feedback(): TaskHumanFeedback? {
 }
 
 internal fun List<AgentTask>.withBoard(
-    conversationId: String, history: List<Message>, include: (AgentTask) -> Boolean, humanOnly: Boolean = false,
+    conversationId: String, history: List<Message>, include: (AgentTask) -> Boolean, humanOnly: Boolean = false, resultLimit: Int = 1,
 ): List<Message> {
     val user = history.lastOrNull()?.takeIf { it.role == Role.USER } ?: return history
     val owned = filter { task ->
         task.conversationId == conversationId && (!humanOnly || task.feedback() != null) && include(task)
     }
-    val latest = if (humanOnly) null else owned.filter { it.status == AgentTaskStatus.COMPLETED }
-        .maxByOrNull { it.finishedAt ?: it.createdAt }
+    val results = if (humanOnly) emptyList() else owned.filter { it.status == AgentTaskStatus.COMPLETED }
+        .sortedByDescending { it.finishedAt ?: it.createdAt }.take(resultLimit)
     // Reserve the latest report, then prioritize unresolved human requests and recent receipts.
     val ranked = owned.asReversed().sortedWith(
         compareByDescending<AgentTask> { it.needsAttention }
             .thenByDescending { it.currentAttempt().decisions.lastOrNull()?.at },
     )
-    val selected = (listOfNotNull(latest) + ranked).distinctBy { it.id }.take(8)
+    val selected = (results + ranked).distinctBy { it.id }.take(8)
     if (selected.isEmpty()) return history
     val board = buildJsonArray {
         for (task in selected) {
@@ -89,7 +89,7 @@ internal fun List<AgentTask>.withBoard(
                     state.lastDecision?.let { put("lastDecision", it) }
                 }
                 if (!humanOnly) put("goal", task.goal.excerpt(128))
-                if (task === latest) put("result", task.messages.lastOrNull()?.text.orEmpty().excerpt(1200))
+                if (results.any { it === task }) put("result", task.messages.lastOrNull()?.text.orEmpty().excerpt(1200 / results.size))
             }
         }
     }
