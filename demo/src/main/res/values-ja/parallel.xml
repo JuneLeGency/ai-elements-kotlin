@@ -1,4 +1,7 @@
 <resources>
+    <string name="task_focus_attention">対応が必要</string>
+    <string name="task_focus_result">新しい結果</string>
+    <string name="task_focus_active">進捗を見る</string>
     <string name="parallel_new">並列タスク</string>
     <string name="parallel_join">集計の指示</string>
     <string name="parallel_start">並列実行</string>

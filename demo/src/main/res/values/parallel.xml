@@ -1,4 +1,7 @@
 <resources>
+    <string name="task_focus_attention">Needs you</string>
+    <string name="task_focus_result">New result</string>
+    <string name="task_focus_active">In progress</string>
     <string name="parallel_new">Parallel task</string>
     <string name="parallel_join">Summary instructions</string>
     <string name="parallel_start">Start in parallel</string>

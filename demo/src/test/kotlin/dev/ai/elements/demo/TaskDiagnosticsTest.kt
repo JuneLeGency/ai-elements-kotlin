@@ -7,6 +7,7 @@ import dev.ai.elements.demo.ui.deliveryFailureReasonRes
 import dev.ai.elements.demo.ui.detectQueueWaitCycle
 import dev.ai.elements.demo.ui.evaluateTaskBudget
 import dev.ai.elements.demo.ui.modeBadgeState
+import dev.ai.elements.demo.ui.taskFocusOrder
 import dev.ai.elements.demo.ui.queueReasonLabelRes
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.BudgetResource
@@ -21,6 +22,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskDiagnosticsTest {
+    @Test fun taskCenterPrioritizesOldDecisionsThenLatestUnreadResult() {
+        val task = AgentTask("seen", "c", "run", "agent", "goal", 6, AgentTaskStatus.COMPLETED)
+        val tasks = listOf(
+            task, task.copy(id = "running", status = AgentTaskStatus.RUNNING),
+            task.copy(id = "older", unread = true, finishedAt = 10),
+            task.copy(id = "new", unread = true, finishedAt = 20),
+            task.copy(id = "approval", status = AgentTaskStatus.WAITING_APPROVAL, createdAt = 3),
+            task.copy(id = "question", status = AgentTaskStatus.WAITING_INPUT, createdAt = 1),
+        )
+        assertEquals(listOf("question", "approval", "new", "older", "running", "seen"),
+            taskFocusOrder(tasks).map { it.id })
+    }
+
     @Test fun evaluateTaskBudgetAggregatesAttemptsAndFlagsThresholdWarnings() {
         val policy = TaskPolicy(
             maxTaskMillis = 10_000L,

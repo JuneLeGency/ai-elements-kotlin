@@ -427,7 +427,7 @@ def main():
                 require(server.calls == 3, "Unexpected inference during recovery")
                 require(server.branches == ["foreground", "background", "receipt"], "Unexpected task order")
                 (logs / "branches.json").write_text(json.dumps(server.branches))
-                for name in ("running.png", "report.png", "history.png"):
+                for name in ("running.png", "center.png", "report.png", "history.png"):
                     image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/" + name],
                                            capture_output=True, timeout=30, check=True).stdout
                     require(image.startswith(b"\x89PNG"), "Missing background task capture")

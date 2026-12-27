@@ -1,4 +1,7 @@
 <resources>
+    <string name="task_focus_attention">需要你处理</string>
+    <string name="task_focus_result">查看新结果</string>
+    <string name="task_focus_active">查看进度</string>
     <string name="parallel_new">并行任务</string>
     <string name="parallel_join">汇总要求</string>
     <string name="parallel_start">开始并行执行</string>

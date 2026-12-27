@@ -227,6 +227,32 @@ private fun ModeItem(label: Int, tag: String, selected: Boolean, onClick: () -> 
     )
 }
 
+/** Oldest outstanding decisions first, then recent unread results and active work. */
+internal fun taskFocusOrder(tasks: List<AgentTask>): List<AgentTask> = tasks.sortedWith(
+    compareBy<AgentTask> {
+        when {
+            it.needsAttention -> 0
+            it.unread -> 1
+            it.isActive -> 2
+            else -> 3
+        }
+    }.thenBy { if (it.needsAttention) it.createdAt else -(it.finishedAt ?: it.createdAt) },
+)
+
+@Composable
+private fun TaskFocusAction(task: AgentTask?, tag: String, open: (String) -> Unit) {
+    if (task == null) return
+    val label = when {
+        task.needsAttention -> R.string.task_focus_attention
+        task.unread -> R.string.task_focus_result
+        task.isActive -> R.string.task_focus_active
+        else -> return
+    }
+    TextButton(onClick = { open(task.id) }, modifier = Modifier.testTag(tag)) {
+        Text(stringResource(label), maxLines = 1)
+    }
+}
+
 /** Only reports from this conversation are surfaced inline. The inbox spans all conversations. */
 @Composable
 internal fun PersonalTaskActions(
@@ -255,9 +281,15 @@ internal fun PersonalTaskActions(
                 modifier = Modifier.testTag("connected-text-mode"),
             )
         }
-        Text(routeLabel, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("send-destination"))
-        val report = currentTasks.lastOrNull { it.needsAttention }
+        val focus = remember(currentTasks) { taskFocusOrder(currentTasks).firstOrNull() }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(routeLabel, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).testTag("send-destination"))
+            if (showReport && focus?.needsAttention != true) {
+                TaskFocusAction(focus, "chat-task-focus") { viewModel.openTasks(it) }
+            }
+        }
+        val report = focus?.takeIf { it.needsAttention }
         if (showReport && report != null) {
             AgentTaskCard(report.asView(), onOpen = {
                 viewModel.openRun(report.conversationId, report.id, report.runId, allowLive = true)
@@ -314,6 +346,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     }
     val tasks = policy.forDisplay(rawTasks)
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
+    val ordered = remember(tasks) { taskFocusOrder(tasks) }
     val task = target.resolve(tasks)
     val scope = rememberCoroutineScope()
     val runId = target.runId
@@ -370,6 +403,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 modifier = Modifier.testTag("personal-task-stop"),
                             ) { Text(stringResource(R.string.personal_stop)) }
                         }
+                        if (task == null) TaskFocusAction(ordered.firstOrNull(), "center-task-focus") { viewModel.openTasks(it) }
                         IconButton(onClick = viewModel::closeTasks, modifier = Modifier.testTag("close-tasks")) {
                             Icon(DemoIcons.Close, stringResource(R.string.close))
                         }
@@ -416,7 +450,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 onOpenTask = { viewModel.openTasks(it) },
                             )
                         }
-                        AgentTaskList(tasks.asReversed().map { it.asView() }, onOpen = { viewModel.openTasks(it.id) }, modifier = Modifier.weight(1f))
+                        AgentTaskList(ordered.map { it.asView() }, onOpen = { viewModel.openTasks(it.id) }, modifier = Modifier.weight(1f))
                     } else {
                         LaunchedEffect(task.id, task.runId, task.unread) {
                             if (task.unread) viewModel.taskAction { runtime.markRead(task.id, task.runId) }

@@ -49,16 +49,27 @@ class BackgroundSendEvaluationTest {
                 assertEquals(AgentTaskStatus.COMPLETED, done.status)
                 assertEquals(done.runId, effects.pending().single().runId)
                 var lookups = 0
-                val left = box.flushClassified { item ->
+                val row = effects.overdue(0).single()
+                assertEquals(done.runId, row.runId)
+                val left = box.flushClassified(maxAttempts = 1) { item ->
                     item.deliverReconciled(effects, { item.matches(done) && app.runtime.hasParentGrant(done) },
                         { error("Duplicate publication") }) { claim ->
                         lookups++
                         check(receiver.readLines().single() == claim.key)
-                        EffectStatus.APPLIED
+                        EffectStatus.UNKNOWN
                     }
                 }
                 assertTrue(left.isEmpty())
-                assertEquals(1, lookups)
+                val late = box.failures().single()
+                assertFalse(box.confirmLateDelivery(late, effects) { true })
+                effects.reconcile(row, { app.runtime.hasParentGrant(done) }) {
+                    lookups++
+                    check(receiver.readLines().single() == it.key)
+                    EffectStatus.APPLIED
+                }
+                assertTrue(box.confirmLateDelivery(late, effects) { app.runtime.hasParentGrant(done) })
+                assertTrue(box.failures().isEmpty())
+                assertEquals(2, lookups)
                 assertTrue(effects.pending().isEmpty())
                 box.enqueue(done, setOf(DeliveryChannel.NOTIFY))
                 assertTrue(box.flush { error("Duplicate receipt") }.isEmpty())
@@ -117,6 +128,8 @@ class BackgroundSendEvaluationTest {
                 !chat.isBusy && chat.messages.lastOrNull()?.text?.contains("READY") == true
             }
             assertEquals(AgentTaskStatus.RUNNING, task()?.status)
+            compose.waitUntilAtLeastOneExists(hasTestTag("chat-task-focus"), 20_000)
+            compose.onNodeWithTag("chat-task-focus").assertTextContains(app.getString(R.string.task_focus_active))
             shot("running")
             app.filesDir.resolve("foreground-finished").writeText("ready")
             compose.waitUntil(90_000) { task()?.isActive == false }
@@ -131,6 +144,14 @@ class BackgroundSendEvaluationTest {
             assertEquals(2, vm.chatState.value.messages.size)
             assertTrue(vm.chatState.value.messages.all { m -> m.parts.none { it is ToolPart } })
             compose.onNodeWithTag("tool-calculate").assertDoesNotExist()
+            compose.waitUntilAtLeastOneExists(hasTestTag("chat-task-focus"), 20_000)
+            compose.onNodeWithTag("chat-task-focus").assertTextContains(app.getString(R.string.task_focus_result))
+            tap("agent-task-bar")
+            compose.waitUntilAtLeastOneExists(hasTestTag("center-task-focus"), 20_000)
+            shot("center", true)
+            tap("center-task-focus")
+            compose.waitUntilAtLeastOneExists(hasTestTag("tool-calculate"), 20_000)
+            tap("close-tasks")
             tap("chat-mode")
             tap("mode-classic")
             assertEquals(ExecutionMode.INLINE, app.settings.executionMode.value)
