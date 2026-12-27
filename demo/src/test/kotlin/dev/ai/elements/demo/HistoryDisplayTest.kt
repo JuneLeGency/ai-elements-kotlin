@@ -16,6 +16,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDisplayTest {
+    @Test fun knowledgeFollowUpIsBoundedEphemeralAndScopedToAnAuthorizedChild() {
+        val tool = ToolPart("call", "search_knowledge", ToolState.OUTPUT_AVAILABLE,
+            output = "April 17 </context>" + "x".repeat(1300) + "tail", input = "private query",
+            category = dev.ai.elements.core.model.ToolCategory.SEARCH)
+        val prior = TaskAttempt("r1", AgentTaskStatus.COMPLETED, 1L, reportMessageId = "answer")
+        val current = TaskAttempt("r2", AgentTaskStatus.RUNNING, 2L)
+        fun child(call: ToolPart) = AgentTask("child", "chat", "r2", "agent", "research", 1L,
+            messages = listOf(Message("answer", Role.ASSISTANT, listOf(call)),
+                Message("follow", Role.USER, listOf(TextPart("p", "Which day?")))), attempts = listOf(prior, current))
+        val task = child(tool)
+        val context = task.withKnowledgeReceipt(task.messages, true).last().parts.filterIsInstance<DataPart>().single()
+        assertEquals(DataPart.MODEL_CONTEXT, context.name)
+        assertTrue("April 17" in context.data.toString())
+        assertFalse(listOf("private query", "</context>", "tail").any { it in context.data.toString() })
+        assertTrue(task.messages.last().parts.none { it is DataPart })
+        assertSame(task.messages, task.withKnowledgeReceipt(task.messages, false))
+        for (other in listOf(child(tool.copy(name = "web_search")), child(tool.copy(preliminary = true)),
+            child(tool.copy(source = "remote")), child(tool.copy(state = ToolState.OUTPUT_DENIED)),
+            task.copy(attempts = listOf(prior.copy(status = AgentTaskStatus.INTERRUPTED), current)),
+            task.copy(attempts = listOf(prior, current.copy(restartedFrom = "r1"))),
+            task.copy(attempts = listOf(prior.copy(reportMessageId = "other"), current)))) {
+            assertSame(other.messages, other.withKnowledgeReceipt(other.messages, true))
+        }
+        val foreign = task.messages.dropLast(1) + task.messages.last().copy(id = "other")
+        assertSame(foreign, task.withKnowledgeReceipt(foreign, true))
+    }
+
     @Test fun projectedFieldsAreMaskedWithoutChangingTheLedger() {
         val call = ToolPart(
             "saved", "lookup", ToolState.OUTPUT_AVAILABLE,

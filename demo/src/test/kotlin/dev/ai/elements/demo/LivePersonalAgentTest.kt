@@ -25,6 +25,7 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
@@ -64,6 +65,7 @@ import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.reportSources
+import dev.ai.elements.harness.runtime.interactionFor
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.selectedCapabilities
 import java.math.BigDecimal
@@ -209,10 +211,24 @@ class LivePersonalAgentTest {
             "https://example.org/harbor")
         fun runtime() = TaskRuntime(this, FileTaskStore(file), policy = { TaskPolicy(maxToolCalls = 2) }) { task, approver ->
             val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
-            AgentHarness(binding, capabilities = {
+            val observed = ModelBinding { tools, instructions, decisions ->
+                val backend = binding.backend(tools, instructions, decisions)
+                ChatBackend { history ->
+                    if (task.attempts.size > 1) {
+                        val calls = history.flatMap { it.parts.filterIsInstance<ToolPart>() }
+                        check(calls.singleOrNull()?.output?.contains("April 17") == true) { "MISSING_RESTORED_RECEIPT" }
+                        check(history.last().parts.filterIsInstance<DataPart>().any {
+                            it.name == DataPart.MODEL_CONTEXT && "April 17" in it.data.toString()
+                        }) { "MISSING_MODEL_EVIDENCE" }
+                    }
+                    backend.stream(history)
+                }
+            }
+            val agent = AgentHarness(observed, capabilities = {
                 if (task.attempts.size > 1) emptyList() else selectedCapabilities(setOf("docs"),
                     mapOf("docs" to { KnowledgeSearch(LocalKnowledge(listOf(article)), maxUses = 1) }))
             }).backend(approver)
+            ChatBackend { history -> agent.stream(task.withKnowledgeReceipt(history, allowed = true)) }
         }
         val original = runtime()
         var active = original
@@ -224,9 +240,13 @@ class LivePersonalAgentTest {
             val answer = AgentHarness(direct("foreground")).runHeadless("What is 6 times 7? Only give the integer.")
             assertTrue("CHECK_FOREGROUND", "42" in answer.text)
             assertEquals(request, original.tasks.value.single().approvalId)
-            assertTrue(original.decide(start.id, start.runId, request, ToolDecision(true)))
+            assertTrue(original.decideFromParent(requireNotNull(start.interactionFor("home")), true) {
+                it.conversationId == "home" && it.agent == "researcher"
+            })
             val end = requireNotNull(original.await(start.id, start.runId))
             assertEquals(AgentTaskStatus.COMPLETED, end.status)
+            val receipt = end.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }.single()
+            assertTrue("CHECK_INITIAL_RECEIPT", receipt.output?.contains("April 17") == true)
             assertTrue("CHECK_RESEARCH_TITLE", "Blue Lanterns" in end.messages.last().text)
             assertTrue("CHECK_SOURCE", end.reportSources().any { it.url == article.url })
             active = runtime()
@@ -239,7 +259,8 @@ class LivePersonalAgentTest {
             assertNotEquals(start.runId, next)
             val result = requireNotNull(active.await(start.id, next))
             assertEquals(AgentTaskStatus.COMPLETED, result.status)
-            assertTrue("CHECK_FOLLOW_UP", "17" in result.messages.last().text)
+            assertTrue(result.messages.none { m -> m.parts.any { it is DataPart && it.name == DataPart.MODEL_CONTEXT } })
+            assertTrue("CHECK_FOLLOW_UP_AFTER_VERIFIED_RECEIPT", "17" in result.messages.last().text)
             val trace = requireNotNull(result.runSnapshot(start.runId))
             assertEquals("search_knowledge", trace.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().single().name)
             assertFalse(routes.followUp("home", start.id, start.runId, "stale"))

@@ -290,7 +290,12 @@ internal class ParallelGoal(base: File, private val parentId: String) {
                         val options = spec.assignment(id)
                         val selected = binding(options)
                         val specialized = ModelBinding { tools, instructions, decisions ->
-                            val promptRules = listOf(options.role.instructions, instructions).filter { it.isNotBlank() }
+                            val role = if (cost != null && options.role == ParallelRole.REVIEWER) {
+                                "You are the arithmetic reviewer for a host-approved expense audit. " +
+                                    "Call calculate once using the exact expression after 'Audit: calculate'. " +
+                                    "Return the tool's integer verbatim. No explanation, formatting or units."
+                            } else options.role.instructions
+                            val promptRules = listOf(role, instructions).filter { it.isNotBlank() }
                             selected.backend(tools, promptRules.joinToString("\n"), decisions)
                         }
                         val agent = AgentHarness(specialized, capabilities = {

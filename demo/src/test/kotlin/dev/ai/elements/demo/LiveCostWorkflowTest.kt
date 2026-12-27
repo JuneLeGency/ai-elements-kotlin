@@ -61,7 +61,13 @@ class LiveCostWorkflowTest {
                 val diagnostics = restored.children.value.orEmpty().joinToString { row ->
                     val calls = row.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
                     val verified = restored.costPlan.value?.let { plan -> runCatching { plan.verified(row) }.getOrNull() }
-                    "${row.agent}=${row.status}, calls=${calls.size}, verified=$verified"
+                    val call = calls.singleOrNull()
+                    val answer = row.messages.lastOrNull()?.text
+                    val agreed = call?.output != null && answer == call.output
+                    val exact = call != null && runCatching {
+                        call.input.filterNot(Char::isWhitespace) == restored.costPlan.value?.arguments(row.agent)
+                    }.getOrDefault(false)
+                    "${row.agent}=${row.status}, calls=${calls.size}, verified=$verified, exact=$exact, agreed=$agreed"
                 }
                 throw IllegalStateException("Cost recovery: $diagnostics", failure)
             }
