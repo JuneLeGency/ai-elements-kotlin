@@ -7,6 +7,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.ui.chat.AgentTaskCard
+import dev.ai.elements.ui.chat.AsyncReply
 import dev.ai.elements.ui.chat.AgentRunHistory
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -46,7 +47,10 @@ class MainActivity : ComponentActivity() {
                 Column {
                     // Apply one visual role locally. The chat below still uses its original theme.
                     val card = AiElementStyles.mist()[AiElementSlot.Task]
-                    ProvideAiElementStyle(AiElementStyles.Plain.withSurface(AiElementSlot.Task, card)) {
+                    if (!expanded) AsyncReply("The note is available offline.", "View steps", onOpen = {
+                        task = task.copy(unread = false)
+                        expanded = true
+                    }) else ProvideAiElementStyle(AiElementStyles.Plain.withSurface(AiElementSlot.Task, card)) {
                         AgentTaskCard(task, onOpen = {
                             task = task.copy(unread = false)
                             expanded = !expanded

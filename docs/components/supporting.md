@@ -31,6 +31,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentTrace](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) | `ai-elements-ui` |
 | [TraceStep](../api/ai-elements-ui/dev.ai.elements.ui.chat/-trace-step.html) | `ai-elements-ui` |
 | [AgentWorkQueue](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) | `ai-elements-ui` |
+| [AsyncReply](../api/ai-elements-ui/dev.ai.elements.ui.chat/-async-reply.html) | `ai-elements-ui` |
 | [FileImage](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-image.html) | `ai-elements-ui` |
 | [FileAttachment](../api/ai-elements-ui/dev.ai.elements.ui.chat/-file-attachment.html) | `ai-elements-ui` |
 | [AttachmentStrip](../api/ai-elements-ui/dev.ai.elements.ui.chat/-attachment-strip.html) | `ai-elements-ui` |

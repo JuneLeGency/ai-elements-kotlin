@@ -155,6 +155,10 @@ public final class dev/ai/elements/ui/chat/AiElementsRenderers {
 	public final fun getTools ()Ljava/util/Map;
 }
 
+public final class dev/ai/elements/ui/chat/AsyncReplyKt {
+	public static final fun AsyncReply (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class dev/ai/elements/ui/chat/AttachmentsKt {
 	public static final fun AttachmentStrip--jt2gSs (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;II)V
 	public static final fun FileAttachment-6a0pyJM (Ldev/ai/elements/core/model/FilePart;Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;II)V
@@ -191,6 +195,12 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentWorkQueueKt
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AgentWorkQueueKt;
 	public fun <init> ()V
 	public final fun getLambda$8966938$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class dev/ai/elements/ui/chat/ComposableSingletons$AsyncReplyKt {
+	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AsyncReplyKt;
+	public fun <init> ()V
+	public final fun getLambda$2004825878$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class dev/ai/elements/ui/chat/ComposableSingletons$ChatKt {
