@@ -1,0 +1,12 @@
+<resources>
+    <string name="live_preparing">正在準備呼叫工具</string>
+    <string name="live_search">正在搜尋網頁</string>
+    <string name="live_read">正在閱讀網頁</string>
+    <string name="live_knowledge">正在查找知識庫資料</string>
+    <string name="live_calculate">正在計算</string>
+    <string name="live_file">正在儲存檔案</string>
+    <string name="live_tool">正在使用工具</string>
+    <string name="live_results">正在整理工具結果</string>
+    <string name="live_error">工具傳回錯誤</string>
+    <string name="live_denied">工具呼叫已被拒絕</string>
+</resources>

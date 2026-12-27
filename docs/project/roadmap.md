@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Tool activity in chat** · Unit tests cover phase selection and conversation isolation. API 37 offline replay verified the combined history action and reopening both versions.
+
 ✅ **[Versioned task files](../guides/personal-agent.md#task-files)** · Bailian Qwen4-Max created a Three.js game and added a live timer in a second turn. API 37 verified both versions, inverse turns, reset and reopening after force-stop without another inference.
 
 ✅ **Result access** · API 37 offline replay of a Bailian task verified visible file access in chat and history, folding instructions, inverse turns and reset. UI API check passed.

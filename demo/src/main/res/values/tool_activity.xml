@@ -1,0 +1,12 @@
+<resources>
+    <string name="live_preparing">Preparing a tool call</string>
+    <string name="live_search">Searching the web</string>
+    <string name="live_read">Reading a web page</string>
+    <string name="live_knowledge">Looking through the knowledge base</string>
+    <string name="live_calculate">Calculating</string>
+    <string name="live_file">Saving your file</string>
+    <string name="live_tool">Using a tool</string>
+    <string name="live_results">Reviewing tool results</string>
+    <string name="live_error">A tool returned an error</string>
+    <string name="live_denied">Tool call declined</string>
+</resources>

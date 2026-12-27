@@ -106,14 +106,17 @@ internal fun progressRows(
     feedback: List<TaskHumanFeedback>,
     onOpen: (String, String) -> Unit,
     directRuns: Set<String>,
+    activity: Map<Pair<String, String>, Int>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
     ConversationReport(run.runId, run.createdAt) {
+        val tool = activity[run.id to run.runId]
         val label = when {
             run.status == AgentTaskStatus.WAITING_APPROVAL -> R.string.reply_approval
             run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
             run.status == AgentTaskStatus.QUEUED -> R.string.reply_wait
+            tool != null -> tool
             receipt?.lastDecision == "APPROVED" -> R.string.reply_continue
             else -> R.string.reply_working
         }
@@ -193,7 +196,8 @@ internal fun reportsFor(
                     fold && !expanded.value -> ""
                     else -> answer
                 },
-                    stringResource(R.string.reply_details), open,
+                    if (count != null && count > 0) stringResource(R.string.art_calls, count)
+                    else stringResource(R.string.reply_details), open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
                         change != null || task.isFinalStage || composed && !interleaved -> null
@@ -201,11 +205,6 @@ internal fun reportsFor(
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
-                    if (count != null && count > 0) {
-                        TextButton(onClick = open, modifier = Modifier.testTag("tool-history-${report.runId}")) {
-                            Text(stringResource(R.string.art_calls, count))
-                        }
-                    }
                     if (fold) {
                         TextButton(onClick = { expanded.value = !expanded.value },
                             modifier = Modifier.testTag("instructions-${report.runId}")) {

@@ -100,6 +100,29 @@ class HistoryDisplayTest {
         assertNull(panel.resolve(emptyList()))
     }
 
+    @Test fun liveToolActivityIsScopedAndDoesNotExposeArgumentsOrStaleSteps() {
+        val running = AgentTaskStatus.RUNNING
+        val attempt = TaskAttempt("run", running, 1, startedAt = 2)
+        val prompt = Message("p", Role.USER, listOf(TextPart("text", "private")))
+        val last = ToolPart("call", "web_search", ToolState.INPUT_AVAILABLE, input = "private-query")
+        fun active(vararg parts: ToolPart) = AgentTask("task", "chat", "run", "agent", "private", 1,
+            status = running, attempts = listOf(attempt),
+            messages = listOf(prompt, Message("reply", Role.ASSISTANT, parts.toList())))
+        val task = active(last)
+        assertEquals(R.string.live_search, task.activityLabel("chat"))
+        assertNull(task.activityLabel("other"))
+        assertNull(task.copy(inlinePending = true).activityLabel("chat"))
+        assertNull(task.copy(status = AgentTaskStatus.WAITING_INPUT).activityLabel("chat"))
+        assertNull(task.copy(runId = "new").activityLabel("chat"))
+        assertEquals(R.string.live_preparing, active(last.copy(state = ToolState.INPUT_STREAMING)).activityLabel("chat"))
+        assertEquals(R.string.live_tool, active(last.copy(name = "private-name")).activityLabel("chat"))
+        val done = last.copy(id = "done", state = ToolState.OUTPUT_AVAILABLE, output = "private-result")
+        assertEquals(R.string.live_results, active(done).activityLabel("chat"))
+        assertEquals(R.string.live_search, active(last, done).activityLabel("chat"))
+        assertNull(active(done).copy(messages = listOf(prompt, Message("reply", Role.ASSISTANT,
+            listOf(done, TextPart("answer", "private"))))).activityLabel("chat"))
+    }
+
     @Test fun activeShortcutsRespectConversationDeliveryAndInlineOwnership() {
         val attempt = TaskAttempt("live", AgentTaskStatus.RUNNING, 5, startedAt = 7)
         val task = AgentTask("id", "mine", "live", "private-grant", "token=private-goal", 1,

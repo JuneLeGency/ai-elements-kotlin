@@ -263,6 +263,8 @@ HTML runs only on demand with network loads, file access and navigation blocked.
 
 ## Inspect a background run { #run-progress }
 
+The development Demo shows activity from the current run, with approvals and questions taking priority. Open the combined steps and tool count action for the original history. A tool result alone cannot certify a task-specific outcome.
+
 In **0.7.0**, open **Chat mode and tasks**. Classic chat and Personal assistant share the same execution choices. The selected layout controls the shortcuts. You can keep chatting while a task runs.
 
 | Choice | Behavior |

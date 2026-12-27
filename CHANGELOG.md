@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Show background tool activity in chat and combine tool count and run history in one action.
+
 - Revise a selected personal task file with natural language, compare the original and new file offline, and keep earlier runs intact.
 
 - Open published files in chat and run history. Long instructions can collapse, and `AsyncReply` wraps actions on narrow screens.

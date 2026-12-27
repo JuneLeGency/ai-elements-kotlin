@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -77,6 +78,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ConversationRepository(app)
     internal val taskRuntime = demo.tasks
     internal val automation get() = demo.personalAutomation
+    internal fun toolActivity(owner: String) = taskRuntime.tasks.map { tasks ->
+        buildMap {
+            for (task in tasks) task.activityLabel(owner)?.let { put(task.id to task.runId, it) }
+        }
+    }.distinctUntilChanged()
+
     // Keep token-level updates in the detail page. The timeline only needs the current prompt and status.
     internal val taskSummaries = taskRuntime.tasks.map { tasks ->
         tasks.map { task ->

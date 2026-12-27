@@ -1,6 +1,9 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.chat.AgentTaskView
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.core.model.FilePart
@@ -14,6 +17,29 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/** Only the local resource ID crosses into the timeline. A streamed argument is not a call receipt. */
+internal fun AgentTask.activityLabel(owner: String): Int? {
+    if (conversationId != owner || status != AgentTaskStatus.RUNNING || inlinePending || reportedInline) return null
+    val parts = runProgress(runId)?.messages?.singleOrNull()?.parts ?: return null
+    val active = parts.filterIsInstance<ToolPart>().lastOrNull { it.isStreaming }
+    val tool = active ?: parts.lastOrNull() as? ToolPart ?: return null
+    return when (tool.state) {
+        ToolState.INPUT_STREAMING -> R.string.live_preparing
+        ToolState.INPUT_AVAILABLE -> when (tool.name) {
+            "web_search" -> R.string.live_search
+            "web_fetch" -> R.string.live_read
+            "search_knowledge" -> R.string.live_knowledge
+            "calculate" -> R.string.live_calculate
+            "publish_artifact" -> R.string.live_file
+            else -> R.string.live_tool
+        }
+        ToolState.APPROVAL_REQUESTED -> null
+        ToolState.OUTPUT_AVAILABLE -> if (tool.preliminary) R.string.live_tool else R.string.live_results
+        ToolState.OUTPUT_ERROR -> R.string.live_error
+        ToolState.OUTPUT_DENIED -> R.string.live_denied
+    }
+}
 
 /** Task shortcuts belong to the originating timeline only. Keep streamed payloads out of list rows. */
 internal fun DeliveryPreferences.backgroundRuns(conversationId: String, tasks: List<AgentTask>): List<AgentTaskView> {
