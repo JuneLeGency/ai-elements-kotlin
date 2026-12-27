@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Request the next layout when following a newly sent message. This prevents reentrant measurement when a conversation is composed inside a measuring parent.
+
 - Add `GoalInterpreter` to `harness-planning` and read-only goals to the Demo task center. Consolidate duplicate reads and require current evidence for a positive assessment.
 
 - Add `begin` and `advance` for evidence-bound follow-up and correction of confirmed failed reads. New Demo goals retain the three-read limit.

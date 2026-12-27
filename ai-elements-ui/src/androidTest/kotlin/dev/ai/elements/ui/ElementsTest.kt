@@ -845,6 +845,26 @@ class ElementsTest {
         }
     }
 
+    @Test fun sendingInsideSubcomposition_requestsLatestWithoutReentrantLayout() {
+        var messages by mutableStateOf(List(36) { n ->
+            Message("u$n", Role.USER, listOf(TextPart("t", "question $n")))
+        })
+        compose.setContent {
+            AiElementsTheme(dynamicColor = false) {
+                androidx.compose.foundation.layout.BoxWithConstraints {
+                    Conversation(ChatState(messages = messages), modifier = Modifier.height(maxHeight / 2))
+                }
+            }
+        }
+        compose.onNodeWithText("question 35").assertIsDisplayed()
+        compose.onNodeWithTag("conversation").performScrollToIndex(0)
+        compose.onNodeWithText("question 0").assertIsDisplayed()
+        compose.runOnIdle {
+            messages = messages + Message("new", Role.USER, listOf(TextPart("t", "new request")))
+        }
+        compose.onNodeWithText("new request").assertIsDisplayed()
+    }
+
     /** Opening another conversation shows its end in the very first frame, without scrolling to it. */
     @Test
     fun openingAConversation_startsAtItsEnd() {

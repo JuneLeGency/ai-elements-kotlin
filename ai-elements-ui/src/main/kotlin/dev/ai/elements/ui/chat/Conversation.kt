@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,20 +140,21 @@ fun Conversation(
         val rowsFor: (Message) -> List<AssistantRow> = { m -> rowCache.getOrPut(m) { assistantRows(m) } }
         SideEffect { rowCache.keys.retainAll(state.messages.toSet()) }
 
-        // Opening a conversation shows its end in the very first frame: the scroll is requested
-        // before that frame's layout (no frame at the top, no visible scroll down).
+        // A conversation may be subcomposed while its parent is measuring. Opening a
+        // thread and sending a message must request the next layout, never force one here.
         val conversationKey = state.messages.firstOrNull()?.id ?: ordered.firstOrNull()?.id
-        val shownConversation = remember { arrayOfNulls<String>(1) }
+        val userCount = state.messages.count { it.role == Role.USER }
+        val requested = remember(stick, conversationKey, userCount) { booleanArrayOf(false) }
         SideEffect {
-            if (conversationKey != null && conversationKey != shownConversation[0]) {
-                shownConversation[0] = conversationKey
-                val lastIndex = state.messages.sumOf { if (it.role == Role.USER) 1 else rowsFor(it).size } + ordered.size - 1
-                stick.startAtBottom(lastIndex)
+            if (conversationKey != null && !requested[0]) {
+                requested[0] = true
+                val messages = state.messages.sumOf { if (it.role == Role.USER) 1 else rowsFor(it).size }
+                val forms = if (onInputResponse == null) 0 else state.inputRequests.size
+                val statusRow = if (state.status == ChatStatus.SUBMITTED ||
+                    (state.status == ChatStatus.ERROR && state.error != null)) 1 else 0
+                stick.startAtBottom(messages + ordered.size + forms + statusRow - 1)
             }
         }
-        // Sending a message starts at the bottom and follows.
-        val userCount = state.messages.count { it.role == Role.USER }
-        LaunchedEffect(userCount) { if (userCount > 0) stick.jumpToLatest() }
 
         MaybeComputerScaffold(if (outer == null) computer else null, state.messages, modifier) {
             Box(Modifier.fillMaxSize().nestedScroll(stick.connection)) {
