@@ -4,6 +4,7 @@ import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -44,6 +45,77 @@ class GoalInterpreterTest {
     }
     private fun plan(vararg steps: String) = """{"steps":[${steps.joinToString()}]}"""
     private fun store() = TaskPlanStore(folder.root, "station", "seed")
+
+    private suspend fun single(agent: GoalInterpreter): GoalWorkflow {
+        response = plan(step("a", "A"))
+        return store().prepareGoal({ granted }, { true }, { _, run, ref -> ref == run }) {
+            requireNotNull(agent.begin("inspect"))
+        }
+    }
+
+    @Test fun handoffPreservesProducerAndUsesExactReceiptAfterReopen() = runBlocking<Unit> {
+        val agent = agent()
+        val original = single(agent)
+        val first = original.execute(1, 1) { it.runId }.progress.single()
+        response = plan(step("b", "B"))
+        var proof = "B"
+        val updated = agent.advance("inspect", original, excerpt = { id, run ->
+            assertEquals("a", id)
+            assertEquals(first.runId, run)
+            proof
+        }) { read, facts -> read.arguments["station"].toString() == "\"${facts.getValue("a")}\"" }
+        assertNotNull(updated)
+        assertTrue(runCatching { original.progress() }.isFailure)
+        val restored = store().prepareGoal({ true }, { true }, { _, run, ref -> run == ref }) { error("no replan") }
+        assertEquals(setOf("a"), restored.draft.steps.last().dependsOn)
+        val result = restored.execute(1, 2) { job ->
+            assertEquals(first.runId, job.inputs.single().reference)
+            job.runId
+        }
+        assertTrue(result.completed)
+        assertEquals(1, result.outcomes.size)
+        response = plan(step("d", "D"))
+        assertTrue(runCatching {
+            agent.advance("inspect", restored, excerpt = { _, _ -> proof }) { _, _ -> proof = "changed"; true }
+        }.isFailure)
+        assertEquals(2, restored.progress().size)
+    }
+
+    @Test fun correctionRequiresExactStoppedOwnerAndCannotLoopOrReplay() = runBlocking<Unit> {
+        val agent = agent()
+        val workflow = single(agent)
+        val first = workflow.execute(1, 1) { null }.progress.single()
+        response = plan(step("b", "B"))
+        assertNull(agent.advance("inspect", workflow, first.copy(runId = "stale"), { _, _ -> null }) { _, _ -> true })
+        assertNull(agent.advance("inspect", workflow, first, { _, _ -> null }) { _, _ -> false })
+        response = plan(step("b", "A"))
+        assertNull(agent.advance("inspect", workflow, first, { _, _ -> null }) { _, _ -> true })
+        assertEquals(first.runId, workflow.progress().single().runId)
+        response = plan(step("b", "B"))
+        val next = requireNotNull(agent.advance("inspect", workflow, first, { _, _ -> null }) { _, _ -> true })
+        val late = workflow.draft.approve(true) { _, _, _ -> true }
+        assertTrue(runCatching { late.complete(TaskPlanStore(folder.root, "station", first.runId), "a", "late") }.isFailure)
+        val second = next.execute(1, 1) { null }.progress.single()
+        assertNotEquals(first.runId, second.runId)
+        val before = requests
+        assertNull(agent.advance("inspect", next, second, { _, _ -> null }) { _, _ -> true })
+        assertEquals(before, requests)
+    }
+
+    @Test fun concurrentReplacementsHaveOnlyOneWinner() = runBlocking<Unit> {
+        val agent = agent()
+        val workflow = single(agent)
+        val failed = workflow.execute(1, 1) { null }.progress.single()
+        response = plan(step("b", "B"))
+        val competing = async {
+            runCatching { agent.advance("inspect", workflow, failed, { _, _ -> null }) { _, _ -> true } }.getOrNull()
+        }
+        val attempt = runCatching {
+            agent.advance("inspect", workflow, failed, { _, _ -> null }) { _, _ -> true }
+        }
+        val other = competing.await()
+        assertEquals(1, listOfNotNull(attempt.getOrNull(), other).size)
+    }
 
     @Test fun identicalReadsShareReceiptsAndRewireChildren() = runBlocking<Unit> {
         val interpreter = agent()

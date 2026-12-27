@@ -100,6 +100,50 @@ class GoalWorkflow internal constructor(
         return graph.progress(store).also { check(authorized()) }
     }
 
+    internal suspend fun snapshotRows(): List<TaskPlanStore.Step> =
+        store.evaluate { rows, _ ->
+            check(authorized())
+            graph.inspect(rows)
+            null to rows
+        }
+
+    /** Install one dependent read, or retire the exact owner of a confirmed failed read. */
+    internal suspend fun changeRead(
+        original: List<TaskPlanStore.Step>,
+        step: GoalDraftStep,
+        failed: GoalStepProgress?,
+        stillValid: () -> Boolean,
+    ): GoalWorkflow {
+        val revised = if (failed == null) definition.steps + step
+            else definition.steps.map { if (it.id == failed.item.id) step else it }
+        val next = GoalPlanDraft(revised, "continuation").snapshot()
+        check(authorized() && approve(next.snapshot()))
+        currentCoroutineContext().ensureActive()
+        store.replaceAll { rows, writer ->
+            check(rows == original && authorized() && stillValid()) { "Stale continuation" }
+            val state = graph.inspect(rows)
+            check(step.dependsOn.all { state.getValue(it) == GoalStepState.VERIFIED })
+            val item = next.toPlanItems().single { it.id == step.id }
+            val replacement = if (failed == null) {
+                check(state.values.all { it == GoalStepState.VERIFIED })
+                rows + TaskPlanStore.Step(item, writer, parents = step.dependsOn)
+            } else {
+                check(state.getValue(step.id) == GoalStepState.RUNNING)
+                rows.map { old ->
+                    if (old.item.id != step.id) old else {
+                        check(old.runId == failed.runId && old.item == failed.item && old.parents == step.dependsOn)
+                        check(old.priorOwners.isEmpty() && old.evidence == null)
+                        TaskPlanStore.Step(item, java.util.UUID.randomUUID().toString(),
+                            priorOwners = listOf(old.runId), parents = step.dependsOn)
+                    }
+                }
+            }
+            check(authorized() && stillValid())
+            replacement to Unit
+        }
+        return GoalWorkflow(store, next, authorized, approve, verify)
+    }
+
     /** Adopt only a verified receipt from the exact interrupted owner. No new dispatch. */
     suspend fun reconcile(receipt: suspend (stepId: String, runId: String) -> String?): List<GoalStepProgress> {
         for (step in progress()) {

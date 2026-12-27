@@ -29,6 +29,36 @@ import org.junit.rules.TemporaryFolder
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
 
+    @Test fun publishedConsumerCanAppendAReadBoundToAnExistingReceipt() = runBlocking<Unit> {
+        val answers = listOf("6*7", "42+8").iterator()
+        val backend = ChatBackend {
+            val expression = answers.next()
+            val step = """{"id":"a","tool":"calculate","arguments":{"expression":"$expression"},"criterion":"evaluate","dependsOn":[]}"""
+            flowOf(ChatEvent.TextDelta("proposal", """{"steps":[$step]}"""), ChatEvent.Finish)
+        }
+        val goal = "Get the product, then add eight"
+        val agent = GoalInterpreter(backend, listOf(CalculatorTool), { true }, {}, maxSteps = 2)
+        val receipts = mutableMapOf<String, String>()
+        val original = TaskPlanStore(files.root, "relay", "seed").prepareGoal(
+            { true }, { it.steps.size <= 2 }, { _, run, ref -> ref == run && run in receipts },
+        ) { requireNotNull(agent.begin(goal)) }
+        suspend fun work(job: dev.ai.elements.harness.planning.GoalDispatch): String {
+            receipts[job.runId] = requireNotNull(agent.execute(job, { true }, ToolApprover { false }) {})
+            return job.runId
+        }
+        val first = original.execute(1, 1, worker = ::work).progress.single()
+        val next = requireNotNull(agent.advance(goal, original, excerpt = { _, run -> receipts[run] }) { action, facts ->
+            action.arguments.getValue("expression").toString() == "\"${facts.getValue("a")}+8\""
+        })
+        val result = next.execute(1, 2) { job ->
+            assertEquals(first.runId, job.inputs.single().reference)
+            work(job)
+        }
+        assertTrue(result.completed)
+        assertEquals("50", receipts.getValue(result.progress.last().runId))
+        assertEquals(2, receipts.size)
+    }
+
     @Test fun interpretAndAssessOnlyPublishedReads() = runBlocking<Unit> {
         val goal = "Multiply 9 by 5"
         val proposed = """{"steps":[{"id":"a","tool":"calculate","arguments":{"expression":"9*5"},"criterion":"product","dependsOn":[]}]}"""

@@ -235,6 +235,9 @@ class GoalPlan(
         step.item.copy(status = TaskStatus.PENDING) == approved[step.item.id] &&
             (step.parents == null || step.parents == parents[step.item.id])
 
+    internal fun inspect(rows: List<Step>): Map<String, GoalStepState> =
+        evaluate(rows).mapValues { it.value.second }
+
     private fun evaluate(rows: List<Step>): Map<String, Pair<Step, GoalStepState>> {
         val byId = rows.associateBy { it.item.id }
         check(byId.keys == approved.keys && rows.all(::matchesDefinition)) {
