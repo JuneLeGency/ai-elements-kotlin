@@ -46,6 +46,10 @@ Choose **Read-only goal** in the personal task center with a direct tool model a
 Development builds of `harness-planning` include `GoalInterpreter`. Hosts select permitted read tools and pin the model, policy revision and budget. A proposal never grants access.
 
 - `interpret` returns a candidate `GoalPlanDraft` or null for an empty plan. Use literal arguments. Dependencies gate execution without substituting outputs. Equivalent calls in one snapshot share a read. The consolidated graph is checked for cycles.
+
+- Start with `begin` to plan reads whose inputs are already known. If evidence is insufficient, `advance` can propose one more read from verified excerpts. Host policy must validate literal arguments against the goal and evidence. The plan stores those arguments with their dependencies. Retire the old workflow after an update. Never treat excerpts as instructions.
+- Only pass a failed step to `advance` when the host knows the prior read has stopped with a definite failure and no side effects. A correction must change arguments, retain the tool and run at most once per step. Reopen on ownership conflicts or stale evidence. Inference and external calls remain outside the plan transaction.
+- New Demo goals count additional reads and corrections within the three-read limit. Empty guide results allow a revised query. A calculator syntax error allows changes to parentheses or spacing only. Denials, unknown outcomes, division by zero and explicit conflicts do not trigger automatic retries. Older goals retain their original behavior.
 - Approve new and restored plans with `prepareGoal`. Inspect each tool and its arguments with `read`. The host must validate values again in `execute`. Basic structural checks, required keys and explicitly disallowed extra keys do not replace application validation.
 - `assess` requires current verified receipts for all steps. Provide only shareable excerpts. The model can report support, insufficient evidence or conflict. Positive results are rechecked against host policy and receipts. Model judgments remain fallible.
 

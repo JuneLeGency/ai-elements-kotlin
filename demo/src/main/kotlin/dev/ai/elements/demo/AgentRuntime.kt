@@ -598,11 +598,11 @@ class AgentRuntime(
     internal fun parallelGoal(id: String): ParallelGoal =
         parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
 
-    internal fun interpretedAgent(): String {
+    internal fun interpretedAgent(adaptive: Boolean = true): String {
         val route = parallelRoute()
         val research = agents.settings.value.research
         val guides = research.taskGrant?.takeIf { research.guides } ?: "none"
-        return route.owner + "/interpret-v1:" + guides + route.spend
+        return route.owner + (if (adaptive) "/interpret-v2:" else "/interpret-v1:") + guides + route.spend
     }
 
     internal fun evidenceAgent(): String {
@@ -623,7 +623,7 @@ class AgentRuntime(
         fun valid() = providers.selected == profile && agents.settings.value.let {
             it.search == snapshot.search && it.research == snapshot.research && it.spending[profile.id] == price
         } && runCatching {
-            (if (task.isInterpreted) interpretedAgent() else evidenceAgent()) == task.agent
+            (if (task.isInterpreted) interpretedAgent(task.adaptiveReads) else evidenceAgent()) == task.agent
         }.getOrDefault(false)
         check(valid())
         val plain = profile.copy(systemPrompt = "")
@@ -1200,7 +1200,7 @@ class AgentRuntime(
     /** Base policy before any approved [BudgetWatch] extensions are added. */
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
         if (task.isEvidenceTask || task.isInterpreted) {
-            val target = if (task.isInterpreted) interpretedAgent() else evidenceAgent()
+            val target = if (task.isInterpreted) interpretedAgent(task.adaptiveReads) else evidenceAgent()
             require(task.agent == target && task.goal.length in 2..200 && task.goal.none(Char::isISOControl) &&
                 task.attempts.drop(1).all { it.restartedFrom != null })
             val reads = if (task.isInterpreted) buildSet {

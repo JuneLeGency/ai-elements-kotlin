@@ -77,7 +77,21 @@ class Relay(http.server.BaseHTTPRequestHandler):
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
         if phase == "interpret":
             prefixes = ["Plan the minimum", "Check every user"]
-            require(self.server.calls < 2 and prompt.startswith(prefixes[self.server.calls])
+            if self.server.adaptive:
+                print("Read goal", self.server.calls + 1,
+                      "assessment" if prompt.startswith("Check every user") else
+                      "repair" if "This read failed" in prompt else
+                      "continuation" if "Facts:" in prompt else "proposal", flush=True)
+                prefixes *= 3
+                if self.server.calls == 2:
+                    require("2–6" in prompt and "Facts:" in prompt, "Missing verified guide input")
+                if self.server.calls == 3:
+                    require("54" in prompt and "calculate" in prompt, "Missing calculated receipt")
+                if self.server.calls == 4:
+                    require("This read failed" in prompt, "Expected a correction request")
+                if self.server.calls == 5:
+                    require("333" in prompt and "calculate" in prompt, "Missing repaired receipt")
+            require(self.server.calls < len(prefixes) and prompt.startswith(prefixes[self.server.calls])
                     and not request.get("tools"), "Unexpected goal request")
             require("web_search" not in prompt and "web_fetch" not in prompt, "Unexpected network tool")
         elif self.server.evidence:
@@ -216,10 +230,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or "--interpret" not in sys.argv, "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
-        require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"]),
-                "Choose one of --cost, --interpret or --evidence for local inference")
+        require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
+                                        ["--adaptive", "--local"]),
+                "Choose one of --cost, --interpret, --adaptive or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -284,6 +299,7 @@ def main():
         server.dag = "--parallel-dag" in sys.argv
         server.cost = "--cost" in sys.argv
         server.evidence = "--evidence" in sys.argv
+        server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
         kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
@@ -294,7 +310,7 @@ def main():
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
                 "-e", "modelId", model, "-e", "goalPhase", phase, "-e", "evalPort", str(server.server_port),
-                "-e", "evidence", str(server.evidence).lower(),
+                "-e", "evidence", str(server.evidence).lower(), "-e", "adaptive", str(server.adaptive).lower(),
                 "-e", "dag", str(server.dag).lower(), "-e", "cost", str(server.cost).lower(),
                 "-e", "handoff", str(handoff).lower(),
                 "-e", "queuedRetry", str("--queued-retry" in sys.argv).lower(),
@@ -377,9 +393,9 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
-            if "--interpret" in sys.argv:
+            if "--interpret" in sys.argv or "--adaptive" in sys.argv:
                 instrument("interpret")
-                require(server.calls == 2, "Expected a proposal and one assessment")
+                require(server.calls == (6 if server.adaptive else 2), "Unexpected proposal or assessment count")
                 image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/interpreted.png"],
                                        capture_output=True, timeout=30, check=True).stdout
                 require(image.startswith(b"\x89PNG"), "Missing task panel")

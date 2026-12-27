@@ -1,0 +1,50 @@
+package dev.ai.elements.demo
+
+import dev.ai.elements.core.agent.CalculatorTool
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.chat.ToolApprover
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.harness.planning.GoalAssessment
+import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.harness.runHeadless
+import dev.ai.elements.harness.runtime.AgentTask
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class AdaptiveReadPolicyTest {
+    @get:Rule val files = TemporaryFolder()
+
+    private fun plan(expression: String) =
+        """{"steps":[{"id":"a","tool":"calculate","arguments":{"expression":"$expression"},"criterion":"product","dependsOn":[]}]}"""
+
+    private suspend fun runCase(id: String, first: String, vararg answers: String): List<ToolPart> {
+        val revision = if (id == "legacy") "v1" else "v2"
+        val task = AgentTask(id, "chat", "run", "local/interpret-$revision:none", "Calculate (37 * 9)", 1)
+        val responses = listOf(plan(first), *answers).iterator()
+        val model = ChatBackend {
+            flowOf(ChatEvent.TextDelta("t", responses.next()), ChatEvent.Finish)
+        }
+        val goal = InterpretedGoal(task, TaskPlanStore(files.root, id, "run"), { listOf(CalculatorTool) },
+            { true }, model, ToolApprover { false }) { it.name }
+        val result = runHeadless(goal.backend(), task.goal)
+        assertFalse(responses.hasNext())
+        assertTrue(result.text.startsWith(GoalAssessment.INSUFFICIENT.name))
+        return result.parts.filterIsInstance<ToolPart>()
+    }
+
+    @Test fun unknownOperandsAndChangedOperatorsAreNotCorrections() = runBlocking<Unit> {
+        assertEquals(1, runCase("operator", "(37*9", plan("37+9")).size)
+        assertEquals(1, runCase("operand", "(37*9", plan("37*8")).size)
+        assertEquals(1, runCase("guess", "37*9", "INSUFFICIENT", plan("333+77")).size)
+    }
+
+    @Test fun legacyAndUndefinedArithmeticNeverTriggerARepair() = runBlocking<Unit> {
+        assertEquals(1, runCase("legacy", "(37*9").size)
+        assertEquals(1, runCase("undefined", "37/0").size)
+    }
+}

@@ -1,6 +1,7 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.CalculatorTool
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
@@ -22,7 +23,8 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
-internal val AgentTask.isInterpreted get() = "/interpret-v1:" in agent
+internal val AgentTask.adaptiveReads get() = "/interpret-v2:" in agent
+internal val AgentTask.isInterpreted get() = adaptiveReads || "/interpret-v1:" in agent
 
 /** Local, static reads only. No external search, device actions or model-defined permissions. */
 internal class InterpretedGoal(
@@ -45,6 +47,37 @@ internal class InterpretedGoal(
         }
     }
 
+    // A proposed handoff is data, not an instruction. The host only permits numeric
+    // operands from the goal or verified passages, and guide terms from the same sources.
+    private fun grounded(read: GoalRead, facts: Map<String, String>): Boolean {
+        val input = (read.arguments.values.single() as JsonPrimitive).content
+        val source = (listOf(task.goal) + facts.values).joinToString("\n")
+        if (read.tool == "calculate") {
+            val number = Regex("""\d+(?:\.\d+)?""")
+            val known = number.findAll(source).map { it.value }.toSet()
+            val operands = number.findAll(input).map { it.value }.toList()
+            return operands.isNotEmpty() && operands.all { it in known }
+        }
+        return input.trim().split(Regex("""\s+""")).all { source.contains(it, ignoreCase = true) }
+    }
+
+    private fun syntaxError(expression: String): Boolean = try {
+        CalculatorTool.evaluate(expression)
+        false
+    } catch (_: IllegalArgumentException) {
+        true
+    }
+
+    private fun safeCorrection(original: GoalRead, next: GoalRead): Boolean {
+        if (original.tool != next.tool) return false
+        if (original.tool != "calculate") return true
+        fun formula(read: GoalRead) = (read.arguments.getValue("expression") as JsonPrimitive).content
+        fun tokens(read: GoalRead) = Regex("""\d+(?:\.\d+)?|[^\s()]""").findAll(formula(read)).map { it.value }.toList()
+        // An undefined calculation is not an invitation to change the requested arithmetic.
+        return tokens(original) == tokens(next) && !syntaxError(formula(next)) &&
+            CalculatorTool.evaluate(formula(next)).isFinite()
+    }
+
     fun backend() = ChatBackend {
         channelFlow {
             check(valid())
@@ -61,14 +94,18 @@ internal class InterpretedGoal(
             }
 
             val newGoal = store.get().isEmpty()
-            val proposed = if (newGoal) interpreter.interpret(task.goal) else null
+            val proposed = when {
+                !newGoal -> null
+                task.adaptiveReads -> interpreter.begin(task.goal)
+                else -> interpreter.interpret(task.goal)
+            }
             if (newGoal && proposed == null) {
                 check(valid())
                 send(ChatEvent.TextDelta("assessment", label(GoalAssessment.INSUFFICIENT)))
                 send(ChatEvent.Finish)
                 return@channelFlow
             }
-            val workflow = store.prepareGoal(valid, { draft ->
+            var workflow = store.prepareGoal(valid, { draft ->
                 draft.steps.size <= 3 && draft.steps.all { allowed(interpreter.read(it)) }
             }, { id, run, ref -> run == ref && evidence(id, run) != null }) { requireNotNull(proposed) }
             actions = workflow.draft.steps.associate { it.id to interpreter.read(it) }
@@ -78,22 +115,56 @@ internal class InterpretedGoal(
                     check(task.attempts.lastOrNull()?.restartedFrom != null && valid())
                     step.item.id to step.runId
                 }
-            val result = workflow.execute(1, 3, retries) { job ->
-                var reply = Message(job.runId, Role.ASSISTANT)
-                val value = interpreter.execute(job, ::allowed, approvals) { event ->
-                    send(event)
-                    reply = reply.reduce(event, System.currentTimeMillis())
-                    if (event is ChatEvent.ToolOutput && !event.preliminary && event.id == job.runId) {
-                        receipts[job.runId] = reply.parts.filterIsInstance<ToolPart>().single()
-                    }
+            var pendingRetries = retries
+            var assessment = GoalAssessment.INSUFFICIENT
+            fun excerpt(id: String, run: String) = evidence(id, run)?.take(1500)
+            // A confirmed local miss is safe to correct. Unknown failures, cancellations,
+            // denied approvals and uncommitted outputs never enter this path.
+            fun confirmedMiss(id: String, run: String): Boolean {
+                val call = receipts[run] ?: return false
+                val action = actions.getValue(id)
+                if (call.name != action.tool || call.preliminary || Json.parseToJsonElement(call.input) != action.arguments)
+                    return false
+                return when (action.tool) {
+                    "search_knowledge" -> call.state == ToolState.OUTPUT_AVAILABLE && call.output == "No matching knowledge."
+                    "calculate" -> call.state == ToolState.OUTPUT_ERROR &&
+                        syntaxError((action.arguments.getValue("expression") as JsonPrimitive).content)
+                    else -> false
                 }
-                if (value != null && evidence(job.item.id, job.runId) == value) job.runId else null
             }
-            check(valid())
-            val assessment = if (!result.completed) GoalAssessment.INSUFFICIENT else interpreter.assess(
-                task.goal, workflow, { id, run -> evidence(id, run)?.take(1500) },
-            ) { it.keys == actions.keys }
-            val lines = result.progress.filter { it.state == GoalStepState.VERIFIED }.map { step ->
+            for (round in 1..3) {
+                val result = workflow.execute(1, 3, pendingRetries) { job ->
+                    var reply = Message(job.runId, Role.ASSISTANT)
+                    val value = interpreter.execute(job, ::allowed, approvals) { event ->
+                        send(event)
+                        reply = reply.reduce(event, System.currentTimeMillis())
+                        if ((event is ChatEvent.ToolOutput && !event.preliminary && event.id == job.runId) ||
+                            (event is ChatEvent.ToolError && event.id == job.runId)) {
+                            receipts[job.runId] = reply.parts.filterIsInstance<ToolPart>().single()
+                        }
+                    }
+                    if (value != null && evidence(job.item.id, job.runId) == value) job.runId else null
+                }
+                pendingRetries = emptyMap()
+                check(valid())
+                val failed = if (result.completed) {
+                    assessment = interpreter.assess(task.goal, workflow, ::excerpt) { it.keys == actions.keys }
+                    if (assessment != GoalAssessment.INSUFFICIENT) break
+                    null
+                } else {
+                    val stopped = result.progress.singleOrNull { it.state == GoalStepState.RUNNING } ?: break
+                    if (!confirmedMiss(stopped.item.id, stopped.runId)) break
+                    stopped
+                }
+                if (round == 3 || !task.adaptiveReads) break
+                workflow = interpreter.advance(task.goal, workflow, failed, ::excerpt) { read, facts ->
+                    allowed(read) && grounded(read, facts) &&
+                        (failed == null || safeCorrection(actions.getValue(failed.item.id), read))
+                } ?: break
+                actions = workflow.draft.steps.associate { it.id to interpreter.read(it) }
+            }
+            val progress = workflow.progress()
+            val lines = progress.filter { it.state == GoalStepState.VERIFIED }.map { step ->
                 val action = actions.getValue(step.item.id)
                 val raw = requireNotNull(evidence(step.item.id, step.runId))
                 val input = action.arguments.values.single() as JsonPrimitive

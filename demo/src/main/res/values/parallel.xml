@@ -51,7 +51,7 @@
     <string name="evidence_dates">The excerpts mention different dates. Check which period applies.</string>
     <string name="goal_title">Read-only goal</string>
     <string name="goal_query">Describe a goal</string>
-    <string name="goal_notice">The model can plan up to three reads using the listed tools. It receives the goal and result excerpts. Model fees may apply.</string>
+    <string name="goal_notice">Up to three local reads, including follow-up checks and corrections. The model receives your goal and result excerpts. Additional model calls may cost more.</string>
     <string name="goal_supported">The model found support in the receipts. Check the results below.</string>
     <string name="goal_missing">Insufficient evidence to confirm the goal.</string>
 </resources>

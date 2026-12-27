@@ -95,6 +95,8 @@ The same loopback configuration works with `LIVE_COST_WORKFLOW=1` and `*LiveCost
 
 With the same leased loopback endpoint use `LIVE_GOAL_INTERPRETER=1` and `*LiveGoalInterpreterTest`. Three synthetic venue requests test model tool selection and conflict detection. `--local --interpret` exercises the Demo task center with guide search and arithmetic on a fresh recovery fixture.
 
+Use `*LiveAdaptiveGoalTest` with the same model settings for handoff, empty-result correction, stopping after two misses and calculator repair. Run `--local --adaptive` with an isolated emulator fixture to derive a value from the guides, calculate with it and repair a seeded malformed expression.
+
 Build a fresh isolated APK pair as described below. Append `--parallel` to the Python command. The test creates the goal through the regular settings and task UI. The relay holds the hotel request locally. Once the fare receipt is visible, the script kills only the fixture process and uses a second instrumentation to inspect the same history and confirm resumption. The test expects six upstream requests, plus an unconfirmed local reservation for the interrupted call. It uses a synthetic trip and forces the calculator for each step. The fixture captures only the task panel.
 
 Use `--parallel-dag` instead for three branches. The primary qwen3.6-flash runs A and B and combines the results. A qwen-plus reviewer on the same connection checks both. After process loss, request metadata-only advice before confirming the retry. Check nine upstream requests in order, one unresolved reservation, the subtotal 608, the final 568 and rejection after revoking the backup grant.

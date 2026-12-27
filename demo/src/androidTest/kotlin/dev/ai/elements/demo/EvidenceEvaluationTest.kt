@@ -25,7 +25,16 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
+import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.harness.planning.GoalDraftStep
+import dev.ai.elements.harness.planning.GoalPlanDraft
+import dev.ai.elements.harness.planning.TaskPlanStore
+import dev.ai.elements.harness.planning.prepareGoal
+import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.TaskRuntime
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.demo.data.ResearchSettings
 import dev.ai.elements.demo.data.SearchSettings
@@ -40,6 +49,35 @@ class EvidenceEvaluationTest {
     private fun tap(tag: String) {
         waitFor(tag)
         compose.onNodeWithTag(tag).performClick()
+    }
+
+    // Seed a deliberately malformed expression before dispatch. The actual calculator,
+    // model, policy, receipts and spending ledger all use the normal Demo implementation.
+    private suspend fun repairFixture(app: DemoApplication) = kotlinx.coroutines.coroutineScope {
+        val runtime = TaskRuntime(this, FileTaskStore(app.filesDir.resolve("repair-fixture.json")),
+            policy = app.runtime::taskPolicy) { task, approver ->
+            ChatBackend { history -> flow {
+                val plan = TaskPlanStore(app.filesDir.resolve("task-data/plans"), task.id, task.runId)
+                plan.prepareGoal({ true }, { true }, { _, _, _ -> false }) {
+                    GoalPlanDraft(listOf(GoalDraftStep("a",
+                        """{"tool":"calculate","arguments":{"expression":"(37 * 9"}}""",
+                        activeForm = "calculator product")))
+                }
+                emitAll(app.runtime.taskBackend(task, approver).stream(history))
+            } }
+        }
+        val id = runtime.submit("test", app.runtime.interpretedAgent(), "Calculate (37 * 9) with the calculator.")
+        val run = runtime.tasks.value.single().runId
+        val done = withTimeout(90_000) { requireNotNull(runtime.await(id, run)) }
+        val parts = done.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
+        assertEquals(AgentTaskStatus.COMPLETED, done.status)
+        assertEquals(listOf(ToolState.OUTPUT_ERROR, ToolState.OUTPUT_AVAILABLE), parts.map { it.state })
+        assertNotEquals(parts.first().id, parts.last().id)
+        assertEquals("333", parts.last().output)
+        assertTrue(done.messages.last().text.startsWith(app.getString(R.string.goal_supported)))
+        val plan = TaskPlanStore(app.filesDir.resolve("task-data/plans"), id, run)
+        assertEquals(parts.last().id, plan.executionFor("a"))
+        assertEquals(2, app.runtime.spendEntries(done).size)
     }
 
     @Test fun interruptBeforeReadingAndReopen() {
@@ -97,9 +135,12 @@ class EvidenceEvaluationTest {
                 assertEquals(summary(), AgentTaskStatus.WAITING_APPROVAL, current().status)
             }
             if (phase == "interpret") {
+                val adaptive = args.getString("adaptive") == "true"
                 tap("goal-new")
                 waitFor("goal-query")
-                compose.onNodeWithTag("goal-query").performTextReplacement("查内置指南中 AgentHarness 的用途，并计算 37 * 9。")
+                compose.onNodeWithTag("goal-query").performTextReplacement(
+                    if (adaptive) "先在内置指南中检索“每项限单行”，查出并行任务可设置的子任务数上限，再调用计算器将这个上限乘以 9。"
+                    else "查内置指南中 AgentHarness 的用途，并计算 37 * 9。")
                 scenario.hideKeyboard()
                 tap("goal-start")
                 compose.waitUntil(120_000) { app.tasks.tasks.value.singleOrNull()?.isActive == false }
@@ -107,11 +148,17 @@ class EvidenceEvaluationTest {
                 assertEquals(summary(), AgentTaskStatus.COMPLETED, done.status)
                 assertEquals(listOf("calculate", "search_knowledge"), calls().map { it.name }.sorted())
                 assertTrue(calls().all { it.state == ToolState.OUTPUT_AVAILABLE })
-                assertEquals("333", calls().single { it.name == "calculate" }.output)
+                if (adaptive) {
+                    assertEquals("search_knowledge", calls().first().name)
+                    assertTrue("2–6" in calls().first().output.orEmpty())
+                    assertTrue("6" in calls().last().input)
+                }
+                assertEquals(if (adaptive) "54" else "333", calls().single { it.name == "calculate" }.output)
                 assertTrue(done.messages.last().text.startsWith(app.getString(R.string.goal_supported)))
                 shot("interpreted")
                 runBlocking {
-                    assertEquals(2, app.runtime.spendEntries(done).size)
+                    assertEquals(if (adaptive) 4 else 2, app.runtime.spendEntries(done).size)
+                    if (adaptive) repairFixture(app)
                     assertTrue(app.agents.saveResearch(app.agents.settings.value.research, ResearchSettings()))
                 }
                 assertTrue(runCatching { app.runtime.taskPolicy(done) }.isFailure)

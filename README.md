@@ -57,6 +57,8 @@ Development builds of `harness-planning` support [recoverable workflows](docs/gu
 
 [Read-only goals](docs/guides/personal-agent.md#interpreted-goal) use a host-approved tool catalog, verified receipts and a separate model assessment.
 
+Development builds can add a read when evidence is insufficient and correct a confirmed failed read under host policy.
+
 Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#task-spend). Supply model prices, reserve spending before dispatch and review estimates by run. The feature is optional and lives in `harness-runtime`.
 
 [Model routing](docs/guides/harness.md#model-routing) can select a compatible model and optionally switch once after a confirmed first-request rejection.
