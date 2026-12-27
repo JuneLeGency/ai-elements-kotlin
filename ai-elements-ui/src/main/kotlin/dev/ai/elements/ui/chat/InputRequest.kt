@@ -67,11 +67,42 @@ import kotlinx.serialization.json.put
 @Composable
 fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, modifier: Modifier = Modifier) {
     var responded by rememberSaveable(request.id) { mutableStateOf(false) }
-    fun respond(response: InputResponse) {
-        if (responded) return
-        responded = true
-        onRespond(response)
+    val draft = remember(request) { InputDraft(request) }
+    InputCard(draft, responded, modifier) {
+        if (!responded) {
+            responded = true
+            onRespond(it)
+        }
     }
+}
+
+/**
+ * In-memory form state for one pending [request]. Keep it above a tab or task switcher.
+ * Allocate a fresh draft per owner, turn and request revision, even when schemas match.
+ * Drop it when access ends. It is neither a persisted response nor an approval.
+ */
+class InputDraft(val request: InputRequest) {
+    internal val form = request.schema?.let { FormValues(it) }
+    internal var sent by mutableStateOf(false)
+
+    /** Re-enable editing only after the host knows the previous submission was not accepted. */
+    fun allowRetry() { sent = false }
+}
+
+/** Render the same [draft] again after navigating away, without resubmitting its contents. */
+@Composable
+fun InputDraftCard(draft: InputDraft, onRespond: (InputResponse) -> Unit, modifier: Modifier = Modifier) {
+    InputCard(draft, draft.sent, modifier) {
+        if (!draft.sent) {
+            draft.sent = true
+            onRespond(it)
+        }
+    }
+}
+
+@Composable
+private fun InputCard(draft: InputDraft, responded: Boolean, modifier: Modifier, respond: (InputResponse) -> Unit) {
+    val request = draft.request
     val style = LocalAiElementStyle.current[AiElementSlot.Form]
     val container = style?.containerColor ?: MaterialTheme.colorScheme.secondaryContainer
     Surface(
@@ -90,7 +121,7 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
             }
             if (responded) return@Column
             val url = request.url
-            val schema = request.schema
+            val form = draft.form
             when {
                 url != null -> {
                     val uriHandler = LocalUriHandler.current
@@ -106,7 +137,7 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
                         }
                     }
                 }
-                schema != null -> SchemaForm(schema, onSubmit = { respond(InputResponse.Accept(it)) }, onDecline = { respond(InputResponse.Decline) })
+                form != null -> FormContent(form, onSubmit = { respond(InputResponse.Accept(it)) }, onDecline = { respond(InputResponse.Decline) })
                 else -> Actions(onDecline = { respond(InputResponse.Decline) }, primary = stringResource(R.string.ai_submit), onPrimary = { respond(InputResponse.Accept()) })
             }
         }
@@ -137,8 +168,20 @@ private fun Actions(onDecline: () -> Unit, primary: String, onPrimary: () -> Uni
  */
 @Composable
 fun SchemaForm(schema: JsonObject, onSubmit: (JsonObject) -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
-    val fields = remember(schema) { SchemaField.all(schema) }
-    val values = remember(schema) { mutableStateMapOf<String, Any>().apply { fields.forEach { f -> f.initial()?.let { put(f.name, it) } } } }
+    FormContent(remember(schema) { FormValues(schema) }, onSubmit, onDecline, modifier)
+}
+
+internal class FormValues(schema: JsonObject) {
+    val fields = SchemaField.all(schema)
+    val values = mutableStateMapOf<String, Any>().apply {
+        fields.forEach { field -> field.initial()?.let { put(field.name, it) } }
+    }
+}
+
+@Composable
+private fun FormContent(form: FormValues, onSubmit: (JsonObject) -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
+    val fields = form.fields
+    val values = form.values
     val errors = fields.associate { it.name to it.error(values[it.name]) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
         fields.forEach { field -> Field(field, values[field.name], errors[field.name]) { values[field.name] = it } }

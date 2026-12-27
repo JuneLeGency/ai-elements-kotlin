@@ -49,6 +49,7 @@
 | [InlineCitation](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-inline-citation.html) | `ai-elements-ui` |
 | [CitationSheet](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-citation-sheet.html) | `ai-elements-ui` |
 | [InputRequestCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-input-request-card.html) | `ai-elements-ui` |
+| [InputDraftCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-input-draft-card.html) | `ai-elements-ui` |
 | [SchemaForm](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-schema-form.html) | `ai-elements-ui` |
 | [VideoAttachment](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-video-attachment.html) | `ai-elements-ui` |
 | [VideoPlayerDialog](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-video-player-dialog.html) | `ai-elements-ui` |

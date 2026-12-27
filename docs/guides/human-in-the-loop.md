@@ -32,6 +32,12 @@ per question, `anyOf` of `{const, title, description}` for the options and a pla
 alternative for the user's own answer. The form shows such choices as a list, like the AI Elements
 `Question`.
 
+## Switching between live questions
+
+In a development build, keep an `InputDraft` for each live request above the task switcher. Render the selected draft with `InputDraftCard`. Use the same callback as `InputRequestCard`. The UI-only [Maven example](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt) requires no execution runtime.
+
+Scope each instance to the owner, conversation, task, run, request ID and revision. Drop it on revocation, submission acceptance or replacement. Only call `allowRetry()` after the host confirms the submission was rejected. The draft stays in memory while its owner keeps it. Switching tabs never grants approval, submits a form or restores consent after process death.
+
 ## In the UI
 
 `Chat` wires it all:

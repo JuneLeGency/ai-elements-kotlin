@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Pending form drafts** · API 37 and Bailian Qwen4-Max verified switching between input and sample search approval, rejection and fresh approval after force-stop. The UI-only Maven consumer and API checks passed.
+
 ✅ **Tool activity in chat** · Unit tests cover phase selection and conversation isolation. API 37 offline replay verified the combined history action and reopening both versions.
 
 ✅ **[Versioned task files](../guides/personal-agent.md#task-files)** · Bailian Qwen4-Max created a Three.js game and added a live timer in a second turn. API 37 verified both versions, inverse turns, reset and reopening after force-stop without another inference.

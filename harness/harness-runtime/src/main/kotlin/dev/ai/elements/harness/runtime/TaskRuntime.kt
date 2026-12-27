@@ -1213,7 +1213,9 @@ class TaskRuntime(
             messages.getOrNull(messages.lastIndex - 1)?.role == Role.USER
         val attempt = current.copy(
             status = status, finishedAt = finished,
-            failure = readFailure?.code ?: failure?.name,
+            // finishStreaming closes the live tool. Keep the wait phase, never the approval handle.
+            failure = if (status == AgentTaskStatus.INTERRUPTED && this.status == AgentTaskStatus.WAITING_APPROVAL)
+                INTERRUPTED_AT_APPROVAL else readFailure?.code ?: failure?.name,
             reportMessageId = if (completed || localPartial) reply?.id else null,
             continued = completed && followUps.isNotEmpty(),
         )

@@ -71,6 +71,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
+开发版 UI 组件 `InputDraftCard` 支持[在多个待办间切换时保留未提交的回答](docs/zh/guides/human-in-the-loop.md)。
+
 **人工回传 · 0.7.0**　主会话可[实时观察待处理事项和决定](docs/zh/guides/personal-agent.md#human-feedback)。原任务接收用户回答，主模型下一回合可只接收状态回执。
 
 **0.7.0**　经典对话和个人助理都能[点开后台执行过程](docs/zh/guides/personal-agent.md#run-progress)。可展开工具卡查看进度，结束后仍停留在同一轮的只读记录。

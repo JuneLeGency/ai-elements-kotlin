@@ -44,7 +44,16 @@ class MainActivity : ComponentActivity() {
                         ))),
                     ))
                 }
+                val draft = remember {
+                    dev.ai.elements.ui.chat.InputDraft(dev.ai.elements.core.chat.InputRequest(
+                        id = "caption", message = "Caption",
+                        schema = kotlinx.serialization.json.Json.parseToJsonElement(
+                            """{"type":"object","properties":{"caption":{"type":"string"}}}"""
+                        ) as kotlinx.serialization.json.JsonObject,
+                    ))
+                }
                 Column {
+                    if (!expanded) dev.ai.elements.ui.chat.InputDraftCard(draft, onRespond = { expanded = true })
                     // Apply one visual role locally. The chat below still uses its original theme.
                     val card = AiElementStyles.mist()[AiElementSlot.Task]
                     if (!expanded) AsyncReply("The note is available offline.", "View steps", onOpen = {

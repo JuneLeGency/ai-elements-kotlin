@@ -2,6 +2,10 @@
 
 ## (unreleased)
 
+- Preserve an interrupted approval as a diagnostic without restoring consent. Exclude unfinished tool streams from completed call IDs.
+
+- Add UI-only `InputDraft` and `InputDraftCard` for in-memory form edits. The Demo keeps pending answers separate while users switch tasks and approvals in chat.
+
 - Show background tool activity in chat and combine tool count and run history in one action.
 
 - Revise a selected personal task file with natural language, compare the original and new file offline, and keep earlier runs intact.

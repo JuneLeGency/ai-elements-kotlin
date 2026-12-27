@@ -19,6 +19,12 @@ Agent 在执行工具前请求 **审批**，也会向用户请求只有用户才
 
 问题以标准 JSON Schema 的 `InputRequest` 到达 UI：每题一个 property，选项为 `{const, title, description}` 的 `anyOf`，用户自填答案为 `{"type": "string"}`。表单以类似 `Question` 的列表显示这些选项。
 
+## 多个待回答问题之间切换
+
+开发版可在任务切换器上方为每个有效请求各持有一个 `InputDraft`，选中后通过 `InputDraftCard` 展示，回调与 `InputRequestCard` 一致。[独立 Maven 示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt) 仅接入 UI，无需任务运行时。
+
+宿主按账号、会话、任务、执行轮次、请求编号和修订号隔离草稿，撤权、提交成功或请求更换时释放。仅在确认提交未被接受后调用 `allowRetry()`。草稿随持有者留在内存中。切换请求不会提交答案或批准工具，进程重启后需要重新确认。
+
 ## UI 接入
 
 `Chat` 会连接全部交互：

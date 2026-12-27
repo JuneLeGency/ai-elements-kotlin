@@ -117,7 +117,7 @@ internal fun progressRows(
             run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
             run.status == AgentTaskStatus.QUEUED -> R.string.reply_wait
             tool != null -> tool
-            receipt?.lastDecision == "APPROVED" -> R.string.reply_continue
+            receipt?.lastDecision in setOf("APPROVED", "INPUT_ACCEPTED") -> R.string.reply_continue
             else -> R.string.reply_working
         }
         Row(Modifier.fillMaxWidth().testTag("chat-run-${run.runId}").clickable {
@@ -125,8 +125,14 @@ internal fun progressRows(
         }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(DemoIcons.Schedule, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                if (runs.size > 1) {
+                    Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (!run.needsAttention) {
                 TextButton(onClick = { onOpen(run.id, run.runId) }, modifier = Modifier.testTag("progress-${run.runId}")) {
                     Text(stringResource(R.string.art_progress))
@@ -137,9 +143,6 @@ internal fun progressRows(
                     modifier = Modifier.testTag("respond-run-${run.runId}")) {
                     Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond))
                 }
-            } else if (runs.size > 1) {
-                Text(run.goal, modifier = Modifier.weight(0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -268,7 +271,7 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?) 
         SpendSummary(spend?.filter { it.runId == attempt.runId }, attempt.runId)
         attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
         if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
-        attempt.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        attempt.failure?.takeUnless { it == "INTERRUPTED_AT_APPROVAL" }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         for (decision in attempt.decisions) {
             Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
         }

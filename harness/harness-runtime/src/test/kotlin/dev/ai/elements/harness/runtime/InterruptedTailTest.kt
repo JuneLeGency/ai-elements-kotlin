@@ -40,6 +40,15 @@ class InterruptedTailTest {
         assertFalse(report.replaySafe)
     }
 
+    @Test fun interruptedLegacyStreamIsNotAResultOrAnApproval() {
+        val tool = ToolPart("call", "search", ToolState.OUTPUT_ERROR, errorText = "Interrupted")
+        val report = diagnoseInterruptedTail(interrupted(listOf(tool)))
+        assertEquals(InterruptedTailKind.TOOL_UNCONFIRMED, report.kind)
+        assertEquals(listOf("call"), report.pendingToolCallIds)
+        assertTrue(report.completedToolCallIds.isEmpty())
+        assertFalse(report.replaySafe)
+    }
+
     @Test fun distinguishesBeforeOutputUnexecutedToolAndToolsAwaitingFinalAnswer() {
         val before = diagnoseInterruptedTail(interrupted(assistantParts = null))
         assertEquals(InterruptedTailKind.BEFORE_FIRST_OUTPUT, before.kind)

@@ -8,6 +8,8 @@ import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 
+internal const val INTERRUPTED_AT_APPROVAL = "INTERRUPTED_AT_APPROVAL"
+
 /** Classification of where an [AgentTaskStatus.INTERRUPTED] run stopped. */
 enum class InterruptedTailKind {
     /** Task is not in an interrupted state. */
@@ -76,12 +78,13 @@ fun diagnoseInterruptedTail(
     } else {
         task.messages
     }
+    val stoppedAtApproval = task.currentAttempt().failure == INTERRUPTED_AT_APPROVAL
     val assistants = turnMessages.filter { it.role == Role.ASSISTANT }
     if (assistants.isEmpty()) {
         return InterruptedTailReport(
             taskId = task.id,
             runId = task.runId,
-            kind = InterruptedTailKind.BEFORE_FIRST_OUTPUT,
+            kind = if (stoppedAtApproval) InterruptedTailKind.TOOL_AWAITING_APPROVAL else InterruptedTailKind.BEFORE_FIRST_OUTPUT,
             pendingToolCallIds = emptyList(),
             completedToolCallIds = emptyList(),
             hasMutatingCalls = false,
@@ -91,13 +94,16 @@ fun diagnoseInterruptedTail(
 
     val allTools = assistants.flatMap { it.parts.filterIsInstance<ToolPart>() }
     val hasMutating = allTools.any { isMutating(it) && it.state != ToolState.OUTPUT_DENIED }
-    val completedIds = allTools
+    // The reducer settles unfinished calls as errors on shutdown. Those are not tool results.
+    fun closedByInterruption(part: ToolPart) = part.state == ToolState.OUTPUT_ERROR && part.errorText == "Interrupted"
+    val completedIds = allTools.filterNot(::closedByInterruption)
         .filter { !it.preliminary && (it.state == ToolState.OUTPUT_AVAILABLE || it.state == ToolState.OUTPUT_DENIED || it.state == ToolState.OUTPUT_ERROR) }
         .map { it.id }
 
     val lastAssistant = assistants.last()
     val lastTools = lastAssistant.parts.filterIsInstance<ToolPart>()
     val awaitingApproval = lastTools.filter { it.state == ToolState.APPROVAL_REQUESTED }.map { it.id }
+    val interrupted = lastTools.filter(::closedByInterruption).map { it.id }
     val unconfirmed = lastTools.filter { it.preliminary || (it.state == ToolState.OUTPUT_ERROR && isMutating(it)) }.map { it.id }
     val notExecuted = lastTools.filter { it.state == ToolState.INPUT_STREAMING || it.state == ToolState.INPUT_AVAILABLE }.map { it.id }
     val hasText = lastAssistant.parts.any { it is TextPart && it.text.isNotBlank() }
@@ -105,6 +111,8 @@ fun diagnoseInterruptedTail(
 
     val (kind, pendingIds) = when {
         awaitingApproval.isNotEmpty() -> InterruptedTailKind.TOOL_AWAITING_APPROVAL to awaitingApproval
+        stoppedAtApproval && interrupted.size <= 1 -> InterruptedTailKind.TOOL_AWAITING_APPROVAL to interrupted
+        interrupted.isNotEmpty() -> InterruptedTailKind.TOOL_UNCONFIRMED to (interrupted + unconfirmed).distinct()
         unconfirmed.isNotEmpty() -> InterruptedTailKind.TOOL_UNCONFIRMED to unconfirmed
         notExecuted.isNotEmpty() -> InterruptedTailKind.TOOL_PROPOSED_NOT_EXECUTED to notExecuted
         allTools.isNotEmpty() && !hasText -> InterruptedTailKind.TOOLS_FINISHED_AWAITING_ANSWER to emptyList()

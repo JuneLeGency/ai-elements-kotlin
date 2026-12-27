@@ -308,6 +308,29 @@ class TaskRuntimeTest {
     }
 
     @Test
+    fun recoveryDistinguishesPendingApprovalFromACompletedCall() = runTest {
+        val status = AgentTaskStatus.WAITING_APPROVAL
+        val prompt = Message("m", Role.USER, listOf(TextPart("t", "goal")))
+        val reply = Message("a", Role.ASSISTANT, listOf(
+            ToolPart("old", "read", dev.ai.elements.core.model.ToolState.OUTPUT_AVAILABLE, output = "done"),
+            ToolPart("pending", "search", dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED),
+        ))
+        val store = MemoryStore(listOf(AgentTask("id", "owner", "run", "local", "goal", 1, status,
+            messages = listOf(prompt, reply), attempts = listOf(TaskAttempt("run", status, 1, startedAt = 2)))))
+        repeat(2) {
+            val runtime = TaskRuntime(this, store) { _, _ -> error("must not restart") }
+            runtime.restore()
+            val task = runtime.task("id")
+            assertNull(task.interactionFor("owner"))
+            assertFalse(task.messages.last().isStreaming)
+            val report = diagnoseInterruptedTail(task)
+            assertEquals(InterruptedTailKind.TOOL_AWAITING_APPROVAL, report.kind)
+            assertEquals(listOf("pending"), report.pendingToolCallIds)
+            assertEquals(listOf("old"), report.completedToolCallIds)
+        }
+    }
+
+    @Test
     fun restoreOnlyRedeliversUnstartedWorkAndNeverReplaysSideEffects() = runTest {
         val prompt = Message("m", Role.USER, listOf(TextPart("t", "goal")))
         val queued = AgentTask("q", "parent", "run", "agent", "goal", 1, messages = listOf(prompt))

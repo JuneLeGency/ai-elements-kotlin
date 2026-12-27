@@ -51,6 +51,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [InlineCitation](../api/ai-elements-ui/dev.ai.elements.ui.chat/-inline-citation.html) | `ai-elements-ui` |
 | [CitationSheet](../api/ai-elements-ui/dev.ai.elements.ui.chat/-citation-sheet.html) | `ai-elements-ui` |
 | [InputRequestCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-input-request-card.html) | `ai-elements-ui` |
+| [InputDraftCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-input-draft-card.html) | `ai-elements-ui` |
 | [SchemaForm](../api/ai-elements-ui/dev.ai.elements.ui.chat/-schema-form.html) | `ai-elements-ui` |
 | [VideoAttachment](../api/ai-elements-ui/dev.ai.elements.ui.chat/-video-attachment.html) | `ai-elements-ui` |
 | [VideoPlayerDialog](../api/ai-elements-ui/dev.ai.elements.ui.chat/-video-player-dialog.html) | `ai-elements-ui` |

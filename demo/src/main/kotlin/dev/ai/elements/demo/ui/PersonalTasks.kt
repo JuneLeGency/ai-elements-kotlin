@@ -14,6 +14,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import dev.ai.elements.harness.runtime.interactionFor
 import dev.ai.elements.ui.chat.AgentAttentionCard
+import dev.ai.elements.ui.chat.InputDraft
+import dev.ai.elements.ui.chat.InputDraftCard
+import dev.ai.elements.demo.maskText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -268,6 +271,15 @@ internal fun ParentInteraction(
     select: (String) -> Unit,
     compact: Boolean,
 ) {
+    // Remember only live forms, never approvals. Removing a request drops its draft.
+    val drafts = requests.map { row ->
+        val input = row.input
+        val handle = row.interactionFor(conversation)
+        if (input == null || handle == null || handle.status != AgentTaskStatus.WAITING_INPUT) null
+        else key(conversation, row.id, row.runId, handle.requestId, handle.revision) {
+            remember(input) { InputDraft(input) }
+        }
+    }
     val panel by viewModel.taskPanel.collectAsStateWithLifecycle()
     if (panel != null) return
     if (requests.isEmpty()) {
@@ -302,7 +314,7 @@ internal fun ParentInteraction(
             Column(Modifier.heightIn(max = if (compact) 160.dp else 398.dp)
                 .verticalScroll(rememberScrollState()).padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(task.goal, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(maskText(task.goal), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall)
                     if (requests.size > 1) {
                         TextButton(onClick = { select(requests[(index + 1) % requests.size].runId) },
@@ -315,7 +327,12 @@ internal fun ParentInteraction(
                         Text(stringResource(R.string.route_open_task))
                     }
                 }
-                key(revision) {
+                val draft = drafts[index]
+                if (draft != null) {
+                    InputDraftCard(draft, onRespond = { response ->
+                        viewModel.respondInChat(request, null, response) { draft.allowRetry() }
+                    }, modifier = Modifier.testTag("agent-attention-${task.id}"))
+                } else key(revision) {
                     AgentAttentionCard(task.asView(),
                         onToolDecision = { id, decision ->
                             if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }

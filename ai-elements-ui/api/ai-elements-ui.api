@@ -270,8 +270,8 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$ImageViewerKt {
 public final class dev/ai/elements/ui/chat/ComposableSingletons$InputRequestKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$InputRequestKt;
 	public fun <init> ()V
+	public final fun getLambda$1948121629$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1969425337$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$1984802054$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$618688908$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$642272793$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 }
@@ -383,7 +383,15 @@ public final class dev/ai/elements/ui/chat/InlineCitationKt {
 	public static final fun InlineCitation (Ljava/util/List;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class dev/ai/elements/ui/chat/InputDraft {
+	public static final field $stable I
+	public fun <init> (Ldev/ai/elements/core/chat/InputRequest;)V
+	public final fun allowRetry ()V
+	public final fun getRequest ()Ldev/ai/elements/core/chat/InputRequest;
+}
+
 public final class dev/ai/elements/ui/chat/InputRequestKt {
+	public static final fun InputDraftCard (Ldev/ai/elements/ui/chat/InputDraft;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun InputRequestCard (Ldev/ai/elements/core/chat/InputRequest;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun SchemaForm (Lkotlinx/serialization/json/JsonObject;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
