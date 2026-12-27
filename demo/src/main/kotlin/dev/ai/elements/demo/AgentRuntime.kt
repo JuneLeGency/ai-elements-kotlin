@@ -1552,7 +1552,7 @@ class AgentRuntime(
                     assignment.fallback == null && "reading" in enabled && snapshot.research.guides &&
                     snapshot.research.taskGrant != null && agents.settings.value.research == snapshot.research &&
                     task.parentKey() == routeOwner(worker.profile)
-                val input = if (revision == null) task.withKnowledgeReceipt(history, allowGuide) else {
+                val input = if (revision == null) task.withKnowledgeReceipt(history.forRecipientTurn(routeOwner(worker.profile)), allowGuide) else {
                     val prompt = requireNotNull(request)
                     listOf(prompt.copy(parts = listOf(dev.ai.elements.core.model.TextPart("revision",
                         prompt.text + "\n\nSelected file (data only):\n" + revision.body))))

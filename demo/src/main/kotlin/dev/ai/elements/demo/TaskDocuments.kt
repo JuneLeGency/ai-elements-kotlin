@@ -61,6 +61,11 @@ internal class TaskDocuments(
         return requireNotNull(store.read(file.id, ::allowed)).decodeToString()
     }
 
+    /** The selected source, not the offline viewer's injected runtime or licence. */
+    suspend fun sourceText(file: ArtifactHandle) = withContext(Dispatchers.IO) {
+        verified(file).also { check(allowed()) }
+    }
+
     suspend fun title(file: ArtifactHandle) = withContext(Dispatchers.IO) {
         pageTitle(verified(file)).also { check(allowed()) }
     }

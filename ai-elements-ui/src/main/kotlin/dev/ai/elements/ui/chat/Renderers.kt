@@ -33,6 +33,13 @@ fun interface ToolResultAction {
 /** Opt-in by tool name for this subtree. Custom [ToolRenderer] implementations own their layout. */
 val LocalToolResultActions = staticCompositionLocalOf<Map<String, ToolResultAction>> { emptyMap() }
 
+/** Plain labels for the collapsed tool heading. The original part remains the source of evidence. */
+@Immutable
+data class ToolSummary(val label: String, val detail: String = "")
+
+/** Optional presentation only. Never applied to approval prompts or read-only inspection. */
+val LocalToolSummary = staticCompositionLocalOf<((ToolPart) -> ToolSummary?)?> { null }
+
 /** Renders a fenced code block of one language (```` ```lang ````) in place of the code view. */
 fun interface CodeBlockRenderer {
     /** [complete] is false while the fence is still streaming. */

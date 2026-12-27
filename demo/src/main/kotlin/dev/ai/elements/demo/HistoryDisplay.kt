@@ -133,7 +133,7 @@ internal fun maskText(value: String): String {
     return assignment.replace(bearer.replace(text) { it.groupValues[1] + " " + MASK }) { it.groupValues[1] + "=" + MASK }
 }
 
-private fun maskPayload(value: String, input: Boolean = false, hideText: Boolean = false): String {
+internal fun maskPayload(value: String, input: Boolean = false, hideText: Boolean = false): String {
     if (value.isBlank()) return value
     val parsed = try {
         Json.parseToJsonElement(value)

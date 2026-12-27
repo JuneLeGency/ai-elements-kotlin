@@ -95,6 +95,12 @@ import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Suggestion
 import dev.ai.elements.demo.ChatViewModel
+import dev.ai.elements.demo.ReferenceKey
+import dev.ai.elements.demo.ReferenceKind
+import dev.ai.elements.demo.quotable
+import dev.ai.elements.ui.chat.LocalToolSummary
+import dev.ai.elements.ui.chat.ToolSummary
+import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
@@ -373,9 +379,8 @@ private fun ChatPane(
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
     }
-    val combinedReports = remember(reports, conversationId, state.messages.lastOrNull(), state.status, state.inputRequests) {
-        val inline = inlineTimeline(conversationId, state)
-        if (inline == null) reports else reports + inline
+    val combinedReports = remember(reports, conversationId, state.messages, state.status, state.inputRequests) {
+        reports + inlineTimelines(conversationId, state)
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val provider = profiles.firstOrNull { it.id == selectedId } ?: profiles.first()
@@ -411,8 +416,39 @@ private fun ChatPane(
     val canDetach = conversationId in waiting
     val routing = ChatRouting(personal, execution, canDelegate, attachments.isEmpty(), canDetach)
     val background = routing.primary == SendTarget.TASK
+    val options by viewModel.agents.settings.collectAsStateWithLifecycle()
+    val canReference = selectedDevice == null && viewModel.runtime.profileAllowed(provider, options, background)
+    val references = remember(conversationId, provider, tokenVersion, options.workspaceFiles, canReference) {
+        ReferenceDraft(viewModel.references())
+    }
+    val selectedReferences = references.selected
     fun submit(text: String, target: SendTarget = routing.primary) {
-        if (submittingTask == text) return
+        if (submittingTask == text || references.busy) return
+        if (selectedReferences.isNotEmpty()) {
+            if (!canReference || text.isBlank() || submittingTask != null) {
+                android.widget.Toast.makeText(context, R.string.ref_direct, android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            maybeAskForNotifications()
+            references.busy = true
+            val filesAtSend = attachments
+            scope.launch {
+                try {
+                    val ok = viewModel.sendWithReferences(text, filesAtSend, target, references.catalog, selectedReferences)
+                    if (ok) {
+                        if (input == text) input = ""
+                        if (attachments == filesAtSend) attachments = emptyList()
+                        references.selected = emptyList()
+                    }
+                    references.error = !ok
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    references.error = true
+                } finally { references.busy = false }
+            }
+            return
+        }
         if (routing.acceptCommands && viewModel.routeCommand(text)) {
             // Keep an unmatched local request editable instead of dropping it or delegating it.
             val unmatched = personal && (dev.ai.elements.demo.coordinationIntent(text) != null ||
@@ -518,10 +554,20 @@ private fun ChatPane(
                             )
                         }
                     } else {
-                        val resultActions = remember(conversationId, draft) {
-                            mapOf("calculate" to ToolResultAction { tool ->
+                        val labels = mapOf(
+                            "calculate" to stringResource(R.string.step_calculate),
+                            "web_search" to stringResource(R.string.step_search),
+                            "web_fetch" to stringResource(R.string.step_read),
+                            "search_knowledge" to stringResource(R.string.step_knowledge),
+                            "publish_artifact" to stringResource(R.string.step_file),
+                        )
+                        val summary = remember(labels) {
+                            { part: ToolPart -> labels[part.name]?.let { semanticSummary(part, it) } }
+                        }
+                        val resultActions = remember(conversationId, draft, references, canReference) {
+                            labels.keys.associateWith { ToolResultAction { tool ->
                                 val number = tool.output?.trim()?.takeIf {
-                                    it.length in 1..48 && it.toDoubleOrNull()?.isFinite() == true
+                                    tool.name == "calculate" && it.length in 1..48 && it.toDoubleOrNull()?.isFinite() == true
                                 }
                                 if (number != null && tool.source == null) {
                                     TextButton(onClick = {
@@ -532,12 +578,23 @@ private fun ChatPane(
                                         Text(stringResource(R.string.step_insert, number))
                                     }
                                 }
-                            })
+                                if (canReference && tool.quotable() != null) {
+                                    TextButton(onClick = {
+                                        val source = viewModel.chatState.value.messages.singleOrNull { message ->
+                                            message.parts.any { it === tool }
+                                        }
+                                        if (source != null) references.pick(ReferenceKey(ReferenceKind.TOOL, source.id, call = tool.id))
+                                        else references.error = true
+                                    }, modifier = Modifier.testTag("quote-tool")) { Text(stringResource(R.string.ref_quote)) }
+                                }
+                            } }
                         }
                         CompositionLocalProvider(LocalConversationReports provides combinedReports,
+                            LocalReferenceDraft provides references.takeIf { canReference },
+                            LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
                             Conversation(
-                                state = state,
+                                state = remember(state) { state.forInlineDisplay() },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,
                                 onToolApproval = viewModel::respondToApproval,
@@ -580,8 +637,9 @@ private fun ChatPane(
                         onSubmit = { routing.alternative?.let { submit(input, it) } },
                     )
                 }
+                ReferenceControls(references, provider.name)
                 PromptInput(
-                    allowQueue = true,
+                    allowQueue = selectedReferences.isEmpty(),
                     value = input,
                     onValueChange = { input = it },
                     onSubmit = { submit(input) },
@@ -594,8 +652,11 @@ private fun ChatPane(
                         pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
                     onRemoveAttachment = { removed -> attachments = attachments.filterNot { it.id == removed.id } },
-                    onVoiceMode = if (canTalk) ({ talking = true }) else null,
+                    onVoiceMode = if (canTalk && selectedReferences.isEmpty()) ({ talking = true }) else null,
                     toolbar = {
+                        if (canReference) IconButton(onClick = { references.pick() }, modifier = Modifier.testTag("ref-add")) {
+                            Icon(AiIcons.Link, stringResource(R.string.ref_add))
+                        }
                         // Dictation appends to what's typed; partial results update in place.
                         SpeechInput(onTranscript = { text, isFinal ->
                             val base = dictationBase ?: input.also { dictationBase = it }

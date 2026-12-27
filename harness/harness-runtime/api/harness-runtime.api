@@ -1151,6 +1151,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun submitOnce (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun submitStagesOnce (Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/TaskDependency;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun submitStagesOnce$default (Ldev/ai/elements/harness/runtime/TaskRuntime;Ljava/lang/String;Ljava/lang/String;ILdev/ai/elements/harness/runtime/TaskDependency;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun submitWithContext (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskRuntimeKt {

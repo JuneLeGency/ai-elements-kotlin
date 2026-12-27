@@ -7,6 +7,7 @@ import dev.ai.elements.core.chat.InputRequest
 import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolCategory
@@ -50,6 +51,30 @@ class TaskRuntimeTest {
     }
 
     private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
+
+    @Test fun admissionKeepsThePromptAndSelectedContextTogetherOrRejectsBoth() = runTest {
+        val store = MemoryStore()
+        var calls = 0
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { calls++; flowOf(ChatEvent.TextDelta("r", "ok")) }
+        }
+        val context = DataPart("one", DataPart.MODEL_CONTEXT, buildJsonObject { put("value", "selected") })
+        for (invalid in listOf(emptyList(), listOf(context, context), listOf(context.copy(name = "other")),
+            listOf(context.copy(id = " ")))) {
+            assertTrue(runCatching { runtime.submitWithContext("owner", "agent", "goal", invalid) }.isFailure)
+        }
+        assertTrue(store.saved.isEmpty())
+        runtime.setConversationLimit("owner", maxActive = 1)
+        val supplied = mutableListOf(context)
+        runtime.submitWithContext("owner", "agent", "goal", supplied)
+        supplied.clear()
+        runCurrent()
+        val task = store.saved.single()
+        assertEquals("goal", task.goal)
+        assertEquals("goal", task.messages.first().text)
+        assertEquals(context, task.messages.first().parts.last())
+        assertEquals(1, calls)
+    }
 
     @Test fun pooledResourcesResizeWithoutPreemptionAndStillRespectExclusiveKeys() = runTest {
         val release = CompletableDeferred<Unit>()

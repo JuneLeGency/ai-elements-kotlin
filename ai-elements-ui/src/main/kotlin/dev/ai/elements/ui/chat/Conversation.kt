@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -230,7 +232,18 @@ fun Conversation(
                     }
                 }
 
-                AnimatedVisibility(
+                // A short scroll after expanding the final report must not put a floating
+                // button over the last tool action. Keep follow/scroll state independent.
+                val clearance = with(LocalDensity.current) { 64.dp.roundToPx() }
+                val nearEnd by remember(listState, clearance) {
+                    derivedStateOf {
+                        val layout = listState.layoutInfo
+                        val last = layout.visibleItemsInfo.lastOrNull()
+                        last != null && last.index == layout.totalItemsCount - 1 &&
+                            last.offset + last.size - layout.viewportEndOffset <= clearance
+                    }
+                }
+                if (!nearEnd) AnimatedVisibility(
                     visible = stick.showJumpToLatest,
                     enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()),
                     exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()),

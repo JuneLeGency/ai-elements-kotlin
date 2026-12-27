@@ -69,6 +69,8 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 **Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.7.0.
 
+**Development build** · [Attach an exact source to the next turn](docs/guides/elements.md#prompt-references) and present tool summaries without printing raw arguments in a collapsed card.
+
 **Development build** · [Follow a run, inspect a tool call and add a result action](docs/guides/elements.md#agent-timeline) from a UI-only host.
 
 **Development build** · [Keep unsent form answers in memory](docs/guides/human-in-the-loop.md) while switching between concurrent requests with the UI-only `InputDraftCard`.

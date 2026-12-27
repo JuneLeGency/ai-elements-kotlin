@@ -11,6 +11,7 @@ import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.chat.finishStreaming
 import dev.ai.elements.core.chat.reduce
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
@@ -299,6 +300,20 @@ class TaskRuntime(
         command { enqueue(newId(), conversationId, agent, goal).id }
 
     /**
+     * Admit an explicit, host-authorized context snapshot with the first user turn in one save.
+     * [goal] stays suitable for display. Context is retained in task history like the prompt.
+     * Hosts control source validation, size, redaction and the receiving backend.
+     */
+    suspend fun submitWithContext(
+        conversationId: String, agent: String, goal: String, context: List<DataPart>,
+    ): String = command {
+        val parts = context.toList()
+        require(parts.isNotEmpty() && parts.all { it.name == DataPart.MODEL_CONTEXT && it.id.isNotBlank() })
+        require(parts.distinctBy { it.id }.size == parts.size)
+        enqueue(newId(), conversationId, agent, goal, context = parts).id
+    }
+
+    /**
      * Observe existing external work without submitting another user prompt. The trusted host
      * adapter must verify ownership and derive a stable [Message.id] from endpoint, remote task
      * and context. [canReconnect] validates the metadata for the selected [agent]. The receipt
@@ -408,6 +423,7 @@ class TaskRuntime(
 
     private suspend fun enqueue(
         id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
+        context: List<DataPart> = emptyList(),
     ): AgentTask {
         require(conversationId.isNotBlank() && agent.isNotBlank() && goal.isNotBlank())
         retained(id, conversationId)?.let {
@@ -421,7 +437,9 @@ class TaskRuntime(
                 "This conversation's task queue is full."
             }
         }
-        val task = newTask(id, conversationId, agent, goal, userMessage(goal), waitForInline)
+        val first = userMessage(goal)
+        val task = newTask(id, conversationId, agent, goal,
+            if (context.isEmpty()) first else first.copy(parts = first.parts + context), waitForInline)
         save(snapshots.value + task)
         return task
     }

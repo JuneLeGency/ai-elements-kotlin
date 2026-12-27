@@ -62,6 +62,11 @@ class MainActivity : ComponentActivity() {
                     ))
                 }
                 Column {
+                    var references by remember {
+                        mutableStateOf(listOf(dev.ai.elements.ui.chat.PromptReference("note", "Draft note")))
+                    }
+                    dev.ai.elements.ui.chat.PromptReferences(references,
+                        onPreview = { expanded = true }, onRemove = { id -> references = references.filterNot { it.id == id } })
                     if (!expanded) dev.ai.elements.ui.chat.InputDraftCard(draft, onRespond = { expanded = true })
                     // Apply one visual role locally. The chat below still uses its original theme.
                     val card = AiElementStyles.mist()[AiElementSlot.Task]
@@ -82,7 +87,9 @@ class MainActivity : ComponentActivity() {
                         TextButton({ call = null }) { Text("Close step") }
                         AgentToolInspection(task, selected)
                     } else if (expanded) AgentRunHistory(task)
-                    else CompositionLocalProvider(LocalToolResultActions provides mapOf(
+                    else CompositionLocalProvider(dev.ai.elements.ui.chat.LocalToolSummary provides { part ->
+                        if (part.name == "read_note") dev.ai.elements.ui.chat.ToolSummary("Read note") else null
+                    }, LocalToolResultActions provides mapOf(
                         "read_note" to ToolResultAction { TextButton({ expanded = true }) { Text("View report") } },
                     )) { Chat(chat) }
                 }

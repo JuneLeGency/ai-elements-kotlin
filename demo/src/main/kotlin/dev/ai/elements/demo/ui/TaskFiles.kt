@@ -26,6 +26,7 @@ import dev.ai.elements.demo.*
 import dev.ai.elements.demo.R
 import dev.ai.elements.harness.ArtifactHandle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.ui.code.Artifact
 import kotlinx.coroutines.*
@@ -179,6 +180,16 @@ private fun TaskFileCard(
                         Icon(DemoIcons.EditNote, null, Modifier.size(19.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(R.string.art_edit))
+                    }
+                }
+                val references = LocalReferenceDraft.current
+                val reply = task.runSnapshot(documents.run)?.messages?.singleOrNull()
+                if (references != null && reply != null) {
+                    TextButton(onClick = {
+                        references.pick(ReferenceKey(ReferenceKind.FILE, reply.id, task.id, documents.run, file = file))
+                    }, modifier = Modifier.testTag("quote-file-$run")) {
+                        Icon(DemoIcons.FileUpload, null, Modifier.size(18.dp))
+                        Text(stringResource(R.string.ref_quote))
                     }
                 }
                 if (versionLabel != null) {

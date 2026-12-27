@@ -108,6 +108,14 @@ private fun ToolCallContent(
     var open by rememberSaveable(part.id, focused) { mutableStateOf(focused) }
     val scheme = MaterialTheme.colorScheme
 
+    val summary = if (inspect || part.state == ToolState.APPROVAL_REQUESTED) null
+        else LocalToolSummary.current?.invoke(part)
+    val heading = if (summary == null) part else part.copy(title = summary.label)
+    val brief = when {
+        open || part.state == ToolState.APPROVAL_REQUESTED -> ""
+        summary != null -> summary.detail
+        else -> subtitle(part)
+    }
     val slot = if (part.state == ToolState.APPROVAL_REQUESTED) AiElementSlot.Approval else AiElementSlot.Tool
     val style = LocalAiElementStyle.current[slot]
     val background = style?.containerColor ?: scheme.surfaceContainerLow
@@ -127,10 +135,10 @@ private fun ToolCallContent(
                     style, part.icon, if (open) 180f else 0f,
                     toggleLabel = stringResource(if (open) R.string.ai_collapse else R.string.ai_expand),
                     status = part.state,
-                    title = { ToolTitle(part) },
+                    title = { ToolTitle(heading) },
                 ) {
                     Text(
-                        if (part.state == ToolState.APPROVAL_REQUESTED && !inspect) "" else subtitle(part), style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
+                        brief, style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
                         color = style.supportingColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -138,9 +146,9 @@ private fun ToolCallContent(
                 TraceHeader(8.dp, Modifier.heightIn(min = 24.dp)) {
                     // What kind of tool: a skill, a provider's (e.g. an MCP server's), or a plain function.
                     Icon(part.icon, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
-                    ToolTitle(part)
+                    ToolTitle(heading)
                     Text(
-                        text = if (part.state == ToolState.APPROVAL_REQUESTED && !inspect) "" else subtitle(part),
+                        text = brief,
                         style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -273,9 +281,20 @@ private fun ToolTitle(part: ToolPart) {
 }
 
 /** Live progress while a long tool reports it, else the arguments. */
-private fun subtitle(part: ToolPart): String =
-    if (part.preliminary && part.isStreaming && !part.output.isNullOrBlank()) part.output!!.lineSequence().last { it.isNotBlank() }
-    else part.input.compactJson().ifBlank { "…" }
+private fun subtitle(part: ToolPart): String {
+    if (part.state == ToolState.INPUT_STREAMING) return "…"
+    val value = if (part.preliminary) part.output.orEmpty() else part.input
+    return shortToolText(value)
+}
+
+/** No raw objects in a collapsed row. Full input stays available in details and approvals. */
+internal fun shortToolText(value: String): String {
+    if (value.isBlank() || value.length > 4096) return ""
+    val raw = value.trim()
+    if (!raw.startsWith("{") && !raw.startsWith("[") && !raw.startsWith('"')) return raw.take(120)
+    val json = raw.parseJsonOrNull()
+    return (json as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(120).orEmpty()
+}
 
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -11,18 +11,26 @@ import androidx.compose.ui.window.DialogProperties
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatState
-import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.demo.ReferenceKey
+import dev.ai.elements.demo.ReferenceKind
+import dev.ai.elements.demo.quotable
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.demo.stepSummaries
 import dev.ai.elements.ui.chat.*
 
-/** A navigation index for the current multi-tool inline turn. Never create a background task. */
-internal fun inlineTimeline(owner: String, state: ChatState): ConversationReport? {
-    val message = state.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT } ?: return null
+/** Replace only the card groups whose original reply remains addressable by the index. */
+internal fun inlineTimelines(owner: String, state: ChatState): List<ConversationReport> =
+    state.messages.mapIndexedNotNull { index, message ->
+        if (!message.indexedTools() || index == state.messages.lastIndex && state.isBusy) return@mapIndexedNotNull null
+        inlineTimeline(owner, message, state.takeIf { index == state.messages.lastIndex })
+    }
+
+private fun inlineTimeline(owner: String, message: Message, state: ChatState?): ConversationReport {
     val steps = message.stepSummaries()
-    if (steps.size < 2 || message.id.isBlank()) return null
-    val status = when (AgentProgress.of(state)?.phase) {
+    val status = if (state == null) AgentTaskStatus.COMPLETED else when (AgentProgress.of(state)?.phase) {
         AgentProgress.Phase.NEEDS_APPROVAL -> AgentTaskStatus.WAITING_APPROVAL
         AgentProgress.Phase.NEEDS_INPUT -> AgentTaskStatus.WAITING_INPUT
         AgentProgress.Phase.FAILED -> AgentTaskStatus.FAILED
@@ -34,7 +42,7 @@ internal fun inlineTimeline(owner: String, state: ChatState): ConversationReport
         var selected by remember(owner, id) { mutableStateOf<String?>(null) }
         val title = stringResource(R.string.art_calls, steps.size)
         AgentTimeline(id, status, title, onOpen = { selected = "" }, steps = steps.timelineRows(),
-            modifier = Modifier.testTag("inline-timeline"), onInspect = { selected = it })
+            modifier = Modifier.testTag(if (state == null) "earlier-$id" else "inline-timeline"), onInspect = { selected = it })
         selected?.let { tool ->
             val snapshot = remember(owner, message, title, status) {
                 AgentTaskView(id, owner, id, title, message.createdAt, status,
@@ -43,8 +51,18 @@ internal fun inlineTimeline(owner: String, state: ChatState): ConversationReport
             Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
-                        TextButton(onClick = { selected = null }, modifier = Modifier.testTag("close-inline-timeline")) {
-                            Text(stringResource(R.string.close))
+                        Row {
+                            TextButton(onClick = { selected = null }, modifier = Modifier.testTag("close-inline-timeline")) {
+                                Text(stringResource(R.string.close))
+                            }
+                            val draft = LocalReferenceDraft.current
+                            val part = message.parts.filterIsInstance<ToolPart>().singleOrNull { it.id == tool }
+                            if (draft != null && part?.quotable() != null) {
+                                TextButton(onClick = {
+                                    selected = null
+                                    draft.pick(ReferenceKey(ReferenceKind.TOOL, message.id, call = tool))
+                                }, modifier = Modifier.testTag("quote-inline-step")) { Text(stringResource(R.string.ref_quote)) }
+                            }
                         }
                         if (tool.isEmpty()) AgentRunProgress(snapshot, Modifier.weight(1f))
                         else AgentToolInspection(snapshot, tool, Modifier.weight(1f))

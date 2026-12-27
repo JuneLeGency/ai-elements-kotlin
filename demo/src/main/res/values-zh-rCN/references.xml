@@ -1,0 +1,18 @@
+<resources>
+    <string name="ref_message">消息</string>
+    <string name="ref_tool">工具结果</string>
+    <string name="ref_task">任务</string>
+    <string name="ref_file">文件版本</string>
+    <string name="ref_add">添加引用</string>
+    <string name="ref_title">引用内容</string>
+    <string name="ref_empty">本对话暂无可引用的内容</string>
+    <string name="ref_use">引用这段内容</string>
+    <string name="ref_remove">移除引用</string>
+    <string name="ref_notice">仅发送预览中的内容，随本次请求保存。</string>
+    <string name="ref_error">来源已变化或不可用。请核对引用后重试。</string>
+    <string name="ref_limit">最多引用 4 项。</string>
+    <string name="ref_quote">引用</string>
+    <string name="ref_direct">请选择支持直接调用的模型，引用不会自动转交给其他连接。</string>
+    <string name="ref_user">你</string>
+    <string name="ref_assistant">助理</string>
+</resources>

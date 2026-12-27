@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Prompt references](../guides/elements.md#prompt-references)** · API 37 and Bailian Qwen4-Max verified four source types, selection of v1 after v2, task-to-chat reuse and no extra context on the next request. Direct navigation to the second computation and seven device regressions passed.
+
 ✅ **[Agent timeline](../guides/elements.md#agent-timeline)** · API 37 and Bailian Qwen4-Max verified concurrent requests, sample search approval and denial, fresh approval after restart, read-only navigation to the second calculation and appending a result without sending. Four styles in light and dark, 160% narrow layout, duplicate IDs, artifact replay and independent Maven builds passed.
 
 ✅ **Preview stability** · API 37 reproduced and fixed stale HTML and a squeezed header at 272 dp and 165% font scaling. Tests verified resize continuity, recovery from a simulated renderer exit, read-only history, file preview and Android export with a simulated picker.

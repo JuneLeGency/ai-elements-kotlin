@@ -266,6 +266,14 @@ internal fun reportsFor(
                         onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
                         action = more,
                     )
+                    val references = LocalReferenceDraft.current
+                    if (!published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
+                        references != null && reply.text.isNotBlank()) {
+                        TextButton(onClick = {
+                            references.pick(dev.ai.elements.demo.ReferenceKey(dev.ai.elements.demo.ReferenceKind.TASK,
+                                reply.id, task.id, report.runId))
+                        }, modifier = Modifier.testTag("quote-task-${report.runId}")) { Text(stringResource(R.string.ref_quote)) }
+                    }
                     if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
                         TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
                             Text(stringResource(R.string.stage_adopt))

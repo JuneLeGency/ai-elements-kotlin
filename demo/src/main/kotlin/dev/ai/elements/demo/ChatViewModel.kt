@@ -502,9 +502,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun chatBackend(approver: ToolApprover) = ChatBackend { history ->
+    private fun chatBackend(approver: ToolApprover) = ChatBackend { incoming ->
         val owner = conversationId.value
         val profile = providers.selected
+        val history = incoming.forRecipientTurn(runtime.routeOwner(profile))
         val target = settings.executionMode.value.target(
             runtime.canDelegate, textOnly = history.lastOrNull()?.parts?.all { it is TextPart } == true,
         )
@@ -571,6 +572,30 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 wasBusy = state.isBusy
             }
         }
+    }
+
+    internal fun references() = ReferenceCatalog(this, demo)
+
+    internal suspend fun sendWithReferences(
+        text: String, attachments: List<FilePart>, target: SendTarget,
+        catalog: ReferenceCatalog, selected: List<DraftReference>,
+    ): Boolean {
+        val owner = conversationId.value
+        val profile = providers.selected
+        val background = target == SendTarget.TASK
+        if (text.isBlank() || !catalog.current()) return false
+        val context = catalog.prepare(selected)
+        if (conversationId.value != owner || !catalog.current() || providers.selected != profile ||
+            !runtime.profileAllowed(profile, agents.settings.value, background)) return false
+        if (background) {
+            if (attachments.isNotEmpty() || !runtime.canDelegate || runtime.selectedDevice.value != null ||
+                agents.settings.value.onlineOwner.isNotEmpty()) return false
+            taskRuntime.submitWithContext(owner, runtime.chatTaskAgent(), text.trim(), listOf(context))
+            return true
+        }
+        if (chat.state.value.isBusy) return false
+        runtime.detach(owner)
+        return chat.send(text, attachments, data = takeAppContext() + context)
     }
 
     fun send(text: String, attachments: List<FilePart> = emptyList()): Boolean {

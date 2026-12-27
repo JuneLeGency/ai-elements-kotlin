@@ -39,6 +39,16 @@
 
 长会话流式输出时保持底部，用户向上滚动后不自动跟随。
 
+## 上下文引用 { #prompt-references }
+
+开发版选择未配置回退的应用内直连模型。点输入框工具栏的链接图标，从本次会话最近的消息、已完成工具结果、已投递任务或文件版本中选择。点标签可以预览，点关闭按钮可移除。文件绑定原执行轮次和校验摘要，引用原文不含预览时注入的脚本。
+
+选择器列出最近 80 条聊天消息和 40 个已投递轮次。每次最多引用 4 项，每项最多 16,384 个 UTF-16 单元，长内容以预览的摘录为准。引用草稿只保留在内存中，切换会话或模型连接会清除选择。发送后摘录随当轮请求保存，后续轮次不再自动附加，已有回答仍可能提及相关内容。自动路由遇到引用时使用前台路径，明确后台发送仅支持应用内助理。语音对话不继承草稿引用。
+
+- `PromptReference` 与 `PromptReferences` 只接收标签和预览、移除回调，不读取文件或发起模型请求。
+- `LocalToolSummary` 与 `ToolSummary` 定制内置工具卡的标题和简短说明。审批保留原始证据。Demo 将已完成且可合并的多工具回复归入一条时间线，原始消息保留供定位和回看。
+- `TaskRuntime.submitWithContext` 在一次存储操作中接纳目标与非空、标识唯一的 `DataPart.MODEL_CONTEXT` 列表。授权和接收端兼容性由宿主核对。参考[独立运行时消费测试](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/src/test/kotlin/RunProgressConsumerTest.kt)。
+
 ## Agent 交互时间线 { #agent-timeline }
 
 开发版仅需引入 `ai-elements-ui`，由宿主提供执行快照。参考[独立 Maven 接入示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt)。

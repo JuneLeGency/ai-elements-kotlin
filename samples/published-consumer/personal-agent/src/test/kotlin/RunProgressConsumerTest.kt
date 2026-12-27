@@ -118,6 +118,24 @@ class RunProgressConsumerTest {
         assertEquals(2, calls)
     }
 
+    @Test fun contextAndPromptSurviveOneAdmission() = runBlocking<Unit> {
+        val file = directory.root.resolve("context.json")
+        val runtime = TaskRuntime(this, FileTaskStore(file)) { _, _ ->
+            ChatBackend { history ->
+                check(history.single().parts.filterIsInstance<DataPart>().single().name == DataPart.MODEL_CONTEXT)
+                flowOf(ChatEvent.TextDelta("r", "ok"))
+            }
+        }
+        val part = DataPart("ref", DataPart.MODEL_CONTEXT, kotlinx.serialization.json.buildJsonObject {
+            put("value", kotlinx.serialization.json.JsonPrimitive("chosen"))
+        })
+        val id = runtime.submitWithContext("home", "helper", "summarize", listOf(part))
+        val task = withTimeout(5000) { runtime.tasks.first { it.singleOrNull()?.status == AgentTaskStatus.COMPLETED }.single() }
+        assertEquals(id, task.id)
+        assertEquals("summarize", task.goal)
+        assertEquals(part, FileTaskStore(file).load().single().messages.first().parts.last())
+    }
+
     @Test fun oneRunTransitionsFromReadOnlyProgressToReopenableHistory() = runBlocking<Unit> {
         val file = directory.root.resolve("tasks.json")
         var requests = 0

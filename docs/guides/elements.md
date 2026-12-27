@@ -46,6 +46,16 @@ Where the names differ:
 
 Long conversations stay at the bottom while they stream, unless the user scrolls up.
 
+## Prompt references { #prompt-references }
+
+In a development build, choose a direct in-app model without fallback. Tap the link icon in the composer to select from this conversation’s recent messages, completed tool results, delivered tasks or file versions. Open a reference to review the excerpt and remove it with the close button. A selected file is identified by its original run and checksum. The source excludes bundled viewer dependencies.
+
+The Demo lists up to 80 recent chat messages and 40 delivered runs. Select up to four excerpts of at most 16,384 UTF-16 units each. The draft selection stays in memory. Sending saves the selected excerpts with that turn. Subsequent turns omit the extra context, but earlier answers may themselves mention it. Switching conversations or providers clears the selection. Automatic routing uses the foreground path for references. Explicit background delivery requires the local assistant. Voice input does not inherit selected context.
+
+- `PromptReference` and `PromptReferences` render host-owned labels and preview/remove actions. They never read files or invoke a model.
+- `LocalToolSummary` and `ToolSummary` give built-in cards short labels and details. Approvals keep the original evidence. The Demo groups completed multi-tool replies into a single timeline while retaining their original messages for inspection.
+- `TaskRuntime.submitWithContext` admits a goal with non-empty, uniquely identified `DataPart.MODEL_CONTEXT` parts in one store operation. The host verifies permissions and selects a compatible backend. See the [independent runtime test](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/personal-agent/src/test/kotlin/RunProgressConsumerTest.kt).
+
 ## Agent timeline { #agent-timeline }
 
 Development build. A UI-only host needs `ai-elements-ui` and its own source of run snapshots. See the [compiled Maven example](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt).

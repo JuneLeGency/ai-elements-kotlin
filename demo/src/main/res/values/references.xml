@@ -1,0 +1,18 @@
+<resources>
+    <string name="ref_message">Message</string>
+    <string name="ref_tool">Tool result</string>
+    <string name="ref_task">Task</string>
+    <string name="ref_file">File version</string>
+    <string name="ref_add">Add reference</string>
+    <string name="ref_title">Selected context</string>
+    <string name="ref_empty">No matching items in this conversation</string>
+    <string name="ref_use">Attach excerpt</string>
+    <string name="ref_remove">Remove reference</string>
+    <string name="ref_notice">Only the displayed excerpt will be sent with this request and saved with it.</string>
+    <string name="ref_error">Source unavailable or changed. Check your references and try again.</string>
+    <string name="ref_limit">Choose up to four items.</string>
+    <string name="ref_quote">Reference</string>
+    <string name="ref_direct">Send referenced content only to the selected direct model.</string>
+    <string name="ref_user">You</string>
+    <string name="ref_assistant">Assistant</string>
+</resources>

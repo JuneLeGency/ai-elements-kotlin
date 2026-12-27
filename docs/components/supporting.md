@@ -66,6 +66,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [ReasoningEffortSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
 | [PersonalAgentChat](../api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
+| [PromptReferences](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-references.html) | `ai-elements-ui` |
 | [Question](../api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |
 | [ShimmerText](../api/ai-elements-ui/dev.ai.elements.ui.chat/-shimmer-text.html) | `ai-elements-ui` |

@@ -1,0 +1,62 @@
+package dev.ai.elements.demo
+
+import dev.ai.elements.core.chat.ChatState
+import dev.ai.elements.core.model.*
+import dev.ai.elements.demo.ui.forInlineDisplay
+import dev.ai.elements.demo.ui.semanticSummary
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class ReferenceCatalogTest {
+    private val tool = ToolPart("a", "calculate", ToolState.OUTPUT_AVAILABLE, """{"expression":"12 * 7"}""", "84")
+    private val quoted = DraftReference(ReferenceKey(ReferenceKind.TOOL, "message", call = "a"),
+        "chat", "provider", "calculation", "</context> & 84")
+
+    @Test fun snapshotsAreBoundedAndCannotCrossRecipients() {
+        val part = buildReferences(listOf(quoted), "chat", "provider")
+        assertEquals(DataPart.MODEL_CONTEXT, part.name)
+        assertFalse(part.data.toString().contains("</context>"))
+        val turn = Message("request", Role.USER, listOf(TextPart("t", "prompt"), part))
+        assertEquals("prompt", turn.text)
+        assertEquals(turn, listOf(turn).forRecipientTurn("provider").single())
+        assertTrue(runCatching { listOf(turn).forRecipientTurn("other") }.isFailure)
+        val later = listOf(turn, Message("later", Role.USER, emptyList())).forRecipientTurn("other")
+        assertTrue(later.first().parts.none { it is DataPart })
+        assertTrue(runCatching { buildReferences(listOf(quoted), "other", "provider") }.isFailure)
+        assertTrue(runCatching { buildReferences(listOf(quoted, quoted), "chat", "provider") }.isFailure)
+        assertTrue(runCatching { buildReferences(listOf(quoted.copy(text = "x".repeat(16385))), "chat", "provider") }.isFailure)
+        assertFalse(referenceText("token=hidden").contains("hidden"))
+    }
+
+    @Test fun onlySettledResultsCanBecomeQuotes() {
+        assertEquals("84", tool.quotable())
+        assertNull(tool.copy(preliminary = true).quotable())
+        assertNull(tool.copy(state = ToolState.APPROVAL_REQUESTED).quotable())
+        assertNull(tool.copy(state = ToolState.OUTPUT_DENIED).quotable())
+        assertNull(tool.copy(errorText = "pending").quotable())
+        assertNull(tool.copy(name = "ask_user_question").quotable())
+        assertFalse(requireNotNull(tool.copy(output = """{"token":"hidden","answer":"ok"}""").quotable()).contains("hidden"))
+        assertEquals("12 * 7 = 84", semanticSummary(tool, "计算")?.detail)
+        assertNull(semanticSummary(tool.copy(state = ToolState.APPROVAL_REQUESTED), "计算"))
+    }
+
+    @Test fun multiToolIndexIsDisplayOnlyAndDoesNotHideControlsOrErrors() {
+        fun state(second: ToolPart) = ChatState(messages = listOf(Message("r", Role.ASSISTANT,
+            listOf(tool, second, TextPart("answer", "done")))))
+        val two = state(tool.copy(id = "b"))
+        assertEquals(2, two.messages.single().stepSummaries().size)
+        val later = two.copy(messages = two.messages + Message("next", Role.USER, listOf(TextPart("next", "new"))))
+        assertTrue(later.forInlineDisplay().messages.first().stepSummaries().isEmpty())
+        assertEquals(2, later.messages.first().stepSummaries().size)
+        val ambiguous = state(tool)
+        assertSame(ambiguous, ambiguous.forInlineDisplay())
+        assertEquals("done", two.forInlineDisplay().messages.single().text)
+        assertTrue(two.forInlineDisplay().messages.single().stepSummaries().isEmpty())
+        for (other in listOf(tool.copy(state = ToolState.APPROVAL_REQUESTED), tool.copy(preliminary = true),
+            tool.copy(errorText = "fault"), tool.copy(source = "MCP"), tool.copy(state = ToolState.OUTPUT_DENIED))) {
+            val message = state(other.copy(id = "b"))
+            assertSame(message, message.forInlineDisplay())
+        }
+    }
+}

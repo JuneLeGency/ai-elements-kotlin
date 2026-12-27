@@ -1,0 +1,18 @@
+<resources>
+    <string name="ref_message">メッセージ</string>
+    <string name="ref_tool">ツール結果</string>
+    <string name="ref_task">タスク</string>
+    <string name="ref_file">ファイル版</string>
+    <string name="ref_add">引用を追加</string>
+    <string name="ref_title">引用内容</string>
+    <string name="ref_empty">この会話には該当する項目がありません</string>
+    <string name="ref_use">引用する</string>
+    <string name="ref_remove">引用を外す</string>
+    <string name="ref_notice">表示された内容のみ送信し、今回の依頼と一緒に保存します。</string>
+    <string name="ref_error">参照元が変更されたか利用できません。引用を確認してください。</string>
+    <string name="ref_limit">最大4件まで引用できます。</string>
+    <string name="ref_quote">引用</string>
+    <string name="ref_direct">直接接続のモデルを選択してください。別の接続には転送しません。</string>
+    <string name="ref_user">自分</string>
+    <string name="ref_assistant">アシスタント</string>
+</resources>

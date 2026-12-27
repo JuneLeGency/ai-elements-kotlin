@@ -64,6 +64,7 @@
 | [ReasoningEffortSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
 | [PersonalAgentChat](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
+| [PromptReferences](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-references.html) | `ai-elements-ui` |
 | [Question](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-question.html) | `ai-elements-ui` |
 | [Reasoning](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning.html) | `ai-elements-ui` |
 | [ShimmerText](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-shimmer-text.html) | `ai-elements-ui` |
