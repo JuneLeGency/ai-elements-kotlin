@@ -33,9 +33,11 @@ fun formatCoalescedFollowUps(followUps: List<String>): String {
         "<follow_up_constraints>\n$body\n</follow_up_constraints>\n" +
         "For filtering or reformatting, reuse facts in the previous answer when sufficient. " +
         "If facts are missing or need refreshing, use an authorized read-only tool if available. " +
-        "Never repeat an earlier write. For filtering, return only the final matching items or state that none match. " +
-        "Apply the filters to the entire response, including tables, diagrams, examples and notes. " +
-        "Omit rejected items and their identifiers everywhere. Do not add a walkthrough or diagram unless requested."
+        "Never repeat an earlier write.\n" +
+        "Filtering output contract: apply ALL filters privately before writing. Start directly with the " +
+        "first match. Every item in the entire reply must satisfy every constraint. " +
+        "Return only matching items, one per line unless the user specified a format. " +
+        "Omit the filtering process, comparisons and rejected identifiers. If nothing matches, say so in one sentence."
 }
 
 /**
