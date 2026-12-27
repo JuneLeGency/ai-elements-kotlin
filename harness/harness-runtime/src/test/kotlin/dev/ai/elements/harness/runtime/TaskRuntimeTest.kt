@@ -51,6 +51,49 @@ class TaskRuntimeTest {
 
     private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
 
+    @Test fun pooledResourcesResizeWithoutPreemptionAndStillRespectExclusiveKeys() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val runtime = TaskRuntime(this, MemoryStore(), maxConcurrent = 5, policy = {
+            TaskPolicy(resources = if (it.agent == "writer") setOf("models", "workspace") else setOf("models"))
+        }) { _, _ -> ChatBackend { flow { release.await(); emit(ChatEvent.TextDelta("a", "done")) } } }
+        val one = runtime.submit("first", "writer", "one")
+        val two = runtime.submit("second", "reader", "two")
+        assertEquals(AgentTaskStatus.QUEUED, runtime.task(two).status)
+        runtime.setResourceCapacities(mapOf("models" to 2))
+        assertEquals(AgentTaskStatus.RUNNING, runtime.task(two).status)
+        runtime.setResourceCapacities(mapOf("models" to 0))
+        val three = runtime.submit("third", "writer", "three")
+        assertEquals(AgentTaskStatus.RUNNING, runtime.task(one).status)
+        assertEquals(listOf("models", "workspace"), runtime.queueStatus().single().waitingForResources)
+        assertTrue(runCatching { runtime.setResourceCapacities(mapOf("models" to -1)) }.isFailure)
+        runtime.setResourceCapacities(mapOf("models" to 3))
+        assertEquals(listOf(one), runtime.queueStatus().single().blockedByTaskIds)
+        assertEquals(AgentTaskStatus.QUEUED, runtime.task(three).status)
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.COMPLETED })
+    }
+
+    @Test fun independentReviewOnlyRetriesExplicitRevisionsAndWithholdsRejectedWork() = runTest {
+        val accepted = reviewCandidates(2, { true }, { it }) {
+            if (it == 1) Assessment.REVISE else Assessment.ACCEPT
+        }
+        assertEquals(2, accepted.accepted)
+        val exhausted = reviewCandidates(2, { true }, { it }) { Assessment.REVISE }
+        assertEquals(2, exhausted.attempts)
+        assertNull(exhausted.accepted)
+        assertEquals(1, reviewCandidates(3, { true }, { it }) { Assessment.STOP }.attempts)
+        var allowed = true
+        assertTrue(runCatching {
+            reviewCandidates(2, { allowed }, { it }) { allowed = false; Assessment.ACCEPT }
+        }.isFailure)
+        var calls = 0
+        assertTrue(runCatching {
+            reviewCandidates(2, { true }, { calls++; it }) { throw IOException("lost") }
+        }.isFailure)
+        assertEquals(1, calls)
+    }
+
     @Test
     fun runsIndependentlyAndReturnsEachResultToItsParentWithoutObservers() = runTest {
         val store = MemoryStore()

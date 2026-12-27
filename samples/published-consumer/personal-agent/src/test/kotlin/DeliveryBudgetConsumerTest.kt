@@ -56,6 +56,19 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun verifiedCandidateAndResourceCapacityUseOnlyPublishedRuntime() = runBlocking<Unit> {
+        val checked = dev.ai.elements.harness.runtime.reviewCandidates(2, { true }, { it }) {
+            if (it == 1) dev.ai.elements.harness.runtime.Assessment.REVISE
+            else dev.ai.elements.harness.runtime.Assessment.ACCEPT
+        }
+        assertEquals(2, checked.accepted)
+        val runtime = TaskRuntime(this, object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }) { _, _ -> error("no tasks") }
+        runtime.setResourceCapacities(mapOf("shared" to 2))
+    }
+
     @Test fun stageAdmissionAndRepairDoNotRequireTheAndroidScheduler() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

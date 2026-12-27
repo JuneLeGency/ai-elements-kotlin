@@ -120,6 +120,21 @@ class TaskRuntime(
     private class ConversationLimit(val active: Int?, val queued: Int?)
     private val conversationLimits = mutableMapOf<String, ConversationLimit>()
     private val conversationPriorities = mutableMapOf<String, Int>()
+    private val capacities = mutableMapOf<String, Int>()
+
+    /** Shared keys default to exclusive. Change limits as a group without preempting active work.
+     * A zero limit suspends new admissions. Reapply host settings on startup. */
+    suspend fun setResourceCapacities(limits: Map<String, Int>) {
+        val snapshot = limits.toMap()
+        require(snapshot.all { (key, count) -> key.isNotBlank() && count >= 0 })
+        lock.withLock {
+            capacities.clear()
+            capacities.putAll(snapshot)
+            if (loaded) withContext(NonCancellable) { drain() }
+        }
+    }
+
+    private fun capacity(resource: String) = capacities[resource] ?: 1
     private var coalesceFollowUpsEnabled = false
     private val stoppingRemote = mutableSetOf<Pair<String, String>>()
     private val waiters = mutableMapOf<Pair<String, String>, CompletableDeferred<AgentTask>>()
@@ -248,8 +263,8 @@ class TaskRuntime(
             val convLimit = conversationLimits[task.conversationId]?.active
             val convCount = activePerConv[task.conversationId] ?: 0
             val convFull = convLimit != null && convCount >= convLimit
-            val conflictingResources = limits.resources.filter { it in reservedBy }.sorted()
-            val blockers = conflictingResources.flatMap { reservedBy.getValue(it) }.distinct()
+            val conflictingResources = limits.resources.filter { reservedBy[it].orEmpty().size >= capacity(it) }.sorted()
+            val blockers = conflictingResources.flatMap { reservedBy[it].orEmpty() }.distinct()
             val reason = when {
                 convFull -> QueueBlockReason.CONVERSATION_LIMIT
                 conflictingResources.isNotEmpty() || task.id in active -> QueueBlockReason.RESOURCE_BUSY
@@ -264,7 +279,7 @@ class TaskRuntime(
                 reason = reason,
                 blockedByTaskIds = when {
                     reason == QueueBlockReason.RESOURCE_BUSY && blockers.isNotEmpty() -> blockers
-                    reason == QueueBlockReason.RESOURCE_BUSY -> listOf(task.id)
+                    reason == QueueBlockReason.RESOURCE_BUSY && task.id in active -> listOf(task.id)
                     else -> emptyList()
                 },
                 waitingForResources = if (reason == QueueBlockReason.RESOURCE_BUSY) conflictingResources else emptyList(),
@@ -821,7 +836,7 @@ class TaskRuntime(
      * steady stream of smaller jobs cannot starve it. Unrelated work may still proceed.
      */
     private suspend fun nextReady(): Pair<AgentTask, TaskPolicy>? {
-        val reserved = active.values.flatMapTo(mutableSetOf()) { it.limits.resources }
+        val reserved = active.values.flatMap { it.limits.resources }.groupingBy { it }.eachCount().toMutableMap()
         val full = if (conversationLimits.isEmpty()) emptySet() else active.values
             .groupingBy { it.conversationId }.eachCount()
             .filter { (owner, count) -> count >= (conversationLimits[owner]?.active ?: maxConcurrent) }.keys
@@ -848,8 +863,8 @@ class TaskRuntime(
                 if (storeFailure.value != null) return null
                 continue
             }
-            if (task.id !in active && limits.resources.none { it in reserved }) return task to limits
-            reserved += limits.resources
+            if (task.id !in active && limits.resources.all { (reserved[it] ?: 0) < capacity(it) }) return task to limits
+            for (key in limits.resources) reserved[key] = (reserved[key] ?: 0) + 1
         }
         return null
     }
