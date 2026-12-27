@@ -1,11 +1,13 @@
 package dev.ai.elements.demo
 
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.core.app.ActivityScenario
+import androidx.lifecycle.ViewModelProvider
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import java.net.InetAddress
@@ -61,25 +63,27 @@ class ReasoningEffortFlowTest {
                 }
             }
             try {
-                val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                    automation.executeShellCommand("am start -W -n dev.ai.elements.demo/.MainActivity")
-                ).use { check(it.bufferedReader().readText().contains("Status: ok")) }
-                compose.onNodeWithTag("model-chip").performClick()
-                compose.onNodeWithText("high").performClick()
-                compose.onNodeWithTag("prompt-input").performTextReplacement("Hello")
-                compose.onNodeWithTag("send-button").performClick()
-                compose.waitUntil(15000) { requests.size == 1 }
-                val first = Json.parseToJsonElement(requests[0]).jsonObject
-                assertEquals("high", first["reasoning"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
-                compose.onNodeWithTag("model-chip").performClick()
-                compose.onNodeWithText("basic").performClick()
-                compose.onNodeWithTag("prompt-input").performTextReplacement("Again")
-                compose.onNodeWithTag("send-button").performClick()
-                compose.waitUntil(15000) { requests.size == 2 }
-                val second = Json.parseToJsonElement(requests[1]).jsonObject
-                assertEquals("basic", second["model"]!!.jsonPrimitive.content)
-                assertNull(second["reasoning"])
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    compose.onNodeWithTag("model-chip").performClick()
+                    compose.waitUntil(15_000) { compose.onAllNodesWithText("high").fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText("high").performClick()
+                    compose.onNodeWithTag("prompt-input").performTextReplacement("Hello")
+                    compose.onNodeWithTag("send-button").performClick()
+                    compose.waitUntil(15_000) { requests.size == 1 && !vm.chatState.value.isBusy }
+                    val first = Json.parseToJsonElement(requests[0]).jsonObject
+                    assertEquals("high", first["reasoning"]!!.jsonObject["effort"]!!.jsonPrimitive.content)
+                    compose.onNodeWithTag("model-chip").performClick()
+                    compose.waitUntil(15_000) { compose.onAllNodesWithText("basic").fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText("basic").performClick()
+                    compose.onNodeWithTag("prompt-input").performTextReplacement("Again")
+                    compose.onNodeWithTag("send-button").performClick()
+                    compose.waitUntil(15_000) { requests.size == 2 && !vm.chatState.value.isBusy }
+                    val second = Json.parseToJsonElement(requests[1]).jsonObject
+                    assertEquals("basic", second["model"]!!.jsonPrimitive.content)
+                    assertNull(second["reasoning"])
+                }
             } finally {
                 server.close()
                 peer.join(2000)
