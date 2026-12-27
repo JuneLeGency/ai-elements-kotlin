@@ -56,6 +56,15 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun dependentsReceiveReferencesOnlyWhenEveryResultIsReady() {
+        val job = AgentTask("job", "room", "first", "worker", "read", 1, AgentTaskStatus.COMPLETED)
+        val links = dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(job))
+        assertTrue(links.evaluate(listOf(job), { true }, { false }).inputs.isEmpty())
+        assertEquals("first", links.evaluate(listOf(job), { true }, { true }).inputs.single().runId)
+        assertEquals(dev.ai.elements.harness.runtime.DependencyState.STALE,
+            links.evaluate(listOf(job.copy(runId = "second")), { true }, { true }).state)
+    }
+
     @Test fun revisedTaskAndScopedSummariesUseRuntimeOnly() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

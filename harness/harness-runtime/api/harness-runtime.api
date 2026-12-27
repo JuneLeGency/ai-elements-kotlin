@@ -318,6 +318,22 @@ public final class dev/ai/elements/harness/runtime/DeliveryVerdict {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/harness/runtime/DependencyProgress {
+	public final fun getCompleted ()I
+	public final fun getInputs ()Ljava/util/List;
+	public final fun getState ()Ldev/ai/elements/harness/runtime/DependencyState;
+}
+
+public final class dev/ai/elements/harness/runtime/DependencyState : java/lang/Enum {
+	public static final field BLOCKED Ldev/ai/elements/harness/runtime/DependencyState;
+	public static final field READY Ldev/ai/elements/harness/runtime/DependencyState;
+	public static final field STALE Ldev/ai/elements/harness/runtime/DependencyState;
+	public static final field WAITING Ldev/ai/elements/harness/runtime/DependencyState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/DependencyState;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/DependencyState;
+}
+
 public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang/Enum {
 	public static final field CONFLICT Ldev/ai/elements/harness/runtime/DiscrepancyReason;
 	public static final field DUPLICATE_VENDOR_REF Ldev/ai/elements/harness/runtime/DiscrepancyReason;
@@ -887,6 +903,59 @@ public final synthetic class dev/ai/elements/harness/runtime/TaskDelivery$$seria
 }
 
 public final class dev/ai/elements/harness/runtime/TaskDelivery$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskDependencies {
+	public static final field Companion Ldev/ai/elements/harness/runtime/TaskDependencies$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun evaluate (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/harness/runtime/DependencyProgress;
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getRequired ()Ljava/util/List;
+}
+
+public final synthetic class dev/ai/elements/harness/runtime/TaskDependencies$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/runtime/TaskDependencies$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/runtime/TaskDependencies;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/runtime/TaskDependencies;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskDependencies$Companion {
+	public final fun capture (Ljava/lang/String;Ljava/util/List;)Ldev/ai/elements/harness/runtime/TaskDependencies;
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskDependency {
+	public static final field Companion Ldev/ai/elements/harness/runtime/TaskDependency$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Ldev/ai/elements/harness/runtime/TaskDependency;
+	public static synthetic fun copy$default (Ldev/ai/elements/harness/runtime/TaskDependency;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/TaskDependency;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRunId ()Ljava/lang/String;
+	public final fun getTaskId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class dev/ai/elements/harness/runtime/TaskDependency$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Ldev/ai/elements/harness/runtime/TaskDependency$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ldev/ai/elements/harness/runtime/TaskDependency;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Ldev/ai/elements/harness/runtime/TaskDependency;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/ai/elements/harness/runtime/TaskDependency$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
