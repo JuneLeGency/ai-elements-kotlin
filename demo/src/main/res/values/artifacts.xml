@@ -12,4 +12,13 @@
     <string name="art_less">Collapse</string>
     <string name="art_page_ready">Your page is ready to open offline.</string>
     <string name="art_ready">Your files are ready to preview.</string>
+    <string name="art_edit">Edit</string>
+    <string name="art_original">Original</string>
+    <string name="art_new">New version</string>
+    <string name="art_change">What would you like to change?</string>
+    <string name="art_consent">Send this file to the original model for editing. The original will be kept.</string>
+    <string name="art_submit">Create version</string>
+    <string name="art_unchanged">No new file was confirmed. The original is unchanged.</string>
+    <string name="art_revised">Created v%2$d from v%1$d. You can switch back to compare.</string>
+    <string name="art_viewing">Viewing v%1$d. Further changes will start from here.</string>
 </resources>

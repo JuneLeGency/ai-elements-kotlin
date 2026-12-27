@@ -12,4 +12,13 @@
     <string name="art_less">收起說明</string>
     <string name="art_page_ready">網頁做好了，點「離線執行」就能開啟。</string>
     <string name="art_ready">檔案已儲存，可以直接預覽。</string>
+    <string name="art_edit">修改</string>
+    <string name="art_original">切回原版</string>
+    <string name="art_new">查看新版</string>
+    <string name="art_change">想修改哪裡？</string>
+    <string name="art_consent">將傳送所選檔案給原任務的模型，保留原版。</string>
+    <string name="art_submit">產生新版</string>
+    <string name="art_unchanged">未確認新版，原檔案仍保留。</string>
+    <string name="art_revised">已從 v%1$d 建立 v%2$d，可切回原版比較。</string>
+    <string name="art_viewing">目前顯示 v%1$d，可從這版繼續修改。</string>
 </resources>

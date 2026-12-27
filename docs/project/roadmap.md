@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Versioned task files](../guides/personal-agent.md#task-files)** · Bailian Qwen4-Max created a Three.js game and added a live timer in a second turn. API 37 verified both versions, inverse turns, reset and reopening after force-stop without another inference.
+
 ✅ **Result access** · API 37 offline replay of a Bailian task verified visible file access in chat and history, folding instructions, inverse turns and reset. UI API check passed.
 
 ✅ **[Task files](../guides/personal-agent.md#task-files)** · Bailian Qwen4-Max on API 37 made one publish call. Verified progress, tool history, a 10,928-byte file, offline WebGL, touch turns, inverse and reset. After force-stop the same file reopened without a model request.

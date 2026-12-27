@@ -23,8 +23,10 @@ class ArtifactEvaluationTest {
 
     @Test fun createAndPlay() {
         val args = InstrumentationRegistry.getArguments()
-        val reopen = args.getString("goalPhase") == "artifact-reopen"
-        assumeTrue((reopen || args.getString("goalPhase") == "artifact") && android.os.Build.VERSION.SDK_INT >= 33)
+        val phase = args.getString("goalPhase")
+        val revise = phase == "revision" || phase == "revision-reopen"
+        val reopen = phase == "artifact-reopen" || phase == "revision-reopen"
+        assumeTrue((revise || reopen || args.getString("goalPhase") == "artifact") && android.os.Build.VERSION.SDK_INT >= 33)
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
         if (reopen) runBlocking { app.tasks.restore() } else {
@@ -70,7 +72,20 @@ class ArtifactEvaluationTest {
                 tap("close-tasks")
                 compose.waitUntil(300000) { task()?.isActive == false }
             }
+            val first = requireNotNull(task()).attempts.first().runId
+            if (revise && !reopen) {
+                tap("edit-$first")
+                compose.onNodeWithTag("revision-input").performTextReplacement(
+                    "给这个魔方加一个始终可见的计时器，元素 id 为 timer，打开网页就开始每秒更新。不要遮挡按钮，保留所有功能。"
+                )
+                tap("revision-submit")
+                compose.waitUntil(20000) { task()?.runId != first }
+                compose.waitUntil(260000) { task()?.isActive == false }
+                it.hideKeyboard()
+                shot("revision")
+            }
             val run = requireNotNull(task()).runId
+            if (revise) check(first != run)
             compose.waitUntilAtLeastOneExists(hasTestTag("preview-$run"), 20000)
             it.hideKeyboard()
             val done = requireNotNull(task())
@@ -87,10 +102,13 @@ class ArtifactEvaluationTest {
                 app.filesDir.resolve("verified").writeText("${saved.sizeBytes} ${saved.sha256} ${calls.size}")
             }
             compose.onNodeWithTag("preview-$run").assertIsDisplayed()
-            compose.onNodeWithText(app.getString(R.string.art_page_ready)).assertIsDisplayed()
+            val note = if (revise) app.getString(R.string.art_revised, 1, 2) else app.getString(R.string.art_page_ready)
+            compose.waitUntilAtLeastOneExists(hasText(note), 10000)
+            compose.onNode(hasText(note) and
+                hasAnyAncestor(hasTestTag("chat-report-$run"))).assertIsDisplayed()
             if (compose.onAllNodesWithTag("instructions-$run").fetchSemanticsNodes().isNotEmpty()) {
                 tap("instructions-$run")
-                compose.onNodeWithText(app.getString(R.string.art_less)).assertExists()
+                compose.onNodeWithTag("instructions-$run").assertTextContains(app.getString(R.string.art_less))
                 tap("instructions-$run")
             }
             tap("tool-history-$run")
@@ -119,6 +137,32 @@ class ArtifactEvaluationTest {
             }
             compose.waitUntil(15000) {
                 js("typeof THREE==='object' && [...document.querySelectorAll('canvas')].some(c=>c.width>0 && c.height>0)") == "true"
+            }
+            if (revise) {
+                runBlocking {
+                    val root = artifactStore(app.filesDir, done.id, first)
+                    val old = root.list().single()
+                    val current = artifactStore(app.filesDir, done.id, run).list().single()
+                    check(old.sha256 != current.sha256 && old.label == current.label)
+                    check(root.read(old.id) != null)
+                    app.filesDir.resolve("summary.txt").writeText("${old.sha256}\n${current.sha256}")
+                }
+                val initial = js("document.getElementById('timer')?.innerText")
+                check(initial != "null")
+                compose.waitUntil(8000) { js("document.getElementById('timer')?.innerText") != initial }
+                shot("timer")
+                tap("close-preview")
+                tap("version-$run")
+                compose.onNodeWithText(app.getString(R.string.art_viewing, 1)).assertIsDisplayed()
+                tap("preview-$run")
+                compose.waitUntilAtLeastOneExists(hasTestTag("offline-page"), 10000)
+                compose.waitUntil(15000) { js("!!document.querySelector('canvas') && !document.getElementById('timer')") == "true" }
+                shot("original")
+                tap("close-preview")
+                tap("version-$run")
+                tap("preview-$run")
+                compose.waitUntilAtLeastOneExists(hasTestTag("offline-page"), 10000)
+                compose.waitUntil(15000) { js("!!document.getElementById('timer') && !!document.querySelector('canvas')") == "true" }
             }
             shot("game")
             fun touch(pattern: String) {

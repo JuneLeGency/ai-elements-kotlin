@@ -12,4 +12,13 @@
     <string name="art_less">收起说明</string>
     <string name="art_page_ready">网页做好了，点「离线运行」就能打开。</string>
     <string name="art_ready">文件已保存，可以直接预览。</string>
+    <string name="art_edit">修改</string>
+    <string name="art_original">切回原版</string>
+    <string name="art_new">查看新版</string>
+    <string name="art_change">想改哪里？</string>
+    <string name="art_consent">将把所选文件发送给原任务的模型。原版会保留。</string>
+    <string name="art_submit">生成新版</string>
+    <string name="art_unchanged">未确认生成新版，原文件仍保留。</string>
+    <string name="art_revised">我在 v%1$d 的基础上做了 v%2$d，可以切回原版对比。</string>
+    <string name="art_viewing">正在查看 v%1$d，点「修改」可以从这版继续。</string>
 </resources>

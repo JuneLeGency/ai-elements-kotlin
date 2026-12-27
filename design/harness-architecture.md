@@ -126,6 +126,12 @@ flowchart TD
 4. 用户主动运行时再次校验文件。Demo 使用随机来源、无网络和无原生接口的 WebView，只提供当前文档及内嵌的 Three.js r128。关闭时销毁页面。文件与任务一同清理，预览期间的游戏状态不持久化。
 5. 第一阶段覆盖单文件交付。多文件依赖清单、远程成果下载、跨设备同步和持久化游戏进度需要各自的授权与验证，保持独立。
 
+### 基于原轮次的文件修订
+
+文件卡先检查任务归属和当前轮次，把用户选择的来源轮次、文件 ID 和摘要写入任务私有目录。绑定范围包含会话、执行者、提交前的轮次及完整修改请求。随后使用 `TaskRouter.followUp` 按预期轮次提交。两次写入分别落盘，未提交的绑定不会自行执行。缺少绑定或授权失效时拒绝修订。
+
+模型看到所选原文和本次要求。Demo 把可用工具限制在本轮发布，模型只给出互不重叠的原文替换，工具先在内存校验所有锚点，再复用原发布路径。任务轮次是可追溯版本号，文件名不能用于跨任务解析。切回原版后再次编辑可以从旧版本分支。文件选择、授权提示和展示属于 Demo，保留现有 Harness 存储、执行快照和任务路由契约。
+
 ## E2 · 先筛选模型，再判断是否能切换
 
 参考 [Pydantic AI Model Fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/)、[Vercel AI Gateway 的提供商限制与排序](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options)、[AWS 对重试层次和次数的建议](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_mitigate_interaction_failure_limit_retries.html) 和 [RFC 9110 section 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)。分开处理宿主授权、模型兼容性和故障证据。首版限定同一配置的直接模型客户端。宿主确认候选名单，模型不能指定备用地址或凭证。

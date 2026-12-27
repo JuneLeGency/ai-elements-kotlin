@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Revise a selected personal task file with natural language, compare the original and new file offline, and keep earlier runs intact.
+
 - Open published files in chat and run history. Long instructions can collapse, and `AsyncReply` wraps actions on narrow screens.
 
 - Demo personal tasks can publish run-scoped files and open offline HTML previews from chat. Progress and tool counts link to the original attempt.

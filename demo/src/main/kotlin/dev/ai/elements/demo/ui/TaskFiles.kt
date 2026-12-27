@@ -19,6 +19,8 @@ import dev.ai.elements.demo.*
 import dev.ai.elements.demo.R
 import dev.ai.elements.harness.ArtifactHandle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.ui.code.Artifact
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -48,7 +50,17 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
             failed = false
             try { block() } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
         }
-        LaunchedEffect(Unit) { load { files = store.list(allowed) } }
+        var base by remember { mutableStateOf<RevisionSource?>(null) }
+        var original by remember { mutableStateOf(false) }
+        val selectedRun = if (original) base?.run ?: run else run
+        val ordinal = task.attempts.indexOfFirst { it.runId == selectedRun } + 1
+        LaunchedEffect(Unit) { load {
+            files = store.list(allowed)
+            val prompt = task.runSnapshot(run)?.goal
+            if (prompt != null && prompt.isRevisionRequest() && !history && ordinal > 1) {
+                base = revisionSource(app.filesDir, task, prompt, run, allowed)
+            }
+        } }
         if (files?.isEmpty() == true && source != null) {
             TextButton(onClick = {
                 scope.launch { load {
@@ -59,26 +71,48 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
         }
         if (!history && files?.isNotEmpty() == true) {
             val web = files?.singleOrNull()?.mediaType == "text/html"
-            Text(stringResource(if (web) R.string.art_page_ready else R.string.art_ready),
+            val note = when {
+                original -> stringResource(R.string.art_viewing, ordinal)
+                base != null -> stringResource(R.string.art_revised, task.attempts.indexOfFirst { it.runId == base?.run } + 1, ordinal)
+                web -> stringResource(R.string.art_page_ready)
+                else -> stringResource(R.string.art_ready)
+            }
+            Text(note,
                 modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyLarge)
         }
-        files.orEmpty().forEach { file ->
-            Artifact(file.label.orEmpty(), description = stringResource(R.string.art_saved, file.sizeBytes)) {
-                TextButton(modifier = Modifier.testTag(if (history) "history-preview-$run" else "preview-$run"), onClick = {
-                    scope.launch { load {
-                        val body = requireNotNull(store.read(file.id, allowed)).decodeToString()
-                        val page = if (file.mediaType == "text/html") withContext(Dispatchers.IO) {
-                            val dependency = Regex("""(?i)<script\s+src=["']https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js["']\s*>\s*</script>""")
-                            val match = dependency.find(body)
-                            if (match == null) body else {
-                                val local = app.assets.open("three-r128.min.js").bufferedReader().use { it.readText() }
-                                body.replaceRange(match.range, "<script>\n$local\n</script>")
+        val visible = if (original) listOfNotNull(base?.file) else files.orEmpty()
+        visible.forEach { file ->
+            Artifact(file.label.orEmpty() + " · v$ordinal", description = stringResource(R.string.art_saved, file.sizeBytes)) {
+                FlowRow {
+                    TextButton(modifier = Modifier.testTag(if (history) "history-preview-$run" else "preview-$run"), onClick = {
+                        scope.launch { load {
+                            val body = requireNotNull(artifactStore(app.filesDir, task.id, selectedRun).read(file.id, allowed)).decodeToString()
+                            val page = if (file.mediaType == "text/html") withContext(Dispatchers.IO) {
+                                val dependency = Regex("""(?i)<script\s+src=["']https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js["']\s*>\s*</script>""")
+                                val match = dependency.find(body)
+                                if (match == null) body else {
+                                    val local = app.assets.open("three-r128.min.js").bufferedReader().use { it.readText() }
+                                    body.replaceRange(match.range, "<script>\n$local\n</script>")
+                                }
+                            } else body
+                            check(allowed())
+                            preview = file.mediaType to page
+                        } }
+                    }) { Text(stringResource(if (file.mediaType == "text/html") R.string.art_run else R.string.art_read)) }
+                    if (base != null) {
+                        TextButton(onClick = { original = !original }, modifier = Modifier.testTag("version-$run")) {
+                            Text(stringResource(if (original) R.string.art_new else R.string.art_original))
+                        }
+                    }
+                    if (!history && file.sizeBytes <= 65536 && task.status == AgentTaskStatus.COMPLETED &&
+                        app.runtime.coordinates(task)) {
+                        key(selectedRun, file.id, task.runId) {
+                            RevisionButton(file, run) { instruction ->
+                                check(app.requestRevision(task, selectedRun, file, instruction))
                             }
-                        } else body
-                        check(allowed())
-                        preview = file.mediaType to page
-                    } }
-                }) { Text(stringResource(if (file.mediaType == "text/html") R.string.art_run else R.string.art_read)) }
+                        }
+                    }
+                }
             }
         }
         if (failed || (files?.isEmpty() == true && source == null)) Text(stringResource(R.string.art_error), color = MaterialTheme.colorScheme.error)
@@ -96,6 +130,46 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
             }
         }
     }
+}
+
+@Composable
+private fun RevisionButton(file: ArtifactHandle, run: String, submit: suspend (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    TextButton(onClick = { editing = true }, modifier = Modifier.testTag("edit-$run")) {
+        Text(stringResource(R.string.art_edit))
+    }
+    if (editing) AlertDialog(
+        onDismissRequest = { if (!saving) editing = false },
+        title = { Text(file.label.orEmpty()) },
+        text = {
+            Column {
+                Text(stringResource(R.string.art_consent))
+                OutlinedTextField(text, { if (it.length <= 2000) text = it },
+                    modifier = Modifier.testTag("revision-input"), maxLines = 5,
+                    label = { Text(stringResource(R.string.art_change)) })
+                if (failed) Text(stringResource(R.string.art_unchanged), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(modifier = Modifier.testTag("revision-submit"), enabled = !saving && text.isNotBlank(),
+                onClick = {
+                    saving = true
+                    scope.launch {
+                        try { submit(text); editing = false; text = "" }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { failed = true }
+                        finally { saving = false }
+                    }
+                }) { Text(stringResource(R.string.art_submit)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { editing = false }, enabled = !saving) { Text(stringResource(R.string.close)) }
+        },
+    )
 }
 
 @SuppressLint("SetJavaScriptEnabled")

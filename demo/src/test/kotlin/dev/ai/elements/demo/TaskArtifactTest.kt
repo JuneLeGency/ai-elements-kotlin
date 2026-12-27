@@ -1,6 +1,12 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.demo.data.CapabilitySettings
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskAttempt
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -50,6 +56,40 @@ class TaskArtifactTest {
         assertTrue(runCatching { tool.execute(args("hello.txt", "different")) }.isFailure)
         assertTrue(runCatching { tool.execute(args("broken.json", "{")) }.isFailure)
         assertEquals("123", store.read(store.list().first { it.label == "hello.txt" }.id)!!.decodeToString())
+    }
+
+    @Test fun editIsAllOrNothingAndRequiresUniqueOriginals() {
+        fun edit(old: String, new: String) = buildJsonObject { put("old", old); put("new", new) }
+        fun patch(vararg edits: JsonObject) = applyArtifactEdits("aa bb cc aa", JsonArray(edits.toList()))
+        assertEquals("aa cc dd aa", patch(edit("bb", "cc"), edit("cc", "dd")))
+        assertTrue(runCatching { patch(edit("aa", "d")) }.isFailure)
+        assertTrue(runCatching { patch(edit("bb", "d"), edit("missing", "")) }.isFailure)
+        assertTrue(runCatching { patch(edit("bb", "x"), edit("b c", "y")) }.isFailure)
+        assertTrue(runCatching { patch(edit("bb", "bb")) }.isFailure)
+    }
+
+    @Test fun revisionsRequireExactOwnerSelectionAndPredecessor() = runBlocking {
+        val root = folder.root
+        val prior = AgentTask("task", "chat", "first", "agent", "goal", 1,
+            messages = listOf(Message("reply", Role.ASSISTANT, listOf(TextPart("text", "saved")))),
+            attempts = listOf(TaskAttempt("first", AgentTaskStatus.COMPLETED, 1, reportMessageId = "reply")))
+        val files = artifactStore(root, prior.id, prior.runId)
+        val selected = files.put("first file".toByteArray(), "text/plain", "a.txt")
+        val other = files.put("another".toByteArray(), "text/plain", "b.txt")
+        val prompt = "✎ a.txt · v1\nrevise"
+        val next = prior.copy(runId = "next", attempts = prior.attempts + TaskAttempt("next", AgentTaskStatus.RUNNING, 2))
+        assertTrue(runCatching { revisionSource(root, next, prompt) { true } }.isFailure)
+        bindRevision(root, prior, "first", selected, prompt) { true }
+        assertTrue(runCatching { bindRevision(root, prior, "first", other, prompt) { true } }.isFailure)
+        assertEquals("first file", revisionSource(root, next, prompt) { true }.body)
+        for (task in listOf(next.copy(conversationId = "elsewhere"), next.copy(id = "wrong"),
+            next.copy(agent = "other"), next.copy(attempts = next.attempts.drop(1)))) {
+            assertTrue(runCatching { revisionSource(root, task, prompt) { true } }.isFailure)
+        }
+        assertTrue(runCatching { revisionSource(root, next, prompt) { false } }.isFailure)
+        assertTrue(runCatching { revisionSource(root, next, "$prompt!") { true } }.isFailure)
+        files.delete(selected.id)
+        assertTrue(runCatching { revisionSource(root, next, prompt) { true } }.isFailure)
     }
 
     @Test fun noShellOrGeneralWrites() {

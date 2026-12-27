@@ -58,6 +58,7 @@ import dev.ai.elements.ui.chat.AsyncReply
 import dev.ai.elements.ui.chat.UserMessage
 import dev.ai.elements.demo.maskText
 import dev.ai.elements.demo.savedPageCandidate
+import dev.ai.elements.demo.isRevisionRequest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import dev.ai.elements.ui.chat.ConversationReport
@@ -178,7 +179,12 @@ internal fun reportsFor(
             }
             val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls
             Column(Modifier.testTag("chat-report-${report.runId}")) {
+                val change = task.runSnapshot(report.runId)?.goal?.takeIf { it.isRevisionRequest() }
+                if (change != null) UserMessage(Message("change-${report.runId}", Role.USER,
+                    listOf(TextPart("text", maskText(change.substringAfter('\n'))))),
+                    modifier = Modifier.padding(vertical = 8.dp))
                 if (published || source != null) TaskFiles(task, report.runId, source)
+                else if (change != null) Text(stringResource(R.string.art_unchanged))
                 val fold = published && answer.length > 160 && report.status == AgentTaskStatus.COMPLETED &&
                     report.sources.isEmpty() && task.nextSuggestion() == null
                 val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
@@ -190,7 +196,7 @@ internal fun reportsFor(
                     stringResource(R.string.reply_details), open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
-                        task.isFinalStage || composed && !interleaved -> null
+                        change != null || task.isFinalStage || composed && !interleaved -> null
                         composed -> "↳ " + maskText(report.goal).take(64)
                         else -> maskText(report.goal).take(90)
                     },

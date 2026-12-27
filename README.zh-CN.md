@@ -57,7 +57,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 [自主只读目标](docs/zh/guides/personal-agent.md#interpreted-goal)使用宿主批准的工具目录、已核对的回执和单独的模型验收。
 
-开发版个人助理可以[交付任务文件并离线运行网页](docs/zh/guides/personal-agent.md#task-files)。
+开发版个人助理可以[修改任务文件、对比版本并离线运行网页](docs/zh/guides/personal-agent.md#task-files)。
 
 开发版 Demo 选择个人助理后，普通发送会把支持委派的文字交给后台。在[原会话直接审批或补充输入](docs/zh/guides/personal-agent.md#human-feedback)，点开进度或结果可查看工具历史。可选择[对话式回报、独立验收与记忆联动](docs/zh/guides/personal-agent.md#autonomous-review)。可开启[分阶段验收](docs/zh/guides/personal-agent.md#staged-goals)，次日复核并提出下一步建议。可从所选执行轮次[新建持续目标](docs/zh/guides/personal-agent.md#dependent-goals)。输入「汇总任务」可[查看异常、选择任务及修改目标](docs/zh/guides/personal-agent.md#coordination)。`harness-runtime` 提供限次查单、人工批准单次复查及结算数据清理，WorkManager 调度按需接入。详见[撤权、对账与可靠投递](docs/zh/guides/personal-agent.md#effect-delivery)。
 

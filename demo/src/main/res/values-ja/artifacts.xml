@@ -12,4 +12,13 @@
     <string name="art_less">折りたたむ</string>
     <string name="art_page_ready">ページをオフラインで開けます。</string>
     <string name="art_ready">保存したファイルをプレビューできます。</string>
+    <string name="art_edit">編集</string>
+    <string name="art_original">元の版</string>
+    <string name="art_new">新版</string>
+    <string name="art_change">変更内容</string>
+    <string name="art_consent">選んだファイルを元のモデルに送ります。元の版は残ります。</string>
+    <string name="art_submit">新版を作成</string>
+    <string name="art_unchanged">新版を確認できません。元の版は残っています。</string>
+    <string name="art_revised">v%1$d から v%2$d を作成しました。元の版と比較できます。</string>
+    <string name="art_viewing">v%1$d を表示中。この版から編集できます。</string>
 </resources>
