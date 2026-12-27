@@ -250,4 +250,7 @@
     <string name="ai_pdf_page">第 %1$d 頁</string>
     <string name="ai_pdf_unavailable">無法顯示這份 PDF。請重試，或用其他應用程式開啟。</string>
     <string name="ai_run_unavailable">本輪沒有可核對的記錄。</string>
+    <string name="ai_inline_page">網頁預覽</string>
+    <string name="ai_preview_closed">預覽已意外關閉。</string>
+    <string name="ai_browser_error">無法在瀏覽器中開啟網頁。</string>
 </resources>

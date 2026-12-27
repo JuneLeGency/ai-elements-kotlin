@@ -183,7 +183,7 @@ import dev.ai.elements.ui.markdown.CodeBlock
 
 ## 网页预览 { #web-preview }
 
-在受限 WebView 中预览生成的 HTML 或 URL。
+使用 WebView 预览可信 HTML 或网址。
 
 ![网页预览](../../assets/components/web-preview.webp){ loading=lazy width="400" }
 
@@ -194,7 +194,7 @@ import dev.ai.elements.ui.markdown.CodeBlock
 | 依赖模块 | `ai-elements-ui` |
 | API 文档 | [WebPreview](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.code/-web-preview.html) |
 
-预览内容不能当作可信应用界面；需要标准服务端交互桥接时使用 MCP Apps。
+组件允许 JavaScript 和联网。更换文档会重置历史，调整尺寸保留页面。Demo 对模型生成的文件单独使用离线预览。
 
 ```kotlin
 import androidx.compose.runtime.Composable

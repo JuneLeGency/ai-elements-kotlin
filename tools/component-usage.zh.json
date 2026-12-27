@@ -264,8 +264,8 @@
     },
     "web-preview": {
       "title": "网页预览",
-      "summary": "在受限 WebView 中预览生成的 HTML 或 URL。",
-      "note": "预览内容不能当作可信应用界面；需要标准服务端交互桥接时使用 MCP Apps。"
+      "summary": "使用 WebView 预览可信 HTML 或网址。",
+      "note": "组件允许 JavaScript 和联网。更换文档会重置历史，调整尺寸保留页面。Demo 对模型生成的文件单独使用离线预览。"
     },
     "image": {
       "title": "图片",

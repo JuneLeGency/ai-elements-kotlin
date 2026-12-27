@@ -250,4 +250,7 @@
     <string name="ai_pdf_page">%1$d ページ目</string>
     <string name="ai_pdf_unavailable">PDF を表示できません。再試行するか、別のアプリで開いてください。</string>
     <string name="ai_run_unavailable">この実行の詳細は表示できません。</string>
+    <string name="ai_inline_page">ページのプレビュー</string>
+    <string name="ai_preview_closed">プレビューが予期せず終了しました。</string>
+    <string name="ai_browser_error">ブラウザでページを開けませんでした。</string>
 </resources>

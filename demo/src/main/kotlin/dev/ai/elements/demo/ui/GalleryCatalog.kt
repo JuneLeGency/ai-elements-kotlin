@@ -96,7 +96,7 @@ val GalleryCatalog: List<GallerySample> by lazy {
         sample("jsx-streaming", "JSX · Streaming", GalleryCategory.GENUI, "JSX rendered while it streams in: half-written tags wait, what the user typed stays.", "JsxPreview(partialJsx)", "JSXPreview"),
         sample("a2ui", "A2UI surface", GalleryCategory.GENUI, "An A2UI v1.0 surface (the reference server's booking form) rendered natively.", "A2uiSurfaceView(surface, onAction), a2uiRenderer()"),
         sample("artifact", "Artifact", GalleryCategory.GENUI, "A generated artifact with its actions.", "Artifact(title, description, actions) { … }", "Artifact"),
-        sample("web-preview", "Web preview", GalleryCategory.GENUI, "A generated page or URL in a sandboxed WebView.", "WebPreview(url, html)", "WebPreview"),
+        sample("web-preview", "Web preview", GalleryCategory.GENUI, "Preview trusted HTML or a URL in a WebView.", "WebPreview(url, html)", "WebPreview"),
         // Attachments and media
         sample("image", "Image", GalleryCategory.MEDIA, "An image, upright by EXIF; tap for the viewer (zoom, pan, rotate).", "FileAttachment(file), FileImage(file), ImageViewer(file, onDismiss)", "Image"),
         sample("attachments", "Attachments", GalleryCategory.MEDIA, "Files attached to a prompt, removable, and images that open full screen.", "AttachmentStrip(attachments, onRemove), FileAttachment(file)", "Attachments"),

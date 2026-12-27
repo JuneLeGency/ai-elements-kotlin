@@ -120,6 +120,9 @@ class ArtifactEvaluationTest {
             compose.onNode(hasText(app.getString(R.string.art_calls, count)) and
                 hasAnyAncestor(hasTestTag("chat-report-$run"))).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 10000)
+            tap("run-metrics-$run")
+            compose.onNodeWithText(app.getString(R.string.route_usage_counts, count, done.attempts.last().tokens)).assertExists()
+            tap("run-metrics-$run")
             tap("history-preview-$run")
             compose.waitUntilAtLeastOneExists(hasTestTag("offline-page"), 10000)
             tap("close-preview")

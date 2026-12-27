@@ -13,6 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
@@ -101,7 +107,23 @@ private fun RunContent(
                         ) else part
                         InspectTool(settled, inset)
                     }
-                    is TextPart -> Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
+                    is TextPart -> {
+                        if (live) Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
+                        else key(part.id, part.text) {
+                            val formatted = produceState(AnnotatedString(part.text)) {
+                                value = withContext(Dispatchers.Default) {
+                                    try {
+                                        historyText(part.text) { ensureActive() }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        AnnotatedString(part.text)
+                                    }
+                                }
+                            }
+                            Text(formatted.value, inset, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                     is FilePart -> {
                         if (part.isImage && part.url.startsWith("data:image/") && part.base64Data != null) {
                             FileAttachment(part, inset)

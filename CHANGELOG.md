@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Wrap artifact actions when space is tight. Reset `WebPreview` on document changes and offer retry after renderer loss. Run history formats emphasis and inline code without active links or external loads. The Demo checks file ownership and saved metadata again before preview or export.
+
 - The Demo presents the latest task file first, keeps earlier runs accessible, and supports saving copies through the system picker. Reopen files from the task center, edit from full-screen previews and expand long local replies. Pending tools show arguments once before expansion.
 
 - Preserve an interrupted approval as a diagnostic without restoring consent. Exclude unfinished tool streams from completed call IDs.

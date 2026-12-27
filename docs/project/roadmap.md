@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Preview stability** · API 37 reproduced and fixed stale HTML and a squeezed header at 272 dp and 165% font scaling. Tests verified resize continuity, recovery from a simulated renderer exit, read-only history, file preview and Android export with a simulated picker.
+
 ✅ **Mobile handoff** · API 37 verified earlier versions, in-memory thumbnails, editing from preview, file library navigation and an Android content URI export with a simulated picker. Bailian Qwen4-Max with sample search passed two approval, denial and recovery runs after stabilizing input submission in the test.
 
 ✅ **Pending form drafts** · API 37 and Bailian Qwen4-Max verified switching between input and sample search approval, rejection and fresh approval after force-stop. The UI-only Maven consumer and API checks passed.

@@ -30,4 +30,6 @@
     <string name="art_empty">Files published by this assistant will appear here.</string>
     <string name="art_work_summary">%1$d waiting · %2$d running · %3$d unread</string>
     <string name="art_full">Read full reply</string>
+    <string name="run_metrics">Details</string>
+    <string name="run_tool_count">Tool calls: %1$d</string>
 </resources>

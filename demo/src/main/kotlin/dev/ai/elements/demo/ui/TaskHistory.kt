@@ -280,19 +280,39 @@ internal fun TaskTraceDialog(viewModel: ChatViewModel, task: AgentTask, onOpen: 
 }
 
 @Composable
-internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?) {
+internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, compact: Boolean = false) {
+    var expanded by rememberSaveable(attempt.runId) { mutableStateOf(false) }
     val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM) }
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            "#${attempt.runId.take(8)} · " + stringResource(statusLabel(attempt.status)),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        Text(date.format(Date(attempt.queuedAt)))
-        val start = attempt.startedAt
-        val end = attempt.finishedAt
-        if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
-        if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
-        Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
+        if (compact) {
+            val elapsed = attempt.startedAt?.let { start ->
+                attempt.finishedAt?.let { end -> (end - start).coerceAtLeast(0) }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val parts = listOfNotNull(
+                    if (attempt.status.isActive) null else stringResource(statusLabel(attempt.status)),
+                    elapsed?.let { android.text.format.DateUtils.formatElapsedTime(it / 1000) },
+                    stringResource(R.string.run_tool_count, attempt.toolCalls),
+                )
+                Text(parts.joinToString("  ·  "), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("run-metrics-${attempt.runId}")) {
+                    Text(stringResource(if (expanded) UiR.string.ai_collapse else R.string.run_metrics))
+                }
+            }
+        }
+        if (!compact || expanded) {
+            Text(
+                "#${attempt.runId.take(8)} · " + stringResource(statusLabel(attempt.status)),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(date.format(Date(attempt.queuedAt)))
+            val start = attempt.startedAt
+            val end = attempt.finishedAt
+            if (start != null) Text(stringResource(R.string.route_wait_ms, (start - attempt.queuedAt).coerceAtLeast(0)))
+            if (start != null && end != null) Text(stringResource(R.string.route_run_ms, (end - start).coerceAtLeast(0)))
+            Text(stringResource(R.string.route_usage_counts, attempt.toolCalls, attempt.tokens))
+        }
         SpendSummary(spend?.filter { it.runId == attempt.runId }, attempt.runId)
         attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
         if (attempt.reportedInline) Text(stringResource(R.string.route_inline))

@@ -625,10 +625,11 @@ public final class dev/ai/elements/ui/code/CommitFile {
 public final class dev/ai/elements/ui/code/ComposableSingletons$ArtifactKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/code/ComposableSingletons$ArtifactKt;
 	public fun <init> ()V
-	public final fun getLambda$-1863101052$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1181436910$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-1442537827$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-313548139$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$-793618284$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-946872627$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$300201157$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$687507732$ai_elements_ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class dev/ai/elements/ui/code/ComposableSingletons$CommonKt {

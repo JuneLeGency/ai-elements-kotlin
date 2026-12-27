@@ -183,7 +183,7 @@ import dev.ai.elements.ui.markdown.CodeBlock
 
 ## Web preview
 
-A generated page or URL in a sandboxed WebView.
+Preview trusted HTML or a URL in a WebView.
 
 ![Web preview](../assets/components/web-preview.webp){ loading=lazy width="400" }
 
@@ -194,7 +194,7 @@ A generated page or URL in a sandboxed WebView.
 | Artifact | `ai-elements-ui` |
 | Reference | [WebPreview](../api/ai-elements-ui/dev.ai.elements.ui.code/-web-preview.html) |
 
-Shows HTML or a URL in a sandboxed WebView. Do not treat preview content as trusted app UI; use MCP Apps for its standard server bridge.
+JavaScript and network access are available. Use trusted content. Changing the document resets history. Resizing retains the page. The Demo uses a separate offline viewer for generated files.
 
 ```kotlin
 import androidx.compose.runtime.Composable

@@ -1078,7 +1078,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     if (snapshot != null && attempt != null) {
         AgentRunProgress(snapshot, Modifier.weight(1f)) {
             Column {
-                AttemptSummary(attempt, spend)
+                AttemptSummary(attempt, spend, compact = true)
                 if (!snapshot.isActive && snapshot.messages.singleOrNull().hasPublishedFile()) {
                     TaskFiles(task, runId, null, history = true)
                 }

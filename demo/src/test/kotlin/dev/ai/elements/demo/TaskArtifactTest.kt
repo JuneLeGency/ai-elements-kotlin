@@ -103,6 +103,56 @@ class TaskArtifactTest {
         assertEquals(other, bundlePage(other) { error("unexpected dependency") })
     }
 
+    @Test fun selectedOwnerAndVerifiedMetadataGuardPreviewAndExport() = runBlocking {
+        val root = folder.root
+        val original = AgentTask("task", "chat", "run", "local", "goal", 1, AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("result", Role.ASSISTANT, listOf(TextPart("text", "saved")))),
+            attempts = listOf(TaskAttempt("run", AgentTaskStatus.COMPLETED, 1, reportMessageId = "result")))
+        var live: AgentTask? = original
+        var granted = true
+        val store = artifactStore(root, original.id, original.runId)
+        val handle = store.put("hello".toByteArray(), "text/plain", "doc.txt")
+        val docs = TaskDocuments(root, original, "run", { live }, { granted }, { error("not HTML") })
+        assertEquals("hello", docs.content(handle))
+        val output = java.io.ByteArrayOutputStream()
+        docs.export(handle) { output }
+        assertEquals("hello", output.toString("UTF-8"))
+        suspend fun blocked(candidate: dev.ai.elements.harness.ArtifactHandle = handle) {
+            var opened = false
+            assertTrue(runCatching { docs.content(candidate) }.isFailure)
+            assertTrue(runCatching { docs.export(candidate) { opened = true; output } }.isFailure)
+            assertFalse(opened)
+        }
+        blocked(handle.copy(mediaType = "text/html"))
+        blocked(handle.copy(label = "wrong.txt"))
+        for (stale in listOf(null, original.copy(id = "other"), original.copy(agent = "other"),
+            original.copy(conversationId = "other"), original.copy(attempts = emptyList()),
+            original.copy(messages = listOf(original.messages.single().copy(id = "different"))))) {
+            live = stale
+            blocked()
+        }
+        live = original
+        granted = false
+        blocked()
+        granted = true
+        root.walk().single { it.extension == "bin" }.writeText("wrong")
+        blocked()
+    }
+
+    @Test fun revocationDuringBundlingPreventsOpeningDestination() = runBlocking {
+        val task = AgentTask("task", "chat", "r", "agent", "goal", 1, AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("result", Role.ASSISTANT, listOf(TextPart("text", "saved")))),
+            attempts = listOf(TaskAttempt("r", AgentTaskStatus.COMPLETED, 1, reportMessageId = "result")))
+        val body = """<html><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></html>"""
+        val file = artifactStore(folder.root, task.id, task.runId).put(body.toByteArray(), "text/html", "index.html")
+        var granted = true
+        val docs = TaskDocuments(folder.root, task, task.runId, { task }, { granted }, { granted = false; "local" })
+        var opened = false
+        assertTrue(runCatching { docs.export(file) { opened = true; java.io.ByteArrayOutputStream() } }.isFailure)
+        assertFalse(granted)
+        assertFalse(opened)
+    }
+
     @Test fun noShellOrGeneralWrites() {
         fun tools(enabled: Boolean, scheduled: Boolean) = TaskToolProfile.forWorker("assistant",
             CapabilitySettings(workspaceFiles = enabled), scheduled).policy().allowedTools.orEmpty()

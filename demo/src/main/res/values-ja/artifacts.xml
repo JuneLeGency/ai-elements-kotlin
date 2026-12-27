@@ -30,4 +30,6 @@
     <string name="art_empty">このアシスタントで作成したファイルが表示されます。</string>
     <string name="art_work_summary">確認待ち %1$d · 実行中 %2$d · 未読 %3$d</string>
     <string name="art_full">全文を表示</string>
+    <string name="run_metrics">実行情報</string>
+    <string name="run_tool_count">ツール呼び出し %1$d 回</string>
 </resources>

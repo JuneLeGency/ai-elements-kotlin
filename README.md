@@ -73,6 +73,8 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 **Human feedback in 0.7.0** · [Observe pending questions and decisions](docs/guides/personal-agent.md#human-feedback) from the parent conversation. The original task receives the answer. The next model turn can receive a status-only receipt.
 
+The development UI adapts file actions to large text and narrow screens. [WebPreview](docs/components/generative-ui.md) keeps the current page during resize and starts fresh when content changes. Generated task files use a separate offline viewer.
+
 **Development build** · [Open, revise and export task files](docs/guides/personal-agent.md#task-files) from the original conversation.
 
 **Live run details in 0.7.0** · [Inspect a background task](docs/guides/personal-agent.md#run-progress) from either chat mode. The read-only view stays on the chosen attempt when it finishes or a follow-up starts.

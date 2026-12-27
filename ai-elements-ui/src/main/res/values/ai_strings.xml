@@ -256,4 +256,7 @@
     <string name="ai_pdf_page">Page %1$d</string>
     <string name="ai_pdf_unavailable">Couldn’t display this PDF. Try again or open it in another app.</string>
     <string name="ai_run_unavailable">Details for this run are unavailable.</string>
+    <string name="ai_inline_page">Page preview</string>
+    <string name="ai_preview_closed">The preview closed unexpectedly.</string>
+    <string name="ai_browser_error">Could not open this page in a browser.</string>
 </resources>

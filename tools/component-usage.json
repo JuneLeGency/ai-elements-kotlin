@@ -265,7 +265,7 @@
     "package": "dev.ai.elements.ui.code"
   },
   "web-preview": {
-    "note": "Shows HTML or a URL in a sandboxed WebView. Do not treat preview content as trusted app UI; use MCP Apps for its standard server bridge.",
+    "note": "JavaScript and network access are available. Use trusted content. Changing the document resets history. Resizing retains the page. The Demo uses a separate offline viewer for generated files.",
     "symbol": "WebPreview",
     "artifact": "ai-elements-ui",
     "package": "dev.ai.elements.ui.code"
