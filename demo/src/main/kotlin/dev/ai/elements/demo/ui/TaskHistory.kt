@@ -325,9 +325,9 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, 
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val parts = listOfNotNull(
-                    if (attempt.status.isActive) null else stringResource(statusLabel(attempt.status)),
+                    stringResource(statusLabel(attempt.status)),
                     elapsed?.let { android.text.format.DateUtils.formatElapsedTime(it / 1000) },
-                    stringResource(R.string.run_tool_count, attempt.toolCalls),
+                    if (attempt.toolCalls > 0) stringResource(R.string.run_tool_count, attempt.toolCalls) else null,
                 )
                 Text(parts.joinToString("  ·  "), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

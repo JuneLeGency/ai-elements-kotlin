@@ -16,7 +16,7 @@ import dev.ai.elements.ui.chat.ToolResultAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
-import dev.ai.elements.ui.chat.AgentRunHistory
+import dev.ai.elements.ui.chat.AgentRunTranscript
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.ToolPart
@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
                     if (selected != null) {
                         TextButton({ call = null }) { Text("Close step") }
                         AgentToolInspection(task, selected)
-                    } else if (expanded) AgentRunHistory(task)
+                    } else if (expanded) AgentRunTranscript(task)
                     else CompositionLocalProvider(dev.ai.elements.ui.chat.LocalToolSummary provides { part ->
                         if (part.name == "read_note") dev.ai.elements.ui.chat.ToolSummary("Read note") else null
                     }, LocalToolResultActions provides mapOf(

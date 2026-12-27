@@ -16,6 +16,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDisplayTest {
+    @Test fun transcriptOnlyKeepsRedactedTopLevelSummaries() {
+        val summary = ReasoningPart("visible", "检查路线 token=hidden", isStreaming = true, startedAt = 7)
+        val nested = Message("child", Role.ASSISTANT, listOf(summary.copy(id = "nested", text = "private-child")))
+        val msg = Message("reply", Role.ASSISTANT, listOf(summary,
+            ToolPart("call", "test", ToolState.INPUT_AVAILABLE, subagent = nested),
+            TextPart("answer", "## 进度"), DataPart("data", "app", JsonPrimitive("private-context"))))
+        val view = AgentTaskView("task", "chat", "run", "goal", 1, AgentTaskStatus.RUNNING,
+            messages = listOf(msg), approvalId = "approval")
+        val progress = view.forTranscriptDisplay()
+        val allowed = progress.messages.single().parts.filterIsInstance<ReasoningPart>().single()
+        assertTrue(allowed.isStreaming)
+        assertEquals(7L, allowed.startedAt)
+        assertTrue(allowed.text.contains("检查路线"))
+        assertFalse(progress.toString().contains("hidden"))
+        assertFalse(progress.toString().contains("private-"))
+        assertNull(progress.approvalId)
+        assertTrue(view.forHistoryDisplay().messages.single().parts.none { it is ReasoningPart })
+        assertEquals(summary, msg.parts.first())
+    }
+
     @Test fun displayOnlyOriginsDoNotInventAMessageForModelOrScheduledWork() {
         val job = AgentTask("child", "chat", "turn", "direct/parent:owner/composed", "where?", 1,
             attempts = listOf(TaskAttempt("turn", AgentTaskStatus.RUNNING, 1)))

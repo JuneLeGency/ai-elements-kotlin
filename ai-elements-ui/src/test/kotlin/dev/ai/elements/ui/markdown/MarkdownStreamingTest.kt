@@ -14,6 +14,14 @@ class MarkdownStreamingTest {
         )
     }
 
+    @Test fun nestedFenceTextAndPartialDiagramStayLiteral() {
+        val body = "````mermaid\nflowchart LR\n~~~\n\n```\n\nA --> B[**next"
+        assertEquals(listOf(body), MarkdownStreaming.split(body))
+        assertEquals(body, MarkdownStreaming.repairTail(body))
+        assertEquals(listOf("$body\n````", "done"), MarkdownStreaming.split("$body\n````\n\ndone"))
+        assertEquals(listOf("a", "b"), MarkdownStreaming.split("a" + "\n".repeat(20000) + "b"))
+    }
+
     @Test
     fun split_finishedBlocksAreStableWhileTheTailGrows() {
         val a = MarkdownStreaming.split("First para.\n\nSecond is gro")

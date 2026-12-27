@@ -73,6 +73,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
+开发版[执行详情](docs/zh/guides/personal-agent.md#run-progress)支持流式 Markdown、离线 Mermaid 图表和模型返回的思考摘要。
+
 开发版支持[引用消息、工具结果、任务和文件版本](docs/zh/guides/elements.md#prompt-references)，工具卡可按语义展示摘要。
 
 开发版支持[统一时间线、工具定位和结果操作](docs/zh/guides/elements.md#agent-timeline)。纯 UI 应用可单独接入。

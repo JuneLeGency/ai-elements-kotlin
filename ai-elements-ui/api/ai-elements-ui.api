@@ -87,6 +87,7 @@ public final class dev/ai/elements/ui/chat/AgentProgress$Phase : java/lang/Enum 
 public final class dev/ai/elements/ui/chat/AgentRunHistoryKt {
 	public static final fun AgentRunHistory (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentRunProgress (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentRunTranscript (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentToolInspection (Ldev/ai/elements/core/chat/AgentTaskView;Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
@@ -1022,10 +1023,9 @@ public final class dev/ai/elements/ui/markdown/CodeBlockOptions {
 public final class dev/ai/elements/ui/markdown/ComposableSingletons$MarkdownContentKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/markdown/ComposableSingletons$MarkdownContentKt;
 	public fun <init> ()V
-	public final fun getLambda$166624068$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$403241893$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$526650003$ai_elements_ui ()Lkotlin/jvm/functions/Function5;
-	public final fun getLambda$578176859$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-607461666$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1604917703$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$725477910$ai_elements_ui ()Lkotlin/jvm/functions/Function5;
 }
 
 public final class dev/ai/elements/ui/markdown/ComposableSingletons$MermaidDiagramKt {

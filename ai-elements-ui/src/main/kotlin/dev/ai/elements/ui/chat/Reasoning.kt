@@ -52,7 +52,14 @@ import dev.ai.elements.ui.theme.AiSpacing
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
-    var open by rememberSaveable(part.id) { mutableStateOf(false) }
+    ReasoningLine(part, modifier, expandWhileStreaming = false)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ReasoningLine(part: ReasoningPart, modifier: Modifier, expandWhileStreaming: Boolean) {
+    var choice by rememberSaveable(part.id) { mutableStateOf<Boolean?>(null) }
+    val open = choice ?: (expandWhileStreaming && part.isStreaming)
     val rotation by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -67,7 +74,7 @@ fun Reasoning(part: ReasoningPart, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .clip(MaterialTheme.shapes.small)
                 .semantics { if (part.text.isNotBlank()) stateDescription = expansionState }
-                .clickable(enabled = part.text.isNotBlank(), role = Role.Button, onClickLabel = toggleLabel) { open = !open }
+                .clickable(enabled = part.text.isNotBlank(), role = Role.Button, onClickLabel = toggleLabel) { choice = !open }
                 .heightIn(min = 32.dp)
                 .padding(end = 4.dp),
         ) {

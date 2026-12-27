@@ -20,6 +20,7 @@
 | [AgentRunHistory](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-history.html) | `ai-elements-ui` |
 | [AgentRunProgress](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-progress.html) | `ai-elements-ui` |
 | [AgentToolInspection](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-tool-inspection.html) | `ai-elements-ui` |
+| [AgentRunTranscript](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-transcript.html) | `ai-elements-ui` |
 | [AgentTaskBar](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
 | [AgentTaskCard](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
 | [AgentReport](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |

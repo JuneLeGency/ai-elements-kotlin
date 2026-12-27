@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Formatted task transcripts](../guides/personal-agent.md#run-progress)** · API 37 with Bailian Qwen4-Max verified live model summaries, Markdown and full-screen Mermaid. A controlled stream verified incremental updates, fence completion, reopening and isolation from live renderers.
+
 ✅ **[Prompt references](../guides/elements.md#prompt-references)** · API 37 and Bailian Qwen4-Max verified four source types, selection of v1 after v2, task-to-chat reuse and no extra context on the next request. Direct navigation to the second computation and seven device regressions passed.
 
 ✅ **[Agent timeline](../guides/elements.md#agent-timeline)** · API 37 and Bailian Qwen4-Max verified concurrent requests, sample search approval and denial, fresh approval after restart, read-only navigation to the second calculation and appending a result without sending. Four styles in light and dark, 160% narrow layout, duplicate IDs, artifact replay and independent Maven builds passed.

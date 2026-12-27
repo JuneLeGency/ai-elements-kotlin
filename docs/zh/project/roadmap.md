@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[富文本执行详情](../guides/personal-agent.md#run-progress)**　API 37 与百炼 Qwen4-Max 实测模型摘要实时显示、Markdown 排版和 Mermaid 全屏查看。可控流验证分段追加、闭合后绘图、历史重开及只读隔离。
+
 ✅ **[上下文引用](../guides/elements.md#prompt-references)**　API 37 与百炼 Qwen4-Max 验证四类来源、生成 v2 后引用 v1、任务回执带回经典对话、下一次请求不再附加引用。第二次计算结果的精确引用和七项设备回归通过。
 
 ✅ **[Agent 交互时间线](../guides/elements.md#agent-timeline)**　API 37 与百炼 Qwen4-Max 验证并行提问、样例搜索批准和拒绝、进程重开后重新审批、第二次计算精确定位、追加草稿不发送。四种明暗样式、160% 字号窄屏、重复 ID、成果回放及独立 Maven 构建通过。

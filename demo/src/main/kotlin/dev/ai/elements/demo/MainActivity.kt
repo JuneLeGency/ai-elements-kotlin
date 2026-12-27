@@ -143,7 +143,11 @@ class MainActivity : ComponentActivity() {
                             DemoApp(viewModel)
                         }
                         // Main chat's interactive renderers target the main conversation only.
-                        PersonalTaskPanel(viewModel)
+                        CompositionLocalProvider(
+                            LocalMermaidRenderer provides renderer,
+                            LocalMermaidSizing provides sizing,
+                            LocalDensity provides scaled,
+                        ) { PersonalTaskPanel(viewModel) }
                     }
                 }
             }

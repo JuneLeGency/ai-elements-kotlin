@@ -251,6 +251,13 @@ Demo 为每轮任务绑定独立沙箱。工具 `publish_artifact` 只创建 HTM
 
 ## 查看后台任务执行过程 { #run-progress }
 
+### 富文本执行记录（开发版）
+
+使用 `AgentRunTranscript` 展示已授权的单轮执行，正文与聊天复用同一套 Markdown 分块渲染。生成时展开服务端返回的思考摘要，流式修补末尾未写完的标记。完成后可重新展开摘要。如果模型没有返回摘要，组件不会推测或补写。Mermaid 代码块闭合后才绘图，支持全屏查看。终态仍未闭合的代码块按源码展示。
+
+宿主必须只传入当前用户可以查看的内容。Demo 对顶层思考摘要脱敏，不展示嵌套工具中的思考内容。打开历史不会激活审批、应用自定义代码渲染器、远程 Markdown 图片或外链跳转。原有 `AgentRunHistory` 与 `AgentRunProgress` 保留简版展示和默认隐藏思考内容的行为。参考[纯 UI 接入示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt)。
+
+
 开发版主会话按当前轮次显示工具活动，审批和提问优先。点击「查看过程 · 工具调用」查看该轮历史。工具返回只代表一次调用有了结果，具体场景的验收条件由 Skill 定义。
 
 在 **0.7.0**中打开「聊天模式与任务」。经典对话和个人助理共用执行方式。切换界面只改变操作入口，后台任务仍继续运行。

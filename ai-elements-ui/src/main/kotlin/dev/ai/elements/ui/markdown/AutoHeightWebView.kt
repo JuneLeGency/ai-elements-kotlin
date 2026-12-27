@@ -50,6 +50,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -150,7 +153,7 @@ internal fun AutoHeightWebView(
                     bitmap = shot,
                     contentDescription = contentDescription,
                     contentScale = ContentScale.FillWidth,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("inline-rendered"),
                 )
                 if (onClick != null) Box(Modifier.matchParentSize().clickable(onClickLabel = onClickLabel, onClick = onClick))
             }
@@ -158,6 +161,7 @@ internal fun AutoHeightWebView(
         }
 
         val context = LocalContext.current
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         var startupComplete by remember { mutableStateOf(false) }
         LaunchedEffect(context) {
             InlineWebViewStartup.start(context).await()
@@ -196,7 +200,7 @@ internal fun AutoHeightWebView(
                         delay(2 * FRAME_MS) // let the painted DOM reach the screen
                         val rect = host[0]?.fullyVisibleRectInWindow()
                         if (rect == null) null else {
-                            val pixels = view.pixelCopy(rect)
+                            val pixels = view.pixelCopy(rect, dialogWindow)
                             // The window can move while PixelCopy is pending. Discard stale bounds.
                             pixels.takeIf { host[0]?.fullyVisibleRectInWindow() == rect }
                         }
@@ -231,6 +235,7 @@ internal fun AutoHeightWebView(
         Box(
             modifier = (if (fitWidth) Modifier.fillMaxWidth().height(rendered?.heightDp?.dp ?: reservedHeight) else Modifier.fillMaxSize())
                 .then(visibility)
+                .then(if (rendered != null) Modifier.testTag("inline-rendered") else Modifier)
                 .onGloballyPositioned { host[0] = it },
             contentAlignment = Alignment.Center,
         ) {
@@ -274,6 +279,12 @@ private fun createWebView(
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     setBackgroundColor(android.graphics.Color.TRANSPARENT)
     settings.javaScriptEnabled = true
+    settings.blockNetworkLoads = true
+    settings.allowContentAccess = false
+    settings.allowFileAccess = false
+    webViewClient = object : android.webkit.WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest) = true
+    }
     settings.setSupportZoom(!fitWidth)
     settings.builtInZoomControls = !fitWidth
     settings.displayZoomControls = false
@@ -353,8 +364,10 @@ private fun LayoutCoordinates.fullyVisibleRectInWindow(): Rect? {
  * corner of the diagram instead of the whole thing.
  */
 @RequiresApi(26)
-private suspend fun WebView.pixelCopy(rect: Rect): ImageBitmap? {
-    val window = context.findActivity()?.window ?: return null
+private suspend fun WebView.pixelCopy(rect: Rect, dialogWindow: android.view.Window?): ImageBitmap? {
+    // Coordinates are window-relative. Never cache pixels from the Activity behind a dialog.
+    val window = dialogWindow ?: context.findActivity()?.window ?: return null
+    if (!isAttachedToWindow || window.decorView.rootView !== rootView) return null
     val src = android.graphics.Rect(rect.left.roundToInt(), rect.top.roundToInt(), rect.right.roundToInt(), rect.bottom.roundToInt())
     if (src.width() <= 0 || src.height() <= 0) return null
     val bitmap = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)

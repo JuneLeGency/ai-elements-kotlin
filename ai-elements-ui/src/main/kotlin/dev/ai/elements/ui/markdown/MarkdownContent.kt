@@ -136,11 +136,11 @@ internal fun CitationLinks(citations: List<SourcePart>, content: @Composable () 
  * the block a stream is still writing parses in the background, off the frame.
  */
 @Composable
-internal fun MarkdownBlock(content: String, immediate: Boolean = true) {
+internal fun MarkdownBlock(content: String, immediate: Boolean = true, settledTranscript: Boolean = false) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
     val body = AiType.body
-    val components = remember {
+    val components = remember(settledTranscript) {
         markdownComponents(
             codeFence = { model ->
                 val closed = model.node.children.lastOrNull()?.type == MarkdownTokenTypes.CODE_FENCE_END
@@ -148,7 +148,7 @@ internal fun MarkdownBlock(content: String, immediate: Boolean = true) {
                     val custom = language?.lowercase()?.let { LocalAiElementsRenderers.current.codeBlocks[it] }
                     when {
                         custom != null -> custom.Render(source, closed)
-                        language.equals("mermaid", ignoreCase = true) -> MermaidDiagram(source, complete = closed)
+                        language.equals("mermaid", ignoreCase = true) && (closed || !settledTranscript) -> MermaidDiagram(source, complete = closed)
                         language.equals("math", ignoreCase = true) && closed -> MathBlock(source)
                         else -> CodeBlock(source, language)
                     }

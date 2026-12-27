@@ -22,6 +22,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentRunHistory](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-history.html) | `ai-elements-ui` |
 | [AgentRunProgress](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-progress.html) | `ai-elements-ui` |
 | [AgentToolInspection](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-tool-inspection.html) | `ai-elements-ui` |
+| [AgentRunTranscript](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-transcript.html) | `ai-elements-ui` |
 | [AgentTaskBar](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
 | [AgentTaskCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
 | [AgentReport](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |

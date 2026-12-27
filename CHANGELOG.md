@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `AgentRunTranscript` for rich, read-only streaming Markdown, offline Mermaid and supplied reasoning summaries. The Demo uses it for execution details. Existing minimal history and progress APIs keep their previous behavior.
+
 - Add `PromptReferences`, `LocalToolSummary` and `TaskRuntime.submitWithContext`. The Demo supports explicit, version-bound source excerpts and groups eligible tool calls into one timeline.
 
 - Add `AgentTimeline`, `AgentTimelineStep`, `AgentToolInspection`, `AiElementSlot.Timeline` and opt-in `LocalToolResultActions`. Keep earlier running calls visible when another tool finishes first. Demo supports direct tool inspection, pending decisions and calculation-to-draft insertion.

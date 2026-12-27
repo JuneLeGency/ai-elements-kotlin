@@ -132,7 +132,7 @@ fun MermaidDiagram(
             onDismissRequest = { fullscreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize().testTag("mermaid-fullscreen")) {
                 Box(Modifier.systemBarsPadding()) {
                     renderer.Diagram(code = code, fullScreen = true, modifier = Modifier.fillMaxSize(), onClick = null)
                     FilledTonalIconButton(

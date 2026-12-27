@@ -11,6 +11,7 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.ToolKind
 import dev.ai.elements.core.model.ToolPart
 import kotlinx.serialization.json.Json
@@ -94,12 +95,17 @@ internal fun DeliveryPreferences.backgroundRuns(conversationId: String, tasks: L
 }
 
 // Presentation only. Never use this projection for replay, authorization or model context.
-internal fun AgentTaskView.forHistoryDisplay() = copy(
-    goal = maskText(goal), messages = messages.map { it.forHistoryDisplay() },
+internal fun AgentTaskView.forHistoryDisplay() = displayView(includeSummary = false)
+
+private fun AgentTaskView.displayView(includeSummary: Boolean) = copy(
+    goal = maskText(goal), messages = messages.map { it.forHistoryDisplay(includeSummary) },
     followUps = emptyList(), error = null, approvalId = null, input = null, unread = false,
 )
 
-private fun Message.forHistoryDisplay(): Message = copy(
+/** Explicitly opt in to the same top-level model summaries as chat. Do not forward them to tools or drafts. */
+internal fun AgentTaskView.forTranscriptDisplay() = displayView(includeSummary = true)
+
+private fun Message.forHistoryDisplay(includeSummary: Boolean = false): Message = copy(
     metadata = null, alternatives = emptyList(),
     parts = parts.mapNotNull { part ->
         when (part) {
@@ -110,6 +116,7 @@ private fun Message.forHistoryDisplay(): Message = copy(
                 errorText = part.errorText?.let { maskPayload(it) },
                 subagent = part.subagent?.forHistoryDisplay(),
             )
+            is ReasoningPart -> if (includeSummary) part.copy(text = maskText(part.text)) else null
             is TextPart -> part.copy(text = maskText(part.text))
             is FilePart -> part.copy(filename = part.filename?.let(::maskText))
             is SourcePart -> part.copy(title = maskText(part.title), url = "")

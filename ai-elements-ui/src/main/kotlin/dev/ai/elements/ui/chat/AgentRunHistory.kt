@@ -1,6 +1,11 @@
 package dev.ai.elements.ui.chat
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +34,15 @@ import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Part
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ReasoningPart
+import dev.ai.elements.ui.markdown.MarkdownBlock
+import dev.ai.elements.ui.markdown.MarkdownStreaming
+import dev.ai.elements.ui.markdown.markdownBlocks
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import com.mikepenz.markdown.compose.LocalImageTransformer
+import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolPart
@@ -102,12 +116,28 @@ private fun settledTool(part: ToolPart, live: Boolean): ToolPart =
         errorText = stringResource(R.string.ai_task_interrupted),
     ) else part
 
+/**
+ * Rich read-only view for a single authorized turn, live or settled. Only pass reasoning
+ * summaries the host intends to display. The original [AgentRunProgress] and [AgentRunHistory]
+ * keep their conservative rendering. Does not inherit app-defined code or tool renderers.
+ * Uses the configured local Mermaid renderer. No remote Markdown images or link navigation.
+ */
+@Composable
+fun AgentRunTranscript(
+    run: AgentTaskView,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
+    RunContent(run, modifier, header, allowProgress = true, transcript = true)
+}
+
 @Composable
 private fun RunContent(
     run: AgentTaskView,
     modifier: Modifier,
     header: (@Composable () -> Unit)?,
     allowProgress: Boolean,
+    transcript: Boolean = false,
 ) {
     val live = allowProgress && run.isActive
     val reply = run.messages.singleOrNull()?.takeIf { it.role == Role.ASSISTANT }
@@ -116,7 +146,9 @@ private fun RunContent(
         return
     }
     key(run.conversationId, run.id, run.runId) {
-        val rows = remember(reply) { buildList { if (reply != null) addParts(reply, 0) } }
+        val rows = remember(reply, transcript) {
+            buildList { if (reply != null) addParts(reply, 0, transcript) }
+        }
         val list = rememberLazyListState()
         val follow = if (live) Modifier.nestedScroll(rememberStickToBottomState(list).connection) else Modifier
         LazyColumn(
@@ -126,8 +158,9 @@ private fun RunContent(
             verticalArrangement = Arrangement.spacedBy(AiSpacing.m),
         ) {
             item {
-                Text(run.goal, style = MaterialTheme.typography.titleMedium)
-                if (live) TaskStatusLine(run, LocalAiElementStyle.current[AiElementSlot.Task])
+                if (transcript) TranscriptGoal(run.goal)
+                else Text(run.goal, style = MaterialTheme.typography.titleMedium)
+                if (live && (!transcript || header == null)) TaskStatusLine(run, LocalAiElementStyle.current[AiElementSlot.Task])
             }
             if (header != null) item { header() }
             itemsIndexed(rows) { index, row ->
@@ -138,8 +171,23 @@ private fun RunContent(
                         // callback from the surrounding conversation, even for a nested call.
                         InspectTool(settledTool(part, live), inset)
                     }
+                    is ReasoningPart -> key(part.id) {
+                        ReasoningLine(part, inset, expandWhileStreaming = true)
+                    }
                     is TextPart -> {
-                        if (live) Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
+                        if (transcript) {
+                            val writing = live && part.isStreaming
+                            val block = if (writing) MarkdownStreaming.repairTail(part.text) else part.text
+                            CompositionLocalProvider(
+                                LocalAiElementsRenderers provides remember { AiElementsRenderers() },
+                                LocalUriHandler provides remember { object : UriHandler { override fun openUri(uri: String) = Unit } },
+                                LocalImageTransformer provides remember { NoOpImageTransformerImpl() },
+                            ) {
+                                androidx.compose.foundation.layout.Box(inset.testTag("run-markdown")) {
+                                    MarkdownBlock(block, immediate = !writing, settledTranscript = !writing)
+                                }
+                            }
+                        } else if (live) Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)
                         else key(part.id, part.text) {
                             val formatted = produceState(AnnotatedString(part.text)) {
                                 value = withContext(Dispatchers.Default) {
@@ -172,9 +220,26 @@ private fun RunContent(
     }
 }
 
+@Composable
+private fun TranscriptGoal(goal: String) {
+    val expanded = rememberSaveable { mutableStateOf(false) }
+    val overflow = remember(goal) { mutableStateOf(false) }
+    val toggle = if (overflow.value || expanded.value) Modifier.clickable(
+        role = androidx.compose.ui.semantics.Role.Button,
+        onClickLabel = stringResource(if (expanded.value) R.string.ai_collapse else R.string.ai_expand),
+    ) { expanded.value = !expanded.value } else Modifier
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Text(goal, modifier = toggle.padding(AiSpacing.m), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (expanded.value) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded.value) overflow.value = it.hasVisualOverflow })
+    }
+}
+
 private class RunRow(val part: Part, val depth: Int)
 
-private fun MutableList<RunRow>.addParts(message: Message, depth: Int) {
+private fun MutableList<RunRow>.addParts(message: Message, depth: Int, transcript: Boolean = false) {
     for (part in message.parts) {
         when (part) {
             is ToolPart -> {
@@ -182,8 +247,19 @@ private fun MutableList<RunRow>.addParts(message: Message, depth: Int) {
                 part.subagent?.let { addParts(it, depth + 1) }
             }
             is FilePart, is SourcePart -> add(RunRow(part, depth))
-            is TextPart -> if (depth == 0 && part.text.isNotBlank()) add(RunRow(part, depth))
-            else -> Unit // Never render reasoning, app-defined data, forms or interactive views.
+            is ReasoningPart -> if (transcript && depth == 0 && (part.isStreaming || part.text.isNotBlank())) {
+                add(RunRow(part, depth))
+            }
+            is TextPart -> if (depth == 0 && part.text.isNotBlank()) {
+                if (!transcript) add(RunRow(part, depth))
+                else {
+                    val blocks = markdownBlocks(part.text, emptyList())
+                    blocks.forEachIndexed { index, block ->
+                        add(RunRow(part.copy(text = block, isStreaming = part.isStreaming && index == blocks.lastIndex), depth))
+                    }
+                }
+            }
+            else -> Unit // No app-defined data, forms or interactive views.
         }
     }
 }

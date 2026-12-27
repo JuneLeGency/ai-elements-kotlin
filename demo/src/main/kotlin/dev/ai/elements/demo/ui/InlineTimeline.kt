@@ -18,6 +18,7 @@ import dev.ai.elements.demo.ReferenceKind
 import dev.ai.elements.demo.quotable
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.forHistoryDisplay
+import dev.ai.elements.demo.forTranscriptDisplay
 import dev.ai.elements.demo.stepSummaries
 import dev.ai.elements.ui.chat.*
 
@@ -44,9 +45,9 @@ private fun inlineTimeline(owner: String, message: Message, state: ChatState?): 
         AgentTimeline(id, status, title, onOpen = { selected = "" }, steps = steps.timelineRows(),
             modifier = Modifier.testTag(if (state == null) "earlier-$id" else "inline-timeline"), onInspect = { selected = it })
         selected?.let { tool ->
-            val snapshot = remember(owner, message, title, status) {
-                AgentTaskView(id, owner, id, title, message.createdAt, status,
-                    messages = listOf(message)).forHistoryDisplay()
+            val snapshot = remember(owner, message, title, status, tool) {
+                val run = AgentTaskView(id, owner, id, title, message.createdAt, status, messages = listOf(message))
+                if (tool.isEmpty()) run.forTranscriptDisplay() else run.forHistoryDisplay()
             }
             Dialog(onDismissRequest = { selected = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxSize()) {
@@ -64,7 +65,7 @@ private fun inlineTimeline(owner: String, message: Message, state: ChatState?): 
                                 }, modifier = Modifier.testTag("quote-inline-step")) { Text(stringResource(R.string.ref_quote)) }
                             }
                         }
-                        if (tool.isEmpty()) AgentRunProgress(snapshot, Modifier.weight(1f))
+                        if (tool.isEmpty()) AgentRunTranscript(snapshot, Modifier.weight(1f))
                         else AgentToolInspection(snapshot, tool, Modifier.weight(1f))
                     }
                 }

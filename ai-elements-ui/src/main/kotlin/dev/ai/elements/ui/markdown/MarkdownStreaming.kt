@@ -13,7 +13,15 @@ package dev.ai.elements.ui.markdown
  */
 internal object MarkdownStreaming {
 
-    private val fence = Regex("""^\s{0,3}(```|~~~)""")
+    private val fence = Regex("""^ {0,3}(`{3,}|~{3,})""")
+
+    private fun nextFence(open: String?, line: String): String? {
+        val match = fence.find(line) ?: return open
+        val marker = match.groupValues[1]
+        if (open == null) return marker
+        return if (open.first() == marker.first() && marker.length >= open.length &&
+            line.substring(match.range.last + 1).isBlank()) null else open
+    }
     private val listItem = Regex("""^\s*([-*+]|\d{1,9}[.)])\s""")
 
     /**
@@ -24,7 +32,8 @@ internal object MarkdownStreaming {
         val lines = markdown.split('\n')
         val blocks = mutableListOf<String>()
         val current = StringBuilder()
-        var inFence = false
+        var open: String? = null
+        var lookahead = 0
         var blockIsList = false
 
         fun flush() {
@@ -34,9 +43,12 @@ internal object MarkdownStreaming {
         }
 
         for ((i, line) in lines.withIndex()) {
-            if (fence.containsMatchIn(line)) inFence = !inFence
-            if (!inFence && line.isBlank()) {
-                val next = lines.drop(i + 1).firstOrNull { it.isNotBlank() }
+            open = nextFence(open, line)
+            if (open == null && line.isBlank()) {
+                // A long stream can have thousands of blank lines. Never copy the remaining document.
+                lookahead = maxOf(lookahead, i + 1)
+                while (lookahead < lines.size && lines[lookahead].isBlank()) lookahead++
+                val next = lines.getOrNull(lookahead)
                 val continues = next != null && (
                     next.startsWith(" ") || next.startsWith("\t") || (blockIsList && listItem.containsMatchIn(next))
                     )
@@ -53,7 +65,7 @@ internal object MarkdownStreaming {
     /** Close or hide unfinished inline Markdown at the end of a streaming block. */
     fun repairTail(block: String): String {
         // An open code fence renders fine as code; leave it alone.
-        if (block.lines().count { fence.containsMatchIn(it) } % 2 == 1) return block
+        if (block.lineSequence().fold(null as String?, ::nextFence) != null) return block
         var text = block
         // A link still being written: "[label" or "[label](https://exa" → show just the label.
         val open = text.lastIndexOf('[')

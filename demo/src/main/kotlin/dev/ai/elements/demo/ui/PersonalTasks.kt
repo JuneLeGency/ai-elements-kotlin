@@ -71,7 +71,8 @@ import dev.ai.elements.harness.runtime.QueueBlockReason
 import dev.ai.elements.harness.runtime.QueuedTaskInfo
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.demo.forHistoryDisplay
-import dev.ai.elements.ui.chat.AgentRunProgress
+import dev.ai.elements.ui.chat.AgentRunTranscript
+import dev.ai.elements.demo.forTranscriptDisplay
 import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.DataPart
@@ -1064,7 +1065,9 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     val recorded = task?.runProgress(runId)
     val spend = if (task != null) taskSpend(viewModel, task) else emptyList()
     val fees = if (task != null) taskToolSpend(viewModel, task) else emptyList()
-    val snapshot = remember(recorded) { recorded?.forHistoryDisplay() }
+    val snapshot = remember(recorded, inspectCall) {
+        if (inspectCall == null) recorded?.forTranscriptDisplay() else recorded?.forHistoryDisplay()
+    }
     if (task != null && task.runId == runId && task.unread && snapshot != null && !snapshot.isActive) {
         LaunchedEffect(task.id, runId) { viewModel.taskAction { viewModel.taskRuntime.markRead(task.id, runId) } }
     }
@@ -1084,7 +1087,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         return
     }
     if (snapshot != null && attempt != null) {
-        AgentRunProgress(snapshot, Modifier.weight(1f)) {
+        AgentRunTranscript(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend, compact = true)
                 if (!snapshot.isActive && snapshot.messages.singleOrNull().hasPublishedFile()) {
