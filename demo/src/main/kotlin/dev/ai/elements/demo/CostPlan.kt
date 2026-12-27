@@ -37,7 +37,23 @@ internal class CostPlan private constructor(val goal: String, val terms: List<St
     fun tool(id: String, inputs: Map<String, String>): AgentTool {
         require(inputs.keys == spec.dependencies[id].orEmpty())
         inputs.forEach { (key, result) -> require(result == expected(key)) }
-        if (id != "join") return CalculatorTool
+        if (id != "join") {
+            val approved = expression(id)
+            val used = java.util.concurrent.atomic.AtomicBoolean()
+            return object : AgentTool by CalculatorTool {
+                override val description = "Compute the approved expression $approved once. " +
+                    "After its result, respond with that integer and do not call again."
+                override val parameters = Json.parseToJsonElement(
+                    """{"type":"object","properties":{"expression":{"type":"string","enum":["$approved"]}},"required":["expression"],"additionalProperties":false}"""
+                ).jsonObject
+                override suspend fun execute(arguments: JsonObject): String {
+                    val expr = arguments["expression"]?.jsonPrimitive
+                    require(arguments.size == 1 && expr?.isString == true && expr.content.replace(" ", "") == approved)
+                    check(used.compareAndSet(false, true)) { "Use the previous receipt. No second execution." }
+                    return CalculatorTool.execute(arguments)
+                }
+            }
+        }
         val amounts = terms.indices.map { inputs.getValue(branchId(it)).toLong() }
         return object : AgentTool {
             override val name = SUM

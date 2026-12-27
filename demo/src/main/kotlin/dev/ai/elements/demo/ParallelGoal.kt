@@ -286,6 +286,7 @@ internal class ParallelGoal(base: File, private val parentId: String) {
                         if (durable || event is ChatEvent.TextDelta) record(row.copy(messages = listOf(reply)), durable)
                     }
                     val localTotal = cost != null && id == "join"
+                    val approvedTool = cost?.tool(id, inputs)
                     if (!localTotal) {
                         val options = spec.assignment(id)
                         val selected = binding(options)
@@ -300,7 +301,7 @@ internal class ParallelGoal(base: File, private val parentId: String) {
                         }
                         val agent = AgentHarness(specialized, capabilities = {
                             selectedCapabilities(setOf("math"), mapOf("math" to {
-                                StaticCapability(tools = listOf(cost?.tool(id, inputs) ?: CalculatorTool))
+                                StaticCapability(tools = listOf(approvedTool ?: CalculatorTool))
                             })) { valid() }
                         })
                         val user = Message("prompt", Role.USER, listOf(TextPart("text", prompt)))
@@ -310,7 +311,7 @@ internal class ParallelGoal(base: File, private val parentId: String) {
                     // approved expression once, never repeat an attempted model call.
                     if (cost != null && (localTotal || reply.text.isNotBlank() && reply.parts.none { it is ToolPart })) {
                         check(valid())
-                        val tool = cost.tool(id, inputs)
+                        val tool = requireNotNull(approvedTool)
                         val value = tool.executePlannedRead("local-check-${job.runId}",
                             Json.parseToJsonElement(cost.arguments(id)).jsonObject, ToolApprover { false }, valid, ::observe)
                         if (localTotal) observe(ChatEvent.TextDelta("total", requireNotNull(value)))

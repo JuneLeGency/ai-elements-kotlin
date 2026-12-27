@@ -172,6 +172,16 @@ class ParallelGoalTest {
         }.isFailure)
     }
 
+    @Test fun costBranchExecutesOnlyItsApprovedExpressionOnce() = runBlocking<Unit> {
+        val plan = CostPlan.draft(expense, proposed)
+        val calculator = plan.tool("a", emptyMap())
+        fun args(id: String) = kotlinx.serialization.json.Json.parseToJsonElement(plan.arguments(id)) as kotlinx.serialization.json.JsonObject
+        assertTrue(runCatching { calculator.execute(args("b")) }.isFailure)
+        assertEquals("258", calculator.execute(args("a")))
+        assertTrue(runCatching { calculator.execute(args("a")) }.isFailure)
+        assertEquals("350", plan.tool("b", emptyMap()).execute(args("b")))
+    }
+
     @Test fun directAnswersRequireActualLocalReceiptsEvenWithoutRestart() = runBlocking<Unit> {
         val goal = parent.copy(agent = "host/parallel:cost-v1", goal = expense)
         val journal = open()
