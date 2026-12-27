@@ -44,6 +44,18 @@ internal class ReferenceDraft(val catalog: ReferenceCatalog) {
     }
 }
 
+// The task dialog and chat are siblings. Expose only the currently mounted composer.
+internal val LocalChatComposer = staticCompositionLocalOf<MutableState<ReferenceDraft?>?> { null }
+
+@Composable
+internal fun BindChatComposer(draft: ReferenceDraft?) {
+    val slot = LocalChatComposer.current ?: return
+    DisposableEffect(slot, draft) {
+        slot.value = draft
+        onDispose { if (slot.value === draft) slot.value = null }
+    }
+}
+
 internal val LocalReferenceDraft = staticCompositionLocalOf<ReferenceDraft?> { null }
 
 @Composable

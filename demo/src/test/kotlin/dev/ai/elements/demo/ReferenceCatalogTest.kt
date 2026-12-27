@@ -41,6 +41,19 @@ class ReferenceCatalogTest {
         assertNull(semanticSummary(tool.copy(state = ToolState.APPROVAL_REQUESTED), "计算"))
     }
 
+    @Test fun directReferenceRequiresOneUnambiguousTopLevelReceipt() {
+        fun message(vararg calls: ToolPart) = Message("reply", Role.ASSISTANT, calls.toList())
+        val child = message(tool.copy(output = "another"))
+        val parent = tool.copy(id = "parent", subagent = child)
+        assertEquals("84", message(tool, tool.copy(id = "b", output = "85")).quotableTool("a"))
+        assertNull(message(parent).quotableTool("a"))
+        assertNull(message(tool, parent).quotableTool("a"))
+        assertNull(message(tool, tool).quotableTool("a"))
+        assertNull(message(tool).copy(role = Role.USER).quotableTool("a"))
+        assertNull(message(tool.copy(preliminary = true)).quotableTool("a"))
+        assertNull(message(tool.copy(id = "")).quotableTool(""))
+    }
+
     @Test fun multiToolIndexIsDisplayOnlyAndDoesNotHideControlsOrErrors() {
         fun state(second: ToolPart) = ChatState(messages = listOf(Message("r", Role.ASSISTANT,
             listOf(tool, second, TextPart("answer", "done")))))

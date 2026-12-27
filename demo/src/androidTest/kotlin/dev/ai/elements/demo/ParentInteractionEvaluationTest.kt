@@ -34,6 +34,10 @@ class ParentInteractionEvaluationTest {
         assumeTrue(phase == "parent" || phase == "parent-reopen")
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
+        val marker = args.getString("evidenceId")?.let {
+            require(it.matches(Regex("[a-zA-Z0-9]{1,32}")))
+            "parent-ready-$it"
+        } ?: "parent-ready"
         if (phase == "parent") {
             val port = requireNotNull(args.getString("evalPort")).toInt()
             require(port in 1024..65535)
@@ -111,6 +115,7 @@ class ParentInteractionEvaluationTest {
                 locate("timeline-step-${search.runId}-0").performClick()
                 locate("agent-tool-inspection")
                 locate("tool-web_search")
+                compose.onNodeWithTag("quote-inspected-tool", true).assertDoesNotExist()
                 app.filesDir.resolve("inspect.png").outputStream().use {
                     check(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
                         .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
@@ -139,10 +144,10 @@ class ParentInteractionEvaluationTest {
                     AgentTaskStatus.WAITING_APPROVAL)
                 locate("approve")
                 shot("waiting")
-                app.filesDir.resolve("parent-ready").writeText(listOf(old.id, old.runId, old.approvalId).joinToString("\n"))
+                app.filesDir.resolve(marker).writeText(listOf(old.id, old.runId, old.approvalId).joinToString("\n"))
                 runBlocking { withTimeout(90_000) { awaitCancellation() } }
             } else {
-                val (id, run, call) = app.filesDir.resolve("parent-ready").readLines()
+                val (id, run, call) = app.filesDir.resolve(marker).readLines()
                 runBlocking { app.tasks.restore() }
                 assertEquals(AgentTaskStatus.INTERRUPTED, row(id).status)
                 assertNull(row(id).interactionFor(chat))
@@ -159,7 +164,17 @@ class ParentInteractionEvaluationTest {
                 }
                 compose.onNodeWithText(app.getString(R.string.route_recovery_awaiting_approval)).assertExists()
                 shot("interrupted")
-                tap("restart-task")
+                // Reading the interrupted attempt must not strand a user in the task center.
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("agent-task-$id"))
+                locate("agent-task-$id").performClick()
+                locate("run-detail-$run")
+                compose.waitUntil(15000) { !row(id).unread }
+                locate("close-tasks").performClick()
+                val retry = hasTestTag("restart-task") and hasAnyAncestor(hasTestTag("chat-report-$run"))
+                compose.onNodeWithTag("conversation").performScrollToNode(retry)
+                compose.onNode(retry).assertIsDisplayed()
+                shot("read-recovery")
+                compose.onNode(retry).performClick()
                 locate("confirm-task-recovery").performClick()
                 compose.waitUntil(55_000) { row(id).status == AgentTaskStatus.WAITING_APPROVAL }
                 assertNotEquals(run, row(id).runId)
@@ -174,6 +189,22 @@ class ParentInteractionEvaluationTest {
                 shot("timeline")
                 locate("timeline-step-${result.runId}-0").performClick()
                 locate("agent-tool-inspection")
+                val resultCall = result.messages.last().parts.filterIsInstance<ToolPart>().single()
+                val quoted = requireNotNull(resultCall.quotable())
+                locate("quote-inspected-tool")
+                app.filesDir.resolve("quote.png").outputStream().use {
+                    check(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                        .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                locate("quote-inspected-tool").performClick()
+                locate("ref-excerpt").assertTextEquals(quoted)
+                assertNull(vm.taskPanel.value)
+                locate("ref-confirm").performClick()
+                locate("reference-0")
+                assertEquals(2, row(id).attempts.size)
+                assertTrue(vm.chatState.value.messages.isEmpty())
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("timeline-step-${result.runId}-0"))
+                locate("timeline-step-${result.runId}-0").performClick()
                 locate("show-entire-run").performClick()
                 locate("agent-run-history")
                 locate("close-tasks").performClick()
@@ -183,6 +214,7 @@ class ParentInteractionEvaluationTest {
                 scenario.hideKeyboard()
                 compose.waitUntil(60000) { !vm.chatState.value.isBusy &&
                     vm.chatState.value.messages.any { m -> m.parts.any { it is ToolPart && it.name == "calculate" } } }
+                compose.onNodeWithTag("reference-0").assertDoesNotExist()
                 compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("tool-calculate"))
                 compose.onNodeWithTag("tool-calculate").performClick()
                 val messages = vm.chatState.value.messages.size
@@ -216,9 +248,14 @@ class ParentInteractionEvaluationTest {
                 val inside = hasAnyAncestor(hasTestTag("agent-tool-inspection"))
                 compose.onNode(inside and hasText(expected, substring = true), true).assertExists()
                 compose.onNode(inside and hasText(other, substring = true), true).assertDoesNotExist()
-                compose.onNodeWithTag("use-calculation", true).assertDoesNotExist()
-                compose.onNodeWithTag("use-calculation", true).assertDoesNotExist()
+                // The chat behind the dialog may still show the previous single calculation.
+                val dialog = hasAnyAncestor(isDialog())
+                compose.onNode(dialog and hasTestTag("agent-tool-inspection"), true).assertExists()
+                compose.onNode(dialog and hasTestTag("use-calculation"), true).assertDoesNotExist()
+                compose.onNode(dialog and hasTestTag("quote-inline-step"), true).assertExists()
                 locate("close-inline-timeline").performClick()
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("use-calculation"))
+                locate("use-calculation").assertIsDisplayed()
                 assertEquals(4, rows().size)
             }
         }

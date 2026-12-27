@@ -46,6 +46,22 @@ class HistoryDisplayTest {
         assertTrue(job.messages.isEmpty())
     }
 
+    @Test fun chatRecoveryFollowsOnlyTheCurrentDeliveredAttemptEvenAfterReading() {
+        val task = AgentTask("task", "chat", "run", "local", "goal", 1, AgentTaskStatus.INTERRUPTED,
+            restartable = true, unread = false)
+        val receipt = TaskReport(task.id, task.runId, task.conversationId, task.status, task.goal, "paused", 2)
+        fun eligible(t: AgentTask = task, r: TaskReport = receipt) = dev.ai.elements.demo.ui.canOfferRetry(t, r)
+        assertTrue(eligible())
+        assertTrue(eligible(task.copy(unread = true)))
+        assertTrue(eligible(task.copy(status = AgentTaskStatus.FAILED), receipt.copy(status = AgentTaskStatus.FAILED)))
+        assertFalse(eligible(task.copy(restartable = false)))
+        assertFalse(eligible(task.copy(runId = "retry")))
+        assertFalse(eligible(r = receipt.copy(taskId = "another")))
+        assertFalse(eligible(r = receipt.copy(conversationId = "another")))
+        assertFalse(eligible(r = receipt.copy(status = AgentTaskStatus.FAILED)))
+        assertFalse(eligible(task.copy(status = AgentTaskStatus.COMPLETED), receipt.copy(status = AgentTaskStatus.COMPLETED)))
+    }
+
     @Test fun onlyOneVisibleStageDuringAndAfterAReview() {
         val draft = AgentTask("draft", "chat", "work", "local/stage-draft/after:any", "draft", 1, AgentTaskStatus.RUNNING)
         val refs = dev.ai.elements.harness.runtime.TaskDependencies.capture("chat", listOf(draft))

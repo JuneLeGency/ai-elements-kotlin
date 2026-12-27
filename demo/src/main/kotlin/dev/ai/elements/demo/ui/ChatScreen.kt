@@ -361,8 +361,14 @@ private fun ChatPane(
         viewModel.toolActivity(conversationId)
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
     val directRuns = requests.mapTo(mutableSetOf()) { it.runId }
+    // Keep a single prominent prompt. Other recoverable attempts stay with their own receipts.
+    val interrupted = if (requests.isNotEmpty()) null else currentTasks.lastOrNull { task ->
+        task.unread && task.status == dev.ai.elements.core.chat.AgentTaskStatus.INTERRUPTED &&
+            deliveries.any { canOfferRetry(task, it) } && viewModel.runtime.ownsChatTask(task) &&
+            viewModel.runtime.hasParentGrant(task)
+    }
     val promptTimes = state.messages.filter { it.role == dev.ai.elements.core.model.Role.USER }.map { it.createdAt }
-    val reports = remember(conversationId, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
+    val reports = remember(conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         val inspect = { taskId: String, runId: String, callId: String ->
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
@@ -375,7 +381,14 @@ private fun ChatPane(
             currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(), respond = { taskId, runId ->
             if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
-            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect) +
+            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect) { task ->
+                // The prominent recovery prompt goes away when the receipt is read.
+                // Keep recovery on the original chat row, never on an obsolete attempt.
+                if (interrupted?.id != task.id && viewModel.runtime.ownsChatTask(task) &&
+                    viewModel.runtime.hasParentGrant(task)) {
+                    RecoveryActions(viewModel, task, inChat = true)
+                }
+            } +
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
     }
@@ -421,6 +434,7 @@ private fun ChatPane(
     val references = remember(conversationId, provider, tokenVersion, options.workspaceFiles, canReference) {
         ReferenceDraft(viewModel.references())
     }
+    BindChatComposer(references.takeIf { canReference })
     val selectedReferences = references.selected
     fun submit(text: String, target: SendTarget = routing.primary) {
         if (submittingTask == text || references.busy) return
@@ -616,7 +630,7 @@ private fun ChatPane(
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
                 if (personal) CoordinationPanel(viewModel, conversationId, currentTasks, deliveries)
-                ParentInteraction(viewModel, conversationId, currentTasks, requests, selectedRun,
+                ParentInteraction(viewModel, conversationId, interrupted, requests, selectedRun,
                     { selectedRun = it }, compactHeight || WindowInsets.isImeVisible)
                 if (routing.showTaskControls) {
                     PersonalTaskActions(

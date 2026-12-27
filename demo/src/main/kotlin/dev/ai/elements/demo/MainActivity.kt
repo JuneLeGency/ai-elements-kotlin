@@ -43,6 +43,9 @@ import dev.ai.elements.demo.ui.DemoApp
 import dev.ai.elements.demo.ui.GalleryLookMenu
 import dev.ai.elements.demo.ui.LocalGalleryLookMenu
 import dev.ai.elements.demo.ui.PersonalTaskPanel
+import dev.ai.elements.demo.ui.LocalChatComposer
+import dev.ai.elements.demo.ui.ReferenceDraft
+import androidx.compose.runtime.mutableStateOf
 import dev.ai.elements.demo.ui.family
 import dev.ai.elements.demo.ui.style
 import dev.ai.elements.mermaid.NativeMermaidRenderer
@@ -127,8 +130,10 @@ class MainActivity : ComponentActivity() {
                             codeBlocks = mapOf("jsx" to jsxCodeBlocks(send), "tsx" to jsxCodeBlocks(send)),
                         )
                     }
+                    val composer = remember(viewModel) { mutableStateOf<ReferenceDraft?>(null) }
                     ProvideAiElementStyle(appearance.elementLook.style()) {
                         CompositionLocalProvider(
+                            LocalChatComposer provides composer,
                             LocalMermaidRenderer provides renderer,
                             LocalMermaidSizing provides sizing,
                             LocalDensity provides scaled,
@@ -147,6 +152,7 @@ class MainActivity : ComponentActivity() {
                             LocalMermaidRenderer provides renderer,
                             LocalMermaidSizing provides sizing,
                             LocalDensity provides scaled,
+                            LocalChatComposer provides composer,
                         ) { PersonalTaskPanel(viewModel) }
                     }
                 }

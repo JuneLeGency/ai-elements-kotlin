@@ -267,6 +267,14 @@ HTML runs only on demand with network loads, file access and navigation blocked.
 
 ## Inspect a background run { #run-progress }
 
+### Continue in the original chat (development Demo)
+
+- When several tasks need attention, choose the action on the corresponding chat message. Switching requests preserves unsubmitted answers in memory. After restart, check the new request before granting approval.
+- After inspecting an interruption, return to its chat receipt. The Demo offers retry only for the current restartable attempt delivered to this chat with a valid grant. Verify external effects before confirming. A retry starts a fresh attempt and cannot reuse an old approval.
+- Expand a completed task and select a tool step. Review the redacted excerpt and destination before adding it to the draft. Sending rechecks the source and grant. Reading does not run the tool again. Quoting grants no permission. Pending, denied, ambiguous and question calls are ineligible.
+
+The Demo connects recovery and references to the runtime and composer. Read-only components hold no grants, input drafts or execution callbacks.
+
 ### Formatted read-only transcripts (development build)
 
 Use `AgentRunTranscript` to show one authorized run with the same block rendering as chat. While the model is writing, the detail page shows supplied reasoning summaries expanded and repairs unfinished Markdown in the last block. Completed summaries can be opened again. No summary is inferred if a provider did not supply one. A Mermaid diagram is drawn only after its fence closes. In the built-in full-screen viewer, pinch or use the zoom buttons. The center button restores the diagram to the width of the screen. An incomplete fence in an ended run stays as code.

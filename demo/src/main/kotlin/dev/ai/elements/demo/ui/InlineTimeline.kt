@@ -12,10 +12,9 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.model.Message
-import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.demo.ReferenceKey
 import dev.ai.elements.demo.ReferenceKind
-import dev.ai.elements.demo.quotable
+import dev.ai.elements.demo.quotableTool
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.demo.forTranscriptDisplay
@@ -57,8 +56,7 @@ private fun inlineTimeline(owner: String, message: Message, state: ChatState?): 
                                 Text(stringResource(R.string.close))
                             }
                             val draft = LocalReferenceDraft.current
-                            val part = message.parts.filterIsInstance<ToolPart>().singleOrNull { it.id == tool }
-                            if (draft != null && part?.quotable() != null) {
+                            if (draft != null && message.quotableTool(tool) != null) {
                                 TextButton(onClick = {
                                     selected = null
                                     draft.pick(ReferenceKey(ReferenceKind.TOOL, message.id, call = tool))

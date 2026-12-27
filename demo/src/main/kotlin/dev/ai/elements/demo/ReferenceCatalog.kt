@@ -37,6 +37,19 @@ internal fun ToolPart.quotable(): String? {
     return referenceText(maskPayload(body)).takeIf { it.isNotBlank() }
 }
 
+// Match the read-only inspector: repeated IDs, including a nested match, are ambiguous.
+// Only top-level outputs are eligible for the main chat.
+internal fun Message.quotableTool(call: String): String? {
+    if (role != Role.ASSISTANT || isStreaming || call.isBlank()) return null
+    val tools = parts.filterIsInstance<ToolPart>()
+    val match = tools.singleOrNull { it.id == call } ?: return null
+    fun Message.containsCall(): Boolean = parts.filterIsInstance<ToolPart>().any {
+        it.id == call || it.subagent?.containsCall() == true
+    }
+    if (tools.any { it.subagent?.containsCall() == true }) return null
+    return match.quotable()
+}
+
 internal fun buildReferences(items: List<DraftReference>, owner: String, recipient: String): DataPart {
     require(items.size in 1..MAX_REFERENCES && items.distinctBy { it.key }.size == items.size)
     require(items.all { it.owner == owner && it.recipient == recipient && it.text.isNotBlank() && it.text.length <= 16384 })
@@ -72,14 +85,17 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
     private val recipient = vm.runtime.routeOwner(vm.providers.selected)
 
     fun current() = vm.conversationId.value == owner && vm.runtime.routeOwner(vm.providers.selected) == recipient
-    private fun sourceTask(id: String, run: String): AgentTask {
-        check(current())
-        val task = app.tasks.tasks.value.single { it.id == id && it.conversationId == owner }
-        check(app.runtime.ownsChatTask(task) && app.runtime.hasParentGrant(task))
-        check(vm.automation.reports.value.any { it.taskId == id && it.runId == run &&
-            it.conversationId == owner && it.status == AgentTaskStatus.COMPLETED })
-        return task
+    private fun eligibleTask(id: String, run: String): AgentTask? {
+        if (!current()) return null
+        val task = app.tasks.tasks.value.singleOrNull { it.id == id && it.conversationId == owner } ?: return null
+        if (!app.runtime.ownsChatTask(task) || !app.runtime.hasParentGrant(task)) return null
+        return task.takeIf { vm.automation.reports.value.any { report ->
+            report.taskId == id && report.runId == run && report.conversationId == owner &&
+                report.status == AgentTaskStatus.COMPLETED
+        } }
     }
+
+    private fun sourceTask(id: String, run: String): AgentTask = checkNotNull(eligibleTask(id, run))
 
     private fun message(key: ReferenceKey): Message {
         check(current())
@@ -94,14 +110,25 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
         val source = message(key)
         return when (key.kind) {
             ReferenceKind.MESSAGE, ReferenceKind.TASK -> referenceText(source.text)
-            ReferenceKind.TOOL -> requireNotNull(source.parts.filterIsInstance<ToolPart>()
-                .single { it.id == key.call }.quotable())
+            ReferenceKind.TOOL -> requireNotNull(source.quotableTool(requireNotNull(key.call)))
             ReferenceKind.FILE -> {
                 val run = requireNotNull(key.run)
                 val docs = app.documentsFor(sourceTask(requireNotNull(key.task), run), run)
                 referenceText(docs.sourceText(requireNotNull(key.file)))
             }
         }
+    }
+
+    // A direct inspection can target a receipt older than the bounded picker list.
+    fun inspectedTool(taskId: String, run: String, call: String): DraftReference? {
+        val task = eligibleTask(taskId, run) ?: return null
+        val version = task.attempts.indexOfFirst { it.runId == run } + 1
+        val reply = task.runSnapshot(run)?.messages?.singleOrNull() ?: return null
+        if (version == 0 || reply.id.isBlank()) return null
+        val body = reply.quotableTool(call) ?: return null
+        val label = reply.stepSummaries().singleOrNull { it.id == call }?.label ?: return null
+        val key = ReferenceKey(ReferenceKind.TOOL, reply.id, taskId, run, call)
+        return DraftReference(key, owner, recipient, app.getString(label) + " · v$version", body)
     }
 
     suspend fun preview(item: DraftReference): DraftReference {
@@ -144,11 +171,9 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
             val tools = msg.parts.filterIsInstance<ToolPart>()
             val labels = msg.stepSummaries()
             tools.forEachIndexed { index, tool ->
-                if (tool.id.isNotBlank() && tools.count { it.id == tool.id } == 1) {
-                    tool.quotable()?.let {
-                        add(key.copy(kind = ReferenceKind.TOOL, call = tool.id),
-                            app.getString(labels[index].label) + version + if (task == null) " · " + it.take(24) else "", it)
-                    }
+                msg.quotableTool(tool.id)?.let {
+                    add(key.copy(kind = ReferenceKind.TOOL, call = tool.id),
+                        app.getString(labels[index].label) + version + if (task == null) " · " + it.take(24) else "", it)
                 }
             }
         }

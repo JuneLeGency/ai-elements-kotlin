@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[主会话继续处理](../guides/personal-agent.md#run-progress)**　小米 12 Pro（API 35）、百炼 Qwen4-Max 和样例搜索实测。并行切换提问和审批保留草稿。强停后查看中断记录，回到聊天仍可重试，旧审批失效。切换到经典模式后，工具引用只随选定轮次发送，下一轮未携带。
+
 ✅ **[手机执行详情](../guides/personal-agent.md#run-progress)**　小米 12 Pro（API 35）实测百炼 Qwen4-Max，从主聊天回看原结果无需再次请求模型。内置离线图表支持点按缩放与恢复适宽。另用本地工具验证从聊天和任务历史查看上一轮计算结果，下一轮的待审批请求保持不变。
 
 ✅ **[富文本执行详情](../guides/personal-agent.md#run-progress)**　API 37 与百炼 Qwen4-Max 实测模型摘要实时显示、Markdown 排版和 Mermaid 全屏查看。可控流验证分段追加、闭合后绘图、历史重开及只读隔离。

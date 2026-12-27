@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Continue from chat](../guides/personal-agent.md#run-progress)** · Xiaomi 12 Pro (API 35), Bailian Qwen4-Max and sample search. Switched between a question and an approval without losing the answer. After a force-stop, opened the interrupted receipt, retried from chat and verified fresh approval. A tool reference followed the selected turn into classic mode and was absent from the next turn.
+
 ✅ **[Phone transcript controls](../guides/personal-agent.md#run-progress)** · On Xiaomi 12 Pro (API 35), a Bailian Qwen4-Max response reopened from its chat receipt without another inference. The offline viewer supports one-tap zoom and fit to width. A separate local tool test verified that inspecting an earlier calculation from chat and task history preserves the pending approval on the next turn.
 
 ✅ **[Formatted task transcripts](../guides/personal-agent.md#run-progress)** · API 37 with Bailian Qwen4-Max verified live model summaries, Markdown and full-screen Mermaid. A controlled stream verified incremental updates, fence completion, reopening and isolation from live renderers.

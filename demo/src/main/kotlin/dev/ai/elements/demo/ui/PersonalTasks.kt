@@ -270,7 +270,7 @@ private fun TaskFocusAction(task: AgentTask?, tag: String, open: (String) -> Uni
 internal fun ParentInteraction(
     viewModel: ChatViewModel,
     conversation: String,
-    current: List<AgentTask>,
+    interrupted: AgentTask?,
     requests: List<AgentTask>,
     selectedRun: String?,
     select: (String) -> Unit,
@@ -288,13 +288,7 @@ internal fun ParentInteraction(
     val panel by viewModel.taskPanel.collectAsStateWithLifecycle()
     if (panel != null) return
     if (requests.isEmpty()) {
-        // Terminal sharing becomes eligible only after the outbox commits its chat receipt.
-        val reports by viewModel.automation.reports.collectAsStateWithLifecycle()
-        val interrupted = current.lastOrNull {
-            it.unread && it.status == AgentTaskStatus.INTERRUPTED && it.restartable &&
-                reports.any { report -> report.runId == it.runId && report.taskId == it.id } &&
-                viewModel.runtime.ownsChatTask(it)
-        } ?: return
+        if (interrupted == null) return
         key(interrupted.id, interrupted.runId) {
             Column(Modifier.widthIn(max = 840.dp).fillMaxWidth()
                 .heightIn(max = if (compact) 160.dp else 240.dp).verticalScroll(rememberScrollState())) {
@@ -1080,9 +1074,26 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     }
     if (inspectCall != null && snapshot != null && task != null) {
         dev.ai.elements.ui.chat.AgentToolInspection(snapshot, inspectCall, Modifier.weight(1f))
-        TextButton(modifier = Modifier.testTag("show-entire-run").align(Alignment.End),
-            onClick = { viewModel.openRun(task.conversationId, task.id, runId) }) {
-            Text(stringResource(R.string.route_open_run))
+        val draft = LocalChatComposer.current?.value
+        val reports by viewModel.automation.reports.collectAsStateWithLifecycle()
+        val item = remember(draft, task, runId, inspectCall, reports) {
+            draft?.catalog?.inspectedTool(task.id, runId, inspectCall)
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(modifier = Modifier.testTag("show-entire-run"),
+                onClick = { viewModel.openRun(task.conversationId, task.id, runId) }) {
+                Text(stringResource(R.string.route_open_run))
+            }
+            if (draft != null && item != null) {
+                FilledTonalButton(onClick = {
+                    val fresh = draft.catalog.inspectedTool(task.id, runId, inspectCall)
+                    draft.error = fresh != item
+                    if (fresh == item) draft.preview = item
+                    viewModel.closeTasks()
+                }, enabled = !draft.busy, modifier = Modifier.testTag("quote-inspected-tool")) {
+                    Text(stringResource(R.string.ref_use))
+                }
+            }
         }
         return
     }

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Keep recovery available on the current chat receipt after inspection. The Demo can preview and attach an authorized background tool result from its read-only detail view. Ambiguous calls cannot be quoted.
+
 - Add zoom and fit-to-width buttons to the built-in full-screen Mermaid viewer. Pinch and pan remain available.
 
 - Add `AgentRunTranscript` for rich, read-only streaming Markdown, offline Mermaid and supplied reasoning summaries. The Demo uses it for execution details. Existing minimal history and progress APIs keep their previous behavior.

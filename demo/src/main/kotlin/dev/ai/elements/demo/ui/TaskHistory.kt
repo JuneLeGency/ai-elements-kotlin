@@ -171,6 +171,12 @@ internal fun progressRows(
 internal fun httpStatus(error: String?): String? =
     Regex("""^HTTP ([45][0-9]{2})\b""").find(error.orEmpty())?.value?.plus(" · ")
 
+/** Reading a report only moves its recovery affordance. A new attempt invalidates it. */
+internal fun canOfferRetry(task: AgentTask, report: TaskReport): Boolean =
+    task.id == report.taskId && task.runId == report.runId && task.conversationId == report.conversationId &&
+        task.restartable && task.status == report.status &&
+        (task.status == AgentTaskStatus.FAILED || task.status == AgentTaskStatus.INTERRUPTED)
+
 /** This projection has no editable tools, decisions or model history of its own. */
 internal fun reportsFor(
     conversationId: String,
@@ -180,6 +186,7 @@ internal fun reportsFor(
     onNext: ((AgentTask) -> Unit)? = null,
     promptTimes: List<Long> = emptyList(),
     inspect: ((String, String, String) -> Unit)? = null,
+    recover: (@Composable (AgentTask) -> Unit)? = null,
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
     val questions = java.util.TreeSet(promptTimes)
@@ -280,6 +287,7 @@ internal fun reportsFor(
                         }
                     }
                 }
+                if (canOfferRetry(task, report)) recover?.invoke(task)
             }
         }
     }
@@ -562,6 +570,10 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask, inChat: 
                     prompt = null
                     scope.launch {
                         viewModel.taskAction {
+                            if (inChat && (viewModel.conversationId.value != task.conversationId ||
+                                    !viewModel.runtime.ownsChatTask(task) || !viewModel.runtime.hasParentGrant(task))) {
+                                return@taskAction false
+                            }
                             if (restart) runtime.restart(task.id, task.runId)
                             else runtime.resumeFollowUpsCoalesced(task.id, task.runId)
                         }
