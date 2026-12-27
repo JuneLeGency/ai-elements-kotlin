@@ -5,6 +5,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import dev.ai.elements.core.chat.AgentTaskStatus
@@ -67,11 +69,14 @@ class HumanFeedbackFlowTest {
                         val pending = requireNotNull(task())
                         app.settings.setExecutionMode(ExecutionMode.INLINE)
                         ask("status one")
+                        scenario.hideKeyboard()
                         tap("respond-run-${pending.runId}")
                         compose.waitUntilAtLeastOneExists(hasTestTag("deny"), 15000)
-                        compose.onNodeWithTag("deny", useUnmergedTree = true).performClick()
+                        assertNull(vm.taskPanel.value)
+                        compose.onNodeWithTag("deny", useUnmergedTree = true).performScrollTo().assertIsDisplayed().performClick()
+                        compose.waitUntil(15000) { task()?.approvalId == null }
                         compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.runId == pending.runId } }
-                        tap("close-tasks")
+                        assertNull(vm.taskPanel.value)
                         ask("status two")
                         app.providers.setApiKey(profile.id, "")
                         ask("status three")

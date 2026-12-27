@@ -57,7 +57,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 [自主只读目标](docs/zh/guides/personal-agent.md#interpreted-goal)使用宿主批准的工具目录、已核对的回执和单独的模型验收。
 
-开发版 Demo 选择个人助理后，普通发送会把支持委派的文字交给后台。点开进度或结果可查看工具历史。`harness-runtime` 提供限次查单、人工批准单次复查及结算数据清理，WorkManager 调度按需接入。详见[撤权、对账与可靠投递](docs/zh/guides/personal-agent.md#effect-delivery)。
+开发版 Demo 选择个人助理后，普通发送会把支持委派的文字交给后台。在[原会话直接审批或补充输入](docs/zh/guides/personal-agent.md#human-feedback)，点开进度或结果可查看工具历史。`harness-runtime` 提供限次查单、人工批准单次复查及结算数据清理，WorkManager 调度按需接入。详见[撤权、对账与可靠投递](docs/zh/guides/personal-agent.md#effect-delivery)。
 
 开发版只读目标可在证据不足时追加一步，并在宿主允许时修正失败的只读参数。
 

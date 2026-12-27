@@ -341,18 +341,25 @@ private fun ChatPane(
         viewModel.runtime.router.humanFeedback(conversationId) { it.isActive && !it.inlinePending }
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val briefs by viewModel.automation.briefs.collectAsStateWithLifecycle()
-    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback, briefs) {
+    val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
+    val selectedId by viewModel.providers.selectedId.collectAsStateWithLifecycle()
+    val waitingRequests by viewModel.waitingRequests.collectAsStateWithLifecycle()
+    val tokenVersion by viewModel.providers.tokenVersion.collectAsStateWithLifecycle()
+    var selectedRun by remember(conversationId) { mutableStateOf<String?>(null) }
+    val requests = remember(conversationId, waitingRequests, profiles, selectedId, tokenVersion, policy) {
+        taskFocusOrder(waitingRequests.filter { it.conversationId == conversationId && viewModel.runtime.canRespondInChat(it) })
+    }
+    val directRuns = requests.mapTo(mutableSetOf()) { it.runId }
+    val reports = remember(conversationId, currentTasks, deliveries, policy, feedback, briefs, directRuns) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
-        progressRows(policy.backgroundRuns(conversationId, currentTasks), feedback, open, respond = { taskId, runId ->
-            viewModel.openRun(conversationId, taskId, runId, allowLive = true)
+        progressRows(policy.backgroundRuns(conversationId, currentTasks), feedback, open, directRuns, respond = { taskId, runId ->
+            if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
             reportsFor(conversationId, currentTasks, deliveries, open) +
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
-    val profiles by viewModel.providers.profiles.collectAsStateWithLifecycle()
-    val selectedId by viewModel.providers.selectedId.collectAsStateWithLifecycle()
     val provider = profiles.firstOrNull { it.id == selectedId } ?: profiles.first()
     var input by draft
     var dictationBase by remember { mutableStateOf<String?>(null) }
@@ -512,6 +519,8 @@ private fun ChatPane(
                     onSendNow = { viewModel.sendQueuedNow(it.id) },
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
+                ParentInteraction(viewModel, conversationId, currentTasks, requests, selectedRun,
+                    { selectedRun = it }, compactHeight || WindowInsets.isImeVisible)
                 if (routing.showTaskControls) {
                     PersonalTaskActions(
                         viewModel = viewModel,

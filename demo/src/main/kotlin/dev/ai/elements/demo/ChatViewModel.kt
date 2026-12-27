@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import dev.ai.elements.core.auth.OAuthProvider
 import dev.ai.elements.core.chat.ChatController
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskInteraction
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -213,6 +214,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 openTasks(id)
                 true
             })
+        }
+    }
+
+    internal val waitingRequests = taskRuntime.tasks.map { rows -> rows.filter { it.needsAttention } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
+
+    internal fun respondInChat(
+        request: TaskInteraction, approval: Boolean?, input: InputResponse?, failed: () -> Unit,
+    ) {
+        fun allowed(task: AgentTask) = conversationId.value == request.conversationId && runtime.canRespondInChat(task)
+        viewModelScope.launch {
+            if (!taskAction {
+                when {
+                    approval != null && input == null -> taskRuntime.decideFromParent(request, approval, ::allowed)
+                    approval == null && input != null -> taskRuntime.answerFromParent(request, input, ::allowed)
+                    else -> false
+                }
+            }) failed()
         }
     }
 

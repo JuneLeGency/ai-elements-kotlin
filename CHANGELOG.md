@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Handle live task approvals and questions in the parent chat. `interactionFor`, `decideFromParent` and `answerFromParent` share the existing task checkpoint with the task center. Parent model context contains decision receipts only for human feedback. Safe restarts require fresh consent.
+
 - Schedule bounded receipt checks with `EffectJournal.checkDue` and optional `EffectRecoveryWorker`. Approve one read with `reviewOnce`. Compact settled metadata while retaining replay protection. Legacy journals upgrade on write and cannot be reopened by older builds. Keep task shortcuts available with the keyboard open.
 
 - Add `guardedTaskPolicy`, `EffectJournal` and `deliverReconciled` to `harness-runtime`. Outbox handles now serialize changes using the latest snapshot. Selecting Personal assistant defaults to background sends. Classic chat defaults to inline.

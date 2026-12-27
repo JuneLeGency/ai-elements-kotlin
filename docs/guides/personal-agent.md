@@ -380,11 +380,14 @@ In 0.7.0 the host can observe human interaction immediately and choose how much 
 
 - Collect `TaskRouter.humanFeedback` in the original parent scope. Each snapshot includes task and run IDs, status, decision count and the last decision. Identical snapshots are suppressed. A slow collector can miss intermediate changes. Cancel or rebind on access changes.
 - Use `withHumanFeedback` for ordinary chat. It adds only interaction state to a temporary copy of the next user turn. `withTaskContext` already includes that state plus goals and the latest result summary. Use one wrapper per parent. Both paths apply the host filter before selecting up to eight tasks.
-- Direct chat delivery in the Demo checks the original conversation, connection, credential generation and chat delivery policy. Pending work has a **Respond in task** shortcut. Inspecting progress stays read-only.
+- Direct chat delivery in the Demo checks the original conversation, connection, credential generation and chat delivery policy. In development builds, use the card above the composer to approve once, deny or submit a form. Switch between pending requests without opening the task center. Task history stays read-only.
+- Bind the card to the displayed snapshot with `interactionFor`. Check the current conversation, recipient and grant in `allowed` before rendering and at submission. The callback runs under the runtime lock and must be fast and side-effect free. Never send the handle to a model. A false result means refresh the card. An interrupted local run requires explicit restart and fresh consent when restart is safe.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:human-feedback"
 ```
+
+For a direct OpenAI Chat Completions child with local guides enabled, the Demo can include up to 1,200 characters from its latest completed local knowledge result in a temporary follow-up context. It skips fallback routes, explicit restarts and remote tools. The original tool receipt stays in the child history.
 
 A decision never grants another action. Match task, run and request before calling `decide` or `answer`. Only the original waiter receives the answer or edited arguments. An expired response cannot resume the task. These wrappers never start a new model request on their own. If the parent needs a separate inference, authorize and budget it in the host.
 

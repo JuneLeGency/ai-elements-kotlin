@@ -74,6 +74,7 @@ import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.ModelPrice
 import dev.ai.elements.harness.runtime.SpendLimits
 import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.interactionFor
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import dev.ai.elements.harness.HistoryTurn
@@ -1495,6 +1496,22 @@ fun watchHumanFeedback(
     chatId: String,
     mayShare: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
 ) = router.humanFeedback(chatId, mayShare)
+
+suspend fun respondInParent(
+    runtime: TaskRuntime,
+    displayed: dev.ai.elements.harness.runtime.AgentTask,
+    chatId: String,
+    allowed: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+    approval: Boolean?,
+    input: InputResponse?,
+): Boolean {
+    val request = displayed.interactionFor(chatId) ?: return false
+    return when {
+        approval != null && input == null -> runtime.decideFromParent(request, approval, allowed)
+        approval == null && input != null -> runtime.answerFromParent(request, input, allowed)
+        else -> false
+    }
+}
 // --8<-- [end:human-feedback]
 
 // --8<-- [start:task-wakeups]

@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Parent chat** · Verified two simultaneous requests, direct responses, denial and explicit recovery with fresh approval after process death on API 37 using Qwen4 and sample search. Automatic delegation, privacy, billing and navigation passed local fixtures. Follow-ups include proactive summaries and ambiguous reply handling.
+
 ✅ **Scheduled receipt checks** · Verified on API 37 with Qwen4 and a simulated receiver. After process death WorkManager performed two checks, then stopped for review. One simulated approval allowed one read. Compaction preserved replay protection. Both independent Maven hosts passed.
 
 ✅ **Local recovery checks** · Delivery workers sharing a local outbox take turns across processes. A late receipt can close an exhausted transient failure without republishing. The Demo prioritizes decisions and unread results and links to progress from chat. Verified process takeover in a separate JVM and delayed confirmation on Android API 37 with Qwen4 and a simulated receiver.

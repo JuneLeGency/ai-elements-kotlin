@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 原会话直接批准、拒绝或回答后台任务，支持切换多个待办。新增 `interactionFor`、`decideFromParent` 与 `answerFromParent`，沿用任务中心的决策检查点。主模型的人工反馈只包含状态回执。重启后旧请求失效。
+
 - 通过 `EffectJournal.checkDue` 限次核查原单，按需使用 `EffectRecoveryWorker` 定时唤醒。通过 `reviewOnce` 批准一次只读复查。清理结算数据后仍保留防重指纹。首次写入后旧版无法读取新账本。键盘展开时仍可使用任务快捷入口。
 
 - `harness-runtime` 新增 `guardedTaskPolicy`、`EffectJournal` 和 `deliverReconciled`。待投递快照不再由各个句柄独立缓存。Demo 选择个人助理时默认后台执行，切回经典对话后默认前台执行。

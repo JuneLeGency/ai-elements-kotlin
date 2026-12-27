@@ -1,4 +1,6 @@
 <resources>
+    <string name="parent_respond">在此处理</string>
+    <string name="parent_next">下一项 · %1$d/%2$d</string>
     <string name="task_focus_attention">需要你处理</string>
     <string name="task_focus_result">查看新结果</string>
     <string name="task_focus_active">查看进度</string>

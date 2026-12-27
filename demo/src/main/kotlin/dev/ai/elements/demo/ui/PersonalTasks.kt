@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import dev.ai.elements.harness.runtime.interactionFor
+import dev.ai.elements.ui.chat.AgentAttentionCard
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -253,6 +258,78 @@ private fun TaskFocusAction(task: AgentTask?, tag: String, open: (String) -> Uni
     }
 }
 
+/** The trusted UI reads only waiting tasks. No child transcript is appended to chat history. */
+@Composable
+internal fun ParentInteraction(
+    viewModel: ChatViewModel,
+    conversation: String,
+    current: List<AgentTask>,
+    requests: List<AgentTask>,
+    selectedRun: String?,
+    select: (String) -> Unit,
+    compact: Boolean,
+) {
+    val panel by viewModel.taskPanel.collectAsStateWithLifecycle()
+    if (panel != null) return
+    if (requests.isEmpty()) {
+        // Terminal sharing becomes eligible only after the outbox commits its chat receipt.
+        val reports by viewModel.automation.reports.collectAsStateWithLifecycle()
+        val interrupted = current.lastOrNull {
+            it.unread && it.status == AgentTaskStatus.INTERRUPTED && it.restartable &&
+                reports.any { report -> report.runId == it.runId && report.taskId == it.id } &&
+                viewModel.runtime.ownsChatTask(it)
+        } ?: return
+        key(interrupted.id, interrupted.runId) {
+            Column(Modifier.widthIn(max = 840.dp).fillMaxWidth()
+                .heightIn(max = if (compact) 160.dp else 240.dp).verticalScroll(rememberScrollState())) {
+                Text(interrupted.goal, Modifier.padding(horizontal = 12.dp), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                RecoveryActions(viewModel, interrupted)
+            }
+        }
+        return
+    }
+    val index = requests.indexOfFirst { it.runId == selectedRun }.coerceAtLeast(0)
+    val task = requests[index]
+    val request = task.interactionFor(conversation) ?: return
+    key(task.id, request.runId, request.status, request.requestId, request.revision) {
+        var revision by remember { mutableIntStateOf(0) }
+        Surface(
+            modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 12.dp)
+                .testTag("parent-request"),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(Modifier.heightIn(max = if (compact) 160.dp else 398.dp)
+                .verticalScroll(rememberScrollState()).padding(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(task.goal, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall)
+                    if (requests.size > 1) {
+                        TextButton(onClick = { select(requests[(index + 1) % requests.size].runId) },
+                            modifier = Modifier.testTag("parent-next")) {
+                            Text(stringResource(R.string.parent_next, index + 1, requests.size))
+                        }
+                    }
+                    TextButton(onClick = { viewModel.openRun(conversation, task.id, task.runId, allowLive = true) },
+                        modifier = Modifier.testTag("parent-details")) {
+                        Text(stringResource(R.string.route_open_task))
+                    }
+                }
+                key(revision) {
+                    AgentAttentionCard(task.asView(),
+                        onToolDecision = { id, decision ->
+                            if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }
+                        },
+                        onInputResponse = { id, response ->
+                            if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
+                        })
+                }
+            }
+        }
+    }
+}
+
 /** Only reports from this conversation are surfaced inline. The inbox spans all conversations. */
 @Composable
 internal fun PersonalTaskActions(
@@ -290,7 +367,7 @@ internal fun PersonalTaskActions(
             }
         }
         val report = focus?.takeIf { it.needsAttention }
-        if (showReport && report != null) {
+        if (showReport && report != null && !viewModel.runtime.canRespondInChat(report)) {
             AgentTaskCard(report.asView(), onOpen = {
                 viewModel.openRun(report.conversationId, report.id, report.runId, allowLive = true)
             })

@@ -70,11 +70,13 @@ class TaskSpendFlowTest {
                         compose.waitUntil(20000) { current()?.approvalId != null }
                         val pending = requireNotNull(current())
                         assertTrue(runtime.toolSpendEntries(pending).isEmpty())
+                        scenario.hideKeyboard()
                         compose.onNodeWithTag("respond-run-${pending.runId}").performClick()
                         compose.waitUntil(15000) {
                             compose.onAllNodesWithTag("approve", useUnmergedTree = true).fetchSemanticsNodes().size == 1
                         }
-                        compose.onNodeWithTag("approve", useUnmergedTree = true).performClick()
+                        assertNull(vm.taskPanel.value)
+                        compose.onNodeWithTag("approve", useUnmergedTree = true).performScrollTo().performClick()
                         // The Compose clock must advance to dispatch the approval callback.
                         compose.waitUntil(25000) { current()?.isActive == false }
                         val end = requireNotNull(current())

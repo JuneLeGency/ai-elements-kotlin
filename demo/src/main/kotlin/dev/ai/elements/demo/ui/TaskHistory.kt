@@ -62,6 +62,7 @@ internal fun progressRows(
     runs: List<AgentTaskView>,
     feedback: List<TaskHumanFeedback>,
     onOpen: (String, String) -> Unit,
+    directRuns: Set<String>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
@@ -86,7 +87,7 @@ internal fun progressRows(
                     TextButton(
                         onClick = { respond(run.id, run.runId) },
                         modifier = Modifier.testTag("respond-run-${run.runId}"),
-                    ) { Text(stringResource(R.string.route_respond)) }
+                    ) { Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond)) }
                 } else {
                     Text(stringResource(R.string.route_progress), style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary)

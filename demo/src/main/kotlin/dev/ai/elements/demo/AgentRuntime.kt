@@ -841,6 +841,13 @@ class AgentRuntime(
         )
     }
 
+    /** Only the originating direct-model grant may expose an actionable prompt in chat. */
+    internal fun canRespondInChat(task: AgentTask): Boolean = task.needsAttention && ownsChatTask(task)
+
+    internal fun ownsChatTask(task: AgentTask): Boolean =
+        !task.inlinePending && !task.reportedInline && sharedWithChat(task) &&
+            task.parentKey() == routeOwner(providers.selected)
+
     internal fun withHumanFeedback(
         conversationId: String, profile: ProviderProfile, backend: ChatBackend,
     ): ChatBackend {
@@ -1402,7 +1409,11 @@ class AgentRuntime(
                         (memoryGrant == null || notebooks.valid(worker.profile, memoryGrant)) &&
                             (identity == null || identities.valid(worker.profile, identity))
                     }
-                emitAll(guarded.stream(history))
+                val allowGuide = worker.profile.kind == ProviderKind.OPENAI && !snapshot.koogRuntime &&
+                    assignment.fallback == null && "reading" in enabled && snapshot.research.guides &&
+                    snapshot.research.taskGrant != null && agents.settings.value.research == snapshot.research &&
+                    task.parentKey() == routeOwner(worker.profile)
+                emitAll(guarded.stream(task.withKnowledgeReceipt(history, allowGuide)))
             } finally {
                 withContext(NonCancellable) { sessionBrowser?.close() }
             }

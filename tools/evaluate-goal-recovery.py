@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("background", "interpret", "connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,13 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase == "background":
+        if phase.startswith("parent"):
+            require(not self.server.key, "Local parent evaluation only")
+            roles = [item["role"] for item in request["messages"]]
+            require(roles.count("user") == 1, "Unexpected parent or sibling history")
+            require("Blue" not in json.dumps(request["messages"]) or "Which color" in prompt,
+                    "Private answer crossed task boundaries")
+        elif phase == "background":
             if "8765" in prompt:
                 if not any(m["role"] == "tool" for m in request["messages"]):
                     require(not self.server.paused.is_set(), "Duplicate first dispatch")
@@ -194,7 +200,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         if self.server.key:
             request["enable_thinking"] = False
-        if request.get("tools") and not self.server.cost and phase != "background":
+        if request.get("tools") and not self.server.cost and phase not in ("background", "parent", "parent-reopen"):
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -251,11 +257,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive", "--background"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background", "--parent"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"], ["--background", "--local"]),
-                "Choose one of --cost, --interpret, --adaptive, --background or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"]),
+                "Choose one of --cost, --interpret, --adaptive, --background, --parent or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -315,18 +321,20 @@ def main():
         (logs / (stage + ".log")).write_text(summary)
         print(stage, summary[:800], flush=True)
 
-    def instrument(phase):
+    def instrument(phase, fixture_case=None):
         server.phase = phase
         server.dag = "--parallel-dag" in sys.argv
         server.cost = "--cost" in sys.argv
         server.evidence = "--evidence" in sys.argv
         server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background") or (handoff and phase == "offline")
+        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
-                "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                "-e", "class", ("dev.ai.elements.demo." + fixture_case if fixture_case else
+                                "dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                else "dev.ai.elements.demo.ParentInteractionEvaluationTest" if phase.startswith("parent")
                                 else "dev.ai.elements.demo.BackgroundSendEvaluationTest" if phase.startswith("background")
                                 else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence or phase == "interpret"
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
@@ -349,6 +357,9 @@ def main():
                             marker = device("shell", "run-as", app, "cat", "files/parallel-ready", check=False)
                             ready = (bool(re.fullmatch("[a-f0-9-]{36}", marker)) if server.evidence else
                                      server.paused.is_set() and marker == "ready")
+                        elif phase == "parent":
+                            time.sleep(1)
+                            ready = len(device("shell", "run-as", app, "cat", "files/parent-ready", check=False).splitlines()) == 3
                         elif phase == "background":
                             time.sleep(1)
                             ready = device("shell", "run-as", app, "cat", "files/effect-ready", check=False) == "ready"
@@ -418,6 +429,25 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--parent" in sys.argv:
+                instrument("parent")
+                require(server.calls == 7, "Unexpected pre-interruption inference count")
+                instrument("parent-reopen")
+                require(server.calls == 9, "Unexpected recovery inference count")
+                for name in ("question", "approval", "waiting", "interrupted", "resumed"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}.png"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing parent interaction capture")
+                    (logs / f"{name}.png").write_bytes(image)
+                for label, case in (
+                    ("feedback", "HumanFeedbackFlowTest#manualTaskReportsBackToTheSameChatWithoutSendingHumanDataOrStartingExtraInference"),
+                    ("router", "HumanFeedbackFlowTest#automaticDelegationYieldsOnApprovalAndReturnsTheDecisionToTheFrontDesk"),
+                    ("meter", "TaskSpendFlowTest#chatSearchIsMeteredOnlyAfterApprovalAndShowsTheOriginalRunFee"),
+                    ("navigation", "PersonalTasksTest#backgroundTasks_surviveNavigation_andRouteDecisionsByRun"),
+                ):
+                    instrument(label, case)
+                require(server.calls == 9, "Unexpected inference in offline fixtures")
+                return
             if "--background" in sys.argv:
                 server.branches = []
                 server.foreground_finished = lambda: device(
