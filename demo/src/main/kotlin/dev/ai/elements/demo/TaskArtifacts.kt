@@ -18,6 +18,19 @@ internal fun artifactRoot(root: File, task: String): File {
 internal fun artifactStore(root: File, task: String, run: String) =
     FileArtifactStore(artifactRoot(root, task), run, maxArtifactBytes = 524288, maxTotalBytes = 2097152, maxArtifacts = 8)
 
+/** Titles are display hints only. Never load the document or follow references for metadata. */
+internal fun pageTitle(html: String): String? {
+    val title = Regex("""(?is)<title\s*>([^<]{1,160})</title\s*>""")
+        .find(html.take(16384))?.groupValues?.get(1)?.trim()?.replace(Regex("""\s+"""), " ") ?: return null
+    return title.takeIf { it.isNotBlank() && maskText(it) == it && !Regex("""[\p{Cc}\p{Cf}]""").containsMatchIn(it) }
+}
+
+internal fun bundlePage(html: String, localScript: () -> String): String {
+    val dependency = Regex("""(?i)<script\s+src=["']https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/three\.min\.js["']\s*>\s*</script>""")
+    val match = dependency.find(html) ?: return html
+    return html.replaceRange(match.range, "<script>\n${localScript()}\n</script>")
+}
+
 internal fun savedPageCandidate(text: String): String? {
     if (text.length > 524288) return null
     val match = Regex("""(?ims)^```html[ \t]*\r?\n(.*?)^\s*```[ \t]*\r?$""")

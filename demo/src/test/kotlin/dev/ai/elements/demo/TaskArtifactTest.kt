@@ -92,6 +92,17 @@ class TaskArtifactTest {
         assertTrue(runCatching { revisionSource(root, next, prompt) { true } }.isFailure)
     }
 
+    @Test fun pageMetadataIsBoundedAndBundlingIsExplicit() {
+        val src = """<html><head><title> 魔方   游戏 </title><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script></head></html>"""
+        assertEquals("魔方 游戏", pageTitle(src))
+        assertNull(pageTitle("<title>secret=private</title>"))
+        assertNull(pageTitle("<title>title\u202Etxt</title>"))
+        assertNull(pageTitle("<title>broken"))
+        assertTrue(bundlePage(src) { "local" }.contains("<script>\nlocal\n</script>"))
+        val other = src.replace("r128", "r129")
+        assertEquals(other, bundlePage(other) { error("unexpected dependency") })
+    }
+
     @Test fun noShellOrGeneralWrites() {
         fun tools(enabled: Boolean, scheduled: Boolean) = TaskToolProfile.forWorker("assistant",
             CapabilitySettings(workspaceFiles = enabled), scheduled).policy().allowedTools.orEmpty()

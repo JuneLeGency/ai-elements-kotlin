@@ -68,8 +68,15 @@ class ParentInteractionEvaluationTest {
             fun rows() = app.tasks.tasks.value.filter { it.conversationId == chat }
             fun row(id: String) = rows().single { it.id == id }
             fun submit(text: String, status: AgentTaskStatus): AgentTask {
+                compose.waitForIdle()
                 compose.submitTaskText(text)
                 scenario.hideKeyboard()
+                try {
+                    compose.waitUntil(10000) { rows().any { it.goal == text } }
+                } catch (e: Throwable) {
+                    shot("submission-failed")
+                    error("No task admitted, existing rows=${rows().map { it.status }}, command=${vm.command.value != null}")
+                }
                 compose.waitUntil(55_000) { rows().any { it.goal == text && it.status == status } }
                 return rows().single { it.goal == text }
             }

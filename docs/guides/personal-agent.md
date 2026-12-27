@@ -253,6 +253,10 @@ In 0.7.0, `FileToolSpend` in `harness-runtime` meters flat-rate tool calls (`Too
 
 ## Task files { #task-files }
 
+Open the checklist in the chat header and choose **Files** to find the latest delivered file set per task for the selected assistant. Select **Open chat** for earlier versions. Chat shows the document title if available. HTML runs only after a tap. A temporary thumbnail can appear after opening a page. The Demo does not persist preview frames.
+
+Choose **Save copy** on a file or the download action in a preview and select a destination using Android’s document picker. The copy includes the bundled Three.js r128 dependency when referenced using the supported script below. It is separate from the task sandbox. Opening a copy elsewhere uses that application’s permissions and network policy.
+
 For a completed local task with its original provider selected, tap **Edit** on a file up to 64 KiB. Enter a change such as “add a timer” and confirm sending that version to the task model. A successful edit publishes a separate file in a new run. Use **Original** to open or edit the base again. Version numbers follow task turns, so gaps are possible. Switching the displayed file does not delete a version or persist a new default. File validation does not certify application behavior.
 
 In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Open **View progress** while it runs. Tap the tool count in the reply to inspect the original attempt. Open **Run offline** from chat or the original run history. Long instructions can be expanded below the file.

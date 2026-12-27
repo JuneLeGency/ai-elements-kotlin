@@ -129,7 +129,7 @@ private fun ToolCallContent(
                     title = { ToolTitle(part) },
                 ) {
                     Text(
-                        subtitle(part), style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
+                        if (part.state == ToolState.APPROVAL_REQUESTED && !inspect) "" else subtitle(part), style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
                         color = style.supportingColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -139,7 +139,7 @@ private fun ToolCallContent(
                     Icon(part.icon, null, Modifier.size(16.dp), scheme.onSurfaceVariant)
                     ToolTitle(part)
                     Text(
-                        text = subtitle(part),
+                        text = if (part.state == ToolState.APPROVAL_REQUESTED && !inspect) "" else subtitle(part),
                         style = AiType.small.copy(fontFamily = LocalCodeFontFamily.current),
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,

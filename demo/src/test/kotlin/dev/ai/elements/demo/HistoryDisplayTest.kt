@@ -100,6 +100,17 @@ class HistoryDisplayTest {
         assertNull(panel.resolve(emptyList()))
     }
 
+    @Test fun expandOnlyMatchingReceiptsAndRedactBeforeRendering() {
+        val first = "a".repeat(500) + "。"
+        val summary = first + "b".repeat(99)
+        val body = summary + " secret=hidden"
+        assertEquals(first + "…", readableExcerpt(summary))
+        assertFalse(requireNotNull(extendedReply(summary, body)).contains("hidden"))
+        assertNull(extendedReply(summary, "different$body"))
+        assertNull(extendedReply(summary, null))
+        assertNull(extendedReply("short", "short with omitted text"))
+    }
+
     @Test fun liveToolActivityIsScopedAndDoesNotExposeArgumentsOrStaleSteps() {
         val running = AgentTaskStatus.RUNNING
         val attempt = TaskAttempt("run", running, 1, startedAt = 2)

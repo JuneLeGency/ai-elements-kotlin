@@ -90,6 +90,11 @@ class ArtifactEvaluationTest {
             it.hideKeyboard()
             val done = requireNotNull(task())
             shot("answer")
+            if (revise) {
+                tap("earlier-$first")
+                compose.waitUntilAtLeastOneExists(hasTestTag("preview-$first"), 10000)
+                tap("earlier-$first")
+            }
             check(done.status == AgentTaskStatus.COMPLETED) { "Status: ${done.status}" }
             val calls = done.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
             check(calls.any { it.name == "publish_artifact" && it.state == ToolState.OUTPUT_AVAILABLE }) { "No successful artifact tool" }
@@ -209,7 +214,56 @@ class ArtifactEvaluationTest {
             touch("重置")
             steps(0)
             shot("reset")
+            tap("preview-edit")
+            compose.waitUntilAtLeastOneExists(hasTestTag("revision-input"), 10000)
+            compose.onNodeWithText(app.getString(R.string.close)).performClick()
             tap("close-preview")
+            compose.waitUntilAtLeastOneExists(hasTestTag("thumbnail-$run"), 10000)
+            shot("after-play")
+            // Intercept only the picker, then check real bytes written via the Android resolver.
+            val downloads = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val destination = requireNotNull(app.contentResolver.insert(downloads, android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "preview-${java.util.UUID.randomUUID()}.html")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/html")
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }))
+            val monitor = inst.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                addDataType("text/html")
+            }, android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK,
+                android.content.Intent().setData(destination)), true)
+            try {
+                tap("export-$run")
+                compose.waitUntil(10000) {
+                    try {
+                        app.contentResolver.openInputStream(destination)?.bufferedReader()?.use { reader ->
+                            val html = reader.readText()
+                            html.contains("Three.js Authors") && html.trimEnd().endsWith("</html>", true) &&
+                                "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128" !in html
+                        } == true
+                    } catch (_: java.io.FileNotFoundException) {
+                        // A pending Downloads entry has no file until the app opens its stream.
+                        false
+                    }
+                }
+                check(monitor.hits == 1)
+            } finally {
+                inst.removeMonitor(monitor)
+                // Only this test's pending item was created, never the user's documents.
+                app.contentResolver.delete(destination, null, null)
+            }
+            tap("agent-task-bar")
+            compose.waitUntilAtLeastOneExists(hasTestTag("task-center-panel"), 10000)
+            shot("center")
+            tap("open-artifacts")
+            compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-$run"), 10000)
+            shot("library")
+            tap("history-preview-$run")
+            compose.waitUntilAtLeastOneExists(hasTestTag("offline-page"), 10000)
+            tap("close-preview")
+            tap("artifact-chat-$run")
+            compose.waitUntil(10000) { compose.onAllNodesWithTag("task-center-panel").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag("preview-$run").assertExists()
         }
     }
 }

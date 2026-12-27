@@ -21,4 +21,13 @@
     <string name="art_unchanged">新版を確認できません。元の版は残っています。</string>
     <string name="art_revised">v%1$d から v%2$d を作成しました。元の版と比較できます。</string>
     <string name="art_viewing">v%1$d を表示中。この版から編集できます。</string>
+    <string name="art_export">コピーを保存</string>
+    <string name="art_exported">コピーを保存しました</string>
+    <string name="art_show_version">以前の版を表示 · v%1$d</string>
+    <string name="art_hide_version">以前の版を閉じる · v%1$d</string>
+    <string name="art_library">成果物</string>
+    <string name="art_conversation">会話を開く</string>
+    <string name="art_empty">このアシスタントで作成したファイルが表示されます。</string>
+    <string name="art_work_summary">確認待ち %1$d · 実行中 %2$d · 未読 %3$d</string>
+    <string name="art_full">全文を表示</string>
 </resources>

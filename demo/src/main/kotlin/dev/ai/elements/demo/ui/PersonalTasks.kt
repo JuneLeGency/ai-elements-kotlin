@@ -1,6 +1,7 @@
 package dev.ai.elements.demo.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -132,26 +133,29 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
         text = { Text(stringResource(R.string.route_usage), Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = { TextButton({ help = false }) { Text(stringResource(R.string.close)) } },
     )
+    IconButton(onClick = { viewModel.openTasks() }, modifier = Modifier.testTag("agent-task-bar")) {
+        BadgedBox(
+            badge = {
+                if (badge.urgentCount > 0) {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.testTag("chat-mode-badge"),
+                    ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
+                } else if (badge.showDot) {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("chat-mode-dot"),
+                    )
+                }
+            },
+        ) {
+            Icon(DemoIcons.Checklist, stringResource(R.string.personal_center) + " · " + modeDescription)
+        }
+    }
     Box {
         IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("chat-mode")) {
-            BadgedBox(
-                badge = {
-                    if (badge.urgentCount > 0) {
-                        Badge(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
-                            modifier = Modifier.testTag("chat-mode-badge"),
-                        ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
-                    } else if (badge.showDot) {
-                        Badge(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.testTag("chat-mode-dot"),
-                        )
-                    }
-                },
-            ) {
-                Icon(if (personal) DemoIcons.Person else DemoIcons.Chat, modeDescription)
-            }
+            Icon(if (personal) DemoIcons.Person else DemoIcons.Chat, modeDescription)
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
@@ -293,9 +297,9 @@ internal fun ParentInteraction(
         key(interrupted.id, interrupted.runId) {
             Column(Modifier.widthIn(max = 840.dp).fillMaxWidth()
                 .heightIn(max = if (compact) 160.dp else 240.dp).verticalScroll(rememberScrollState())) {
-                Text(interrupted.goal, Modifier.padding(horizontal = 12.dp), maxLines = 1,
+                Text(maskText(interrupted.goal), Modifier.padding(horizontal = 12.dp), maxLines = 1,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                RecoveryActions(viewModel, interrupted)
+                RecoveryActions(viewModel, interrupted, inChat = true)
             }
         }
         return
@@ -350,7 +354,6 @@ internal fun ParentInteraction(
 @Composable
 internal fun PersonalTaskActions(
     viewModel: ChatViewModel,
-    tasks: List<AgentTask>,
     currentTasks: List<AgentTask>,
     canDelegate: Boolean,
     canSubmit: Boolean,
@@ -383,20 +386,18 @@ internal fun PersonalTaskActions(
                 viewModel.openRun(report.conversationId, report.id, report.runId, allowLive = true)
             })
         }
+        val showFocus = focus != null && !focus.needsAttention && focus.status != AgentTaskStatus.INTERRUPTED &&
+            (focus.isActive || focus.unread && currentTasks.count { it.status == AgentTaskStatus.COMPLETED } < 2)
+        if (background && !canSubmit && !canDetach && currentTasks.isNotEmpty() && !showFocus) return@Column
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = { viewModel.openTasks() }, modifier = Modifier.testTag("agent-task-bar")) {
-                val inbox = tasks.count { it.needsAttention || it.unread }
-                Text(stringResource(R.string.personal_center) + if (inbox > 0) " · $inbox" else "")
-            }
             if (background) Text(routeLabel, modifier = Modifier.weight(1f).testTag("send-destination"),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if ((!showReport || focus?.needsAttention != true) && !canSubmit &&
-                (focus?.isActive == true || currentTasks.count { it.status == AgentTaskStatus.COMPLETED } < 2)) {
+            if (showFocus && !canSubmit) {
                 TaskFocusAction(focus, "chat-task-focus") { viewModel.openTasks(it) }
             }
             if (canDetach) {
@@ -448,9 +449,11 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val task = target.resolve(tasks)
     val scope = rememberCoroutineScope()
     val runId = target.runId
+    var showFiles by rememberSaveable(target.taskId, target.runId) { mutableStateOf(false) }
     val reviewRunId = runId?.takeIf { !target.allowLive || task?.runId != it || !task.isActive }
     val back = {
         when {
+            showFiles -> showFiles = false
             reviewRunId != null && target.fromTask && task != null -> viewModel.openTasks(task.id)
             reviewRunId != null || task == null -> viewModel.closeTasks()
             else -> viewModel.openTasks()
@@ -468,11 +471,11 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         return@Column
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (task != null) {
+                        if (task != null || showFiles) {
                             IconButton(onClick = back) { Icon(DemoIcons.ArrowBack, stringResource(R.string.back)) }
                         }
                         Text(
-                            task?.goal ?: stringResource(R.string.personal_center),
+                            if (showFiles) stringResource(R.string.art_library) else task?.goal?.let(::maskText) ?: stringResource(R.string.personal_center),
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
@@ -501,10 +504,19 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 modifier = Modifier.testTag("personal-task-stop"),
                             ) { Text(stringResource(R.string.personal_stop)) }
                         }
-                        if (task == null) TaskFocusAction(ordered.firstOrNull(), "center-task-focus") { viewModel.openTasks(it) }
+                        if (task == null && !showFiles) {
+                            TextButton(onClick = { showFiles = true }, modifier = Modifier.testTag("open-artifacts")) {
+                                Icon(DemoIcons.FolderOpen, null)
+                                Text(stringResource(R.string.art_library), Modifier.padding(start = 6.dp))
+                            }
+                        }
                         IconButton(onClick = viewModel::closeTasks, modifier = Modifier.testTag("close-tasks")) {
                             Icon(DemoIcons.Close, stringResource(R.string.close))
                         }
+                    }
+                    if (showFiles && task == null) {
+                        ArtifactLibrary(viewModel, tasks)
+                        return@Column
                     }
                     if (storageError != null) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -524,12 +536,14 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                         }
                     }
                     if (task == null) {
-                        FlowRow {
-                            ReadGoalLauncher(viewModel, true)
-                            ParallelLauncher(viewModel)
-                            ReadGoalLauncher(viewModel, false)
+                        val urgent = ordered.firstOrNull()?.takeIf { it.needsAttention || it.isActive || it.unread }
+                        if (urgent != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.art_work_summary, tasks.count { it.needsAttention },
+                                tasks.count { it.isActive && !it.needsAttention }, tasks.count { it.unread }),
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            TaskFocusAction(urgent, "center-task-focus") { viewModel.openTasks(it) }
                         }
-                        AutomationSettingsButton(viewModel)
                         if (deliveryFailures.isNotEmpty()) {
                             DeliveryFailuresBanner(
                                 failures = deliveryFailures,
@@ -549,6 +563,14 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             )
                         }
                         AgentTaskList(ordered.map { it.asView() }, onOpen = { viewModel.openTasks(it.id) }, modifier = Modifier.weight(1f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            ReadGoalLauncher(viewModel, true)
+                            ParallelLauncher(viewModel)
+                            ReadGoalLauncher(viewModel, false)
+                            AutomationSettingsButton(viewModel)
+                        }
                     } else {
                         LaunchedEffect(task.id, task.runId, task.unread) {
                             if (task.unread) viewModel.taskAction { runtime.markRead(task.id, task.runId) }

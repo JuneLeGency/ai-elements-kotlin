@@ -58,6 +58,8 @@ import dev.ai.elements.ui.chat.AsyncReply
 import dev.ai.elements.ui.chat.UserMessage
 import dev.ai.elements.demo.maskText
 import dev.ai.elements.demo.savedPageCandidate
+import dev.ai.elements.demo.extendedReply
+import dev.ai.elements.demo.readableExcerpt
 import dev.ai.elements.demo.isRevisionRequest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -107,6 +109,7 @@ internal fun progressRows(
     onOpen: (String, String) -> Unit,
     directRuns: Set<String>,
     activity: Map<Pair<String, String>, Int>,
+    withBubble: Set<String>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
@@ -126,7 +129,7 @@ internal fun progressRows(
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(DemoIcons.Schedule, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                if (runs.size > 1) {
+                if (runs.size > 1 && run.runId !in withBubble) {
                     Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -189,14 +192,32 @@ internal fun reportsFor(
                 if (change != null) UserMessage(Message("change-${report.runId}", Role.USER,
                     listOf(TextPart("text", maskText(change.substringAfter('\n'))))),
                     modifier = Modifier.padding(vertical = 8.dp))
+                val older = published && !task.isActive && task.runId != report.runId &&
+                    task.runSnapshot(task.runId)?.messages?.singleOrNull().hasPublishedFile() &&
+                    deliveries.any { it.conversationId == conversationId && it.taskId == task.id && it.runId == task.runId }
+                var reveal by rememberSaveable(task.id, report.runId) { mutableStateOf(false) }
+                if (older) {
+                    val ordinal = task.attempts.indexOfFirst { it.runId == report.runId } + 1
+                    TextButton(onClick = { reveal = !reveal }, modifier = Modifier.testTag("earlier-${report.runId}")) {
+                        Icon(DemoIcons.Schedule, null, Modifier.size(17.dp))
+                        Text(stringResource(if (reveal) R.string.art_hide_version else R.string.art_show_version, ordinal),
+                            modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+                if (older && !reveal) return@Column
                 if (published || source != null) TaskFiles(task, report.runId, source)
                 else if (change != null) Text(stringResource(R.string.art_unchanged))
                 val fold = published && answer.length > 160 && report.status == AgentTaskStatus.COMPLETED &&
                     report.sources.isEmpty() && task.nextSuggestion() == null
+                val full = remember(reply, report.summary) {
+                    if (report.status == AgentTaskStatus.COMPLETED && !task.isFinalStage)
+                        extendedReply(report.summary, reply?.text) else null
+                }
                 val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
                 AsyncReply(when {
                     source != null -> stringResource(R.string.art_source)
                     fold && !expanded.value -> ""
+                    full != null -> if (expanded.value) full else readableExcerpt(answer)
                     else -> answer
                 },
                     if (count != null && count > 0) stringResource(R.string.art_calls, count)
@@ -208,10 +229,14 @@ internal fun reportsFor(
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
-                    if (fold) {
+                    if ((fold || full != null) && source == null) {
                         TextButton(onClick = { expanded.value = !expanded.value },
                             modifier = Modifier.testTag("instructions-${report.runId}")) {
-                            Text(stringResource(if (expanded.value) R.string.art_less else R.string.art_more))
+                            Text(stringResource(when {
+                                expanded.value -> R.string.art_less
+                                fold -> R.string.art_more
+                                else -> R.string.art_full
+                            }))
                         }
                     }
                     if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
@@ -422,7 +447,7 @@ private fun RecoveryAdvice(vm: ChatViewModel, task: AgentTask) {
 }
 
 @Composable
-internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
+internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask, inChat: Boolean = false) {
     val scope = rememberCoroutineScope()
     val runtime = viewModel.taskRuntime
     val reconnect = viewModel.runtime.canReconnect(task)
@@ -437,7 +462,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask) {
             modifier = Modifier.testTag("recovery-diagnosis-${guidance.report.kind.name}"),
         )
         if (task.isParallelGoal && task.restartable) RecoveryAdvice(viewModel, task)
-        if (guidance.report.pendingToolCallIds.isNotEmpty()) {
+        if (!inChat && guidance.report.pendingToolCallIds.isNotEmpty()) {
             Text(
                 stringResource(
                     R.string.route_recovery_pending_calls,

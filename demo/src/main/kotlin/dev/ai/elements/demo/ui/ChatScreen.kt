@@ -360,7 +360,8 @@ private fun ChatPane(
         val running = policy.backgroundRuns(conversationId, visibleTasks)
         val visible = running.map { it.runId } + deliveries.filter { it.conversationId == conversationId }.map { it.runId }
         submittedRows(currentTasks, visible.toSet()) +
-        progressRows(running, feedback, open, directRuns, activity, respond = { taskId, runId ->
+        progressRows(running, feedback, open, directRuns, activity,
+            currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(), respond = { taskId, runId ->
             if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
             reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes) +
@@ -537,7 +538,6 @@ private fun ChatPane(
                 if (routing.showTaskControls) {
                     PersonalTaskActions(
                         viewModel = viewModel,
-                        tasks = tasks,
                         currentTasks = currentTasks,
                         canDelegate = canDelegate,
                         canSubmit = submittingTask == null && input.isNotBlank() && routing.alternative != null,

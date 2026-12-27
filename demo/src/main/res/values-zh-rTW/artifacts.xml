@@ -21,4 +21,13 @@
     <string name="art_unchanged">未確認新版，原檔案仍保留。</string>
     <string name="art_revised">已從 v%1$d 建立 v%2$d，可切回原版比較。</string>
     <string name="art_viewing">目前顯示 v%1$d，可從這版繼續修改。</string>
+    <string name="art_export">儲存副本</string>
+    <string name="art_exported">已儲存副本</string>
+    <string name="art_show_version">查看舊版 · v%1$d</string>
+    <string name="art_hide_version">收起舊版 · v%1$d</string>
+    <string name="art_library">成果</string>
+    <string name="art_conversation">回到對話</string>
+    <string name="art_empty">目前助理產生的檔案會顯示在這裡。</string>
+    <string name="art_work_summary">待處理 %1$d　進行中 %2$d　未讀 %3$d</string>
+    <string name="art_full">展開全文</string>
 </resources>

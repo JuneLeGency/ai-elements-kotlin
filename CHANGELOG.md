@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- The Demo presents the latest task file first, keeps earlier runs accessible, and supports saving copies through the system picker. Reopen files from the task center, edit from full-screen previews and expand long local replies. Pending tools show arguments once before expansion.
+
 - Preserve an interrupted approval as a diagnostic without restoring consent. Exclude unfinished tool streams from completed call IDs.
 
 - Add UI-only `InputDraft` and `InputDraftCard` for in-memory form edits. The Demo keeps pending answers separate while users switch tasks and approvals in chat.

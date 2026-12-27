@@ -18,6 +18,19 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+/** Expand only a matching, masked local receipt. Never substitute a later reply or an edited summary. */
+internal fun extendedReply(summary: String, reply: String?): String? {
+    if (summary.length !in 599..600 || reply == null || reply.length <= summary.length) return null
+    val safe = maskText(reply)
+    return safe.takeIf { it.startsWith(summary) && it.length > summary.length }
+}
+
+internal fun readableExcerpt(text: String): String {
+    val end = text.lastIndexOfAny(charArrayOf('\n', '。', '！', '？', '.', '!', '?'))
+    val cut = if (end >= text.length / 3) text.take(end + 1) else text
+    return cut.trimEnd().dropLastWhile { it.isHighSurrogate() } + "…"
+}
+
 /** Only the local resource ID crosses into the timeline. A streamed argument is not a call receipt. */
 internal fun AgentTask.activityLabel(owner: String): Int? {
     if (conversationId != owner || status != AgentTaskStatus.RUNNING || inlinePending || reportedInline) return null

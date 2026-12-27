@@ -180,7 +180,11 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
     val alerts = rows.filter(::problem)
     val done = rows.count { it.status == AgentTaskStatus.COMPLETED }
     val counts = stringResource(R.string.coord_counts, done, rows.count { it.isActive }, alerts.size)
-    if (alerts.any { it.unread } || done >= 2 || (done == 1 && rows.size > 1) || rows.any { it.isDependentGoal }) {
+    val recoveryVisible = alerts.singleOrNull { it.unread }?.let {
+        it.status == AgentTaskStatus.INTERRUPTED && it.restartable && !it.isDependentGoal
+    } == true && rows.none { it.needsAttention || waitingReview(it) }
+    val offerSummary = alerts.any { it.unread } || done >= 2 || done == 1 && rows.size > 1 || rows.any { it.isDependentGoal }
+    if (!recoveryVisible && offerSummary) {
         val urgent = alerts.firstOrNull { it.unread }
         val waiting = rows.firstOrNull(::waitingReview)
         val advice = rows.firstOrNull { it.unread && it.nextSuggestion() != null }?.nextSuggestion()

@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Mobile handoff** · API 37 verified earlier versions, in-memory thumbnails, editing from preview, file library navigation and an Android content URI export with a simulated picker. Bailian Qwen4-Max with sample search passed two approval, denial and recovery runs after stabilizing input submission in the test.
+
 ✅ **Pending form drafts** · API 37 and Bailian Qwen4-Max verified switching between input and sample search approval, rejection and fresh approval after force-stop. The UI-only Maven consumer and API checks passed.
 
 ✅ **Tool activity in chat** · Unit tests cover phase selection and conversation isolation. API 37 offline replay verified the combined history action and reopening both versions.
