@@ -567,21 +567,47 @@ class TaskRuntime(
     }
 
     /** Resolve one matching live tool call. Stale and duplicate actions return false. */
-    suspend fun decide(taskId: String, runId: String, approvalId: String, decision: ToolDecision): Boolean = command {
+    suspend fun decide(taskId: String, runId: String, approvalId: String, decision: ToolDecision): Boolean =
+        decideChecked(taskId, runId, approvalId, decision) { true }
+
+    /** A single unedited approval or denial. Recheck the live parent and recipient grant at commit. */
+    suspend fun decideFromParent(
+        request: TaskInteraction, approved: Boolean, allowed: (AgentTask) -> Boolean,
+    ): Boolean = decideChecked(request.taskId, request.runId, request.requestId, ToolDecision(approved)) {
+        request.matches(it) && allowed(it)
+    }
+
+    private suspend fun decideChecked(
+        taskId: String, runId: String, approvalId: String, decision: ToolDecision, allowed: (AgentTask) -> Boolean,
+    ): Boolean = command {
         val task = find(taskId, runId) ?: return@command false
         if (taskId to runId in stoppingRemote) return@command false
         if (task.status != AgentTaskStatus.WAITING_APPROVAL || task.approvalId != approvalId) return@command false
+        if (!allowed(task)) return@command false
         val pending = active[taskId]?.approval ?: return@command false
         if (pending.isCompleted) return@command false
         val outcome = if (decision.approved) "APPROVED" else "DENIED"
-        resolve(task, approvalId, outcome, decision.approved, pending, decision)
+        resolve(task, approvalId, outcome, decision.approved, pending, decision, allowed)
     }
 
     /** Resolve one matching live question. No answer is transferred across runs. */
-    suspend fun answer(taskId: String, runId: String, requestId: String, response: InputResponse): Boolean = command {
+    suspend fun answer(taskId: String, runId: String, requestId: String, response: InputResponse): Boolean =
+        answerChecked(taskId, runId, requestId, response) { true }
+
+    /** Route form data to the waiting child only. It never becomes a parent chat message. */
+    suspend fun answerFromParent(
+        request: TaskInteraction, response: InputResponse, allowed: (AgentTask) -> Boolean,
+    ): Boolean = answerChecked(request.taskId, request.runId, request.requestId, response) {
+        request.matches(it) && allowed(it)
+    }
+
+    private suspend fun answerChecked(
+        taskId: String, runId: String, requestId: String, response: InputResponse, allowed: (AgentTask) -> Boolean,
+    ): Boolean = command {
         val task = find(taskId, runId) ?: return@command false
         if (taskId to runId in stoppingRemote) return@command false
         if (task.status != AgentTaskStatus.WAITING_INPUT || task.input?.id != requestId) return@command false
+        if (!allowed(task)) return@command false
         val pending = active[taskId]?.answer ?: return@command false
         if (pending.isCompleted) return@command false
         val outcome = when (response) {
@@ -589,11 +615,12 @@ class TaskRuntime(
             InputResponse.Decline -> "INPUT_DECLINED"
             InputResponse.Cancel -> "INPUT_CANCELLED"
         }
-        resolve(task, requestId, outcome, response is InputResponse.Accept, pending, response)
+        resolve(task, requestId, outcome, response is InputResponse.Accept, pending, response, allowed)
     }
 
     private suspend fun <T> resolve(
         task: AgentTask, id: String, outcome: String, mayAct: Boolean, pending: CompletableDeferred<T>, value: T,
+        allowed: (AgentTask) -> Boolean,
     ): Boolean {
         if (mayAct && active[task.id]?.hasExecutionGrant() != true) {
             pending.completeExceptionally(RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task authorization changed"))
@@ -604,7 +631,7 @@ class TaskRuntime(
         val next = replace(task.decision(id, outcome, mayAct))
         persist(next)
         // Authorization can change while the durable decision is being written.
-        if (mayAct && active[task.id]?.hasExecutionGrant() != true) {
+        if (!runCatching { allowed(task) }.getOrDefault(false) || (mayAct && active[task.id]?.hasExecutionGrant() != true)) {
             pending.completeExceptionally(RunLimit(RunFailure.TOOL_NOT_ALLOWED, "Task authorization changed"))
             checkpoint(replace(task.decision(id, "EXPIRED", mayAct = false)))
             return false

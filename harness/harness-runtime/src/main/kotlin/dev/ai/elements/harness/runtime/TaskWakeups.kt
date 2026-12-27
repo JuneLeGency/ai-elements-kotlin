@@ -133,7 +133,7 @@ class TaskWakeups(
                 withContext(budget + BriefRequest()) {
                     val backend = model(lead, ::valid).backend(emptyList(),
                         "Give a short status update and next step in ${Locale.getDefault().language}. Only use the supplied " +
-                            "status counts. Direct human requests to the original task. Never claim consent or invent details.",
+                            "status counts. Refer the user to the pending request controls. Never claim consent or invent details.",
                         ToolApprover { false })
                     val response = StringBuilder()
                     backend.stream(listOf(prompt)).collect { event ->

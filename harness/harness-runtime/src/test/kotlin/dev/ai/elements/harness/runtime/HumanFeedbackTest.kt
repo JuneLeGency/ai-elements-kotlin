@@ -111,6 +111,78 @@ class HumanFeedbackTest {
         assertEquals(1, requests)
     }
 
+    @Test fun sameIdInTwoChildrenAndAcrossRequestKindsNeverCrosses() = runTest {
+        val store = Store()
+        val runtime = TaskRuntime(this, store, maxConcurrent = 2) { _, approver ->
+            ChatBackend { flow {
+                val answer = approver.input(InputRequest("shared", "Which option?"))
+                if (answer is InputResponse.Accept) approver.approve("shared")
+                emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val one = router.dispatch("parent", "worker", "one", 2000)
+        val two = router.dispatch("parent", "worker", "two", 2000)
+        assertNull(one.interactionFor("other"))
+        val input = requireNotNull(one.interactionFor("parent"))
+        assertFalse(runtime.answerFromParent(input, InputResponse.Accept()) { false })
+        assertTrue(runtime.answerFromParent(input, InputResponse.Accept()) { true })
+        runCurrent()
+        val approval = requireNotNull(runtime.tasks.value.single { it.id == one.id }.interactionFor("parent"))
+        assertEquals(1, approval.revision)
+        assertFalse(runtime.decideFromParent(input, true) { true })
+        assertFalse(runtime.answerFromParent(approval, InputResponse.Accept()) { true })
+        val chat = async { runtime.decideFromParent(approval, true) { true } }
+        val detail = async { runtime.decide(one.id, one.runId, "shared", ToolDecision(false)) }
+        assertNotEquals(chat.await(), detail.await())
+        runCurrent()
+        assertEquals(2, runtime.tasks.value.single { it.id == one.id }.attempts.last().decisions.size)
+        assertEquals(AgentTaskStatus.WAITING_INPUT, runtime.tasks.value.single { it.id == two.id }.status)
+        val other = requireNotNull(two.interactionFor("parent"))
+        assertTrue(runtime.answerFromParent(other, InputResponse.Decline) { true })
+        runCurrent()
+        assertFalse(runtime.answerFromParent(other, InputResponse.Accept()) { true })
+        assertTrue(runtime.tasks.value.all { it.status == AgentTaskStatus.COMPLETED })
+    }
+
+    @Test fun parentChangesDuringCommitCannotAuthorizeOrPublishAnApproval() = runTest {
+        var current = true
+        var writes = 0
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                if (tasks.single().attempts.last().decisions.lastOrNull()?.outcome == "APPROVED") current = false
+            }
+        }
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow {
+                if (approver.approve("call")) writes++
+                emit(ChatEvent.Finish)
+            } }
+        }
+        val router = TaskRouter(runtime)
+        val task = router.dispatch("parent", "worker", "run", 2000)
+        assertFalse(runtime.decideFromParent(requireNotNull(task.interactionFor("parent")), true) { current })
+        runCurrent()
+        assertEquals(0, writes)
+        assertEquals("EXPIRED", runtime.tasks.value.single().attempts.last().decisions.single().outcome)
+        assertFalse("APPROVED" in context(router))
+    }
+
+    @Test fun restoringAnInterruptedWorkerDoesNotRecoverLiveConsent() = runTest {
+        val store = Store()
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow { approver.approve("call"); emit(ChatEvent.Finish) } }
+        }
+        val first = TaskRouter(runtime).dispatch("parent", "worker", "one", 2000)
+        val request = requireNotNull(first.interactionFor("parent"))
+        val recovered = TaskRuntime(this, Store().apply { saved = store.saved }) { _, _ -> error("no replay") }
+        recovered.restore()
+        assertNull(recovered.tasks.value.single().interactionFor("parent"))
+        assertFalse(recovered.decideFromParent(request, true) { true })
+        assertTrue(runtime.cancel(first.id, first.runId))
+    }
+
     @Test fun expiryDuringCommitNeverAnnouncesAProvisionalApproval() = runTest {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

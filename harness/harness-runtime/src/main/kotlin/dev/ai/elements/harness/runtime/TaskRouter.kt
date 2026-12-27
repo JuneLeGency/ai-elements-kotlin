@@ -310,7 +310,7 @@ class TaskRouter(private val runtime: TaskRuntime) {
         val summary = if (task.status == AgentTaskStatus.COMPLETED) task.messages.lastOrNull()?.text.orEmpty().excerpt(1200) else ""
         val feedback = task.feedback()
         val human = when {
-            task.needsAttention -> "Waiting for the user in the original task. Do not answer or delegate again."
+            task.needsAttention -> "Waiting for the user to respond through the task controls. Do not answer or delegate again."
             feedback?.lastDecision != null -> "Last human decision: ${feedback.lastDecision}. This is not a new grant."
             else -> ""
         }

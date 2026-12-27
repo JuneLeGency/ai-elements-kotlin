@@ -8,6 +8,12 @@ import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.harness.runtime.interactionFor
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import dev.ai.elements.harness.runtime.BudgetExtensionDecision
 import dev.ai.elements.harness.runtime.BudgetLedgerState
 import dev.ai.elements.harness.runtime.BudgetResource
@@ -49,6 +55,33 @@ import org.junit.rules.TemporaryFolder
 
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun parentCanDeliverOnlyToItsOwnLiveInteraction() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(this, store) { _, approver ->
+            ChatBackend { flow {
+                assertEquals(InputResponse.Decline, approver.input(InputRequest("question", "Confirm?")))
+                assertTrue(approver.approve("call"))
+                emit(ChatEvent.TextDelta("answer", "confirmed"))
+                emit(ChatEvent.Finish)
+            } }
+        }
+        withTimeout(5000) {
+            val pending = TaskRouter(runtime).dispatch("parent", "worker", "start", 2000)
+            assertTrue(pending.interactionFor("unrelated") == null)
+            val question = requireNotNull(pending.interactionFor("parent"))
+            assertTrue(runtime.answerFromParent(question, InputResponse.Decline) { true })
+            val next = runtime.tasks.first { it.single().approvalId == "call" }.single()
+            assertTrue(runtime.decideFromParent(requireNotNull(next.interactionFor("parent")), true) { true })
+            val end = runtime.tasks.first { !it.single().isActive }.single()
+            assertEquals(AgentTaskStatus.COMPLETED, end.status)
+            assertEquals("confirmed", end.messages.last().text)
+            assertEquals(listOf("INPUT_DECLINED", "APPROVED"), end.attempts.last().decisions.map { it.outcome })
+        }
+    }
 
     @Test fun automaticAndHumanReadsUseTheSameIntent() = runBlocking<Unit> {
         val journal = EffectJournal(temp.root.resolve("read.json"))
