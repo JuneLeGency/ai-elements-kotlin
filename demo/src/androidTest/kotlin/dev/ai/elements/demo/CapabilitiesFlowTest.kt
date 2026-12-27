@@ -25,7 +25,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.isEnabled
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -87,8 +88,11 @@ class CapabilitiesFlowTest {
     }
 
     private fun send(prompt: String) {
-        compose.onNodeWithTag("prompt-input").performClick().performTextInput(prompt)
-        compose.onNodeWithTag("send-button").performClick()
+        // An IME transition can move the composer between locating a node and tapping it.
+        compose.onNodeWithTag("prompt-input").performTextReplacement(prompt)
+        compose.onNodeWithTag("prompt-input").assertTextEquals(prompt)
+        compose.waitUntilAtLeastOneExists(hasTestTag("send-button") and isEnabled(), 10_000)
+        compose.onNodeWithTag("send-button").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun scrollTo(tag: String) = compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(tag))
