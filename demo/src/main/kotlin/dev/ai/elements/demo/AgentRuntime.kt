@@ -632,14 +632,15 @@ class AgentRuntime(
         val binding = if (price == null) router.model(plain, stillAuthorized = ::valid, apiKey = key)
             else spendLedger(account).model(task, router, plain, price.limits(), price.rates(profile.model),
                 stillAuthorized = ::valid, apiKey = key)
+        val guides = snapshot.research.guides && snapshot.research.taskGrant != null
         if (task.isInterpreted) return InterpretedGoal(task, taskPlan(task), {
             val reads = mutableListOf<AgentTool>(dev.ai.elements.core.agent.CalculatorTool)
-            if (snapshot.research.guides && snapshot.research.taskGrant != null) {
+            if (guides) {
                 reads += dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research))
                     .filter { it.name == "search_knowledge" }
             }
             reads
-        }, ::valid, binding.backend(emptyList(), "", ToolApprover { false }), approvals) { verdict ->
+        }, ::valid, binding.backend(emptyList(), readGoalInstructions(guides), ToolApprover { false }), approvals) { verdict ->
             appContext.getString(when (verdict) {
                 dev.ai.elements.harness.planning.GoalAssessment.SUPPORTED -> R.string.goal_supported
                 dev.ai.elements.harness.planning.GoalAssessment.INSUFFICIENT -> R.string.goal_missing

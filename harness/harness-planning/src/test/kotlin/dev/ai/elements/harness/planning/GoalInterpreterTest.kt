@@ -34,7 +34,11 @@ class GoalInterpreterTest {
     }
     private fun agent() = GoalInterpreter(ChatBackend { history -> flow {
         requests++
-        assertFalse("secret" in history.single().text)
+        val prompt = history.single().text
+        assertFalse("secret" in prompt)
+        // A station-only catalog must not inherit Demo-specific correction or grading rules.
+        assertFalse(prompt.contains("calculator", ignoreCase = true))
+        assertFalse(prompt.contains("shorten the query", ignoreCase = true))
         emit(ChatEvent.TextDelta("t", response))
         emit(ChatEvent.Finish)
     } }, listOf(lookup), { granted }, {}, 4)

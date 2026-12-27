@@ -26,6 +26,12 @@ import kotlinx.serialization.json.JsonPrimitive
 internal val AgentTask.adaptiveReads get() = "/interpret-v2:" in agent
 internal val AgentTask.isInterpreted get() = adaptiveReads || "/interpret-v1:" in agent
 
+/** Policy for this Demo's catalog only. Permission checks still run outside the model. */
+internal fun readGoalInstructions(guides: Boolean): String = buildString {
+    append("A valid calculator result counts as evidence without any explanation.")
+    if (guides) append(" When correcting a failed guide search, shorten the query to the subject using only exact words from the goal.")
+}
+
 /** Local, static reads only. No external search, device actions or model-defined permissions. */
 internal class InterpretedGoal(
     private val task: AgentTask,

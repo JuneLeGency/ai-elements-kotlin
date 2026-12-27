@@ -45,7 +45,7 @@ class LiveAdaptiveGoalTest {
             else listOf(KnowledgeDocument("Cedar Hall", "The seating capacity of Cedar Hall is 37 people."))
         }
         var requests = 0
-        val model = profile.model().backend(emptyList(), "", ToolApprover { false })
+        val model = profile.model().backend(emptyList(), readGoalInstructions(true), ToolApprover { false })
         val workflow = InterpretedGoal(task, TaskPlanStore(files.root, task.id, task.runId), {
             KnowledgeSearch(provider, requiresApproval = false).tools() + CalculatorTool
         }, { true }, ChatBackend { history -> requests++
@@ -81,7 +81,7 @@ class LiveAdaptiveGoalTest {
                 activeForm = "calculator product")))
         }
         val runner = InterpretedGoal(task, store, { listOf(CalculatorTool) }, { true },
-            profile.model().backend(emptyList(), "", ToolApprover { false }), ToolApprover { false }) { it.name }
+            profile.model().backend(emptyList(), readGoalInstructions(false), ToolApprover { false }), ToolApprover { false }) { it.name }
         val result = withTimeout(90_000) { runHeadless(runner.backend(), task.goal) }
         val attempts = result.parts.filterIsInstance<ToolPart>()
         println("GOAL_EVAL syntax ${result.text.substringBefore('\n')} ${attempts.map { it.state }}")

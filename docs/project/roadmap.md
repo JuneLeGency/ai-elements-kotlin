@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Library and host responsibilities**　Planning manages execution ownership, dependencies and evidence checks. The Demo supplies search and arithmetic guidance. Verified with an unrelated catalog, API checks and three rounds of seven Qwen4 scenarios. Next priorities are side-effect reconciliation, revocation and delivery deduplication.
+
 [Milestones and test results](milestones.md) · [Changelog](changelog.md) · [Choose a setup](../getting-started/choose.md)
 
 | Stage | User outcome | What to verify |
