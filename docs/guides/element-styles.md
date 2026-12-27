@@ -4,6 +4,8 @@ Open **Settings → Appearance → Element style** in the [Demo](../develop/demo
 
 **Available in 0.5.0.** Follow [Installation](../getting-started/installation.md). No additional styling dependency is required.
 
+The development build adds `AiElementSlot.Timeline`. Override it with `withSurface` for the whole timeline, including its active and completed states. If absent, active timelines use the Task surface and receipts use Report. The same run keeps its expansion when the theme changes.
+
 ## Compare the same conversation
 
 These are native Compose renders of a sample conversation with one palette, font scale and screen width. Select a theme, then open any image at full size.

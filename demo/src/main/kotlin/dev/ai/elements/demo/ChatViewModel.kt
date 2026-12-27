@@ -65,6 +65,7 @@ internal data class TaskPanel(
     val runId: String? = null,
     val fromTask: Boolean = false,
     val allowLive: Boolean = false,
+    val inspectCall: String? = null,
 ) {
     fun resolve(tasks: List<AgentTask>): AgentTask? = tasks.singleOrNull {
         it.id == taskId && (conversationId == null || it.conversationId == conversationId)
@@ -80,7 +81,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val automation get() = demo.personalAutomation
     internal fun toolActivity(owner: String) = taskRuntime.tasks.map { tasks ->
         buildMap {
-            for (task in tasks) task.activityLabel(owner)?.let { put(task.id to task.runId, it) }
+            for (task in tasks) task.runActivity(owner)?.let { put(task.id to task.runId, it) }
         }
     }.distinctUntilChanged()
 
@@ -117,9 +118,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal fun openTasks(taskId: String? = null) { _taskPanel.value = TaskPanel(taskId) }
     internal fun openRun(
         conversationId: String, taskId: String, runId: String,
-        fromTask: Boolean = false, allowLive: Boolean = false,
+        fromTask: Boolean = false, allowLive: Boolean = false, inspectCall: String? = null,
     ) {
-        _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive)
+        _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive && inspectCall == null, inspectCall)
     }
 
     internal fun closeTasks() { _taskPanel.value = null }

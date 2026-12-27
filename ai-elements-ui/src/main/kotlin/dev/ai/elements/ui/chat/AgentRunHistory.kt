@@ -67,6 +67,41 @@ fun AgentRunProgress(
     RunContent(run, modifier, header, allowProgress = true)
 }
 
+/**
+ * Read-only inspection scoped to a single call in a run. A missing or ambiguous ID never
+ * selects a substitute. The host supplies the same authorized snapshot as [AgentRunProgress].
+ */
+@Composable
+fun AgentToolInspection(
+    run: AgentTaskView,
+    toolCallId: String,
+    modifier: Modifier = Modifier,
+) {
+    key(run.conversationId, run.id, run.runId, toolCallId) {
+        val reply = run.messages.singleOrNull()?.takeIf { it.role == Role.ASSISTANT }
+        val rows = remember(reply) { buildList { if (reply != null) addParts(reply, 0) } }
+        val tool = rows.mapNotNull { it.part as? ToolPart }.singleOrNull {
+            toolCallId.isNotBlank() && it.id == toolCallId
+        }
+        if (tool == null) {
+            Text(stringResource(R.string.ai_run_unavailable), modifier.padding(AiSpacing.l))
+        } else {
+            LazyColumn(modifier.fillMaxSize().testTag("agent-tool-inspection"), contentPadding = PaddingValues(AiSpacing.l),
+                verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
+                item { Text(run.goal, style = MaterialTheme.typography.titleMedium) }
+                item { InspectTool(settledTool(tool, run.isActive), Modifier.fillMaxWidth(), focused = true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun settledTool(part: ToolPart, live: Boolean): ToolPart =
+    if (!live && (part.isStreaming || part.preliminary)) part.copy(
+        state = ToolState.OUTPUT_ERROR, preliminary = false,
+        errorText = stringResource(R.string.ai_task_interrupted),
+    ) else part
+
 @Composable
 private fun RunContent(
     run: AgentTaskView,
@@ -101,11 +136,7 @@ private fun RunContent(
                     is ToolPart -> {
                         // A saved approval cannot be answered. Do not inherit a live decision
                         // callback from the surrounding conversation, even for a nested call.
-                        val settled = if (!live && (part.isStreaming || part.preliminary)) part.copy(
-                            state = ToolState.OUTPUT_ERROR, preliminary = false,
-                            errorText = stringResource(R.string.ai_task_interrupted),
-                        ) else part
-                        InspectTool(settled, inset)
+                        InspectTool(settledTool(part, live), inset)
                     }
                     is TextPart -> {
                         if (live) Text(part.text, inset, style = MaterialTheme.typography.bodyLarge)

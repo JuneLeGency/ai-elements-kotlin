@@ -9,4 +9,12 @@
     <string name="live_results">ツールの結果を整理中</string>
     <string name="live_error">ツールでエラーが発生</string>
     <string name="live_denied">ツール呼び出しは拒否されました</string>
+    <string name="step_search">ウェブ検索</string>
+    <string name="step_read">ページの読み取り</string>
+    <string name="step_knowledge">ナレッジ検索</string>
+    <string name="step_calculate">計算</string>
+    <string name="step_question">ユーザーへの質問</string>
+    <string name="step_file">ファイルの保存</string>
+    <string name="step_other">ツール</string>
+    <string name="step_insert">入力欄に %1$s を挿入</string>
 </resources>

@@ -4,6 +4,8 @@
 
 **0.5.0 起可用**　按[安装说明](../getting-started/installation.md)引入 UI 即可，无需额外的样式依赖。
 
+开发版新增 `AiElementSlot.Timeline`。通过 `withSurface` 单独设置时间线的外观，未配置时活动轮次沿用 Task，终态沿用 Report。切换主题时，同一轮次保留展开状态。
+
 ## 对比同一段对话
 
 以下图片由原生 Compose 组件渲染。对话内容、色板、字体缩放和屏幕宽度相同，可以切换明暗主题，点开任意一张图查看原图。

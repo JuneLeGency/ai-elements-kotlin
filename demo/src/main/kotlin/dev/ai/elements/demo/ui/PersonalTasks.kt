@@ -467,7 +467,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
             Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("task-center-panel")) {
                     if (reviewRunId != null) {
-                        RunDetails(viewModel, task, reviewRunId, back)
+                        RunDetails(viewModel, task, reviewRunId, target.inspectCall, back)
                         return@Column
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1059,7 +1059,7 @@ internal fun TaskScopedDetail(
 }
 
 @Composable
-private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, runId: String, back: () -> Unit) {
+private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, runId: String, inspectCall: String?, back: () -> Unit) {
     val attempt = task?.attempts?.singleOrNull { it.runId == runId }
     val recorded = task?.runProgress(runId)
     val spend = if (task != null) taskSpend(viewModel, task) else emptyList()
@@ -1074,6 +1074,14 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         IconButton(onClick = viewModel::closeTasks, modifier = Modifier.testTag("close-tasks")) {
             Icon(DemoIcons.Close, stringResource(R.string.close))
         }
+    }
+    if (inspectCall != null && snapshot != null && task != null) {
+        dev.ai.elements.ui.chat.AgentToolInspection(snapshot, inspectCall, Modifier.weight(1f))
+        TextButton(modifier = Modifier.testTag("show-entire-run").align(Alignment.End),
+            onClick = { viewModel.openRun(task.conversationId, task.id, runId) }) {
+            Text(stringResource(R.string.route_open_run))
+        }
+        return
     }
     if (snapshot != null && attempt != null) {
         AgentRunProgress(snapshot, Modifier.weight(1f)) {

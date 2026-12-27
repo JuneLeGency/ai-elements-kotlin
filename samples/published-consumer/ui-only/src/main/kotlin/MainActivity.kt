@@ -8,6 +8,14 @@ import dev.ai.elements.core.chat.AgentTaskView
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.ui.chat.AgentTaskCard
 import dev.ai.elements.ui.chat.AsyncReply
+import dev.ai.elements.ui.chat.AgentTimeline
+import dev.ai.elements.ui.chat.AgentTimelineStep
+import dev.ai.elements.ui.chat.AgentToolInspection
+import dev.ai.elements.ui.chat.LocalToolResultActions
+import dev.ai.elements.ui.chat.ToolResultAction
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import dev.ai.elements.ui.chat.AgentRunHistory
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -35,6 +43,7 @@ class MainActivity : ComponentActivity() {
                 val chat = rememberChat { ChatBackend { flowOf(ChatEvent.TextDelta("answer", "Published library works"), ChatEvent.Finish) } }
                 // The app supplies a task from its own storage. No harness or provider is installed.
                 var expanded by remember { mutableStateOf(false) }
+                var call by remember { mutableStateOf<String?>(null) }
                 var task by remember {
                     mutableStateOf(AgentTaskView(
                         id = "report", conversationId = "local", runId = "run",
@@ -65,7 +74,17 @@ class MainActivity : ComponentActivity() {
                             expanded = !expanded
                         })
                     }
-                    if (expanded) AgentRunHistory(task) else Chat(chat)
+                    AgentTimeline(task.runId, task.status, "One tool call", { expanded = true },
+                        steps = listOf(AgentTimelineStep("step", "Read note", ToolState.OUTPUT_AVAILABLE)),
+                        onInspect = { call = it })
+                    val selected = call
+                    if (selected != null) {
+                        TextButton({ call = null }) { Text("Close step") }
+                        AgentToolInspection(task, selected)
+                    } else if (expanded) AgentRunHistory(task)
+                    else CompositionLocalProvider(LocalToolResultActions provides mapOf(
+                        "read_note" to ToolResultAction { TextButton({ expanded = true }) { Text("View report") } },
+                    )) { Chat(chat) }
                 }
             }
         }

@@ -134,6 +134,25 @@ class HistoryDisplayTest {
             listOf(done, TextPart("answer", "private"))))).activityLabel("chat"))
     }
 
+    @Test fun timelineCannotExposePayloadsOrRetargetUnrelatedWork() {
+        val prompt = Message("p", Role.USER, listOf(TextPart("text", "private")))
+        val raw = ToolPart("one", "private_name", ToolState.OUTPUT_AVAILABLE, "private-query",
+            output = "private-response", source = "private-server", title = "private-title")
+        val reply = Message("r", Role.ASSISTANT, listOf(raw, raw.copy(id = "two", name = "calculate",
+            state = ToolState.APPROVAL_REQUESTED)))
+        val status = AgentTaskStatus.WAITING_APPROVAL
+        val task = AgentTask("t", "owner", "r1", "private-agent", "private-goal", 1, status,
+            attempts = listOf(TaskAttempt("r1", status, 1, startedAt = 1)), messages = listOf(prompt, reply))
+        val activity = requireNotNull(task.runActivity("owner"))
+        assertFalse("private" in activity.toString())
+        assertEquals(listOf(R.string.step_other, R.string.step_calculate), activity.steps.map { it.label })
+        assertEquals(listOf("one", "two"), activity.steps.map { it.id })
+        assertNull(task.runActivity("unrelated"))
+        assertNull(task.copy(inlinePending = true).runActivity("owner"))
+        assertNull(task.copy(runId = "later").runActivity("owner"))
+        assertTrue(prompt.stepSummaries().isEmpty())
+    }
+
     @Test fun activeShortcutsRespectConversationDeliveryAndInlineOwnership() {
         val attempt = TaskAttempt("live", AgentTaskStatus.RUNNING, 5, startedAt = 7)
         val task = AgentTask("id", "mine", "live", "private-grant", "token=private-goal", 1,

@@ -9,4 +9,12 @@
     <string name="live_results">Reviewing tool results</string>
     <string name="live_error">A tool returned an error</string>
     <string name="live_denied">Tool call declined</string>
+    <string name="step_search">Web search</string>
+    <string name="step_read">Read page</string>
+    <string name="step_knowledge">Knowledge lookup</string>
+    <string name="step_calculate">Calculation</string>
+    <string name="step_question">User question</string>
+    <string name="step_file">Save file</string>
+    <string name="step_other">Tool</string>
+    <string name="step_insert">Insert %1$s into draft</string>
 </resources>

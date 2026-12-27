@@ -9,4 +9,12 @@
     <string name="live_results">正在整理工具结果</string>
     <string name="live_error">工具返回了错误</string>
     <string name="live_denied">工具调用已被拒绝</string>
+    <string name="step_search">网页搜索</string>
+    <string name="step_read">网页阅读</string>
+    <string name="step_knowledge">知识库检索</string>
+    <string name="step_calculate">计算</string>
+    <string name="step_question">询问用户</string>
+    <string name="step_file">保存文件</string>
+    <string name="step_other">工具调用</string>
+    <string name="step_insert">将 %1$s 填入输入框</string>
 </resources>

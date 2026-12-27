@@ -21,6 +21,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [StepView](../api/ai-elements-ui/dev.ai.elements.ui.chat/-step-view.html) | `ai-elements-ui` |
 | [AgentRunHistory](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-history.html) | `ai-elements-ui` |
 | [AgentRunProgress](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-progress.html) | `ai-elements-ui` |
+| [AgentToolInspection](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-tool-inspection.html) | `ai-elements-ui` |
 | [AgentTaskBar](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-bar.html) | `ai-elements-ui` |
 | [AgentTaskCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-card.html) | `ai-elements-ui` |
 | [AgentReport](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-report.html) | `ai-elements-ui` |
@@ -28,6 +29,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentInbox](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-inbox.html) | `ai-elements-ui` |
 | [AgentTaskDetail](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-task-detail.html) | `ai-elements-ui` |
 | [AgentAttentionCard](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-attention-card.html) | `ai-elements-ui` |
+| [AgentTimeline](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-timeline.html) | `ai-elements-ui` |
 | [AgentTrace](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-trace.html) | `ai-elements-ui` |
 | [TraceStep](../api/ai-elements-ui/dev.ai.elements.ui.chat/-trace-step.html) | `ai-elements-ui` |
 | [AgentWorkQueue](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-work-queue.html) | `ai-elements-ui` |

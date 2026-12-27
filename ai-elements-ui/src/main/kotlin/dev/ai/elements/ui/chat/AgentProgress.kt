@@ -59,7 +59,7 @@ data class AgentProgress(
             }
             return AgentProgress(
                 phase = phase,
-                tool = waiting ?: tools.lastOrNull(),
+                tool = waiting ?: tools.lastOrNull { it.isStreaming || it.preliminary } ?: tools.lastOrNull(),
                 steps = tools.size,
                 plan = reply?.let(::planOf).orEmpty(),
                 reply = reply?.parts.orEmpty().filterIsInstance<TextPart>().joinToString("\n\n") { it.text }.trim(),
@@ -97,7 +97,7 @@ data class AgentProgress(
             val plan = if (includeContent) rawPlan else rawPlan.map { WorkflowStep(label = "", status = it.status) }
             return AgentProgress(
                 phase = phase,
-                tool = if (includeContent) waiting ?: tools.lastOrNull() else null,
+                tool = if (includeContent) waiting ?: tools.lastOrNull { it.isStreaming || it.preliminary } ?: tools.lastOrNull() else null,
                 steps = tools.size,
                 plan = plan,
                 reply = if (includeContent) reply?.parts.orEmpty().filterIsInstance<TextPart>().joinToString("\n\n") { it.text }.trim() else "",

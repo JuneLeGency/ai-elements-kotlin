@@ -24,6 +24,7 @@ import dev.ai.elements.ui.markdown.MarkdownContent
  * A late answer in a conversation, independent of the task runtime. Supply only the user-facing
  * answer and permitted sources. The optional context distinguishes concurrent topics. Keep
  * follow-up controls in [actions] and bind [onOpen] to the immutable originating run.
+ * An empty [detailsLabel] omits the built-in link when the host uses [AgentTimeline].
  */
 @Composable
 fun AsyncReply(
@@ -45,7 +46,7 @@ fun AsyncReply(
             if (sources.isNotEmpty()) InlineCitation(sources.distinctBy { it.url }.take(6))
         }
         FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.clickable(role = Role.Button, onClick = onOpen).sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+            if (detailsLabel.isNotBlank()) Box(Modifier.clickable(role = Role.Button, onClick = onOpen).sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                 contentAlignment = Alignment.CenterStart) {
                 Text(detailsLabel, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }

@@ -39,6 +39,15 @@
 
 长会话流式输出时保持底部，用户向上滚动后不自动跟随。
 
+## Agent 交互时间线 { #agent-timeline }
+
+开发版仅需引入 `ai-elements-ui`，由宿主提供执行快照。参考[独立 Maven 接入示例](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt)。
+
+- 给 `AgentTimeline` 传入固定的执行轮次、状态、标题和有序的 `AgentTimelineStep`。标签从宿主的可信文案表选择，步骤摘要不带参数、输出、密钥或审批句柄。展开后显示最近六步，点击标题通过 `onOpen` 查看完整过程。
+- `onInspect` 必须回到同一会话、任务和轮次。宿主提供**已脱敏**、只含该轮回复的 `AgentTaskView` 给 `AgentToolInspection`。调用编号不唯一时不定位。查看步骤不构成授权，处理入口通过 `action` 单独提供，提交时再次校验实时请求。
+- 用 `LocalToolResultActions` 按工具名给展开的默认工具卡添加结果操作。渲染前核对来源，仅在用户明确点击后改变状态。临时输出、失败、拒绝和只读历史均不挂载结果操作。完整自定义的 `ToolRenderer` 仍负责自己的布局。
+- Demo 用此机制把有限数值的计算结果追加到当前输入框，不自动发送。经典模式当前回复有多个工具时显示时间线，后台任务按轮次显示。两条路径都不会把时间线内容当作用户消息送回模型。
+
 ## 语音
 
 - **朗读**：每条回复有平台 TTS 操作，跳过代码、图和数学。`Conversation` 创建引擎，提供 `LocalSpeechOutput` 可共享。

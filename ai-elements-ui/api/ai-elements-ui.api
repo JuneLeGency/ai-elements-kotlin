@@ -87,6 +87,7 @@ public final class dev/ai/elements/ui/chat/AgentProgress$Phase : java/lang/Enum 
 public final class dev/ai/elements/ui/chat/AgentRunHistoryKt {
 	public static final fun AgentRunHistory (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentRunProgress (Ldev/ai/elements/core/chat/AgentTaskView;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AgentToolInspection (Ldev/ai/elements/core/chat/AgentTaskView;Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class dev/ai/elements/ui/chat/AgentStep {
@@ -111,6 +112,29 @@ public final class dev/ai/elements/ui/chat/AgentTasksKt {
 	public static final fun AgentTaskCard (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentTaskDetail (Ldev/ai/elements/core/chat/AgentTaskView;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentTaskList (Ljava/util/List;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class dev/ai/elements/ui/chat/AgentTimelineKt {
+	public static final fun AgentTimeline (Ljava/lang/String;Ldev/ai/elements/core/chat/AgentTaskStatus;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class dev/ai/elements/ui/chat/AgentTimelineStep {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/ToolState;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/ToolState;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/ai/elements/core/model/ToolState;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/ToolState;Z)Ldev/ai/elements/ui/chat/AgentTimelineStep;
+	public static synthetic fun copy$default (Ldev/ai/elements/ui/chat/AgentTimelineStep;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/ToolState;ZILjava/lang/Object;)Ldev/ai/elements/ui/chat/AgentTimelineStep;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getPreliminary ()Z
+	public final fun getState ()Ldev/ai/elements/core/model/ToolState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/ai/elements/ui/chat/AgentToolSpec {
@@ -189,6 +213,12 @@ public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentTasksKt {
 	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AgentTasksKt;
 	public fun <init> ()V
 	public final fun getLambda$2078701256$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentTimelineKt {
+	public static final field INSTANCE Ldev/ai/elements/ui/chat/ComposableSingletons$AgentTimelineKt;
+	public fun <init> ()V
+	public final fun getLambda$-1011267053$ai_elements_ui ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class dev/ai/elements/ui/chat/ComposableSingletons$AgentWorkQueueKt {
@@ -516,6 +546,7 @@ public final class dev/ai/elements/ui/chat/ReasoningKt {
 public final class dev/ai/elements/ui/chat/RenderersKt {
 	public static final fun getLocalAiElementsRenderers ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalFileLoader ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalToolResultActions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public abstract interface class dev/ai/elements/ui/chat/RunReplay {
@@ -571,6 +602,10 @@ public final class dev/ai/elements/ui/chat/ToolCallKt {
 
 public abstract interface class dev/ai/elements/ui/chat/ToolRenderer {
 	public abstract fun Render (Ldev/ai/elements/core/model/ToolPart;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
+public abstract interface class dev/ai/elements/ui/chat/ToolResultAction {
+	public abstract fun Render (Ldev/ai/elements/core/model/ToolPart;Landroidx/compose/runtime/Composer;I)V
 }
 
 public final class dev/ai/elements/ui/chat/WorkflowKt {
@@ -1043,6 +1078,7 @@ public final class dev/ai/elements/ui/theme/AiElementSlot$Companion {
 	public final fun getReport ()Ldev/ai/elements/ui/theme/AiElementSlot;
 	public final fun getSuggestion ()Ldev/ai/elements/ui/theme/AiElementSlot;
 	public final fun getTask ()Ldev/ai/elements/ui/theme/AiElementSlot;
+	public final fun getTimeline ()Ldev/ai/elements/ui/theme/AiElementSlot;
 	public final fun getTool ()Ldev/ai/elements/ui/theme/AiElementSlot;
 	public final fun getUserBubble ()Ldev/ai/elements/ui/theme/AiElementSlot;
 }

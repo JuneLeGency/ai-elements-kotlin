@@ -46,6 +46,15 @@ Where the names differ:
 
 Long conversations stay at the bottom while they stream, unless the user scrolls up.
 
+## Agent timeline { #agent-timeline }
+
+Development build. A UI-only host needs `ai-elements-ui` and its own source of run snapshots. See the [compiled Maven example](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/samples/published-consumer/ui-only/src/main/kotlin/MainActivity.kt).
+
+- Supply `AgentTimeline` with one stable run ID, a status, a localized headline and ordered `AgentTimelineStep` values. Derive labels from a trusted display catalog. Keep arguments, output, credentials and approval handles out of these values. The compact expansion shows the most recent six steps. `onOpen` leads to all steps.
+- Resolve `onInspect` against that same conversation, task and run. Render `AgentToolInspection` with a **redacted**, single-reply `AgentTaskView`. An ambiguous ID has no selected tool. Neither navigation callback authorizes a tool. Put a separate response affordance in `action` and resolve fresh decisions through the host.
+- Use `LocalToolResultActions` to add controls by tool name to expanded, successful built-in calls. The callback receives a tool to render. Check its provenance before using it, and make changes only after a user gesture. Preliminary, denied and failed calls do not mount the extension. Read-only records and custom `ToolRenderer` layouts stay independent.
+- The Demo uses this slot to insert a finite calculation result into the current draft. It does not send the draft. An inline response gets a timeline when it contains multiple tools. Background runs retain their own timeline and delivery receipts. Neither UI path sends timeline content as a user message.
+
 ## Voice
 
 - **Read aloud.** Every reply has a read-aloud action (platform text-to-speech; code, diagrams and

@@ -23,6 +23,16 @@ import org.junit.Test
 
 /** Where a run stands, from the conversation's model only. */
 class AgentProgressTest {
+    @Test fun pendingCallSurvivesAnotherToolsEarlierCompletion() {
+        val pending = ToolPart("a", "lookup", ToolState.INPUT_AVAILABLE)
+        val finished = ToolPart("b", "read", ToolState.OUTPUT_AVAILABLE)
+        val message = reply(pending, finished)
+        val task = AgentTaskView("task", "owner", "run", "Read", 1, AgentTaskStatus.RUNNING, messages = listOf(message))
+        assertEquals("a", AgentProgress.of(busy(message))!!.tool?.id)
+        assertEquals("a", AgentProgress.of(task, includeContent = true).tool?.id)
+        assertNull(AgentProgress.of(task).tool)
+    }
+
     private val user = Message("u", Role.USER, listOf(TextPart("t", "Fix the build")))
     private fun reply(vararg parts: dev.ai.elements.core.model.Part) = Message("a", Role.ASSISTANT, parts.toList())
     private fun busy(vararg messages: Message) = ChatState(messages = listOf(user) + messages, status = ChatStatus.STREAMING)

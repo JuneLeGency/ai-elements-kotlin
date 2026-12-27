@@ -107,6 +107,19 @@ class ParentInteractionEvaluationTest {
                 compose.onNodeWithTag("respond-run-${search.runId}").performClick()
                 locate("approve")
                 shot("approval")
+                locate("timeline-toggle-${search.runId}").performClick()
+                locate("timeline-step-${search.runId}-0").performClick()
+                locate("agent-tool-inspection")
+                locate("tool-web_search")
+                app.filesDir.resolve("inspect.png").outputStream().use {
+                    check(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                        .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                compose.onNodeWithTag("approve", true).assertDoesNotExist()
+                compose.onNodeWithTag("deny", true).assertDoesNotExist()
+                assertEquals(AgentTaskStatus.WAITING_APPROVAL, row(search.id).status)
+                locate("close-tasks").performClick()
+                locate("approve")
                 tap("approve")
                 val accepted = done(search.id, "APPROVED")
                 assertEquals(search.runId, accepted.runId)
@@ -156,6 +169,57 @@ class ParentInteractionEvaluationTest {
                 assertEquals(run, result.attempts.last().restartedFrom)
                 compose.waitUntil(20_000) { app.personalAutomation.reports.value.count { it.runId == result.runId } == 1 }
                 shot("resumed")
+                locate("timeline-toggle-${result.runId}").performClick()
+                locate("timeline-step-${result.runId}-0")
+                shot("timeline")
+                locate("timeline-step-${result.runId}-0").performClick()
+                locate("agent-tool-inspection")
+                locate("show-entire-run").performClick()
+                locate("agent-run-history")
+                locate("close-tasks").performClick()
+                locate("chat-mode").performClick()
+                locate("mode-classic").performClick()
+                compose.submitTaskText("Call calculate once with 8765 * 4321, then return just the number.")
+                scenario.hideKeyboard()
+                compose.waitUntil(60000) { !vm.chatState.value.isBusy &&
+                    vm.chatState.value.messages.any { m -> m.parts.any { it is ToolPart && it.name == "calculate" } } }
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("tool-calculate"))
+                compose.onNodeWithTag("tool-calculate").performClick()
+                val messages = vm.chatState.value.messages.size
+                compose.onNodeWithTag("prompt-input").performTextReplacement("保留草稿")
+                scenario.hideKeyboard()
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("use-calculation"))
+                locate("use-calculation").performClick()
+                compose.onNodeWithTag("prompt-input").assertTextContains("保留草稿 37873565", substring = true)
+                assertEquals(messages, vm.chatState.value.messages.size)
+                assertFalse(vm.chatState.value.isBusy)
+                shot("reference")
+                compose.submitTaskText("Use calculate twice, once for 1234 * 42, then separately for 6543 * 87. Return just both results.")
+                scenario.hideKeyboard()
+                compose.waitUntil(85000) {
+                    !vm.chatState.value.isBusy && (vm.chatState.value.messages.lastOrNull()?.parts?.count { it is ToolPart } ?: 0) >= 2
+                }
+                val latest = vm.chatState.value.messages.last()
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag("inline-timeline"))
+                locate("timeline-toggle-inline-${latest.id}").performClick()
+                val step = "timeline-step-inline-${latest.id}-1"
+                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(step))
+                compose.onNodeWithTag(step).assertTextContains("2/2", substring = true)
+                shot("inline")
+                locate(step).performClick()
+                locate("agent-tool-inspection")
+                val pair = latest.parts.filterIsInstance<ToolPart>()
+                assertEquals(2, pair.size)
+                val expected = requireNotNull(pair[1].output)
+                val other = requireNotNull(pair[0].output)
+                assertNotEquals(other, expected)
+                val inside = hasAnyAncestor(hasTestTag("agent-tool-inspection"))
+                compose.onNode(inside and hasText(expected, substring = true), true).assertExists()
+                compose.onNode(inside and hasText(other, substring = true), true).assertDoesNotExist()
+                compose.onNodeWithTag("use-calculation", true).assertDoesNotExist()
+                compose.onNodeWithTag("use-calculation", true).assertDoesNotExist()
+                locate("close-inline-timeline").performClick()
+                assertEquals(4, rows().size)
             }
         }
     }

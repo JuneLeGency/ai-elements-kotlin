@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Agent timeline](../guides/elements.md#agent-timeline)** · API 37 and Bailian Qwen4-Max verified concurrent requests, sample search approval and denial, fresh approval after restart, read-only navigation to the second calculation and appending a result without sending. Four styles in light and dark, 160% narrow layout, duplicate IDs, artifact replay and independent Maven builds passed.
+
 ✅ **Preview stability** · API 37 reproduced and fixed stale HTML and a squeezed header at 272 dp and 165% font scaling. Tests verified resize continuity, recovery from a simulated renderer exit, read-only history, file preview and Android export with a simulated picker.
 
 ✅ **Mobile handoff** · API 37 verified earlier versions, in-memory thumbnails, editing from preview, file library navigation and an Android content URI export with a simulated picker. Bailian Qwen4-Max with sample search passed two approval, denial and recovery runs after stabilizing input submission in the test.

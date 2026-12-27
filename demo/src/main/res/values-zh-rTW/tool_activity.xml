@@ -9,4 +9,12 @@
     <string name="live_results">正在整理工具結果</string>
     <string name="live_error">工具傳回錯誤</string>
     <string name="live_denied">工具呼叫已被拒絕</string>
+    <string name="step_search">網頁搜尋</string>
+    <string name="step_read">網頁閱讀</string>
+    <string name="step_knowledge">知識庫檢索</string>
+    <string name="step_calculate">計算</string>
+    <string name="step_question">詢問使用者</string>
+    <string name="step_file">儲存檔案</string>
+    <string name="step_other">工具呼叫</string>
+    <string name="step_insert">將 %1$s 填入輸入框</string>
 </resources>

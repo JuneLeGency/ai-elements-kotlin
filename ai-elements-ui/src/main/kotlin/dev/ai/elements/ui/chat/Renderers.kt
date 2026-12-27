@@ -21,6 +21,18 @@ fun interface ToolRenderer {
     fun Render(part: ToolPart, onToolDecision: ((toolCallId: String, decision: ToolDecision) -> Unit)?)
 }
 
+/**
+ * Additional controls below an expanded built-in tool result. Called only for a final successful
+ * output, never for approvals, preliminary results, errors or read-only inspections. Compose
+ * controls here, perform side effects only on a user gesture. The host checks provenance and scope.
+ */
+fun interface ToolResultAction {
+    @Composable fun Render(part: ToolPart)
+}
+
+/** Opt-in by tool name for this subtree. Custom [ToolRenderer] implementations own their layout. */
+val LocalToolResultActions = staticCompositionLocalOf<Map<String, ToolResultAction>> { emptyMap() }
+
 /** Renders a fenced code block of one language (```` ```lang ````) in place of the code view. */
 fun interface CodeBlockRenderer {
     /** [complete] is false while the fence is still streaming. */

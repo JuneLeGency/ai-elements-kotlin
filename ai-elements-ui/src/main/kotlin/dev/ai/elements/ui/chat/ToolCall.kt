@@ -90,8 +90,8 @@ fun ToolCall(
 
 /** Never mount the editable approval form or inherit a decision from the parent composition. */
 @Composable
-internal fun InspectTool(part: ToolPart, modifier: Modifier) {
-    ToolCallContent(part, modifier, null, null, inspect = true)
+internal fun InspectTool(part: ToolPart, modifier: Modifier, focused: Boolean = false) {
+    ToolCallContent(part, modifier, null, null, inspect = true, focused = focused)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -102,9 +102,10 @@ private fun ToolCallContent(
     onApproval: ((Boolean) -> Unit)?,
     onDecision: ((ToolDecision) -> Unit)?,
     inspect: Boolean,
+    focused: Boolean = false,
 ) {
     val decide = onDecision ?: onApproval?.let { cb -> { decision: ToolDecision -> cb(decision.approved) } }
-    var open by rememberSaveable(part.id) { mutableStateOf(false) }
+    var open by rememberSaveable(part.id, focused) { mutableStateOf(focused) }
     val scheme = MaterialTheme.colorScheme
 
     val slot = if (part.state == ToolState.APPROVAL_REQUESTED) AiElementSlot.Approval else AiElementSlot.Tool
@@ -184,6 +185,10 @@ private fun ToolCallContent(
                         part.output != null && AnsiText.isTerminalOutput(part.output!!) ->
                             TerminalSection(stringResource(R.string.ai_tool_output), part.output!!, labelColor)
                         part.output != null -> Section(stringResource(R.string.ai_tool_output), part.output!!.prettyJson(), labelColor)
+                    }
+                    if (!inspect && part.state == ToolState.OUTPUT_AVAILABLE && !part.preliminary &&
+                        part.errorText == null && part.output != null) {
+                        LocalToolResultActions.current[part.name]?.Render(part)
                     }
                 }
             }

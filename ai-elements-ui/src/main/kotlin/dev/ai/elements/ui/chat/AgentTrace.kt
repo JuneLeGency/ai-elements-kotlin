@@ -125,16 +125,7 @@ internal fun WorkLine(
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
-    val (label, icon) = when (status) {
-        AgentTaskStatus.QUEUED -> R.string.ai_task_queued to AiIcons.Schedule
-        AgentTaskStatus.RUNNING -> R.string.ai_tool_running to AiIcons.PlayCircle
-        AgentTaskStatus.WAITING_APPROVAL -> R.string.ai_task_needs_approval to AiIcons.PanTool
-        AgentTaskStatus.WAITING_INPUT -> R.string.ai_task_needs_input to AiIcons.HelpOutline
-        AgentTaskStatus.COMPLETED -> R.string.ai_step_done to AiIcons.CheckCircle
-        AgentTaskStatus.FAILED -> R.string.ai_task_failed to AiIcons.ErrorOutline
-        AgentTaskStatus.CANCELLED -> R.string.ai_task_cancelled to AiIcons.Cancel
-        AgentTaskStatus.INTERRUPTED -> R.string.ai_task_interrupted to AiIcons.Pause
-    }
+    val (label, icon) = timelineAppearance(status)
     val style = LocalAiElementStyle.current[slot]
     val colors = MaterialTheme.colorScheme
     val supporting = style?.supportingColor ?: colors.onSurfaceVariant

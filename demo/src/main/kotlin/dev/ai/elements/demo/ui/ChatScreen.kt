@@ -110,6 +110,8 @@ import dev.ai.elements.ui.chat.AgentComputerState
 import dev.ai.elements.ui.chat.ChatEmptyState
 import dev.ai.elements.ui.chat.Conversation
 import dev.ai.elements.ui.chat.LocalConversationReports
+import dev.ai.elements.ui.chat.LocalToolResultActions
+import dev.ai.elements.ui.chat.ToolResultAction
 import dev.ai.elements.ui.chat.LocalSuggestionIcon
 import dev.ai.elements.ui.icons.AiIcons
 import dev.ai.elements.ui.theme.AiElementSlot
@@ -356,17 +358,24 @@ private fun ChatPane(
     val promptTimes = state.messages.filter { it.role == dev.ai.elements.core.model.Role.USER }.map { it.createdAt }
     val reports = remember(conversationId, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
+        val inspect = { taskId: String, runId: String, callId: String ->
+            viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
+        }
         val visibleTasks = timelineTasks(currentTasks)
         val running = policy.backgroundRuns(conversationId, visibleTasks)
         val visible = running.map { it.runId } + deliveries.filter { it.conversationId == conversationId }.map { it.runId }
         submittedRows(currentTasks, visible.toSet()) +
-        progressRows(running, feedback, open, directRuns, activity,
+        progressRows(running, feedback, open, directRuns, activity, inspect,
             currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(), respond = { taskId, runId ->
             if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
-            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes) +
+            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect) +
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
+    }
+    val combinedReports = remember(reports, conversationId, state.messages.lastOrNull(), state.status, state.inputRequests) {
+        val inline = inlineTimeline(conversationId, state)
+        if (inline == null) reports else reports + inline
     }
     var submittingTask by remember(conversationId) { mutableStateOf<String?>(null) }
     val provider = profiles.firstOrNull { it.id == selectedId } ?: profiles.first()
@@ -509,7 +518,24 @@ private fun ChatPane(
                             )
                         }
                     } else {
-                        CompositionLocalProvider(LocalConversationReports provides reports) {
+                        val resultActions = remember(conversationId, draft) {
+                            mapOf("calculate" to ToolResultAction { tool ->
+                                val number = tool.output?.trim()?.takeIf {
+                                    it.length in 1..48 && it.toDoubleOrNull()?.isFinite() == true
+                                }
+                                if (number != null && tool.source == null) {
+                                    TextButton(onClick = {
+                                        if (viewModel.conversationId.value == conversationId) {
+                                            input = if (input.isBlank()) number else "$input $number"
+                                        }
+                                    }, modifier = Modifier.testTag("use-calculation")) {
+                                        Text(stringResource(R.string.step_insert, number))
+                                    }
+                                }
+                            })
+                        }
+                        CompositionLocalProvider(LocalConversationReports provides combinedReports,
+                            LocalToolResultActions provides resultActions) {
                             Conversation(
                                 state = state,
                                 onRegenerate = viewModel::regenerate,

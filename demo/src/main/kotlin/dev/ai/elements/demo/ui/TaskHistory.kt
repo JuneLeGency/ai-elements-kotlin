@@ -55,6 +55,11 @@ import dev.ai.elements.demo.TaskReport
 import dev.ai.elements.harness.runtime.TaskBrief
 import dev.ai.elements.ui.R as UiR
 import dev.ai.elements.ui.chat.AsyncReply
+import dev.ai.elements.ui.chat.AgentTimeline
+import dev.ai.elements.ui.chat.AgentTimelineStep
+import dev.ai.elements.demo.RunActivity
+import dev.ai.elements.demo.StepSummary
+import dev.ai.elements.demo.stepSummaries
 import dev.ai.elements.ui.chat.UserMessage
 import dev.ai.elements.demo.maskText
 import dev.ai.elements.demo.savedPageCandidate
@@ -102,19 +107,37 @@ internal fun submittedRows(tasks: List<AgentTask>, visibleRuns: Set<String>): Li
         }
     }
 
+@Composable
+internal fun List<StepSummary>.timelineRows(): List<AgentTimelineStep> {
+    val counts = groupingBy { it.label }.eachCount()
+    val seen = mutableMapOf<Int, Int>()
+    val rows = mutableListOf<AgentTimelineStep>()
+    for (step in this) {
+        val name = stringResource(step.label)
+        val total = counts.getValue(step.label)
+        val index = (seen[step.label] ?: 0) + 1
+        seen[step.label] = index
+        val label = if (total > 1) "$name · $index/$total" else name
+        rows.add(AgentTimelineStep(step.id, label, step.state, step.preliminary))
+    }
+    return rows
+}
+
 /** The same run ID replaces progress with the reply. Labels never become input to the model. */
 internal fun progressRows(
     runs: List<AgentTaskView>,
     feedback: List<TaskHumanFeedback>,
     onOpen: (String, String) -> Unit,
     directRuns: Set<String>,
-    activity: Map<Pair<String, String>, Int>,
+    activity: Map<Pair<String, String>, RunActivity>,
+    inspect: (String, String, String) -> Unit,
     withBubble: Set<String>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
     ConversationReport(run.runId, run.createdAt) {
-        val tool = activity[run.id to run.runId]
+        val projected = activity[run.id to run.runId]
+        val tool = projected?.label
         val label = when {
             run.status == AgentTaskStatus.WAITING_APPROVAL -> R.string.reply_approval
             run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
@@ -123,28 +146,22 @@ internal fun progressRows(
             receipt?.lastDecision in setOf("APPROVED", "INPUT_ACCEPTED") -> R.string.reply_continue
             else -> R.string.reply_working
         }
-        Row(Modifier.fillMaxWidth().testTag("chat-run-${run.runId}").clickable {
-            onOpen(run.id, run.runId)
-        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(DemoIcons.Schedule, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                if (runs.size > 1 && run.runId !in withBubble) {
-                    Text(run.goal, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!run.needsAttention) {
-                TextButton(onClick = { onOpen(run.id, run.runId) }, modifier = Modifier.testTag("progress-${run.runId}")) {
-                    Text(stringResource(R.string.art_progress))
-                }
-            }
+        val open = { onOpen(run.id, run.runId) }
+        AgentTimeline(
+            run.runId, run.status, stringResource(label), open,
+            Modifier.testTag("chat-run-${run.runId}").clickable(onClick = open),
+            steps = projected?.steps.orEmpty().timelineRows(),
+            context = run.goal.takeIf { runs.size > 1 && run.runId !in withBubble },
+            onInspect = { inspect(run.id, run.runId, it) },
+        ) {
             if (run.needsAttention) {
                 TextButton(onClick = { respond(run.id, run.runId) },
                     modifier = Modifier.testTag("respond-run-${run.runId}")) {
                     Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond))
+                }
+            } else {
+                TextButton(onClick = open, modifier = Modifier.testTag("progress-${run.runId}")) {
+                    Text(stringResource(R.string.art_progress))
                 }
             }
         }
@@ -162,6 +179,7 @@ internal fun reportsFor(
     onOpen: (String, String) -> Unit,
     onNext: ((AgentTask) -> Unit)? = null,
     promptTimes: List<Long> = emptyList(),
+    inspect: ((String, String, String) -> Unit)? = null,
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
     val questions = java.util.TreeSet(promptTimes)
@@ -186,7 +204,8 @@ internal fun reportsFor(
                 if (published || report.status != AgentTaskStatus.COMPLETED) null
                 else savedPageCandidate(reply?.text.orEmpty())
             }
-            val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls
+            val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls ?: 0
+            val steps = remember(reply) { reply.stepSummaries() }
             Column(Modifier.testTag("chat-report-${report.runId}")) {
                 val change = task.runSnapshot(report.runId)?.goal?.takeIf { it.isRevisionRequest() }
                 if (change != null) UserMessage(Message("change-${report.runId}", Role.USER,
@@ -220,8 +239,7 @@ internal fun reportsFor(
                     full != null -> if (expanded.value) full else readableExcerpt(answer)
                     else -> answer
                 },
-                    if (count != null && count > 0) stringResource(R.string.art_calls, count)
-                    else stringResource(R.string.reply_details), open,
+                    "", open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
                         change != null || task.isFinalStage || composed && !interleaved -> null
@@ -229,16 +247,25 @@ internal fun reportsFor(
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
-                    if ((fold || full != null) && source == null) {
-                        TextButton(onClick = { expanded.value = !expanded.value },
-                            modifier = Modifier.testTag("instructions-${report.runId}")) {
-                            Text(stringResource(when {
-                                expanded.value -> R.string.art_less
-                                fold -> R.string.art_more
-                                else -> R.string.art_full
-                            }))
+                    val more: (@Composable () -> Unit)? = if ((fold || full != null) && source == null) {
+                        @Composable {
+                            TextButton(onClick = { expanded.value = !expanded.value },
+                                modifier = Modifier.testTag("instructions-${report.runId}")) {
+                                Text(stringResource(when {
+                                    expanded.value -> R.string.art_less
+                                    fold -> R.string.art_more
+                                    else -> R.string.art_full
+                                }))
+                            }
                         }
-                    }
+                    } else null
+                    AgentTimeline(
+                        report.runId, report.status,
+                        if (count > 0) stringResource(R.string.art_calls, count) else stringResource(R.string.reply_details),
+                        open, steps = steps.timelineRows(),
+                        onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
+                        action = more,
+                    )
                     if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
                         TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
                             Text(stringResource(R.string.stage_adopt))

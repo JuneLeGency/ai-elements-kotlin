@@ -8,6 +8,7 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.SourcePart
 import dev.ai.elements.core.model.TextPart
 import dev.ai.elements.core.model.ToolKind
@@ -29,6 +30,32 @@ internal fun readableExcerpt(text: String): String {
     val end = text.lastIndexOfAny(charArrayOf('\n', '。', '！', '？', '.', '!', '?'))
     val cut = if (end >= text.length / 3) text.take(end + 1) else text
     return cut.trimEnd().dropLastWhile { it.isHighSurrogate() } + "…"
+}
+
+/** Status projection only. Arguments, provider titles, unknown tool names and results stay out of chat. */
+internal data class StepSummary(val id: String, val label: Int, val state: ToolState, val preliminary: Boolean)
+internal data class RunActivity(val label: Int?, val steps: List<StepSummary>)
+
+internal fun Message?.stepSummaries(): List<StepSummary> {
+    if (this?.role != Role.ASSISTANT) return emptyList()
+    return parts.filterIsInstance<ToolPart>().map { part ->
+        val title = when (part.name) {
+            "web_search" -> R.string.step_search
+            "web_fetch" -> R.string.step_read
+            "search_knowledge" -> R.string.step_knowledge
+            "calculate" -> R.string.step_calculate
+            "ask_user_question" -> R.string.step_question
+            "publish_artifact" -> R.string.step_file
+            else -> R.string.step_other
+        }
+        StepSummary(part.id, title, part.state, part.preliminary)
+    }
+}
+
+internal fun AgentTask.runActivity(owner: String): RunActivity? {
+    if (conversationId != owner || !isActive || reportedInline || inlinePending) return null
+    val message = runProgress(runId)?.messages?.singleOrNull() ?: return null
+    return RunActivity(activityLabel(owner), message.stepSummaries())
 }
 
 /** Only the local resource ID crosses into the timeline. A streamed argument is not a call receipt. */
