@@ -114,12 +114,12 @@ internal fun reportsFor(
         val current = task.runId == report.runId
         val snapshot = task.copy(
             runId = report.runId,
-            goal = report.goal,
+            goal = dev.ai.elements.demo.maskText(report.goal),
             status = report.status,
             finishedAt = report.finishedAt,
             unread = current && task.unread,
             messages = listOf(Message(
-                report.runId, Role.ASSISTANT, listOf(TextPart("summary", report.summary)) + report.sources,
+                report.runId, Role.ASSISTANT, listOf(TextPart("summary", dev.ai.elements.demo.maskText(report.summary))) + report.sources,
                 metadata = SourceDetails.metadata(report.sourceDetails),
             )),
             // Never project arbitrary HTTP bodies or provider diagnostics into parent chat.

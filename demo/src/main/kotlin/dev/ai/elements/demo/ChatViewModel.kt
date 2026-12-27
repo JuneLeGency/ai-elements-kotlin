@@ -115,6 +115,70 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun closeTasks() { _taskPanel.value = null }
 
+    private val pendingGoal = MutableStateFlow<GoalDraft?>(null)
+    internal val goalDraft = pendingGoal.asStateFlow()
+    internal fun dismissGoal() { pendingGoal.value = null }
+
+    private fun candidates(owner: String) = taskRuntime.tasks.value.filter {
+        it.conversationId == owner && runtime.coordinates(it) &&
+            (it.isActive || it.status == AgentTaskStatus.COMPLETED)
+    }.map { it.copy(messages = emptyList(), followUps = emptyList(), input = null) }
+
+    internal fun planAfter(instruction: String = "") {
+        val owner = conversationId.value
+        val choices = candidates(owner)
+        if (choices.isEmpty() || !runtime.profileAllowed(providers.selected, agents.settings.value, true)) {
+            Toast.makeText(demo, R.string.route_no_match, Toast.LENGTH_LONG).show()
+            return
+        }
+        dismissSummary()
+        pendingGoal.value = GoalDraft(owner, runtime.routeOwner(providers.selected), instruction, choices)
+    }
+
+    internal fun startReadyGoal(expected: AgentTask) {
+        viewModelScope.launch {
+            taskAction {
+                conversationId.value == expected.conversationId && settings.personalMode.value &&
+                    demo.dependentGoals.release(expected)
+            }
+        }
+    }
+
+    internal fun confirmGoal(draft: GoalDraft, ids: Set<String>, text: String, review: Boolean) {
+        if (pendingGoal.value !== draft || !pendingGoal.compareAndSet(draft, null)) return
+        viewModelScope.launch {
+            taskAction {
+                if (conversationId.value != draft.conversation || !settings.personalMode.value ||
+                    runtime.routeOwner(providers.selected) != draft.owner || text.trim().length !in 1..2000 ||
+                    ids.size !in 1..4) return@taskAction false
+                val sources = draft.candidates.filter { it.id in ids }
+                val live = taskRuntime.tasks.value
+                if (sources.size != ids.size || sources.any { expected ->
+                        live.none { it.id == expected.id && it.runId == expected.runId &&
+                            it.conversationId == draft.conversation && runtime.coordinates(it) }
+                    }) return@taskAction false
+                val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources)
+                taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review), text.trim(), "after-" + draft.nonce)
+                true
+            }
+        }
+    }
+
+    private fun proposal(owner: String): dev.ai.elements.core.agent.AgentTool? {
+        if (!settings.personalMode.value || runtime.selectedDevice.value != null) return null
+        val frozen = candidates(owner)
+        if (frozen.isEmpty()) return null
+        return CoordinationProposal(owner, frozen) { request ->
+            val current = taskRuntime.tasks.value
+            conversationId.value == owner && settings.personalMode.value &&
+                settings.executionMode.value == dev.ai.elements.demo.data.ExecutionMode.AUTO &&
+                pendingGoal.value == null && request.choices.all { before ->
+                    current.any { it.id == before.id && it.runId == before.runId &&
+                        it.conversationId == owner && runtime.coordinates(it) }
+                } && pendingCommand.compareAndSet(null, request)
+        }
+    }
+
     private val pendingCommand = MutableStateFlow<TaskCommand?>(null)
     internal val command = pendingCommand.asStateFlow()
 
@@ -122,6 +186,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal fun routeCommand(text: String): Boolean {
         val owner = conversationId.value
         if (settings.personalMode.value) {
+            dependentInstruction(text)?.let {
+                planAfter(it)
+                return true
+            }
             if (wantsSummary(text)) {
                 showSummary()
                 return true
@@ -173,7 +241,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val summary = summaryOwner.asStateFlow()
     internal fun showSummary() { summaryOwner.value = conversationId.value }
     internal fun dismissSummary() { summaryOwner.value = null }
-    internal fun dismissCommand() { pendingCommand.value = null; dismissSummary() }
+    internal fun dismissCommand() { pendingCommand.value = null; dismissSummary(); dismissGoal() }
 
     internal fun selectCommandTarget(prompt: TaskCommand, task: AgentTask) {
         if (pendingCommand.value !== prompt || conversationId.value != prompt.conversationId) return
@@ -205,6 +273,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val accepted = taskAction {
                 if (conversationId.value != prompt.conversationId) return@taskAction false
+                if (prompt.proposed && (!settings.personalMode.value ||
+                        settings.executionMode.value != dev.ai.elements.demo.data.ExecutionMode.AUTO)) return@taskAction false
                 if (prompt.revise) return@taskAction taskRuntime.reviseGoal(task, replacement) {
                     conversationId.value == prompt.conversationId && runtime.coordinates(it)
                 }
@@ -354,7 +424,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val grant = runtime.historyGrant(profile, task = false)
         val memoryGrant = runtime.notebooks.binding(profile, agents.settings.value)
         when {
-            target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver).stream(history)
+            target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver, proposal(owner)).stream(history)
             grant == null -> flow {
                 var failed = false
                 val bound = runtime.withBackgroundToolResults(

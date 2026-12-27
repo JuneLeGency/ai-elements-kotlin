@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("coord", "background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("durable", "durable-reopen", "coord", "background", "parent", "parent-reopen", "interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,19 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase == "coord":
+        if phase.startswith("durable"):
+            require(not self.server.key, "Local goal evaluation only")
+            require("STALE_JOIN" not in prompt, "Stale dependency reached inference")
+            if "Selected task results." in prompt and ("AUTO_JOIN" in prompt or "REVIEW_JOIN" in prompt):
+                require(not request.get("tools"), "Unexpected tool on result-only task")
+                require("SEED73" in prompt and "LAKE42" in prompt, "Missing dependency")
+                require(("AUTO_JOIN" in prompt) == (phase == "durable"), "Unexpected join or replay")
+                self.server.joins += 1
+            if "CLASSIC_ONLY" in prompt:
+                require("SEED73" not in prompt and "LAKE42" not in prompt, "Result leaked into classic turn")
+                self.server.classic += 1
+            print("Goal turn", self.server.calls + 1, "joins", self.server.joins, flush=True)
+        elif phase == "coord":
             require(not self.server.key, "Coordination only uses the local fixture")
             if "COORD_FAILURE" in prompt:
                 self.server.faults += 1
@@ -211,7 +223,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         if self.server.key:
             request["enable_thinking"] = False
-        if request.get("tools") and not self.server.cost and phase not in ("coord", "background", "parent", "parent-reopen"):
+        if request.get("tools") and not self.server.cost and phase not in ("durable", "durable-reopen", "coord", "background", "parent", "parent-reopen"):
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -268,11 +280,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background", "--parent", "--coord", "--durable"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"]),
-                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"], ["--local", "--parent"], ["--coord", "--local"], ["--durable", "--local"]),
+                "Choose one of --cost, --interpret, --adaptive, --background, --parent, --coord, --durable or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -339,12 +351,13 @@ def main():
         server.evidence = "--evidence" in sys.argv
         server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent") or (handoff and phase == "offline")
+        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background", "parent", "durable") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo." + fixture_case if fixture_case else
-                                "dev.ai.elements.demo.CoordinationEvaluationTest" if phase == "coord"
+                                "dev.ai.elements.demo.DurableGoalEvaluationTest" if phase.startswith("durable")
+                                else "dev.ai.elements.demo.CoordinationEvaluationTest" if phase == "coord"
                                 else "dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
                                 else "dev.ai.elements.demo.ParentInteractionEvaluationTest" if phase.startswith("parent")
                                 else "dev.ai.elements.demo.BackgroundSendEvaluationTest" if phase.startswith("background")
@@ -369,6 +382,9 @@ def main():
                             marker = device("shell", "run-as", app, "cat", "files/parallel-ready", check=False)
                             ready = (bool(re.fullmatch("[a-f0-9-]{36}", marker)) if server.evidence else
                                      server.paused.is_set() and marker == "ready")
+                        elif phase == "durable":
+                            time.sleep(1)
+                            ready = len(device("shell", "run-as", app, "cat", "files/durable-ready", check=False).splitlines()) == 4
                         elif phase == "parent":
                             time.sleep(1)
                             ready = len(device("shell", "run-as", app, "cat", "files/parent-ready", check=False).splitlines()) == 3
@@ -441,6 +457,18 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--durable" in sys.argv:
+                server.joins = server.classic = 0
+                instrument("durable")
+                require(server.joins == 1 and server.calls == 4, "Unexpected calls before restart")
+                instrument("durable-reopen")
+                require(server.joins == 2 and server.classic == 1, "Unexpected joins or classic turns")
+                for name in ("selection", "waiting", "review", "classic", "suggestion", "stale"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", f"files/{name}.png"],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing goal capture")
+                    (logs / f"{name}.png").write_bytes(image)
+                return
             if "--coord" in sys.argv:
                 server.summaries = server.faults = 0
                 instrument("coord")

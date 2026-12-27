@@ -59,18 +59,21 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             wakeConsent = { owner -> personalAutomation.policy.value.consentFor(owner) },
             budgetLedger = { taskId -> taskBudgets.states.value[taskId] },
             sharedWithChat = { task ->
-                dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in personalAutomation.policy.value.channels &&
+                personalAutomation.permitsChat(task) &&
                     (task.isActive || personalAutomation.reports.value.any { it.taskId == task.id && it.runId == task.runId })
             },
         )
     }
 
     private val taskScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val dependentGoals by lazy { DependentGoals(this) }
     internal val connectedText by lazy { ConnectedTextQueue(this) }
     val tasks: TaskRuntime by lazy {
         TaskRuntime(
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
-            policy = guardedTaskPolicy(gatedTaskPolicy(runtime::taskPolicy, connectedText::waitingFor), runtime::hasParentGrant),
+            policy = guardedTaskPolicy(gatedTaskPolicy(runtime::taskPolicy) { task ->
+                dependentGoals.waitingFor(task) ?: connectedText.waitingFor(task)
+            }) { task -> runtime.hasParentGrant(task) && dependentGoals.valid(task) },
             cancelRemote = runtime::cancelRemote,
             canReconnect = runtime::canReconnect,
             backend = runtime::taskBackend,
@@ -81,6 +84,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
         super.onCreate()
         taskScope.launch { observeTaskNotifications() }
         taskScope.launch { personalAutomation.start() }
+        taskScope.launch { dependentGoals.observe() }
         taskScope.launch {
             try {
                 taskBudgets.load()

@@ -1,4 +1,13 @@
 <resources>
+    <string name="goal_hold">Wait for my approval when ready</string>
+    <string name="goal_release">Synthesize now</string>
+    <string name="goal_create_after">New dependent goal</string>
+    <string name="goal_after_help">Choose up to four tasks. After these runs deliver, their summaries go to the same model for one tool-free task. Changed or failed inputs stop it.</string>
+    <string name="goal_after_prompt">What should the assistant produce?</string>
+    <string name="goal_after_start">Start goal</string>
+    <string name="goal_after_progress">Results ready %1$d/%2$d</string>
+    <string name="goal_after_blocked">A prerequisite changed or failed. Review the original runs.</string>
+    <string name="goal_after_proposal">Proposed change · confirm before applying</string>
     <string name="coord_summary">Task summary</string>
     <string name="coord_counts">Done %1$d · Active %2$d · Failed or interrupted %3$d</string>
     <string name="coord_change">Change goal</string>

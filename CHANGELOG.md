@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Pin prerequisite runs with `TaskDependencies`. The Demo supports durable goals, optional review before synthesis, model-suggested changes and masked parent receipts.
+
 - Add opt-in bounded result sharing and confirmed goal changes to the task runtime. The Demo groups current results, flags exceptions and clarifies ambiguous follow-ups inside the parent chat.
 
 - Handle live task approvals and questions in the parent chat. `interactionFor`, `decideFromParent` and `answerFromParent` share the existing task checkpoint with the task center. Parent model context contains decision receipts only for human feedback. Safe restarts require fresh consent.

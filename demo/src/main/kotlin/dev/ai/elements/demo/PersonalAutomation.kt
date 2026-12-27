@@ -278,17 +278,23 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         loadHistory()
         if (history.value.any { it.runId == task.runId }) return@withLock
         val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
-        val summary = reply?.text.orEmpty().take(600).dropLastWhile { it.isHighSurrogate() }
+        val summary = maskText(reply?.text.orEmpty()).take(600).dropLastWhile { it.isHighSurrogate() }
         // Persist the delivered turn's evidence in the same record as its summary. A later
         // follow-up may replace the active turn before this report is opened again.
         val sources = task.reportSources()
         val record = TaskReport(
-            task.id, task.runId, task.conversationId, task.status, task.goal, summary,
+            task.id, task.runId, task.conversationId, task.status, maskText(task.goal), summary,
             task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(),
         )
         saveHistory(history.value + record) {
             DeliveryChannel.CHAT in policy.value.channels && app.runtime.hasParentGrant(task)
         }
+    }
+
+    internal fun permitsChat(task: AgentTask): Boolean {
+        if (DeliveryChannel.CHAT !in policy.value.channels) return false
+        val original = preferences.getStringSet("route:${task.id}:${task.runId}", null)
+        return original == null || DeliveryChannel.CHAT.name in original
     }
 
     /** Never backfill a previously silent run when a user enables another destination. */

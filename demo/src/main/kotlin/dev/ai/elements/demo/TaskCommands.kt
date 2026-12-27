@@ -68,6 +68,7 @@ internal data class TaskCommand(
     val target: AgentTask? = null,
     val conversational: Boolean = false,
     val revise: Boolean = false,
+    val proposed: Boolean = false,
 )
 
 private val inspect = Regex(

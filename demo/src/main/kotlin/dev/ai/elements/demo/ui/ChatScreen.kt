@@ -397,7 +397,10 @@ private fun ChatPane(
         if (submittingTask == text) return
         if (routing.acceptCommands && viewModel.routeCommand(text)) {
             // Keep an unmatched local request editable instead of dropping it or delegating it.
-            if (!personal || viewModel.command.value != null || dev.ai.elements.demo.coordinationIntent(text) == null) input = ""
+            val unmatched = personal && (dev.ai.elements.demo.coordinationIntent(text) != null ||
+                dev.ai.elements.demo.dependentInstruction(text) != null) &&
+                viewModel.command.value == null && viewModel.goalDraft.value == null
+            if (!unmatched) input = ""
             return
         }
         maybeAskForNotifications()

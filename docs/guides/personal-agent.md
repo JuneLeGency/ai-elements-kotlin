@@ -374,6 +374,18 @@ Use one owner per private file. After restoring tasks and receipts, and whenever
 
 Human requests take priority over failures and interruptions. Successes wait five seconds for batching. Up to eight events in one conversation share one read-only update. The model gets fixed instructions and status counts. The leading task and its account pay for at most one additional request. For a waiting task the ledger checks for one additional request worth of headroom for continuation. A durable claim precedes inference. Budget refusal, failure or uncertain outcomes after a crash do not trigger retries. Original reports and decision controls remain independent.
 
+## Development build · Durable goals { #dependent-goals }
+
+In Personal assistant mode type “After both tasks finish, compare the two options” or use **New dependent goal** in the summary. Select one to four runs and confirm. The Demo stores the exact references with the task. Waiting consumes no execution slot. After all approved reports arrive the same direct model receives their bounded summaries for a single tool-free turn. When you choose **Wait for my approval**, the goal remains queued across process death. Confirm in the summary. Revising or failing an input blocks synthesis. Select the new runs explicitly.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:prerequisites"
+```
+
+The runtime evaluates references and returns inputs only when all are ready. Persist the plan with the downstream assignment, check ownership again before use, and install the queue gate before restoring tasks. Wake the queue when delivery or authorization changes. Keep one active runtime per task file.
+
+**Parent chat** · A progress row is replaced by a run-linked report with status, a masked preview of up to 600 characters, sources where available and an entry to the original transcript. Tool arguments stay out of the card. A report does not start another model turn. The user can opt into separate budgeted briefs. Classic defaults to inline execution and retains earlier cards and pending decisions. Switching modes never cancels accepted work. The personal Auto router can offer a model-proposed follow-up or revision. Only the host can confirm it. Agent-server connections retain their own execution protocol.
+
 ## Development build · Coordinate tasks { #coordination }
 
 In Personal assistant mode type `/summary` to inspect the current chat's delivered results. Unread failures or interruptions surface above the composer. Open the original run for diagnostics. No model call is needed for this local summary. Auto routing can include up to three recent authorized results from the same direct connection on the next turn. The total result excerpt budget is 1,200 characters. Existing `withTaskContext` callers still receive at most one result.

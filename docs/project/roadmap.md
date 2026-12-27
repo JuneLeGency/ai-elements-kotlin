@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Durable goals** · Verified a tool-free join, optional review after process death, a stale prerequisite, Classic chat isolation and a free-form follow-up proposal with Qwen4 on Android API 37. Longer background restrictions and other backends remain to be verified.
+
 ✅ **Coordination** · Verified on API 37 with Ubuntu Qwen4. Two authorized results reached the parent, an ambiguous follow-up changed only the selected task, a replacement required new approval and a simulated failure surfaced without another model request.
 
 ✅ **Parent chat** · Verified two simultaneous requests, direct responses, denial and explicit recovery with fresh approval after process death on API 37 using Qwen4 and sample search. Automatic delegation, privacy, billing and navigation passed local fixtures.

@@ -1035,6 +1035,20 @@ fun frontDesk(
 }
 // --8<-- [end:task-router]
 
+// --8<-- [start:prerequisites]
+fun selectedRuns(
+    conversationId: String,
+    confirmed: List<dev.ai.elements.harness.runtime.AgentTask>,
+) = dev.ai.elements.harness.runtime.TaskDependencies.capture(conversationId, confirmed)
+
+fun readyInputs(
+    plan: dev.ai.elements.harness.runtime.TaskDependencies,
+    runtime: TaskRuntime,
+    authorized: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+    delivered: (dev.ai.elements.harness.runtime.AgentTask) -> Boolean,
+) = plan.evaluate(runtime.tasks.value, authorized, delivered)
+// --8<-- [end:prerequisites]
+
 // --8<-- [start:coordination]
 fun coordinatedParent(
     router: dev.ai.elements.harness.runtime.TaskRouter,
