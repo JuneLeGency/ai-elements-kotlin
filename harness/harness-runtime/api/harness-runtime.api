@@ -332,11 +332,15 @@ public final class dev/ai/elements/harness/runtime/DiscrepancyReason : java/lang
 
 public final class dev/ai/elements/harness/runtime/EffectJournal {
 	public fun <init> (Ljava/io/File;)V
+	public final fun checkDue (JJIILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun compact (JLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun nextCheckAt (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun overdue (JJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun overdue$default (Ldev/ai/elements/harness/runtime/EffectJournal;JJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun pending (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun perform (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun reconcile (Ldev/ai/elements/harness/runtime/EffectReceipt;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reviewOnce (Ldev/ai/elements/harness/runtime/EffectReceipt;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/runtime/EffectJournalKt {
@@ -345,10 +349,14 @@ public final class dev/ai/elements/harness/runtime/EffectJournalKt {
 
 public final class dev/ai/elements/harness/runtime/EffectReceipt {
 	public static final field Companion Ldev/ai/elements/harness/runtime/EffectReceipt$Companion;
+	public final fun getChecks ()I
 	public final fun getKey ()Ljava/lang/String;
+	public final fun getNeedsReview ()Z
+	public final fun getNextCheckAtMs ()J
 	public final fun getOperationId ()Ljava/lang/String;
 	public final fun getRecordedAtMs ()Ljava/lang/Long;
 	public final fun getRunId ()Ljava/lang/String;
+	public final fun getSettledAtMs ()Ljava/lang/Long;
 	public final fun getStatus ()Ldev/ai/elements/harness/runtime/EffectStatus;
 	public final fun getTaskId ()Ljava/lang/String;
 }

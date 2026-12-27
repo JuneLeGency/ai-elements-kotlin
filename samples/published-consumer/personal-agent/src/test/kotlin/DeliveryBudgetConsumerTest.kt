@@ -50,6 +50,21 @@ import org.junit.rules.TemporaryFolder
 class DeliveryBudgetConsumerTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun automaticAndHumanReadsUseTheSameIntent() = runBlocking<Unit> {
+        val journal = EffectJournal(temp.root.resolve("read.json"))
+        val original = journal.perform("report", "job", "run", { true }) { EffectStatus.UNKNOWN }
+        assertEquals(0L, journal.nextCheckAt())
+        journal.checkDue(1, 100, 1, 1, { true }) { EffectStatus.UNKNOWN }
+        val ticket = journal.pending().single()
+        assertTrue(ticket.needsReview)
+        val done = journal.reviewOnce(ticket, { true }) {
+            assertEquals(original.key, it.key)
+            EffectStatus.APPLIED
+        }
+        assertEquals(EffectStatus.APPLIED, done.status)
+        assertEquals(1, journal.compact(Long.MAX_VALUE) { it.key == done.key })
+    }
+
     @Test fun lateAcknowledgementClearsExhaustedDeliveryAcrossReopens() = runBlocking<Unit> {
         val queue = temp.root.resolve("late-queue.json")
         val ledger = temp.root.resolve("late-journal.json")

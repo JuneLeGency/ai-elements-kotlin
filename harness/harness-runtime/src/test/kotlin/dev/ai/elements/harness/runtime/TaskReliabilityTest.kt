@@ -43,6 +43,98 @@ class TaskReliabilityTest {
         AgentTaskStatus.COMPLETED, messages = listOf(Message("a", Role.ASSISTANT, listOf(TextPart("t", "private")))))
     private fun ledger() = EffectJournal(effects)
 
+    @Test fun dueChecksSurviveCancellationAndOnlyOneHumanReadPerRevision() = runBlocking<Unit> {
+        ledger().perform("report", "task", "run", { true }) { EffectStatus.UNKNOWN }
+        assertEquals(0L, ledger().nextCheckAt())
+        val interrupted = runCatching {
+            ledger().checkDue(100, 30, 2, 1, { true }) { throw kotlinx.coroutines.CancellationException() }
+        }
+        assertTrue(interrupted.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(130L, ledger().checkDue(129, 30, 2, 1, { true }) { error("too early") })
+        assertNull(ledger().checkDue(130, 30, 2, 1, { true }) { throw IOException() })
+        val ticket = ledger().pending().single()
+        assertTrue(ticket.needsReview)
+        assertEquals(2, ticket.checks)
+        var calls = 0
+        ledger().checkDue(999, 30, 5, 1, { true }) { calls++; EffectStatus.APPLIED }
+        ledger().reconcile(ticket, { true }) { calls++; EffectStatus.APPLIED }
+        ledger().reviewOnce(ticket, { false }) { calls++; EffectStatus.APPLIED }
+        assertEquals(0, calls)
+        val again = ledger().reviewOnce(ticket, { true }) { calls++; EffectStatus.UNKNOWN }
+        ledger().reviewOnce(ticket, { true }) { calls++; EffectStatus.APPLIED }
+        assertEquals(1, calls)
+        assertEquals(3, again.checks)
+        assertEquals(EffectStatus.NOT_APPLIED, ledger().reviewOnce(again, { true }) { EffectStatus.NOT_APPLIED }.status)
+        assertTrue(ledger().pending().isEmpty())
+    }
+
+    @Test fun compactionKeepsPendingAndPreventsReplayAfterDeletingPrivateMetadata() = runBlocking<Unit> {
+        val applied = ledger().perform("private-id", "private-task", "private-run", { true }) { EffectStatus.APPLIED }
+        ledger().perform("other", "task", "run", { true }) { EffectStatus.UNKNOWN }
+        assertEquals(0, ledger().compact(requireNotNull(applied.settledAtMs)) { true })
+        assertEquals(0, ledger().compact(Long.MAX_VALUE) { false })
+        assertEquals(1, ledger().compact(Long.MAX_VALUE) { true })
+        assertFalse(effects.readText().contains("private"))
+        assertFalse(effects.readText().contains(applied.key))
+        var sends = 0
+        assertTrue(runCatching {
+            ledger().perform("private-id", "new", "new", { true }) { sends++; EffectStatus.APPLIED }
+        }.isFailure)
+        assertEquals(0, sends)
+        assertEquals("other", ledger().pending().single().operationId)
+    }
+
+    @Test fun busyFirstRowDoesNotStarveTheNextAndPolicyErrorsFailClosed() = runBlocking<Unit> {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val busy = async {
+            ledger().perform("busy", "one", "run", { true }) {
+                started.complete(Unit)
+                release.await()
+                EffectStatus.APPLIED
+            }
+        }
+        withTimeout(5000) { started.await() }
+        try {
+            ledger().perform("second", "two", "run", { true }) { EffectStatus.UNKNOWN }
+            ledger().perform("third", "three", "run", { true }) { EffectStatus.UNKNOWN }
+            var calls = 0
+            ledger().checkDue(1, 10, 2, 1, { error("grant unavailable") }) { calls++; EffectStatus.APPLIED }
+            val rows = ledger().pending().associateBy { it.operationId }
+            assertTrue(rows.getValue("second").needsReview)
+            assertFalse(rows.getValue("third").needsReview)
+            assertEquals(0, calls)
+        } finally { release.complete(Unit) }
+        assertEquals(EffectStatus.APPLIED, busy.await().status)
+    }
+
+    @Test fun boundedChecksFenceConcurrentAndRevokedWorkers() = runBlocking<Unit> {
+        for (op in listOf("a", "b", "c")) ledger().perform(op, op, "run", { true }) { EffectStatus.UNKNOWN }
+        var reads = 0
+        val ready = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val owner = async {
+            ledger().checkDue(1, 10, 2, 1, { true }) {
+                reads++
+                ready.complete(Unit)
+                release.await()
+                EffectStatus.UNKNOWN
+            }
+        }
+        withTimeout(5000) { ready.await() }
+        try {
+            ledger().checkDue(11, 10, 2, 3, { it.taskId != "b" }) {
+                reads++
+                assertEquals("c", it.taskId)
+                EffectStatus.APPLIED
+            }
+        } finally { release.complete(Unit) }
+        assertEquals(11L, owner.await())
+        assertEquals(2, reads)
+        assertTrue(ledger().pending().single { it.taskId == "b" }.needsReview)
+        assertEquals(1, ledger().pending().single { it.taskId == "a" }.checks)
+    }
+
     @Test fun exitingOwnerReleasesFlushWithoutBlockingNewEnqueues() = runBlocking<Unit> {
         val box = TaskOutbox(queue)
         box.enqueue(task, setOf(DeliveryChannel.CHAT))
@@ -138,6 +230,10 @@ class TaskReliabilityTest {
         }
         withTimeout(5000) { started.await() }
         try {
+            var premature = 0
+            ledger().checkDue(1, 10, 1, 1, { true }) { premature++; EffectStatus.NOT_APPLIED }
+            assertEquals(0, premature)
+            assertEquals(0, ledger().pending().single().checks)
             val duplicate = ledger().perform("intent", "task", "two", { true }) { error("duplicate send") }
             assertEquals("one", duplicate.runId)
             assertEquals(EffectStatus.UNKNOWN, ledger().reconcile(duplicate, { true }) { error("still active") }.status)
