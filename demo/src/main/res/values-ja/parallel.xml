@@ -54,4 +54,8 @@
     <string name="goal_notice">追加調査や修正を含め最大3回ローカルで読み取ります。目標と結果の抜粋はモデルに送信され、追加の推論で料金が発生する場合があります。</string>
     <string name="goal_supported">モデルは記録が目標を裏付けると判断しました。結果を確認してください。</string>
     <string name="goal_missing">目標の達成を確認できる証拠が不足しています。</string>
+    <string name="send_background">送信先 · バックグラウンドタスク</string>
+    <string name="send_auto">送信後にアシスタントが判断</string>
+    <string name="send_attached">添付あり · チャットで実行</string>
+    <string name="send_foreground">送信先 · チャット</string>
 </resources>

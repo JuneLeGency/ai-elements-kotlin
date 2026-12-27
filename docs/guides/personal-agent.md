@@ -121,6 +121,19 @@ WorkManager waits for connectivity. Only the task's own text conversation is use
 
 Pass `gatedTaskPolicy(policy, waitingFor)` directly as the runtime policy. A resource name keeps the task queued without holding capacity or reserving resources. Reinstall the gate on reopen and call `restore()` when conditions change. Use opaque IDs for scheduling. Callbacks execute under the runtime lock and must not perform I/O.
 
+## Development build · Grants, external effects and delivery { #effect-delivery }
+
+Use these mechanisms independently through `harness-runtime`. The host chooses the execution mode, notification channels and authoritative external status.
+
+- Wrap the policy with `guardedTaskPolicy` on each runtime creation. Supply a fast, nonblocking, side-effect-free check of the original account, recipient and grant generation. Checks cover admission, approval, events and completion. Already dispatched effects still need reconciliation.
+- Use one private `EffectJournal` file per account and destination. Keep the same opaque `operationId` for the same intent. Call `perform` before acting. It persists UNKNOWN before giving the callback a stable idempotency key. Do not embed secrets, arguments or content in IDs.
+- After a lost reply, cancellation or crash, inspect `pending()`. Once the original worker stops, use `reconcile` for a read-only lookup at the receiver. Only authoritative evidence can establish APPLIED or NOT_APPLIED. Timeouts or missing status information remain UNKNOWN. No automatic resend follows a negative verdict. Reauthorize any intentional new attempt separately.
+- `TaskOutbox` serializes snapshot updates across handles. Keep one delivery owner process per file. The external delivery example requires an idempotent receiver with status lookup. Revocation stops delivery. Ambiguous sends are queried with the original key up to a retry limit. Inspect `failures()` after exhaustion. A local ledger cannot atomically commit a remote operation.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:effect-delivery"
+```
+
 ## Recheck access before delivery { #delivery-check }
 
 In 0.6.1, bind the original data handle, recipient, approved endpoint and credential revision
@@ -314,7 +327,7 @@ The sample uses `viewModelScope`. Rotation retains the ViewModel. Finishing the 
 
 ## Control a task from the Demo
 
-Open **Chat mode and tasks** in the top bar. Choose **Personal assistant** to add a handoff button or **Let the agent choose** to enable automatic routing. See [mode settings](harness.md#try-the-task-controls-in-the-demo).
+Open **Chat mode and tasks** in the top bar. In the development Demo, choose **Personal assistant** to queue eligible text with Send or **Let the agent choose** to enable automatic routing. See [mode settings](harness.md#try-the-task-controls-in-the-demo).
 
 Use a text-only message in the conversation that owns the task. These examples assume the original goal was exactly `Report` or `周报`.
 

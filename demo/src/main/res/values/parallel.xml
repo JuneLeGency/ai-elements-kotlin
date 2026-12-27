@@ -54,4 +54,8 @@
     <string name="goal_notice">Up to three local reads, including follow-up checks and corrections. The model receives your goal and result excerpts. Additional model calls may cost more.</string>
     <string name="goal_supported">The model found support in the receipts. Check the results below.</string>
     <string name="goal_missing">Insufficient evidence to confirm the goal.</string>
+    <string name="send_background">Send → Background task</string>
+    <string name="send_auto">Send → Assistant chooses</string>
+    <string name="send_attached">Attachments → In chat</string>
+    <string name="send_foreground">Send → In chat</string>
 </resources>

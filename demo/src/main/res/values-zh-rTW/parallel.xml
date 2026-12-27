@@ -54,4 +54,8 @@
     <string name="goal_notice">最多執行三次本機讀取，含補查與修正。目標和結果摘錄會傳送給模型，追加推理可能增加費用。</string>
     <string name="goal_supported">模型判斷回執支持此目標，請核對以下結果。</string>
     <string name="goal_missing">證據不足，無法確認目標已完成。</string>
+    <string name="send_background">傳送至背景任務 · 點選任務查看工具紀錄</string>
+    <string name="send_auto">傳送後由助理決定執行方式</string>
+    <string name="send_attached">含附件，本次在對話中執行</string>
+    <string name="send_foreground">傳送後在對話中執行</string>
 </resources>

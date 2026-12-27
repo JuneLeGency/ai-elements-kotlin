@@ -60,7 +60,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         if (self.path != "/v1/chat/completions" or not 0 < size <= 65536 or
                 not (self.headers.get("X-Evaluation") == self.server.fixture or (
-                    self.server.phase in ("interpret", "connected", "parallel-start", "parallel-resume") and
+                    self.server.phase in ("background", "interpret", "connected", "parallel-start", "parallel-resume") and
                     self.headers.get("Authorization") == "Bearer " + self.server.fixture))):
             return self.send_error(403)
         body = self.rfile.read(size)
@@ -75,7 +75,28 @@ class Relay(http.server.BaseHTTPRequestHandler):
                 self.server.rejected = True
                 return self.send_error(400)
         prompt = next(m["content"] for m in reversed(request["messages"]) if m["role"] == "user")
-        if phase == "interpret":
+        if phase == "background":
+            if "8765" in prompt:
+                if not any(m["role"] == "tool" for m in request["messages"]):
+                    require(not self.server.paused.is_set(), "Duplicate first dispatch")
+                    self.server.paused.set()
+                    for _ in range(180):
+                        if self.server.release.is_set():
+                            return
+                        if self.server.foreground_finished():
+                            break
+                        time.sleep(0.4)
+                    else:
+                        return self.send_error(408)
+                    self.server.branches.append("background")
+                else:
+                    self.server.branches.append("receipt")
+            else:
+                require("READY" in prompt and "8765" not in json.dumps(request["messages"]),
+                        "Task input leaked into the foreground")
+                require(self.server.paused.wait(10), "Expected an in-flight background call")
+                self.server.branches.append("foreground")
+        elif phase == "interpret":
             prefixes = ["Plan the minimum", "Check every user"]
             if self.server.adaptive:
                 print("Read goal", self.server.calls + 1,
@@ -173,7 +194,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         # the first turn and omit it after its result. Planning/replanning stays model-driven.
         if self.server.key:
             request["enable_thinking"] = False
-        if request.get("tools") and not self.server.cost:
+        if request.get("tools") and not self.server.cost and phase != "background":
             names = [tool["function"]["name"] for tool in request["tools"]]
             require(names == ["calculate"], "Unexpected tool in recovery fixture")
             if any(message["role"] == "tool" for message in request["messages"]):
@@ -230,11 +251,11 @@ def main():
     local = "--local" in sys.argv
     key = os.environ.pop("BAILIAN_API_KEY", "").strip()
     endpoint, model = URL, MODEL
-    require(local or not {"--interpret", "--adaptive"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
+    require(local or not {"--interpret", "--adaptive", "--background"}.intersection(sys.argv), "Goal interpretation fixture requires --local")
     if local:
         require(sorted(sys.argv[1:]) in (["--cost", "--local"], ["--evidence", "--local"], ["--interpret", "--local"],
-                                        ["--adaptive", "--local"]),
-                "Choose one of --cost, --interpret, --adaptive or --evidence for local inference")
+                                        ["--adaptive", "--local"], ["--background", "--local"]),
+                "Choose one of --cost, --interpret, --adaptive, --background or --evidence for local inference")
         key = ""
         base = os.environ.get("LIVE_OPENAI_BASE_URL", "")
         model = os.environ.get("LIVE_OPENAI_MODEL", "")
@@ -301,11 +322,12 @@ def main():
         server.evidence = "--evidence" in sys.argv
         server.adaptive = "--adaptive" in sys.argv
         handoff = "--handoff" in sys.argv or "--queued-retry" in sys.argv
-        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start") or (handoff and phase == "offline")
+        kill_at_checkpoint = phase in ("prepare", "recover", "parallel-start", "background") or (handoff and phase == "offline")
         output = logs / (phase + ".log")
         with output.open("w") as stream:
             proc = subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-r",
                 "-e", "class", ("dev.ai.elements.demo.ConnectedTextEvaluationTest" if phase == "connected"
+                                else "dev.ai.elements.demo.BackgroundSendEvaluationTest" if phase.startswith("background")
                                 else "dev.ai.elements.demo.EvidenceEvaluationTest" if server.evidence or phase == "interpret"
                                 else "dev.ai.elements.demo.ParallelGoalEvaluationTest" if phase.startswith("parallel-")
                                 else "dev.ai.elements.demo.GoalRecoveryEvaluationTest"),
@@ -327,6 +349,9 @@ def main():
                             marker = device("shell", "run-as", app, "cat", "files/parallel-ready", check=False)
                             ready = (bool(re.fullmatch("[a-f0-9-]{36}", marker)) if server.evidence else
                                      server.paused.is_set() and marker == "ready")
+                        elif phase == "background":
+                            time.sleep(1)
+                            ready = device("shell", "run-as", app, "cat", "files/effect-ready", check=False) == "ready"
                         elif phase == "prepare":
                             ready = server.paused.wait(1)
                         else:
@@ -393,6 +418,21 @@ def main():
             # Android suppresses boot broadcasts to never-launched packages. Open the fresh
             # fixture once before the fault sequence, never between reboot and worker receipt.
             device("shell", "am", "start", "-W", "-n", app + "/dev.ai.elements.demo.MainActivity")
+            if "--background" in sys.argv:
+                server.branches = []
+                server.foreground_finished = lambda: device(
+                    "shell", "run-as", app, "cat", "files/foreground-finished", check=False) == "ready"
+                instrument("background")
+                instrument("background-reopen")
+                require(server.calls == 3, "Unexpected inference during recovery")
+                require(server.branches == ["foreground", "background", "receipt"], "Unexpected task order")
+                (logs / "branches.json").write_text(json.dumps(server.branches))
+                for name in ("running.png", "report.png", "history.png"):
+                    image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/" + name],
+                                           capture_output=True, timeout=30, check=True).stdout
+                    require(image.startswith(b"\x89PNG"), "Missing background task capture")
+                    (logs / name).write_bytes(image)
+                return
             if "--interpret" in sys.argv or "--adaptive" in sys.argv:
                 instrument("interpret")
                 require(server.calls == (6 if server.adaptive else 2), "Unexpected proposal or assessment count")

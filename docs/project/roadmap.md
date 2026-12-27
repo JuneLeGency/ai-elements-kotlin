@@ -35,6 +35,8 @@ Expense planning now turns one goal into 2–5 integer lines. A confirmed recove
 
 [Goal interpretation](../guides/personal-agent.md#interpreted-goal) is available in the development Demo for fixed read arguments, tool selection and receipt-based review.
 
+Personal assistant now defaults to background sends in the development Demo. See [grant checks, external reconciliation and reliable delivery](../guides/personal-agent.md#effect-delivery) for the runtime APIs.
+
 Bounded follow-up reads and one correction per failed read are available. Revisions recheck evidence and execution ownership before committing.
 
 The [queued retry test](../guides/personal-agent.md#queued-retry) verifies that a stale wake cannot dispatch the next run. The host can also reopen invalidated read steps and authorize local retrieval on the same documents.

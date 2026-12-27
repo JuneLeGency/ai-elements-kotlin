@@ -121,6 +121,19 @@ Demo 每次至多三个步骤。使用计算器和本地知识库，不访问外
 
 宿主可将 `gatedTaskPolicy(policy, waitingFor)` 直接作为 `TaskRuntime` 的策略。返回资源名时任务留在持久队列，不占槽位或提前保留资源。重开时重新安装相同策略，条件变化后调用 `restore()`。调度器只传递不透明编号。策略调用在锁内，不能执行 I/O。
 
+## 开发版 · 授权、外部对账与投递 { #effect-delivery }
+
+`harness-runtime` 可独立提供这些机制。是否后台执行、用哪个渠道提醒及如何判断外部订单生效由宿主决定。
+
+- 用 `guardedTaskPolicy` 包装执行策略，在每次重建运行时重新安装。回调须快速、无阻塞、无副作用，核对原账号、接收方和授权代次。运行时在准入、审批、事件接收和结束时复核。已发出的外部请求仍需单独对账。
+- 给每个账号与接收方使用单独的 `EffectJournal` 文件。对同一业务意图始终使用同一个不透明 `operationId`。在真正执行前调用 `perform`，它先保存 UNKNOWN，再把持久化的幂等键交给执行回调。不得把凭证、正文或工具参数写进标识符。
+- 响应丢失、取消或崩溃后先查 `pending()`，确认旧执行者停止后用 `reconcile` 只读查询原接收方。只有权威证据才能判定 APPLIED 或 NOT_APPLIED。普通超时、暂时查不到或不支持查单时保持 UNKNOWN。相同操作不会因失败自动重新发送。确认未生效后仍需另行授权新意图。
+- `TaskOutbox` 在多个句柄之间串行合并快照。每个文件用一个进程负责投递。接收方需支持幂等键和状态查询，才能采用下方的外部交付方式。核对时使用原键。撤权立即停止，未决投递按上限重查，超限后从 `failures()` 检查。账本与外部系统不构成同一事务。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:effect-delivery"
+```
+
 ## 在交付前复核授权 { #delivery-check }
 
 0.6.1 中，派单时固定原资料句柄、接收方、获准端点和凭证版本。重新授权须产生新版本。页面切换不改变原绑定。经典后端可从 `ai-elements-core` 导入 `dev.ai.elements.core.agent.withDeliveryCheck`。
@@ -298,7 +311,7 @@ Demo 每次至多三个步骤。使用计算器和本地知识库，不访问外
 
 ## 在 Demo 中控制任务 { #control-a-task-from-the-demo }
 
-从顶栏打开**聊天模式与任务**。选择**个人助理**可增加手动派单按钮，选择**由助理决定**可启用自动路由。详见[模式设置](harness.md#try-the-task-controls-in-the-demo)。
+从顶栏打开**聊天模式与任务**。开发版选择**个人助理**后，普通发送默认派发可委派的后台任务，选择**由助理决定**可启用自动路由。详见[模式设置](harness.md#try-the-task-controls-in-the-demo)。
 
 在任务所属的对话中发送纯文字指令。下例假设原任务描述恰好是 `Report` 或 `周报`。
 

@@ -19,6 +19,10 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.EffectJournal
+import dev.ai.elements.harness.runtime.EffectStatus
+import dev.ai.elements.harness.runtime.TaskDelivery
+import dev.ai.elements.harness.runtime.deliverReconciled
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.reviewBeforeDelivery
 import java.io.File
@@ -67,6 +71,23 @@ internal suspend fun startEvidenceReview(
     return step.state == GoalStepState.READY && plan.claim(store, "review", initialWriter)
 }
 // --8<-- [end:verified-goal]
+
+// --8<-- [start:effect-delivery]
+internal suspend fun deliverExternalReport(
+    queue: TaskOutbox,
+    effects: EffectJournal,
+    current: (TaskDelivery) -> Boolean,
+    send: suspend (TaskDelivery, String) -> EffectStatus,
+    query: suspend (String) -> EffectStatus,
+) = queue.flushClassified { item ->
+    item.deliverReconciled(
+        journal = effects,
+        authorized = { current(item) },
+        publish = { claim -> send(item, claim.key) },
+        lookup = { claim -> query(claim.key) },
+    )
+}
+// --8<-- [end:effect-delivery]
 
 // --8<-- [start:goal-workflow]
 internal suspend fun inspectDocuments(

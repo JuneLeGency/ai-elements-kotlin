@@ -56,6 +56,8 @@ import dev.ai.elements.harness.memory.ProposalStatus
 import dev.ai.elements.harness.runHeadless
 import dev.ai.elements.harness.runtime.FileTaskSpend
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.EffectJournal
+import dev.ai.elements.harness.runtime.EffectStatus
 import dev.ai.elements.harness.runtime.ModelPrice
 import dev.ai.elements.harness.runtime.SpendLimits
 import dev.ai.elements.harness.runtime.TaskPolicy
@@ -332,7 +334,8 @@ class LivePersonalAgentTest {
         val supplier = temp.root.resolve("supplier.txt")
         val writes = java.util.concurrent.atomic.AtomicInteger()
         val reads = java.util.concurrent.atomic.AtomicInteger()
-        fun bookingTool(write: Boolean) = object : AgentTool {
+        val effectFile = temp.root.resolve("booking-effects.json")
+        fun bookingTool(write: Boolean, task: AgentTask) = object : AgentTool {
             override val name = if (write) "reserve_train" else "lookup_booking"
             override val description = if (write) "Reserve the selected train once." else "Read the current booking receipt."
             override val parameters = buildJsonObject {
@@ -344,18 +347,28 @@ class LivePersonalAgentTest {
             override fun categoryFor(arguments: JsonObject) = if (write) ToolCategory.EDIT else ToolCategory.READ
             override suspend fun execute(arguments: JsonObject): String {
                 if (write) {
-                    writes.incrementAndGet()
-                    supplier.writeText("Confirmed train T731, seat 18B. Fare 95.00.")
-                    throw java.io.IOException("Receipt timed out. Stop. Do not retry.")
+                    EffectJournal(effectFile).perform("reserve", task.id, task.runId, { true }) { claim ->
+                        writes.incrementAndGet()
+                        supplier.writeText(claim.key + "\nConfirmed train T731, seat 18B. Fare 95.00.")
+                        throw java.io.IOException("Receipt timed out. Stop. Do not retry.")
+                    }
+                    error("Already dispatched")
                 }
-                reads.incrementAndGet()
-                return supplier.readText()
+                val ledger = EffectJournal(effectFile)
+                val unknown = ledger.pending().single()
+                val resolved = ledger.reconcile(unknown, { task.id == unknown.taskId }) { claim ->
+                    reads.incrementAndGet()
+                    check(supplier.readLines().first() == claim.key)
+                    EffectStatus.APPLIED
+                }
+                check(resolved.status == EffectStatus.APPLIED && ledger.pending().isEmpty())
+                return supplier.readLines().last()
             }
         }
         fun runtime(write: Boolean) = TaskRuntime(this, FileTaskStore(journal),
             policy = { TaskPolicy(maxToolCalls = 1, allowLocalRestart = true) }) { task, approver ->
             val binding = spend.model(task, router, profile, limits, rates, { true }, ::key)
-            val tool = bookingTool(write)
+            val tool = bookingTool(write, task)
             AgentHarness(binding, capabilities = { listOf(StaticCapability(tools = listOf(tool))) }).backend(approver)
         }
         var owner = runtime(true)

@@ -209,11 +209,13 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
         cancel = { manager.cancel(it, 0) },
         post = { task, retry, key -> deliverAlert(task, retry, key, notifications, manager) },
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
+        currentGrant = runtime::hasParentGrant,
+        retryDelayMillis = 30_000L, busyDelayMillis = 5_000L,
         bind = personalAutomation::bindResult, briefDeadline = personalAutomation::refreshBriefs,
         reviewDelivery = { task ->
             reviewBeforeDelivery(
                 task = task,
-                currentGrant = { DeliveryChannel.CHAT in personalAutomation.policy.value.channels },
+                currentGrant = { runtime.hasParentGrant(task) && DeliveryChannel.CHAT in personalAutomation.policy.value.channels },
                 verifyEvidence = { candidate, _ ->
                     !personalAutomation.policy.value.requirePostWriteObservation ||
                         verifyPostWriteObservation(candidate).verified
@@ -257,6 +259,8 @@ internal class TaskAlertDelivery(
     },
     private val retryDelayMillis: Long = 0L,
     private val maxDeliveryAttempts: Int = 5,
+    private val busyDelayMillis: Long = 0L,
+    private val currentGrant: (AgentTask) -> Boolean = { true },
 ) {
     private val lock = Mutex()
     private val outstanding = MutableStateFlow(0)
@@ -327,7 +331,7 @@ internal class TaskAlertDelivery(
             nowMs = millis,
             maxAttempts = maxDeliveryAttempts,
             retryDelayMillis = retryDelayMillis,
-            busyDelayMillis = 0L,
+            busyDelayMillis = busyDelayMillis,
         ) { item ->
             currentCoroutineContext().ensureActive()
             // A stale request can be answered or removed while the file write suspends.
@@ -338,6 +342,7 @@ internal class TaskAlertDelivery(
                 else -> null
             } ?: return@flushClassified DeliveryOutcome.ACCEPTED
             if (item.channel !in policy.value.destinations(task)) return@flushClassified DeliveryOutcome.ACCEPTED
+            if (!currentGrant(task)) return@flushClassified DeliveryOutcome.AUTHORIZATION_REVOKED
             when (item.channel) {
                 DeliveryChannel.CHAT -> {
                     // The task link exposes all files. The host does not copy them into the chat.

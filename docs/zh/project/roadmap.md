@@ -35,6 +35,8 @@ Demo 的[备用搜索设置](../guides/harness.md#search-fallback)支持独立�
 
 开发版 Demo 已接入[目标理解](../guides/personal-agent.md#interpreted-goal)，支持选择工具、固定只读参数和依据回执验收。
 
+开发版个人助理默认后台发送，主聊天保留可点击的任务进度和结果。运行时新增[授权复核、外部操作对账与结果投递](../guides/personal-agent.md#effect-delivery)。
+
 已支持有界补查与单次读取修正。新步骤带有证据依赖，修订前再次核对执行编号与回执。
 
 [排队重试](../guides/personal-agent.md#queued-retry)已验证旧唤醒无法派发后继任务。宿主还可选择按白名单刷新失效的只读步骤，并授权在相同文档集内切换到本地检索。

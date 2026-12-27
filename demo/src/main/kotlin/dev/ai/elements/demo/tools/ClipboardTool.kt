@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.model.ToolCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +26,8 @@ class ClipboardTool(context: Context) : AgentTool {
     override val name = "copy_to_clipboard"
     override val description = "Copy text to the user's clipboard. Requires the user's approval."
     override val requiresApproval = true
+    override fun categoryFor(arguments: JsonObject) = ToolCategory.EDIT
+    override fun locationFor(arguments: JsonObject) = "clipboard"
     override val parameters = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {

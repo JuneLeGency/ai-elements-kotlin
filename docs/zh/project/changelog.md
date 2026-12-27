@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- `harness-runtime` 新增 `guardedTaskPolicy`、`EffectJournal` 和 `deliverReconciled`。待投递快照不再由各个句柄独立缓存。Demo 选择个人助理时默认后台执行，切回经典对话后默认前台执行。
+
 - 修复嵌套布局中发送消息时会话滚动可能触发重复测量的问题，改为在下一次布局时定位到最新消息。
 
 - `harness-planning` 新增 `GoalInterpreter`，任务中心接入自主只读目标。重复读取合并，正面结论要求当前回执有效。

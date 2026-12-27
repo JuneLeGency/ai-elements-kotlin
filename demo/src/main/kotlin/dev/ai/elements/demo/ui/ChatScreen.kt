@@ -100,6 +100,7 @@ import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
 import dev.ai.elements.demo.backgroundRuns
 import dev.ai.elements.demo.ChatRouting
+import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.demo.SendTarget
 import dev.ai.elements.demo.data.imageAttachment
 import dev.ai.elements.ui.chat.AgentComputerLayout
@@ -519,6 +520,13 @@ private fun ChatPane(
                         canDelegate = canDelegate,
                         canSubmit = submittingTask == null && input.isNotBlank() && routing.alternative != null,
                         background = background,
+                        routeLabel = stringResource(when {
+                            background -> R.string.send_background
+                            routing.primary == SendTarget.ROUTER -> R.string.send_auto
+                            execution != ExecutionMode.INLINE && attachments.isNotEmpty() -> R.string.send_attached
+                            execution != ExecutionMode.INLINE && !canDelegate -> R.string.send_foreground
+                            else -> R.string.send_foreground
+                        }),
                         canDetach = canDetach,
                         showReport = !WindowInsets.isImeVisible && !compactHeight,
                         onSubmit = { routing.alternative?.let { submit(input, it) } },

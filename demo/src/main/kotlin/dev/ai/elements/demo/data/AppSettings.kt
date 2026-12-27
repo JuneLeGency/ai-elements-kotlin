@@ -2,6 +2,7 @@ package dev.ai.elements.demo.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dev.ai.elements.ui.theme.AiContrast
 import dev.ai.elements.ui.theme.AiPalette
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +69,8 @@ class AppSettings(context: Context) {
     val personalMode: StateFlow<Boolean> = _personalMode.asStateFlow()
 
     private val _executionMode = MutableStateFlow(
-        ExecutionMode.entries.firstOrNull { it.name == prefs.getString("execution_mode", null) } ?: ExecutionMode.INLINE,
+        ExecutionMode.entries.firstOrNull { it.name == prefs.getString("execution_mode", null) }
+            ?: if (_personalMode.value) ExecutionMode.BACKGROUND else ExecutionMode.INLINE,
     )
     val executionMode = _executionMode.asStateFlow()
 
@@ -83,6 +85,17 @@ class AppSettings(context: Context) {
     fun setExecutionMode(mode: ExecutionMode) {
         _executionMode.value = mode
         prefs.edit().putString("execution_mode", mode.name).apply()
+    }
+
+    /** A user mode selection chooses a send default. Manual execution overrides still work. */
+    fun selectChatMode(personal: Boolean) {
+        val mode = if (personal) ExecutionMode.BACKGROUND else ExecutionMode.INLINE
+        prefs.edit {
+            putBoolean("personal_mode", personal)
+            putString("execution_mode", mode.name)
+        }
+        _executionMode.value = mode
+        _personalMode.value = personal
     }
 
     fun setPersonalMode(enabled: Boolean) {

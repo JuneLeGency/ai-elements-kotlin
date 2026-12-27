@@ -225,7 +225,7 @@ class TaskDeviceTest {
                 assertEquals(key, app.runtime.taskAgent)
                 compose.onNodeWithTag("prompt-input").performTextInput("What is AG-UI?")
                 scenario.hideKeyboard()
-                tap("delegate-task")
+                tap("send-button")
                 compose.waitUntil(15_000) { task()?.status == AgentTaskStatus.WAITING_INPUT }
                 val pending = requireNotNull(task())
                 assertEquals(key, pending.agent)

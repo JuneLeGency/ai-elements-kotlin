@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `guardedTaskPolicy`, `EffectJournal` and `deliverReconciled` to `harness-runtime`. Outbox handles now serialize changes using the latest snapshot. Selecting Personal assistant defaults to background sends. Classic chat defaults to inline.
+
 - Request the next layout when following a newly sent message. This prevents reentrant measurement when a conversation is composed inside a measuring parent.
 
 - Add `GoalInterpreter` to `harness-planning` and read-only goals to the Demo task center. Consolidate duplicate reads and require current evidence for a positive assessment.

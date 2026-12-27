@@ -451,7 +451,7 @@ match. Already issued runs keep their own stop controls in the task center.
 
 ### Delivery and quiet hours
 
-Use one `TaskOutbox` per private receipt file. Call `enqueue` with a set of channels and `flush`
+Keep one delivery owner process per account and private receipt file. Call `enqueue` with a set of channels and `flush`
 to deliver due items. Return `true` to acknowledge each part. Failed items remain pending and
 each chat attachment has its own receipt. Before delivery, check `TaskDelivery.matches` against
 the live task and use `key` for deduplication. Retain referenced files until delivery or explicit
@@ -473,13 +473,12 @@ at intervals of at least 15 minutes. It may miss brief transitions between sampl
 
 ## Try the task controls in the demo
 
-Install the [Demo app](../develop/demo-app.md) and open **Chat mode and tasks** in the top bar. Each choice is independent.
+Install the [Demo app](../develop/demo-app.md) and open **Chat mode and tasks** in the top bar. Switching layouts sets a send default. You can still override execution separately.
 
-- **Classic chat** is the default. **Personal assistant** adds an explicit **Run as task** action
-  next to the composer. Open **Task center** from either mode to review results and approvals.
+- **Classic chat** starts inline. In the development Demo, choosing **Personal assistant** makes Send queue eligible text in the background. Tap the progress or result card for tool history, or choose **Send in chat** beside the composer for one foreground message.
 - **One conversation** pins the current chat across launches. **Multiple conversations** restores
   access to the history. Background tasks in other chats keep running.
-- **Send in chat** is the default. **Run in background** delegates text prompts with Send.
+- The composer shows where Send will route the current draft. Switch back to **Classic chat** for inline sends. Existing tasks keep running.
   **Let the agent choose** enables routing for in-app agents. A2A supports explicit delegation.
   Attachments, ACP, AG-UI and AI SDK server chats use their existing in-chat path.
 

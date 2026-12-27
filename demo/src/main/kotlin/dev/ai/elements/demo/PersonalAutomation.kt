@@ -265,9 +265,11 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         historyLoaded = true
     }
 
-    private suspend fun saveHistory(next: List<TaskReport>) {
+    private suspend fun saveHistory(next: List<TaskReport>, authorized: () -> Boolean = { true }) {
         withContext(Dispatchers.IO) {
-            check(preferences.edit().putString("reports", json.encodeToString(next)).commit())
+            val encoded = json.encodeToString(next)
+            check(authorized()) { "Report grant revoked before commit" }
+            check(preferences.edit().putString("reports", encoded).commit())
         }
         history.value = next
     }
@@ -284,7 +286,9 @@ internal class PersonalAutomation(private val app: DemoApplication) {
             task.id, task.runId, task.conversationId, task.status, task.goal, summary,
             task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(),
         )
-        saveHistory(history.value + record)
+        saveHistory(history.value + record) {
+            DeliveryChannel.CHAT in policy.value.channels && app.runtime.hasParentGrant(task)
+        }
     }
 
     /** Never backfill a previously silent run when a user enables another destination. */

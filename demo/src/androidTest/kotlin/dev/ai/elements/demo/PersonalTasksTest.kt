@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -58,7 +60,7 @@ class PersonalTasksTest {
 
     // A report emits every 18 ms. Drive frames until the requested transition rather than
     // waiting for a continuously changing report to go idle before the close button can fire.
-    private fun closeStreamingPanel(interact: () -> Unit) {
+    private fun closeStreamingPanel(afterClose: () -> Unit = {}, interact: () -> Unit) {
         val clock = compose.mainClock
         val original = clock.autoAdvance
         clock.autoAdvance = false
@@ -70,6 +72,7 @@ class PersonalTasksTest {
                 clock.advanceTimeByFrame()
                 compose.onAllNodesWithTag("close-tasks").fetchSemanticsNodes().isEmpty()
             }
+            afterClose()
         } finally {
             clock.autoAdvance = original
         }
@@ -107,13 +110,13 @@ class PersonalTasksTest {
                     say("PEACH")
                     assertTrue(tasks().isEmpty())
                     select("mode-personal")
-                    select("execution-background")
+                    assertEquals(ExecutionMode.BACKGROUND, app.settings.executionMode.value)
                     compose.submitTaskText("Reply with the single word ORCHID.")
                     compose.waitUntil(90000) { tasks().singleOrNull()?.status == AgentTaskStatus.COMPLETED }
                     val run = tasks().single()
                     assertTrue("ORCHID" in run.messages.last().text)
-                    select("execution-inline")
                     select("mode-classic")
+                    assertEquals(ExecutionMode.INLINE, app.settings.executionMode.value)
                     say("PLUM")
                     assertEquals(owner, vm.conversationId.value)
                     assertEquals(run.runId, tasks().single().runId)
@@ -210,15 +213,26 @@ class PersonalTasksTest {
                 tap("detach-task")
                 compose.waitUntil(10_000) { !vm.chatState.value.isBusy }
                 val active = app.tasks.tasks.value.single { it.conversationId == parent && it.goal == "long report" && it.isActive }
-                closeStreamingPanel {
+                closeStreamingPanel(afterClose = {
+                    // The stream is deliberately still active. Drive the foreground send
+                    // through its enabled button without waiting for the whole UI to go idle.
+                    awaitFrame("prompt-input")
+                    compose.onNodeWithTag("prompt-input").performTextReplacement("What is 2 + 2")
+                    compose.waitUntil(15_000) {
+                        compose.mainClock.advanceTimeByFrame()
+                        compose.onAllNodes(hasTestTag("send-button") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+                    }
+                    compose.onNodeWithTag("send-button").performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
+                }) {
                     val row = "chat-run-${active.runId}"
                     awaitFrame(row)
-                    compose.onNodeWithTag(row).performClick()
+                    // A streaming row can move as the foreground answer finishes.
+                    compose.onNodeWithTag(row).performSemanticsAction(SemanticsActions.OnClick) { assertTrue(it()) }
+                    awaitFrame("run-detail-${active.runId}")
                     awaitFrame("agent-run-progress")
                     compose.onNodeWithTag("agent-run-progress").assertExists()
                     compose.onNodeWithTag("task-followup").assertDoesNotExist()
                 }
-                compose.submitTaskText("What is 2 + 2")
                 compose.waitUntil(30_000) {
                     !vm.chatState.value.isBusy && vm.chatState.value.messages.count { it.role == Role.ASSISTANT } == 2
                 }
@@ -277,7 +291,7 @@ class PersonalTasksTest {
             val parent = vm.conversationId.value
             fun tasks() = runtime.tasks.value.filter { it.conversationId == parent }
             fun delegate(prompt: String): AgentTask {
-                compose.submitTaskText(prompt, action = "delegate-task")
+                compose.submitTaskText(prompt)
                 compose.waitUntil(20_000) {
                     tasks().any { it.goal == prompt && it.status == AgentTaskStatus.WAITING_APPROVAL }
                 }
@@ -289,7 +303,8 @@ class PersonalTasksTest {
                 tap("mode-personal")
                 val first = delegate("Copy first to my clipboard")
                 val second = delegate("Copy second to my clipboard")
-                compose.submitTaskText("What is 2 + 2")
+                assertTrue(vm.chatState.value.messages.isEmpty())
+                compose.submitTaskText("What is 2 + 2", action = "inline-once")
                 compose.waitUntil(30_000) {
                     val state = vm.chatState.value
                     !state.isBusy && state.messages.lastOrNull()?.role == Role.ASSISTANT

@@ -172,11 +172,11 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
             )
             HorizontalDivider()
             ModeItem(R.string.classic_mode, "mode-classic", !personal) {
-                settings.setPersonalMode(false)
+                settings.selectChatMode(false)
                 expanded = false
             }
             ModeItem(R.string.personal_mode, "mode-personal", personal) {
-                settings.setPersonalMode(true)
+                settings.selectChatMode(true)
                 expanded = false
             }
             HorizontalDivider()
@@ -236,6 +236,7 @@ internal fun PersonalTaskActions(
     canDelegate: Boolean,
     canSubmit: Boolean,
     background: Boolean,
+    routeLabel: String,
     canDetach: Boolean,
     showReport: Boolean,
     onSubmit: () -> Unit,
@@ -254,6 +255,8 @@ internal fun PersonalTaskActions(
                 modifier = Modifier.testTag("connected-text-mode"),
             )
         }
+        Text(routeLabel, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("send-destination"))
         val report = currentTasks.lastOrNull { it.needsAttention }
         if (showReport && report != null) {
             AgentTaskCard(report.asView(), onOpen = {
@@ -275,7 +278,7 @@ internal fun PersonalTaskActions(
                 FilledTonalButton(
                     onClick = onSubmit,
                     enabled = canSubmit,
-                    modifier = Modifier.testTag("delegate-task"),
+                    modifier = Modifier.testTag(if (background) "inline-once" else "delegate-task"),
                 ) { Text(stringResource(if (background) R.string.personal_inline else R.string.personal_delegate)) }
             } else {
                 Text(stringResource(R.string.personal_provider_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)

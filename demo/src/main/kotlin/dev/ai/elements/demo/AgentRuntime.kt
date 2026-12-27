@@ -583,6 +583,13 @@ class AgentRuntime(
 
     private fun AgentTask.parentKey() = agent.substringAfter("/parent:", "").substringBefore('/')
 
+    /** A profile change in the UI is harmless. Removing or re-keying the bound parent is not. */
+    internal fun hasParentGrant(task: AgentTask): Boolean {
+        val parent = task.parentKey()
+        if (parent.isEmpty()) return "/parent:" !in task.agent
+        return providers.profiles.value.any { routeOwner(it) == parent }
+    }
+
     internal fun wakeOwner(): String? {
         val profile = providers.selected
         val settings = agents.settings.value

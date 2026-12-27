@@ -14,6 +14,7 @@ import dev.ai.elements.demo.data.DemoPresets
 import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.demo.tools.ClipboardTool
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.guardedTaskPolicy
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.gatedTaskPolicy
 import dev.ai.elements.harness.scheduler.ScheduledRoute
@@ -69,7 +70,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     val tasks: TaskRuntime by lazy {
         TaskRuntime(
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
-            policy = gatedTaskPolicy(runtime::taskPolicy, connectedText::waitingFor),
+            policy = guardedTaskPolicy(gatedTaskPolicy(runtime::taskPolicy, connectedText::waitingFor), runtime::hasParentGrant),
             cancelRemote = runtime::cancelRemote,
             canReconnect = runtime::canReconnect,
             backend = runtime::taskBackend,
