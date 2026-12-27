@@ -128,7 +128,13 @@ Demo 每次至多三个步骤。使用计算器和本地知识库，不访问外
 - 用 `guardedTaskPolicy` 包装执行策略，在每次重建运行时重新安装。回调须快速、无阻塞、无副作用，核对原账号、接收方和授权代次。运行时在准入、审批、事件接收和结束时复核。已发出的外部请求仍需单独对账。
 - 给每个账号与接收方使用单独的 `EffectJournal` 文件。对同一业务意图始终使用同一个不透明 `operationId`。在真正执行前调用 `perform`，它先保存 UNKNOWN，再把持久化的幂等键交给执行回调。不得把凭证、正文或工具参数写进标识符。
 - 响应丢失、取消或崩溃后先查 `pending()`，确认旧执行者停止后用 `reconcile` 只读查询原接收方。只有权威证据才能判定 APPLIED 或 NOT_APPLIED。普通超时、暂时查不到或不支持查单时保持 UNKNOWN。相同操作不会因失败自动重新发送。确认未生效后仍需另行授权新意图。
-- `TaskOutbox` 在多个句柄之间串行合并快照。多个协作进程会串行投递同一本地文件中的回报。接收方需支持幂等键和状态查询，才能采用下方的外部交付方式。核对时使用原键。撤权立即停止，未决投递按上限重查，超限后从 `failures()` 检查。用 `EffectJournal.overdue(maxAgeMillis)` 找出长期未决或缺少时间的历史记录。复核授权后用 `reconcile` 查原单。确认 APPLIED 后，把匹配的暂时性失败和实时授权检查交给 `confirmLateDelivery` 核销。重启后也要扫描失败记录补做这一步，已确认的操作不会再出现在未决列表里。禁止仅凭超时判定未执行。账本与外部系统不构成同一事务。
+- `TaskOutbox` 在多个句柄之间串行合并快照。多个协作进程会串行投递同一本地文件中的回报。接收方需支持幂等键和状态查询，才能采用下方的外部交付方式。核对时使用原键。撤权立即停止，未决投递按上限重查，超限后从 `failures()` 检查。用 `EffectJournal.overdue(maxAgeMillis)` 找出长期未决或缺少时间的历史记录。接入定时核查前，可用 `reconcile` 在授权后单次查原单。确认 APPLIED 后，把匹配的暂时性失败和实时授权检查交给 `confirmLateDelivery` 核销。重启后也要扫描失败记录补做这一步，已确认的操作不会再出现在未决列表里。禁止仅凭超时判定未执行。账本与外部系统不构成同一事务。
+
+**核查调度**　为每个已授权目的地调用 `checkDue(nowMs, intervalMillis, maxChecks, batchSize, authorized, lookup)`。查单前先持久化占用次数，取消或崩溃也会消耗这一次。用 `withTimeoutOrNull` 限制读取时长，超时返回 UNKNOWN。返回值为下次最早到期时间，无自动工作时为 null。已接管的记录会跳过普通 `reconcile`。宿主用 `pending().filter { it.needsReview }` 生成待处理列表。用户批准后将对应版本和当前授权交给 `reviewOnce`，仍未确认时需重新批准。
+
+可选的 `harness-scheduler-runtime` 提供 `EffectRecoveryWorker`。宿主实现 `checkEffects`，根据不透明的账号和接收方代次恢复授权、核查账本、补做迟到回执核销并返回下个期限。新增操作及应用启动时用 `nextCheckAt()` 和 `enqueue` 安排唤醒，相同期限去重。联网条件和系统调度可能延迟执行。先撤销原代次，再调用 `cancel`。文件写入与系统调度无法共用事务。
+
+**保留与清理**　下游消费完所有回执后，向 `compact` 提供结算截止时间和本地清理条件。未决与无结算时间的记录会保留。已清理的操作只保留标识指纹用于防重，标识应使用不透明随机值。彻底删除私有文件会同时移除防重能力，应先停用账号并停止旧工作。升级前备份，首次写入新账本后旧版本无法读取。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/GoalProgress.kt:effect-delivery"

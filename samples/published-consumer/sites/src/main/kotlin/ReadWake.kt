@@ -5,6 +5,17 @@ import androidx.work.WorkerParameters
 import dev.ai.elements.harness.runtime.ReadOnlyTaskRunner
 import dev.ai.elements.harness.runtime.ReadRecoveryResult
 import dev.ai.elements.harness.scheduler.ReadRecoveryWorker
+import dev.ai.elements.harness.scheduler.EffectRecoveryWorker
+
+/** Only the host knows how a generation maps to an authorized receiver and private journal. */
+fun interface ReceiptOwner {
+    suspend fun checkDueForScope(scope: String): Long?
+}
+
+class ReceiptWake(context: Context, params: WorkerParameters) : EffectRecoveryWorker(context, params) {
+    override suspend fun checkEffects(scope: String): Long? =
+        (applicationContext as? ReceiptOwner)?.checkDueForScope(scope)
+}
 
 /** The app retains the original recipient and checks consent for this exact task and run. */
 fun interface ReadQueueOwner {

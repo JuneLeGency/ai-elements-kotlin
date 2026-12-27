@@ -427,6 +427,9 @@ def main():
                 require(server.calls == 3, "Unexpected inference during recovery")
                 require(server.branches == ["foreground", "background", "receipt"], "Unexpected task order")
                 (logs / "branches.json").write_text(json.dumps(server.branches))
+                polls = device("shell", "run-as", app, "cat", "files/polls")
+                require(re.fullmatch(r"1 [0-9]+\s+2 [0-9]+", polls), "Unexpected recovery checks")
+                (logs / "polls.txt").write_text(polls + "\n")
                 for name in ("running.png", "center.png", "report.png", "history.png"):
                     image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/" + name],
                                            capture_output=True, timeout=30, check=True).stdout

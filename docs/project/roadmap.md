@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Scheduled receipt checks** · Verified on API 37 with Qwen4 and a simulated receiver. After process death WorkManager performed two checks, then stopped for review. One simulated approval allowed one read. Compaction preserved replay protection. Both independent Maven hosts passed.
+
 ✅ **Local recovery checks** · Delivery workers sharing a local outbox take turns across processes. A late receipt can close an exhausted transient failure without republishing. The Demo prioritizes decisions and unread results and links to progress from chat. Verified process takeover in a separate JVM and delayed confirmation on Android API 37 with Qwen4 and a simulated receiver.
 
 ✅ **Library and host responsibilities**　Planning manages execution ownership, dependencies and evidence checks. The Demo supplies search and arithmetic guidance. Verified with an unrelated catalog, API checks and three rounds of seven Qwen4 scenarios. Next priorities are side-effect reconciliation, revocation and delivery deduplication.

@@ -19,6 +19,8 @@ import dev.ai.elements.harness.runtime.EffectJournal
 import dev.ai.elements.harness.runtime.EffectStatus
 import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.harness.runtime.deliverReconciled
+import dev.ai.elements.harness.scheduler.EffectRecoveryWorker
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -48,28 +50,42 @@ class BackgroundSendEvaluationTest {
                 assertTrue(app.runtime.hasParentGrant(done))
                 assertEquals(AgentTaskStatus.COMPLETED, done.status)
                 assertEquals(done.runId, effects.pending().single().runId)
+                withTimeout(75_000) {
+                    while (!app.filesDir.resolve("review-ready").exists()) delay(200)
+                }
+                val polls = app.filesDir.resolve("polls").readLines().map { it.split(" ") }
+                assertEquals(listOf("1", "2"), polls.map { it.first() })
+                assertTrue(polls.last().last().toLong() - polls.first().last().toLong() >= 1_900)
+                assertNull(effects.nextCheckAt())
                 var lookups = 0
                 val row = effects.overdue(0).single()
                 assertEquals(done.runId, row.runId)
                 val left = box.flushClassified(maxAttempts = 1) { item ->
                     item.deliverReconciled(effects, { item.matches(done) && app.runtime.hasParentGrant(done) },
-                        { error("Duplicate publication") }) { claim ->
-                        lookups++
-                        check(receiver.readLines().single() == claim.key)
-                        EffectStatus.UNKNOWN
-                    }
+                        { error("Duplicate publication") }) { error("Poll bypassed human review") }
                 }
                 assertTrue(left.isEmpty())
                 val late = box.failures().single()
                 assertFalse(box.confirmLateDelivery(late, effects) { true })
-                effects.reconcile(row, { app.runtime.hasParentGrant(done) }) {
+                assertTrue(row.needsReview)
+                assertEquals(0, effects.compact(Long.MAX_VALUE) { true })
+                val confirmed = effects.reviewOnce(row, { app.runtime.hasParentGrant(done) }) {
                     lookups++
                     check(receiver.readLines().single() == it.key)
                     EffectStatus.APPLIED
                 }
                 assertTrue(box.confirmLateDelivery(late, effects) { app.runtime.hasParentGrant(done) })
                 assertTrue(box.failures().isEmpty())
-                assertEquals(2, lookups)
+                assertEquals(1, lookups)
+                assertEquals(1, effects.compact(Long.MAX_VALUE) { it.key == confirmed.key })
+                val retired = runCatching {
+                    effects.perform(row.operationId, row.taskId, row.runId, { true }) {
+                        receiver.appendText("duplicate")
+                        EffectStatus.APPLIED
+                    }
+                }
+                assertTrue(retired.isFailure)
+                assertEquals(row.key, receiver.readLines().single())
                 assertTrue(effects.pending().isEmpty())
                 box.enqueue(done, setOf(DeliveryChannel.NOTIFY))
                 assertTrue(box.flush { error("Duplicate receipt") }.isEmpty())
@@ -167,6 +183,8 @@ class BackgroundSendEvaluationTest {
                     item.deliverReconciled(effects, { item.matches(end) && app.runtime.hasParentGrant(end) },
                         { claim ->
                             receiver.appendText(claim.key + "\n")
+                            val due = System.currentTimeMillis() + 8_000
+                            repeat(2) { EffectRecoveryWorker.enqueue(app, ReceiptRecoveryWorker::class.java, end.runId, due) }
                             app.filesDir.resolve("effect-ready").writeText("ready")
                             withTimeout(120_000) { awaitCancellation() }
                         }, { error("Unexpected recovery") })

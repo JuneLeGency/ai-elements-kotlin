@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Schedule bounded receipt checks with `EffectJournal.checkDue` and optional `EffectRecoveryWorker`. Approve one read with `reviewOnce`. Compact settled metadata while retaining replay protection. Legacy journals upgrade on write and cannot be reopened by older builds. Keep task shortcuts available with the keyboard open.
+
 - Add `guardedTaskPolicy`, `EffectJournal` and `deliverReconciled` to `harness-runtime`. Outbox handles now serialize changes using the latest snapshot. Selecting Personal assistant defaults to background sends. Classic chat defaults to inline.
 
 - Request the next layout when following a newly sent message. This prevents reentrant measurement when a conversation is composed inside a measuring parent.

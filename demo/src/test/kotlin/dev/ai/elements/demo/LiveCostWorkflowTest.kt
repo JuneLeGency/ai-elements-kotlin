@@ -54,7 +54,17 @@ class LiveCostWorkflowTest {
                 TaskAttempt("first", AgentTaskStatus.FAILED, 1),
                 TaskAttempt("second", AgentTaskStatus.RUNNING, 2, restartedFrom = "first"),
             ))
-            val result = runHeadless(restored.backend(retry, { true }) { session(false) }, "resume")
+            val result = try {
+                runHeadless(restored.backend(retry, { true }) { session(false) }, "resume")
+            } catch (failure: Exception) {
+                // Describe only fixture state. No provider output, arguments, URLs or credentials.
+                val diagnostics = restored.children.value.orEmpty().joinToString { row ->
+                    val calls = row.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
+                    val verified = restored.costPlan.value?.let { plan -> runCatching { plan.verified(row) }.getOrNull() }
+                    "${row.agent}=${row.status}, calls=${calls.size}, verified=$verified"
+                }
+                throw IllegalStateException("Cost recovery: $diagnostics", failure)
+            }
             assertEquals("608", result.text)
             assertEquals(listOf("Plan expenses", "Line", "Line", "Audit"), sent.toList())
             val plan = requireNotNull(restored.costPlan.value)

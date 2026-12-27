@@ -285,7 +285,7 @@ internal fun PersonalTaskActions(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(routeLabel, style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).testTag("send-destination"))
-            if (showReport && focus?.needsAttention != true) {
+            if (!showReport || focus?.needsAttention != true) {
                 TaskFocusAction(focus, "chat-task-focus") { viewModel.openTasks(it) }
             }
         }

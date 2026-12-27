@@ -2,6 +2,8 @@
 
 ## 开发中
 
+- 通过 `EffectJournal.checkDue` 限次核查原单，按需使用 `EffectRecoveryWorker` 定时唤醒。通过 `reviewOnce` 批准一次只读复查。清理结算数据后仍保留防重指纹。首次写入后旧版无法读取新账本。键盘展开时仍可使用任务快捷入口。
+
 - `harness-runtime` 新增 `guardedTaskPolicy`、`EffectJournal` 和 `deliverReconciled`。待投递快照不再由各个句柄独立缓存。Demo 选择个人助理时默认后台执行，切回经典对话后默认前台执行。
 
 - 修复嵌套布局中发送消息时会话滚动可能触发重复测量的问题，改为在下一次布局时定位到最新消息。
