@@ -57,11 +57,19 @@ class InspectionFlowTest {
             assertEquals(Submission.NONE, session.inspection.value.submission)
             tap("approve")
             compose.waitUntilAtLeastOneExists(hasTestTag("committed"), 15_000)
+            // The submission receipt precedes the final task snapshot. Wait for the runtime
+            // to finish its atomic rename before enumerating every file in the batch.
+            compose.waitUntil(15_000) {
+                !app.busy.value && session.tasks.value.singleOrNull()?.status == AgentTaskStatus.COMPLETED
+            }
+            assertNull(session.storageError.value)
             val batch = session.inspection.value
             assertEquals(1, batch.requests)
             assertEquals("8.1000", batch.row(batch.evidence(Photo.B)).reading)
             assertEquals("2026-03-09", batch.row(batch.evidence(Photo.C)).date)
-            File(app.filesDir, batch.conversation).listFiles()!!.forEach {
+            val persisted = File(app.filesDir, batch.conversation).listFiles()!!
+            assertTrue(persisted.map { it.name }.containsAll(listOf("review.json", "tasks.json")))
+            persisted.forEach {
                 assertFalse(it.readText().contains("base64,"))
             }
             tap("new-batch")
