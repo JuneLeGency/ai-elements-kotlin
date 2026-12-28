@@ -2,7 +2,7 @@
 # Android SDK every module compiles against (platform 37.2).
 compileSdk = "37"
 compileSdkMinor = "2"
-androidxCore = "1.19.1"
+androidxCore = "1.20.0"
 agp = "9.5.3"
 kotlin = "2.5.0"
 # Stable UI and Material 3 Expressive baseline for development builds.
