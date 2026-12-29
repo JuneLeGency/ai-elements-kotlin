@@ -69,6 +69,94 @@ class RunApprovalTest {
         } }
     }
 
+    @Test fun approvedPagesDoNotPromptAndIndividualReadsNeverReuseConsent() = runTest {
+        val policy = guardedTaskPolicy(reviewedTaskPolicy({ TaskPolicy() }) { _, call ->
+            when (call.location) {
+                "site/a" -> ReadReview.AUTOMATIC
+                "site/b" -> ReadReview.GROUP
+                "site/c" -> ReadReview.INDIVIDUAL
+                else -> error("unavailable")
+            }
+        }) { authorized }
+        val runtime = TaskRuntime(this, store, policy = policy,
+            backend = backend(listOf("site/a", "site/b", "site/c", "site/d")))
+        val id = runtime.submit("parent", "worker", "read")
+        val b = runtime.waiting("call1")
+        assertTrue(runtime.approveForRun(b, "site", 2, ::scope))
+        for (key in listOf("call2", "call3")) {
+            val request = runtime.waiting(key)
+            assertFalse(runtime.approveForRun(request, "site", 2, ::scope))
+            assertTrue(runtime.decideFromParent(request, false) { true })
+        }
+        val row = requireNotNull(runtime.await(id, b.runId))
+        assertEquals(listOf("site/a", "site/b"), effects)
+        assertEquals(listOf("AUTO_APPROVED", "APPROVED_SCOPE", "DENIED", "DENIED"),
+            row.attempts.single().decisions.map { it.outcome })
+    }
+
+    @Test fun automaticPolicyCannotGrantWrites() = runTest {
+        val runtime = TaskRuntime(this, store, policy = reviewedTaskPolicy({ TaskPolicy() }) { _, _ -> ReadReview.AUTOMATIC },
+            backend = backend(listOf("site/a"), category = ToolCategory.EDIT))
+        val id = runtime.submit("parent", "worker", "edit")
+        val a = runtime.waiting("call0")
+        assertTrue(runtime.decideFromParent(a, false) { true })
+        runtime.await(id, a.runId)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test fun staleOrForeignMemberNeverApprovesItsWaitingSibling() = runTest {
+        val runtime = TaskRuntime(this, store, maxConcurrent = 3,
+            policy = reviewedTaskPolicy({ TaskPolicy() }) { _, _ -> ReadReview.GROUP },
+            backend = backend(listOf("site/a")))
+        for (owner in listOf("parent", "parent", "other")) runtime.submit(owner, "worker", "read")
+        val rows = runtime.tasks.first { all -> all.size == 3 && all.all { row ->
+            row.approvalId != null && row.messages.last().parts.filterIsInstance<ToolPart>()
+                .any { it.state == ToolState.APPROVAL_REQUESTED }
+        } }
+        val group = rows.map { requireNotNull(it.interactionFor(it.conversationId)) }
+        assertFalse(runtime.approveGroup(listOf(group[0], group[2])) { true })
+        assertTrue(runtime.decideFromParent(group[1], false) { true })
+        assertFalse(runtime.approveGroup(group.take(2)) { true })
+        assertTrue(runtime.decideFromParent(group[0], false) { true })
+        assertTrue(runtime.decideFromParent(group[2], false) { true })
+        rows.forEach { runtime.await(it.id, it.runId) }
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test fun batchChecksEveryPendingReadBeforeAndAfterOneCheckpoint() = runTest {
+        var revoke = true
+        val disk = object : TaskStore by store {
+            override suspend fun save(tasks: List<AgentTask>) {
+                store.save(tasks)
+                if (revoke && tasks.any { it.attempts.lastOrNull()?.decisions?.lastOrNull()?.outcome == "GROUP_APPROVED" }) {
+                    assertEquals(2, tasks.count { it.attempts.last().decisions.last().outcome == "GROUP_APPROVED" })
+                    authorized = false
+                }
+            }
+        }
+        val runtime = TaskRuntime(this, disk, policy = reviewedTaskPolicy({ TaskPolicy() }) { _, _ ->
+            if (authorized) ReadReview.GROUP else ReadReview.INDIVIDUAL
+        }, backend = backend(listOf("site/a")))
+        repeat(2) { runtime.submit("parent", "worker", "read $it") }
+        val rows = runtime.tasks.first { all -> all.size == 2 && all.all { row ->
+            row.approvalId != null && row.messages.last().parts.filterIsInstance<ToolPart>()
+                .any { it.state == ToolState.APPROVAL_REQUESTED }
+        } }
+        val group = rows.map { requireNotNull(it.interactionFor("parent")) }
+        assertFalse(runtime.approveGroup(listOf(group.first(), group.first())) { true })
+        assertFalse(runtime.approveGroup(group) { it.id == rows.first().id })
+        assertFalse(runtime.approveGroup(group) { true })
+        assertFalse(authorized)
+        assertEquals(rows, saved)
+        assertTrue(effects.isEmpty())
+        authorized = true
+        revoke = false
+        assertTrue(runtime.approveGroup(group) { true })
+        assertFalse(runtime.approveGroup(group) { true })
+        rows.forEach { assertEquals("GROUP_APPROVED", runtime.await(it.id, it.runId)!!.attempts.single().decisions.single().outcome) }
+        assertEquals(2, effects.size)
+    }
+
     @Test fun approveOnceReusesOnlyTheBoundedRunAndKeepsReceipts() = runTest {
         val runtime = TaskRuntime(this, store, backend = backend(listOf("site/a", "site/b", "site/c", "site/d")))
         val id = runtime.submit("parent", "worker", "read")

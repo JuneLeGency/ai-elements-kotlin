@@ -16,6 +16,7 @@ import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.ReasoningPart
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolCategory
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.ToolLoopException
@@ -68,15 +69,33 @@ fun guardedTaskPolicy(
     currentGrant: (AgentTask) -> Boolean,
 ): (AgentTask) -> TaskPolicy {
     val existing = policy as? GatedPolicy
-    return GatedPolicy(policy, existing?.waitingFor ?: { null }) { task ->
+    return GatedPolicy(policy, existing?.waitingFor ?: { null }, { task ->
         existing?.grant?.invoke(task) != false && currentGrant(task)
-    }
+    })
+}
+
+/** Host-owned review for trusted local read calls. All other categories remain individual. */
+enum class ReadReview { AUTOMATIC, GROUP, INDIVIDUAL }
+
+/**
+ * Opt in to read review. Check tool provenance, arguments, recipient and current authorization.
+ * The callback runs under the queue lock and must be fast, non-blocking and side-effect free.
+ * GROUP allows explicit group or bounded run consent. INDIVIDUAL forbids both.
+ */
+fun reviewedTaskPolicy(
+    policy: (AgentTask) -> TaskPolicy,
+    review: (AgentTask, ToolPart) -> ReadReview,
+): (AgentTask) -> TaskPolicy {
+    val existing = policy as? GatedPolicy
+    require(existing?.review == null)
+    return GatedPolicy(policy, existing?.waitingFor ?: { null }, existing?.grant, review)
 }
 
 internal class GatedPolicy(
     val policy: (AgentTask) -> TaskPolicy,
     val waitingFor: (AgentTask) -> String?,
     val grant: ((AgentTask) -> Boolean)?,
+    val review: ((AgentTask, ToolPart) -> ReadReview)? = (policy as? GatedPolicy)?.review,
 ) : (AgentTask) -> TaskPolicy {
     override fun invoke(task: AgentTask): TaskPolicy {
         check(grant?.invoke(task) != false) { "Task authorization changed" }
@@ -663,7 +682,7 @@ class TaskRuntime(
             // Consent can already be committed while the first receipt is still in flight.
             // Removing a configured endpoint must not turn an issued handoff into a local stop.
             val managed = active[task.id]?.limits?.confirmRemoteCancel == true
-            val accepted = task.currentAttempt().decisions.any { it.outcome in setOf("INPUT_ACCEPTED", "APPROVED", "APPROVED_SCOPE", "AUTO_APPROVED") }
+            val accepted = task.currentAttempt().decisions.any { it.outcome in setOf("INPUT_ACCEPTED", "APPROVED", "APPROVED_SCOPE", "GROUP_APPROVED", "AUTO_APPROVED") }
             val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.hasReceiptMetadata() } == true
             val attached = task.messages.firstOrNull()?.role == Role.ASSISTANT
             if ((managed && (accepted || receipt)) || (attached && receipt) ||
@@ -723,6 +742,61 @@ class TaskRuntime(
         request.matches(it) && allowed(it)
     }
 
+    private fun reviewRead(task: AgentTask, call: ToolPart): ReadReview? {
+        if (call.category !in setOf(ToolCategory.READ, ToolCategory.FETCH, ToolCategory.SEARCH) ||
+            call.source != null || call.subagent != null || call.name.isBlank() || call.id.isBlank())
+            return ReadReview.INDIVIDUAL
+        val review = (policy as? GatedPolicy)?.review ?: return null // legacy explicit run consent
+        return runCatching { review(task, call) }.getOrNull() ?: ReadReview.INDIVIDUAL
+    }
+
+    private fun displayed(task: AgentTask, call: ToolPart): Boolean {
+        val shown = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.parts
+            ?.filterIsInstance<ToolPart>()?.singleOrNull { it.id == call.id } ?: return false
+        return shown.name == call.name && shown.input == call.input && shown.location == call.location &&
+            shown.category == call.category && shown.source == call.source && shown.subagent == call.subagent &&
+            shown.state == ToolState.APPROVAL_REQUESTED
+    }
+
+    /**
+     * Admit only the exact pending reads presented together by the host. A stale member invalidates
+     * the batch. One checkpoint precedes delivery. Execution and cancellation remain independent.
+     */
+    suspend fun approveGroup(requests: List<TaskInteraction>, allowed: (AgentTask) -> Boolean): Boolean = command {
+        val batch = requests.toList()
+        if (batch.size !in 2..4 || batch.distinctBy { it.taskId }.size != batch.size ||
+            batch.distinctBy { it.conversationId }.size != 1) return@command false
+        val rows = batch.associate { request ->
+            val task = find(request.taskId, request.runId) ?: return@command false
+            if (!request.matches(task) || task.status != AgentTaskStatus.WAITING_APPROVAL ||
+                task.id to task.runId in stoppingRemote) return@command false
+            task.id to task
+        }
+        val waiters = rows.mapValues { (id, _) -> active[id]?.approval ?: return@command false }
+        fun valid() = rows.values.all { task ->
+            val run = active[task.id] ?: return@all false
+            val call = run.approvalCall ?: return@all false
+            call.id == task.approvalId && displayed(task, call) && waiters.getValue(task.id).isActive &&
+                run.hasExecutionGrant() && reviewRead(task, call) == ReadReview.GROUP &&
+                runCatching { allowed(task) }.getOrDefault(false)
+        }
+        if (!valid()) return@command false
+        val before = snapshots.value
+        val next = before.map { if (it.id in rows) it.decision(requireNotNull(it.approvalId), "GROUP_APPROVED", true) else it }
+        persist(next)
+        if (!valid()) {
+            persist(before)
+            return@command false
+        }
+        snapshots.value = next
+        val decision = ToolDecision(true)
+        for ((id, task) in rows) {
+            val callId = requireNotNull(task.approvalId)
+            if (waiters.getValue(id).complete(decision)) active[id]?.trackApprovedRead(task, callId, decision)
+        }
+        true
+    }
+
     /**
      * Explicit host opt-in after a human sees the exact request. Scope only trusted local reads.
      * [scopeOf] must be fast and side-effect free, returning null on revocation, untrusted tools
@@ -739,18 +813,13 @@ class TaskRuntime(
         val call = run.approvalCall ?: return@command false
         if (!request.matches(task) || task.status != AgentTaskStatus.WAITING_APPROVAL ||
             call.id != request.requestId || task.id to task.runId in stoppingRemote) return@command false
-        val shown = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.parts
-            ?.filterIsInstance<ToolPart>()?.singleOrNull { it.id == call.id } ?: return@command false
-        if (shown.name != call.name || shown.input != call.input || shown.location != call.location ||
-            shown.category != call.category || shown.state != ToolState.APPROVAL_REQUESTED) return@command false
+        if (!displayed(task, call) || reviewRead(task, call) == ReadReview.INDIVIDUAL) return@command false
         val category = call.category ?: return@command false
-        if (category != dev.ai.elements.core.model.ToolCategory.READ && category != dev.ai.elements.core.model.ToolCategory.FETCH &&
-            category != dev.ai.elements.core.model.ToolCategory.SEARCH) return@command false
         val grant = Grant(call.name, category, scopeLabel, additionalCalls, scopeOf)
         val pending = run.approval ?: return@command false
         if (pending.isCompleted || !grant.matches(task, call)) return@command false
         val ok = resolve(task, call.id, "APPROVED_SCOPE", true, pending, ToolDecision(true)) {
-            request.matches(it) && grant.matches(it, call)
+            request.matches(it) && reviewRead(it, call) != ReadReview.INDIVIDUAL && grant.matches(it, call)
         }
         if (ok) run.setGrant(grant)
         ok
@@ -1101,9 +1170,15 @@ class TaskRuntime(
                     val current = current()
                     val call = currentToolApproval()?.takeIf { it.id == toolCallId }
                     val permit = grant
-                    if (call != null && permit != null && permit.matches(current, call)) {
+                    val mode = call?.let { reviewRead(current, it) }
+                    if (call != null && mode == ReadReview.AUTOMATIC) {
+                        setGrant(null)
+                        resolve(current, toolCallId, "AUTO_APPROVED", true, pending, ToolDecision(true)) {
+                            reviewRead(it, call) == ReadReview.AUTOMATIC
+                        }
+                    } else if (call != null && mode != ReadReview.INDIVIDUAL && permit != null && permit.matches(current, call)) {
                         val ok = resolve(current, toolCallId, "AUTO_APPROVED", true, pending, ToolDecision(true)) {
-                            permit.matches(it, call)
+                            reviewRead(it, call) != ReadReview.INDIVIDUAL && permit.matches(it, call)
                         }
                         if (!ok || --permit.remaining == 0) setGrant(null)
                     } else {

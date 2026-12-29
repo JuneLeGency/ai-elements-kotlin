@@ -27,6 +27,8 @@ import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.harness.runtime.EffectJournal
 import dev.ai.elements.harness.runtime.EffectStatus
 import dev.ai.elements.harness.runtime.deliverReconciled
+import dev.ai.elements.harness.runtime.reviewedTaskPolicy
+import dev.ai.elements.harness.runtime.ReadReview
 import dev.ai.elements.harness.runtime.guardedTaskPolicy
 import dev.ai.elements.harness.runtime.TaskPolicy
 import dev.ai.elements.harness.runtime.TaskRuntime
@@ -188,7 +190,7 @@ class DeliveryBudgetConsumerTest {
         val queue = temp.root.resolve("queue.json")
         val task = AgentTask("opaque", "room", "attempt", "worker", "deliver", 1, AgentTaskStatus.COMPLETED)
         var authorized = true
-        val policy = guardedTaskPolicy({ TaskPolicy() }) { authorized }
+        val policy = reviewedTaskPolicy(guardedTaskPolicy({ TaskPolicy() }) { authorized }) { _, _ -> ReadReview.INDIVIDUAL }
         policy(task)
         val box = TaskOutbox(queue)
         box.enqueue(task, setOf(DeliveryChannel.CHAT))

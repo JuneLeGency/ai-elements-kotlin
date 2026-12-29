@@ -661,6 +661,15 @@ public final class dev/ai/elements/harness/runtime/ReadRecoverySignal : java/lan
 	public static fun values ()[Ldev/ai/elements/harness/runtime/ReadRecoverySignal;
 }
 
+public final class dev/ai/elements/harness/runtime/ReadReview : java/lang/Enum {
+	public static final field AUTOMATIC Ldev/ai/elements/harness/runtime/ReadReview;
+	public static final field GROUP Ldev/ai/elements/harness/runtime/ReadReview;
+	public static final field INDIVIDUAL Ldev/ai/elements/harness/runtime/ReadReview;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/ai/elements/harness/runtime/ReadReview;
+	public static fun values ()[Ldev/ai/elements/harness/runtime/ReadReview;
+}
+
 public final class dev/ai/elements/harness/runtime/ReconciliationDiscrepancy {
 	public fun <init> (Ljava/lang/String;Ldev/ai/elements/harness/runtime/DiscrepancyReason;Ljava/math/BigDecimal;Ljava/math/BigDecimal;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -1127,6 +1136,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 	public final fun answer (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/chat/InputResponse;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun answerFromParent (Ldev/ai/elements/harness/runtime/TaskInteraction;Ldev/ai/elements/core/chat/InputResponse;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun approveForRun (Ldev/ai/elements/harness/runtime/TaskInteraction;Ljava/lang/String;ILkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun approveGroup (Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun attach (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/ai/elements/core/model/Message;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun await (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun cancel (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -1162,6 +1172,7 @@ public final class dev/ai/elements/harness/runtime/TaskRuntime {
 public final class dev/ai/elements/harness/runtime/TaskRuntimeKt {
 	public static final fun gatedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
 	public static final fun guardedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function1;
+	public static final fun reviewedTaskPolicy (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lkotlin/jvm/functions/Function1;
 }
 
 public final class dev/ai/elements/harness/runtime/TaskSourcesKt {
