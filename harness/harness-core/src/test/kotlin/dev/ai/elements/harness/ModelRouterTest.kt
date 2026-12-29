@@ -269,13 +269,15 @@ data: {"type":"message_delta","usage":{"output_tokens":7}}""",
 
     @Test fun noSwitchAfterPartialOutputOrDownstreamFailure() = runBlocking<Unit> {
         val binding = router.model(profile, { true })
-        replies += Reply(200, finish.replace("true", "false") + """{"error":"private-upstream"}""" + "\n")
-        binding.failure()
+        repeat(120) {
+            replies += Reply(200, finish.replace("true", "false") + """{"error":"private-upstream"}""" + "\n")
+            binding.failure()
+        }
         replies += Reply(200, finish)
         val ex = ChatBackendException("host stopped", statusCode = 503)
         val failure = runCatching { binding.run().collect { throw ex } }.exceptionOrNull()
         assertSame(ex, failure)
-        assertEquals(listOf("first", "first"), models)
+        assertEquals(List(121) { "first" }, models)
     }
 
     @Test fun cancellingAfterTheFirstChunkUnblocksTheReader() = runBlocking<Unit> {

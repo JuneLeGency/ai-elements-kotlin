@@ -17,7 +17,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
 import okhttp3.ConnectionPool
@@ -166,9 +165,25 @@ class ModelRouter(candidates: List<ModelCandidate>, fallbackOn: Set<Int> = empty
         var outcome = ModelAttemptOutcome.FAILED
         var inBandError = false
         try {
-            // Flow.catch only sees upstream failures. A collector/storage error must never
-            // result in a second model request, even when it looks like an HTTP rejection.
-            backend.stream(history).catch { failure ->
+            // A producer error racing with a cancelled emit can escape Flow.catch with
+            // the cancellation suppressed. Sanitize at the collection boundary instead.
+            // Never classify a host collector/storage failure as a provider rejection.
+            var downstream: Throwable? = null
+            try {
+                backend.stream(history).collect { event ->
+                    emitted = true
+                    if (event is ChatEvent.Error) inBandError = true
+                    try {
+                        emit(event)
+                    } catch (error: Throwable) {
+                        downstream = error
+                        throw error
+                    }
+                }
+            } catch (failure: Throwable) {
+                downstream?.let { error ->
+                    if (error !is CancellationException || error === failure) throw error
+                }
                 currentCoroutineContext().ensureActive()
                 val transportError = (failure as? ChatBackendException)?.cause
                 when {
@@ -185,10 +200,6 @@ class ModelRouter(candidates: List<ModelCandidate>, fallbackOn: Set<Int> = empty
                     failure is Exception -> throw ChatBackendException("Model request failed.")
                     else -> throw failure
                 }
-            }.collect { event ->
-                emitted = true
-                if (event is ChatEvent.Error) inBandError = true
-                emit(event)
             }
             if (rejected == null && !inBandError) outcome = ModelAttemptOutcome.COMPLETED
             return rejected
