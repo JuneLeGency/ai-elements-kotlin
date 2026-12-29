@@ -62,12 +62,26 @@ abstract class ReadRecoveryWorker(context: Context, params: WorkerParameters) : 
             taskId: String,
             runId: String,
             initialDelayMillis: Long = 0,
+        ) = schedule(context, worker, taskId, runId, initialDelayMillis, NetworkType.CONNECTED)
+
+        /** For on-device reads only. No network constraint, with the same unique run and retry limits. */
+        suspend fun enqueueLocal(
+            context: Context,
+            worker: Class<out ReadRecoveryWorker>,
+            taskId: String,
+            runId: String,
+            initialDelayMillis: Long = 0,
+        ) = schedule(context, worker, taskId, runId, initialDelayMillis, NetworkType.NOT_REQUIRED)
+
+        private suspend fun schedule(
+            context: Context, worker: Class<out ReadRecoveryWorker>, taskId: String,
+            runId: String, initialDelayMillis: Long, network: NetworkType,
         ) = withContext(Dispatchers.IO) {
             require(initialDelayMillis >= 0)
             val name = workName(taskId, runId)
             val request = OneTimeWorkRequest.Builder(worker)
                 .setInputData(androidx.work.workDataOf(TASK to taskId, RUN to runId))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
                 .setInitialDelay(initialDelayMillis, TimeUnit.MILLISECONDS)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()

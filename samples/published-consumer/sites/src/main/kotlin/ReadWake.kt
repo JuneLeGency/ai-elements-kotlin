@@ -33,3 +33,7 @@ class ReadWake(context: Context, params: WorkerParameters) : ReadRecoveryWorker(
 suspend fun wakeWhenConnected(context: Context, taskId: String, runId: String) {
     ReadRecoveryWorker.enqueue(context, ReadWake::class.java, taskId, runId)
 }
+
+suspend fun wakeLocalRead(context: Context, taskId: String, runId: String) {
+    ReadRecoveryWorker.enqueueLocal(context, ReadWake::class.java, taskId, runId)
+}
