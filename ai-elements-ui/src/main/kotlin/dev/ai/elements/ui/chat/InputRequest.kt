@@ -5,6 +5,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -82,7 +88,7 @@ fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, 
  * Drop it when access ends. It is neither a persisted response nor an approval.
  */
 class InputDraft(val request: InputRequest) {
-    internal val form = request.schema?.let { FormValues(it) }
+    internal val form = request.schema?.let { FormValues(it, request.message) }
     internal var sent by mutableStateOf(false)
 
     /** Re-enable editing only after the host knows the previous submission was not accepted. */
@@ -171,7 +177,7 @@ fun SchemaForm(schema: JsonObject, onSubmit: (JsonObject) -> Unit, onDecline: ()
     FormContent(remember(schema) { FormValues(schema) }, onSubmit, onDecline, modifier)
 }
 
-internal class FormValues(schema: JsonObject) {
+internal class FormValues(schema: JsonObject, val question: String? = null) {
     val fields = SchemaField.all(schema)
     val values = mutableStateMapOf<String, Any>().apply {
         fields.forEach { field -> field.initial()?.let { put(field.name, it) } }
@@ -184,7 +190,11 @@ private fun FormContent(form: FormValues, onSubmit: (JsonObject) -> Unit, onDecl
     val values = form.values
     val errors = fields.associate { it.name to it.error(values[it.name]) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(AiSpacing.m)) {
-        fields.forEach { field -> Field(field, values[field.name], errors[field.name]) { values[field.name] = it } }
+        fields.forEach { field ->
+            val inHeading = fields.size == 1 && field.asList && field.title.isNotBlank() &&
+                form.question?.contains(field.title) == true && LocalAiElementStyle.current[AiElementSlot.Form]?.decorated == true
+            Field(if (inHeading) field.copy(title = "") else field, values[field.name], errors[field.name]) { values[field.name] = it }
+        }
         Actions(
             onDecline = onDecline,
             primary = stringResource(R.string.ai_submit),
@@ -205,7 +215,7 @@ private fun Field(field: SchemaField, value: Any?, error: FieldError?, onChange:
                 Switch(checked = value == true, onCheckedChange = { onChange(it) }, modifier = tag)
             }
             SchemaField.Kind.CHOICE, SchemaField.Kind.CHOICES -> {
-                Text(label, style = MaterialTheme.typography.bodyMedium)
+                ChoiceLabel(field, label)
                 // A question reads before its options.
                 field.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 val picked = value as? SchemaField.Picked ?: SchemaField.Picked()
@@ -225,6 +235,8 @@ private fun Field(field: SchemaField, value: Any?, error: FieldError?, onChange:
                                 onValueChange = { onChange(SchemaField.Picked(other = it)) },
                                 placeholder = { Text(stringResource(R.string.ai_input_other)) },
                                 singleLine = true,
+                                shape = if (LocalAiElementStyle.current[AiElementSlot.Form]?.decorated == true)
+                                    RoundedCornerShape(14.dp) else MaterialTheme.shapes.extraSmall,
                                 modifier = Modifier.fillMaxWidth().padding(top = AiSpacing.xs).testTag("input-other-${field.name}"),
                             )
                         }
@@ -266,7 +278,42 @@ private fun Field(field: SchemaField, value: Any?, error: FieldError?, onChange:
 }
 
 @Composable
+private fun ChoiceLabel(field: SchemaField, label: String) {
+    if (field.title.isNotBlank()) Text(label, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
 private fun ChoiceRow(option: SchemaField.Option, selected: Boolean, single: Boolean, fieldName: String, onClick: () -> Unit) {
+    val style = LocalAiElementStyle.current[AiElementSlot.Form]
+    if (style?.decorated == true) {
+        val accent = style.accentColor
+        val outline = RoundedCornerShape(14.dp)
+        val mark = if (single) CircleShape else RoundedCornerShape(6.dp)
+        val click = if (single) Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+            else Modifier.toggleable(selected, role = Role.Checkbox, onValueChange = { onClick() })
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(outline)
+                .background(if (selected) accent.copy(alpha = .09f) else Color.Transparent)
+                .border(1.dp, if (selected) accent.copy(alpha = .62f) else MaterialTheme.colorScheme.outlineVariant, outline)
+                .then(click).testTag("input-option-$fieldName-${option.value}")
+                .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AiSpacing.m),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(option.title, style = MaterialTheme.typography.titleSmall)
+                option.description?.takeIf { it.isNotBlank() && it.trim() != option.title.trim() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = style.supportingColor)
+                }
+            }
+            Box(Modifier.size(21.dp).then(if (selected) Modifier.background(accent, mark)
+                else Modifier.border(1.5.dp, style.supportingColor.copy(alpha = .65f), mark)),
+                contentAlignment = Alignment.Center) {
+                if (selected) Icon(AiIcons.Check, null, Modifier.size(16.dp), tint = style.containerColor)
+            }
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

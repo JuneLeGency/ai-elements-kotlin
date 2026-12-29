@@ -168,7 +168,7 @@ private fun ToolCallContent(
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
                 val target = part.approvalTarget()
                 ConfirmationContent(
-                    title = stringResource(R.string.ai_allow_tool, part.displayName),
+                    title = if (target != null && style?.decorated == true) "" else stringResource(R.string.ai_allow_tool, part.displayName),
                     description = target ?: part.input.compactJson().ifBlank { stringResource(R.string.ai_no_arguments) },
                     onApprove = decide?.let { { it(ToolDecision(true)) } },
                     onDeny = decide?.let { { it(ToolDecision(false)) } },

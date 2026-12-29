@@ -110,12 +110,12 @@ internal fun ConfirmationContent(
             val badge = if (style?.decorated == true) {
                 Modifier.background(hand.copy(alpha = 0.10f), style.shape).padding(7.dp)
             } else Modifier
-            Icon(AiIcons.PanTool, null, badge.size(AiSize.compactIcon), hand)
+            if (title.isNotBlank()) Icon(AiIcons.PanTool, null, badge.size(AiSize.compactIcon), hand)
             Column(Modifier.weight(1f)) {
-                Text(title, style = if (decorated) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
+                if (title.isNotBlank()) Text(title, style = if (decorated) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
                 Text(
                     description,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (title.isBlank()) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                     color = style?.supportingColor ?: LocalContentColor.current,
                     maxLines = if (description.startsWith("https://") && description.length <= 2048) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
