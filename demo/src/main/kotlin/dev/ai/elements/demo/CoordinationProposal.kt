@@ -4,6 +4,7 @@ import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskAction
+import dev.ai.elements.harness.runtime.TaskDependency
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
@@ -18,12 +19,36 @@ internal data class GoalDraft(
     val candidates: List<AgentTask>,
     val nonce: String = UUID.randomUUID().toString(),
     val selected: Set<String> = emptySet(),
-    val repairCount: Int? = null,
-    val repairOf: dev.ai.elements.harness.runtime.TaskDependency? = null,
+    val repairInputs: List<TaskDependency> = emptyList(),
+    val repairOf: TaskDependency? = null,
     val staged: Boolean = false,
     val review: Boolean = false,
     val tomorrow: Boolean = false,
-)
+) {
+    val repairCount get() = if (repairOf == null) null else repairInputs.size - selected.size
+
+    /** Replacements occupy holes in the old order. Only a user selection can bind a newer run. */
+    fun slots(ids: Set<String>): List<AgentTask?> {
+        val chosen = candidates.filter { it.id in ids }
+        if (repairOf == null) return chosen
+        val originalIds = repairInputs.map { it.taskId }.toSet()
+        val replacements = chosen.filterNot { it.id in originalIds }.iterator()
+        return repairInputs.map { original ->
+            if (original.taskId in selected) {
+                chosen.singleOrNull { it.id == original.taskId && it.runId == original.runId }
+            } else if (original.taskId in ids) {
+                chosen.singleOrNull { it.id == original.taskId && it.runId != original.runId }
+            } else if (replacements.hasNext()) replacements.next() else null
+        }
+    }
+
+    fun resolve(ids: Set<String>): List<AgentTask>? {
+        if (ids.size !in 1..4 || repairOf != null && (ids.size != repairInputs.size || !ids.containsAll(selected))) return null
+        val rows = slots(ids).filterNotNull()
+        return rows.takeIf { rows.size == ids.size && rows.map { it.id }.toSet() == ids &&
+            rows.all { it.conversationId == conversation } }
+    }
+}
 
 internal fun dependentInstruction(text: String): String? {
     val request = text.trim()

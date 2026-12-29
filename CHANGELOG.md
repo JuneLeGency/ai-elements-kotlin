@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Preserve valid source positions when repairing a failed goal in the Demo. Require confirmation of replacements and recheck the exact source runs at admission.
+
 - Persist file provenance with new background requests and check it before dispatch. A workspace permission change invalidates old queued access. Protect damaged chat history from accidental replacement.
 
 - Recover a unique local file after process loss between its commit and the tool receipt. Reconcile the recorded intent and bytes before exposing it. Keep the attempt interrupted and require explicit reuse.

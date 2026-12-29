@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[上游变更后重新规划](../guides/personal-agent.md#coordination)**　小米 12 Pro 和 API 37 模拟器使用百炼 Qwen4-Max 验证。上游换轮后旧汇总在推理前停止，用户确认替代项后放行新汇总。有效来源只执行一次，顺序不变。
+
 ✅ **[跨任务文件接续](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 和 API 37 模拟器使用百炼 Qwen4-Max 实测两次进程强停。原文件引用在派发前重验，授权有效时接续，关闭并重开工作区权限后旧任务在本地停止。聊天记录损坏时禁止覆盖。
 
 ✅ **[工作区回执缺口](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 与 API 37 模拟器在文件写入后、工具返回前强停。重开后自动比对写前指纹、完整调用和文件内容，确认唯一成果供用户引用。保留原轮次中断状态，不自动重放写入。

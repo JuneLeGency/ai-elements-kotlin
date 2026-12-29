@@ -50,6 +50,8 @@ import java.util.Date
 
 @Composable
 private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<AgentTask>) {
+    val repairing = draft.repairOf != null
+    val reports by vm.automation.reports.collectAsStateWithLifecycle()
     var review by remember(draft.nonce) { mutableStateOf(draft.review) }
     var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
     var loop by remember(draft.nonce) { mutableStateOf(false) }
@@ -61,14 +63,14 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
     fun valid(task: AgentTask) = task.id to task.runId in live && vm.runtime.coordinates(task)
     AlertDialog(
         onDismissRequest = vm::dismissGoal,
-        title = { Text(stringResource(R.string.goal_create_after)) },
+        title = { Text(stringResource(if (repairing) R.string.stage_repair else R.string.goal_create_after)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("goal-selection")) {
                 draft.repairCount?.let {
                     Text(stringResource(R.string.stage_repair_detail, draft.selected.size, it),
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("stage-repair-info"))
                 }
-                Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
+                if (!repairing) Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.goal_after_prompt)) },
                     modifier = Modifier.fillMaxWidth().testTag("goal-instruction"))
                 Row(Modifier.fillMaxWidth().testTag("goal-review").toggleable(review) { review = it },
@@ -96,17 +98,38 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Checkbox(useNote, null)
                     Text(stringResource(R.string.goal_memory_opt))
                 }
-                for (task in draft.candidates) {
+                val slots = if (repairing) draft.slots(selected) else emptyList()
+                val ordered = if (repairing) slots.filterNotNull() + draft.candidates.filterNot { it.id in selected }
+                    else draft.candidates
+                for (task in ordered) {
                     val checked = task.id in selected
+                    val retained = draft.repairOf != null && task.id in draft.selected
+                    val limit = if (draft.repairOf == null) 4 else slots.size
+                    val editable = !retained && (checked || (selected.size < limit && valid(task)))
                     Row(Modifier.fillMaxWidth().testTag("goal-source-${task.id}")
-                        .toggleable(checked, enabled = checked || (selected.size < 4 && valid(task))) {
+                        .toggleable(checked, enabled = editable) {
                             selected = if (it) selected + task.id else selected - task.id
                         }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked, null, enabled = checked || (selected.size < 4 && valid(task)))
+                        if (retained) {
+                            androidx.compose.material3.Icon(DemoIcons.Lock, null, Modifier.padding(end = 6.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else Checkbox(checked, null, enabled = editable)
+                        val position = slots.indexOfFirst { it?.id == task.id }
+                        val prefix = if (position < 0) "" else "${position + 1}. "
                         Column {
-                            Text(maskText(task.goal), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(if (valid(task)) taskIdentity(task) else stringResource(R.string.personal_task_changed),
-                                style = MaterialTheme.typography.labelSmall)
+                            Text(prefix + maskText(task.goal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val summary = if (repairing && valid(task)) reports.singleOrNull {
+                                it.taskId == task.id && it.runId == task.runId &&
+                                    it.conversationId == draft.conversation && it.status == AgentTaskStatus.COMPLETED
+                            }?.summary else null
+                            val detail = when {
+                                !valid(task) -> stringResource(R.string.personal_task_changed)
+                                !repairing -> taskIdentity(task)
+                                else -> "v${task.attempts.size} · " +
+                                    (summary?.let(::maskText) ?: stringResource(statusLabel(task.status)))
+                            }
+                            Text(detail, style = MaterialTheme.typography.labelSmall, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -115,9 +138,11 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
         confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
                 if (staged && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
-                (draft.repairCount == null || selected.size >= draft.selected.size + draft.repairCount) &&
+                draft.resolve(selected) != null &&
                 draft.candidates.filter { it.id in selected }.all(::valid),
-            modifier = Modifier.testTag("goal-commit")) { Text(stringResource(R.string.goal_after_start)) } },
+            modifier = Modifier.testTag("goal-commit")) {
+                Text(stringResource(if (repairing) R.string.stage_repair else R.string.goal_after_start))
+            } },
         dismissButton = { TextButton(onClick = vm::dismissGoal) { Text(stringResource(R.string.cancel)) } },
     )
 }

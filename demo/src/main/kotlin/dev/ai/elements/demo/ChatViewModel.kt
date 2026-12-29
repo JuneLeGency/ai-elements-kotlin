@@ -165,20 +165,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             GoalDraft(owner, runtime.routeOwner(providers.selected), proposal, choices, selected = setOf(actual.id))
         } else {
             if (actual.status != AgentTaskStatus.FAILED || !actual.isDependentGoal) return
-            val repair = actual.dependencies().repair(live) { source ->
-                runtime.coordinates(source) && automation.reports.value.any {
-                    it.taskId == source.id && it.runId == source.runId && it.summary.isNotBlank()
-                }
-            }
+            val plan = actual.dependencies()
+            val repair = plan.repair(live) { demo.dependentGoals.repairable(actual, it, allowWaiting = false) }
             // A replacement reruns the review chain and never treats the stale draft as evidence.
-            val oldDraft = actual.dependencies().required.last().taskId.takeIf { actual.isFinalStage }
+            val oldDraft = plan.required.last().taskId.takeIf { actual.isFinalStage }
+            val inputs = plan.required.filterNot { it.taskId == oldDraft }
             val keep = repair.retained.map { it.taskId }.filterNot { it == oldDraft }.toSet()
-            val replace = repair.unresolved.filterNot { it.taskId == oldDraft }.map { it.taskId }
             GoalDraft(owner, runtime.routeOwner(providers.selected), actual.goal,
-                choices.filterNot { it.id == oldDraft }.sortedByDescending { it.id in replace },
+                choices.filter { it.id != oldDraft && demo.dependentGoals.repairable(actual, it, allowWaiting = true) }
+                    .sortedBy { candidate -> inputs.indexOfFirst { it.taskId == candidate.id }.takeIf { it >= 0 } ?: Int.MAX_VALUE },
                 nonce = "repair-${actual.id}-${actual.runId}",
                 repairOf = dev.ai.elements.harness.runtime.TaskDependency(actual.id, actual.runId),
-                selected = keep, repairCount = replace.size, staged = actual.isDraftStage || actual.isFinalStage,
+                selected = keep, repairInputs = inputs, staged = actual.isDraftStage || actual.isFinalStage,
                 review = actual.reviewBeforeJoin, tomorrow = actual.stageDeadline > 0)
         }
         dismissSummary()
@@ -200,19 +198,27 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val note = if (useNote) runtime.pinGoalNote() else ""
                 if (conversationId.value != draft.conversation || runtime.routeOwner(providers.selected) != draft.owner)
                     return@taskAction false
-                val sources = draft.candidates.filter { it.id in ids }
+                val sources = draft.resolve(ids) ?: return@taskAction false
                 val live = taskRuntime.tasks.value
                 if (sources.size != ids.size || sources.any { expected ->
                         live.none { it.id == expected.id && it.runId == expected.runId &&
                             it.conversationId == draft.conversation && runtime.coordinates(it) }
                     }) return@taskAction false
                 val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources)
-                if (draft.repairCount != null && ids.size < draft.selected.size + draft.repairCount) return@taskAction false
                 if (staged || draft.repairOf != null) {
                     require(finalAt >= 0)
                     taskRuntime.submitStagesOnce(draft.conversation, "review-" + draft.nonce,
                         if (staged) 2 else 1, draft.repairOf) { index, earlier ->
                         check(runtime.routeOwner(providers.selected) == draft.owner)
+                        // Recheck while the runtime owns the queue lock. A dialog can outlive a source.
+                        draft.repairOf?.let { target ->
+                            val failed = taskRuntime.tasks.value.single { it.id == target.taskId && it.runId == target.runId }
+                            check(failed.status == AgentTaskStatus.FAILED && failed.conversationId == draft.conversation &&
+                                failed.isDependentGoal && runtime.coordinates(failed) &&
+                                sources.all { source ->
+                                    demo.dependentGoals.repairable(failed, source, allowWaiting = source.id !in draft.selected)
+                                })
+                        }
                         val key = if (index == 0) runtime.goalRoute(plan, review, draft = staged, note = note) else {
                             val links = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources + earlier)
                             runtime.goalRoute(links, false, finalAt = finalAt, loop = loop, note = note)

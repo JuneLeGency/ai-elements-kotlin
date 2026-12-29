@@ -25,6 +25,30 @@ class DependentGoalTest {
         }.isFailure)
     }
 
+    @Test fun repairLocksRetainedRunsAndPreservesPositionsAcrossChanges() {
+        val second = original.copy(id = "two", runId = "old")
+        val third = original.copy(id = "three", runId = "three")
+        val fourth = original.copy(id = "four", runId = "four")
+        val links = TaskDependencies.capture("room", listOf(original, second, third)).required
+        val replacement = second.copy(runId = "revised")
+        val draft = GoalDraft("room", "owner", "merge", listOf(replacement, fourth, third, original),
+            selected = setOf("one", "three"), repairInputs = links,
+            repairOf = dev.ai.elements.harness.runtime.TaskDependency("join", "failed"))
+        assertEquals(listOf(original, null, third), draft.slots(draft.selected))
+        assertNull(draft.resolve(setOf("two", "three", "four")))
+        assertNull(draft.resolve(draft.selected))
+        assertNull(draft.resolve(draft.selected + setOf("two", "four")))
+        assertEquals(listOf(original, replacement, third), draft.resolve(draft.selected + "two"))
+        assertEquals(listOf(original, fourth, third), draft.resolve(draft.selected + "four"))
+        for (changed in listOf(original.copy(runId = "other"), original.copy(conversationId = "another"))) {
+            val stale = draft.copy(candidates = listOf(changed, replacement, third))
+            assertNull(stale.resolve(draft.selected + "two"))
+        }
+        assertNull(draft.copy(candidates = listOf(original, second, third)).resolve(draft.selected + "two"))
+        val multiple = draft.copy(selected = setOf("one"))
+        assertEquals(listOf(original, replacement, fourth), multiple.resolve(setOf("four", "one", "two")))
+    }
+
     @Test fun waitForResultsGrammarDoesNotCaptureEverydayConversation() {
         assertEquals("综合风险", dependentInstruction("等这些任务都完成后，综合风险"))
         assertEquals("compare", dependentInstruction("After both tasks finish, compare"))

@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Replanning after a source changes](../guides/personal-agent.md#coordination)** · On Xiaomi 12 Pro and API 37 with Bailian Qwen4-Max, a changed prerequisite stopped the original join before inference. The user confirmed a replacement and released the new join. The other source ran once and retained its position.
+
 ✅ **[Queued file handoff](../guides/personal-agent.md#workspace-recovery)** · Xiaomi 12 Pro and API 37 with Bailian Qwen4-Max verified two process stops, pinned file reuse after relaunch and local rejection after workspace access was revoked and restored. Conversation history refuses to overwrite malformed files.
 
 ✅ **[Missing workspace receipts](../guides/personal-agent.md#workspace-recovery)** · Xiaomi 12 Pro and API 37 emulator tests stopped the process after file commit but before the tool returned. On relaunch the Demo matched the original intent, call and file bytes. The interrupted attempt remained intact and the user could reference the verified file without repeating the write.

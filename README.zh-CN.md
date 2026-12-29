@@ -73,6 +73,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
+[修复依赖](docs/zh/guides/personal-agent.md#coordination)时只需替换失效项，已确认的结果保留原顺序。
+
 开发版支持[中断后继续使用已保存的文件](docs/zh/guides/personal-agent.md#workspace-recovery)。若文件已提交但回执尚未保存，Demo 自动核对写前指纹、原工具调用和文件内容，再由用户选择引用。新入队的后台文件请求会保留原版本，派发前复核授权和文件。
 
 开发版[执行详情](docs/zh/guides/personal-agent.md#run-progress)支持流式 Markdown、离线 Mermaid 图表、全屏缩放控件和模型返回的思考摘要。在 Demo 中点链接图标引用工具结果，长按图标查看操作说明。会话与执行设置收在「对话选项」。

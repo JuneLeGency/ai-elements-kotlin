@@ -94,6 +94,66 @@ class StageEvaluationTest {
                 compose.waitUntil(20_000) { tasks().size == 2 }
                 val second = tasks().single { it.id != first.id }
                 reported(second.id)
+                if (exercise == "repair") {
+                    val goal = "按所选来源顺序只列出两个预约码，用空格分开。"
+                    submit("/after $goal")
+                    node("goal-review").performScrollTo().performClick()
+                    for (input in listOf(first, second)) {
+                        node("goal-source-${input.id}").performScrollTo().performClick()
+                    }
+                    node("goal-commit").performClick()
+                    compose.waitUntil(20000) { tasks().size == 3 }
+                    val held = tasks().single { it.isDependentGoal }
+                    assertTrue(held.reviewBeforeJoin)
+                    assertEquals(AgentTaskStatus.QUEUED, held.status)
+                    val links = held.dependencies().required
+                    val keep = row(links.first().taskId)
+                    val change = row(links.last().taskId)
+                    val oldCode = if (change.id == first.id) "RIVER73" else "PINE42"
+                    val keptCode = if (keep.id == first.id) "RIVER73" else "PINE42"
+                    assertTrue(runBlocking {
+                        app.tasks.reviseGoal(change, "新预约已确认。只回复 LAKE88，不要使用工具。", app.runtime::coordinates)
+                    })
+                    compose.waitUntil(20000) { row(change.id).runId != change.runId }
+                    reported(change.id)
+                    val updated = row(change.id)
+                    compose.waitUntil(20000) {
+                        app.personalAutomation.reports.value.any { it.runId == held.runId && it.status == AgentTaskStatus.FAILED }
+                    }
+                    assertNull(row(held.id).attempts.single().startedAt)
+                    node("coord-summary").performClick()
+                    node("coord-results").performScrollToNode(hasTestTag("stage-repair-${held.id}"))
+                    node("stage-repair-${held.id}").performClick()
+                    node("goal-source-${keep.id}").assertIsOn().assertIsNotEnabled()
+                    node("goal-source-${updated.id}").assertIsOff()
+                    node("goal-commit").assertIsNotEnabled()
+                    node("goal-source-${updated.id}").performScrollTo().performClick()
+                    node("goal-commit").assertIsEnabled()
+                    val a = node("goal-source-${keep.id}").fetchSemanticsNode().boundsInRoot
+                    val b = node("goal-source-${updated.id}").fetchSemanticsNode().boundsInRoot
+                    assertTrue(a.top < b.top)
+                    shot("repair", true)
+                    node("goal-commit").performClick()
+                    compose.waitUntil(20000) { tasks().size == 4 }
+                    val repaired = tasks().single { it.isDependentGoal && it.id != held.id }
+                    assertEquals(listOf(keep.runId, updated.runId), repaired.dependencies().required.map { it.runId })
+                    assertTrue(repaired.reviewBeforeJoin)
+                    assertEquals(AgentTaskStatus.QUEUED, repaired.status)
+                    node("coord-summary").performClick()
+                    node("coord-results").performScrollToNode(hasTestTag("goal-release"))
+                    node("goal-release").performClick()
+                    reported(repaired.id)
+                    val answer = row(repaired.id).messages.last().text
+                    assertTrue(keptCode in answer && answer.indexOf("LAKE88") > answer.indexOf(keptCode))
+                    assertFalse(oldCode in answer)
+                    assertEquals(1, row(keep.id).attempts.size)
+                    assertEquals(2, row(change.id).attempts.size)
+                    assertEquals(1, app.personalAutomation.reports.value.count { it.runId == repaired.runId })
+                    assertFalse(row(held.id).unread)
+                    shot("repaired")
+                    app.settings.setSingleChat(null)
+                    return@use
+                }
                 if (cycle) {
                     val book = app.runtime.notebooks
                     val account = book.owner(profile)

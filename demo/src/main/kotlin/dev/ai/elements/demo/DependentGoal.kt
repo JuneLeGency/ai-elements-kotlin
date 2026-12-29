@@ -93,16 +93,30 @@ internal class DependentGoals(private val app: DemoApplication) {
         } finally { released.remove(task.runId) }
     }
 
-    fun progress(task: AgentTask): DependencyProgress {
+    fun progress(task: AgentTask): DependencyProgress = progress(task, task.dependencies())
+
+    // Existing results must remain ready. A newly selected active source may wait for delivery.
+    fun repairable(target: AgentTask, source: AgentTask, allowWaiting: Boolean): Boolean {
+        if (source.conversationId != target.conversationId || !app.runtime.coordinates(source) ||
+            (!source.isActive && source.status != AgentTaskStatus.COMPLETED)) return false
+        val single = TaskDependencies.capture(target.conversationId, listOf(source))
+        return when (progress(target, single).state) {
+            DependencyState.READY -> true
+            DependencyState.WAITING -> allowWaiting && source.isActive
+            else -> false
+        }
+    }
+
+    private fun progress(task: AgentTask, plan: TaskDependencies): DependencyProgress {
         val delivered = automation.reports.value
         val failures = automation.alerts.failures.value
-        return task.dependencies().evaluate(app.tasks.tasks.value, authorized = { upstream ->
+        return plan.evaluate(app.tasks.tasks.value, authorized = { upstream ->
             app.runtime.sameGoalOwner(upstream, task) && automation.permitsChat(upstream) &&
                 delivered.none { it.taskId == upstream.id && it.runId == upstream.runId && it.summary.isBlank() } &&
                 failures.none { it.taskId == upstream.id && it.runId == upstream.runId && it.channel == DeliveryChannel.CHAT }
         }, delivered = { upstream ->
-            delivered.any { it.conversationId == task.conversationId && it.taskId == upstream.id &&
-                it.runId == upstream.runId && it.status == AgentTaskStatus.COMPLETED && it.summary.isNotBlank() }
+            delivered.singleOrNull { it.conversationId == task.conversationId && it.taskId == upstream.id &&
+                it.runId == upstream.runId }?.let { it.status == AgentTaskStatus.COMPLETED && it.summary.isNotBlank() } == true
         })
     }
 

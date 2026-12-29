@@ -1,4 +1,4 @@
-"""W1 on a preinstalled, isolated Android fixture. Never supply a production package."""
+"""W1 and P3 on a preinstalled, isolated Android fixture. Never supply a production package."""
 import argparse
 import hashlib
 import http.server
@@ -36,7 +36,9 @@ def main():
     parser.add_argument("--receipt-gap", action="store_true", help="Stop after local commit before the tool can return")
     parser.add_argument("--handoff", choices=["none", "resume", "revoke"], default="none",
                         help="Force-stop again after enqueue, optionally rotate workspace access first")
+    parser.add_argument("--replan", action="store_true", help="Replace a changed prerequisite before releasing a held join")
     args = parser.parse_args()
+    require(not args.replan or (args.handoff == "none" and not args.receipt_gap), "Select one scenario")
     logs = args.output
     logs.mkdir(parents=True, exist_ok=False)
     adb = [os.environ.get("SHARED_ADB", "adb"), "-s", args.serial]
@@ -91,6 +93,9 @@ def main():
             tools = [call["function"]["name"] for m in messages for call in m.get("tool_calls", [])]
             record = dict(seconds=round(time.monotonic() - start, 2), tools=tools,
                           reference=b"User-selected excerpts" in raw, resumed=release.is_set())
+            if args.replan and b"Selected task results" in raw:
+                record["join"] = True
+                require(b"LAKE88" in raw and ((b"RIVER73" in raw) != (b"PINE42" in raw)), "Stale dependency")
             records.append(record)
             if not release.is_set() and any(m.get("role") == "tool" and "sha256" in str(m.get("content"))
                                             and "total,1080" in str(m.get("content")) for m in messages):
@@ -122,9 +127,12 @@ def main():
                               capture_output=True, timeout=8).stdout
 
     def phase(name):
+        suite = "StageEvaluationTest" if args.replan else "WorkspaceRecoveryEvaluationTest"
+        method = "coordinate" if args.replan else "resumeFromVerifiedFile"
         command = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "goalPhase", name,
+                         "-e", "exercise", "repair" if args.replan else "workspace",
                          "-e", "handoff", args.handoff, "-e", "receiptGap", str(args.receipt_gap).lower(), "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
-                         "-e", "fixtureId", token, "-e", "class", "dev.ai.elements.demo.WorkspaceRecoveryEvaluationTest",
+                         "-e", "fixtureId", token, "-e", "class", "dev.ai.elements.demo." + suite,
                          test + "/androidx.test.runner.AndroidJUnitRunner"]
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
@@ -133,7 +141,7 @@ def main():
                     if proc.poll() is not None:
                         break
                     pid = device("shell", "pidof", app, "||", "true")
-                    if pid.isdigit() and "started: resumeFromVerifiedFile" in device(
+                    if pid.isdigit() and f"started: {method}" in device(
                             "shell", "logcat", "-d", "--pid=" + pid, "-s", "TestRunner:I"):
                         time.sleep(1)
                         focus = device("shell", "dumpsys window |grep mCurrentFocus=")
@@ -172,6 +180,11 @@ def main():
         device("reverse", "--no-rebind", remote, remote)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
+            if args.replan:
+                phase("staged")
+                require(len(records) == 4 and records[-1].get("join") and not violation.is_set(), "Unexpected model requests")
+                print("Replan passed", flush=True)
+                return
             phase("workspace")
             print("Interrupted before tool receipt" if args.receipt_gap else "Interrupted after verified publication", flush=True)
             release.set()
@@ -194,8 +207,8 @@ def main():
             server.shutdown()
             device("reverse", "--remove", remote)
             (logs / "requests.json").write_text(json.dumps(records, indent=2))
-            for name in ("active", "recovered", "result"):
-                image = pull(marker + "-" + name + ".png")
+            for name in (("repair", "repaired") if args.replan else ("active", "recovered", "result")):
+                image = pull(("files/" if args.replan else marker + "-") + name + ".png")
                 if image.startswith(b"\x89PNG"):
                     (logs / (name + ".png")).write_bytes(image)
 

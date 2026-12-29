@@ -451,6 +451,8 @@ The runtime evaluates references and returns inputs only when all are ready. Per
 
 ## Development build · Coordinate tasks { #coordination }
 
+If a prerequisite changes before synthesis, the old join stops. Open the task summary and choose to replan. Locked sources retain their delivered runs. Numbers show the input order. Review the version and excerpt before confirming each replacement. A newer run is never preselected. If a retained source changes again, reopen the plan. Create a new goal to change retained inputs or add more sources.
+
 In Personal assistant mode type `/summary` to inspect the current chat's delivered results. Unread failures or interruptions surface above the composer. Open the original run for diagnostics. No model call is needed for this local summary. Auto routing can include up to three recent authorized results from the same direct connection on the next turn. The total result excerpt budget is 1,200 characters. Existing `withTaskContext` callers still receive at most one result.
 
 - Use `follow up on Report: include prices` to add a turn. A vague reference such as `what about that task?` asks you to choose if several local assignments qualify. Confirmation targets one run. The Demo uses conservative local patterns, not a general language classifier.
