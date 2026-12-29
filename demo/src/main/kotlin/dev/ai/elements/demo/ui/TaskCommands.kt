@@ -156,18 +156,20 @@ private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTa
     }
 }
 
-@Composable
-internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<AgentTask>, reports: List<TaskReport>) {
-    val shown by vm.summary.collectAsStateWithLifecycle()
-    val panel by vm.taskPanel.collectAsStateWithLifecycle()
-    if (panel != null) return
-    val draft by vm.goalDraft.collectAsStateWithLifecycle()
-    draft?.takeIf { it.conversation == owner }?.let {
-        GoalSelection(vm, it, tasks)
-        return
-    }
+private fun problem(t: AgentTask) = t.status == AgentTaskStatus.FAILED || t.status == AgentTaskStatus.INTERRUPTED
+
+internal data class CoordinationState(
+    val delivered: Map<Pair<String, String>, TaskReport>,
+    val rows: List<AgentTask>,
+    val urgent: AgentTask?,
+    val review: AgentTask?,
+    val offer: Boolean,
+) {
+    val shortcut get() = offer && urgent == null && review == null
+}
+
+internal fun coordinationState(vm: ChatViewModel, owner: String, tasks: List<AgentTask>, reports: List<TaskReport>): CoordinationState {
     val delivered = reports.filter { it.conversationId == owner }.associateBy { it.taskId to it.runId }
-    fun problem(t: AgentTask) = t.status == AgentTaskStatus.FAILED || t.status == AgentTaskStatus.INTERRUPTED
     fun waitingReview(t: AgentTask): Boolean =
         t.isDependentGoal && t.status == AgentTaskStatus.QUEUED && t.reviewBeforeJoin && runCatching {
             t.dependencies().required.all { delivered[it.taskId to it.runId]?.status == AgentTaskStatus.COMPLETED }
@@ -179,30 +181,40 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
         .thenByDescending { problem(it) }.thenByDescending { it.finishedAt ?: it.createdAt })
     val alerts = rows.filter(::problem)
     val done = rows.count { it.status == AgentTaskStatus.COMPLETED }
-    val counts = stringResource(R.string.coord_counts, done, rows.count { it.isActive }, alerts.size)
     val recoveryVisible = alerts.singleOrNull { it.unread }?.let {
         it.status == AgentTaskStatus.INTERRUPTED && it.restartable && !it.isDependentGoal
     } == true && rows.none { it.needsAttention || waitingReview(it) }
     val offerSummary = alerts.any { it.unread } || done >= 2 || done == 1 && rows.size > 1 || rows.any { it.isDependentGoal }
-    if (!recoveryVisible && offerSummary) {
-        val urgent = alerts.firstOrNull { it.unread }
-        val waiting = rows.firstOrNull(::waitingReview)
-        val advice = rows.firstOrNull { it.unread && it.nextSuggestion() != null }?.nextSuggestion()
+    return CoordinationState(delivered, rows, alerts.firstOrNull { it.unread }, rows.firstOrNull(::waitingReview),
+        !recoveryVisible && offerSummary)
+}
+
+@Composable
+internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<AgentTask>, reports: List<TaskReport>, state: CoordinationState) {
+    val shown by vm.summary.collectAsStateWithLifecycle()
+    val panel by vm.taskPanel.collectAsStateWithLifecycle()
+    if (panel != null) return
+    val draft by vm.goalDraft.collectAsStateWithLifecycle()
+    draft?.takeIf { it.conversation == owner }?.let {
+        GoalSelection(vm, it, tasks)
+        return
+    }
+    val (delivered, rows, urgent, waiting) = state
+    if (state.offer && !state.shortcut) {
         val label = when {
             urgent?.isDependentGoal == true && urgent.status == AgentTaskStatus.FAILED ->
                 stringResource(R.string.stage_suggest_repair) + " · " + maskText(urgent.goal)
             urgent != null -> stringResource(statusLabel(urgent.status)) + " · " + maskText(urgent.goal)
-            waiting != null -> stringResource(R.string.goal_release) + " · " + maskText(waiting.goal)
-            advice != null -> stringResource(R.string.coord_summary)
-            else -> stringResource(R.string.reply_combine)
+            else -> stringResource(R.string.goal_release) + " · " + maskText(requireNotNull(waiting).goal)
         }
         TextButton(onClick = vm::showSummary, modifier = Modifier.testTag("coord-summary")) {
-            Text(label,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (urgent == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
         }
     }
     if (shown != owner) return
+    val counts = stringResource(R.string.coord_counts, rows.count { it.status == AgentTaskStatus.COMPLETED },
+        rows.count { it.isActive }, rows.count(::problem))
     AlertDialog(
         onDismissRequest = vm::dismissSummary,
         title = { Text(stringResource(R.string.coord_summary)) },

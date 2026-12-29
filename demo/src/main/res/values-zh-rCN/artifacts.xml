@@ -1,6 +1,6 @@
 <resources>
     <string name="art_progress">查看进度</string>
-    <string name="art_calls">查看过程 · 工具调用 %1$d 次  ›</string>
+    <string name="art_calls">工具 · %1$d</string>
     <string name="art_save">保存网页到沙箱</string>
     <string name="art_saved">任务沙箱 · %1$d 字节</string>
     <string name="art_run">离线运行</string>

@@ -29,6 +29,7 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.ui.code.Artifact
+import dev.ai.elements.ui.icons.AiIcons
 import kotlinx.coroutines.*
 
 @Composable
@@ -157,12 +158,10 @@ private fun TaskFileCard(
     val caption = if (history) (if (title == null) "" else "$name · ") + stringResource(R.string.art_saved, file.sizeBytes)
         else (if (web) "HTML" else name.substringAfterLast('.').uppercase()) + "   ·   v$ordinal"
     Artifact(label, description = caption, actions = {
-        Button(onClick = ::open, enabled = !busy,
-            modifier = Modifier.padding(end = 8.dp).testTag(if (history) "history-preview-$run" else "preview-$run"),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
-            Icon(if (web) DemoIcons.PlayArrow else DemoIcons.Visibility, null, Modifier.size(19.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(action)
+        FilledTonalIconButton(onClick = ::open, enabled = !busy,
+            modifier = Modifier.padding(end = 8.dp).size(48.dp)
+                .testTag(if (history) "history-preview-$run" else "preview-$run")) {
+            Icon(if (web) DemoIcons.PlayArrow else DemoIcons.Visibility, action)
         }
     }) {
         Column {
@@ -176,34 +175,21 @@ private fun TaskFileCard(
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 if (canEdit) {
-                    TextButton(onClick = { editing = true }, modifier = Modifier.testTag("edit-$run")) {
-                        Icon(DemoIcons.EditNote, null, Modifier.size(19.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(stringResource(R.string.art_edit))
-                    }
+                    ChatAction(DemoIcons.EditNote, stringResource(R.string.art_edit), "edit-$run") { editing = true }
                 }
                 val references = LocalReferenceDraft.current
                 val reply = task.runSnapshot(documents.run)?.messages?.singleOrNull()
                 if (references != null && reply != null) {
-                    TextButton(onClick = {
+                    ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-file-$run") {
                         references.pick(ReferenceKey(ReferenceKind.FILE, reply.id, task.id, documents.run, file = file))
-                    }, modifier = Modifier.testTag("quote-file-$run")) {
-                        Icon(DemoIcons.FileUpload, null, Modifier.size(18.dp))
-                        Text(stringResource(R.string.ref_quote))
                     }
                 }
                 if (versionLabel != null) {
-                    TextButton(onClick = switchVersion, enabled = !saving && !busy,
-                        modifier = Modifier.testTag("version-$run")) {
-                        Text(stringResource(versionLabel))
-                    }
+                    ChatAction(AiIcons.SwapHoriz, stringResource(versionLabel), "version-$run",
+                        enabled = !saving && !busy, onClick = switchVersion)
                 }
-                TextButton(onClick = ::saveCopy, enabled = !saving && !busy,
-                    modifier = Modifier.testTag("export-$run")) {
-                    Icon(DemoIcons.Download, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(stringResource(R.string.art_export))
-                }
+                ChatAction(DemoIcons.Download, stringResource(R.string.art_export), "export-$run",
+                    enabled = !saving && !busy, onClick = ::saveCopy)
             }
         }
     }
@@ -218,8 +204,8 @@ private fun TaskFileCard(
                         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text("v$ordinal", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelMedium)
-                        if (canEdit) TextButton(onClick = { editing = true }, modifier = Modifier.testTag("preview-edit")) {
-                            Text(stringResource(R.string.art_edit))
+                        if (canEdit) ChatAction(DemoIcons.EditNote, stringResource(R.string.art_edit), "preview-edit") {
+                            editing = true
                         }
                         IconButton(onClick = ::saveCopy, enabled = !saving) {
                             Icon(DemoIcons.Download, stringResource(R.string.art_export))

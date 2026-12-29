@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.ui.icons.AiIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -155,14 +157,11 @@ internal fun progressRows(
             onInspect = { inspect(run.id, run.runId, it) },
         ) {
             if (run.needsAttention) {
-                TextButton(onClick = { respond(run.id, run.runId) },
-                    modifier = Modifier.testTag("respond-run-${run.runId}")) {
-                    Text(stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond))
-                }
+                ChatAction(DemoIcons.EditNote,
+                    stringResource(if (run.runId in directRuns) R.string.parent_respond else R.string.route_respond),
+                    "respond-run-${run.runId}") { respond(run.id, run.runId) }
             } else {
-                TextButton(onClick = open, modifier = Modifier.testTag("progress-${run.runId}")) {
-                    Text(stringResource(R.string.art_progress))
-                }
+                ChatAction(AiIcons.OpenInFull, stringResource(R.string.art_progress), "progress-${run.runId}", onClick = open)
             }
         }
     }
@@ -254,37 +253,45 @@ internal fun reportsFor(
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
-                    val more: (@Composable () -> Unit)? = if ((fold || full != null) && source == null) {
-                        @Composable {
-                            TextButton(onClick = { expanded.value = !expanded.value },
-                                modifier = Modifier.testTag("instructions-${report.runId}")) {
-                                Text(stringResource(when {
-                                    expanded.value -> R.string.art_less
-                                    fold -> R.string.art_more
-                                    else -> R.string.art_full
-                                }))
+                    val references = LocalReferenceDraft.current
+                    val calls = steps.timelineRows()
+                    val details = stringResource(R.string.route_open_run)
+                    val showMore = (fold || full != null) && source == null
+                    val showNext = onNext != null && task.runId == report.runId && task.nextSuggestion() != null
+                    val showQuote = !published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
+                        references != null && reply.text.isNotBlank()
+                    val actions: @Composable () -> Unit = {
+                        FlowRow {
+                            if (showMore) {
+                                ChatAction(if (expanded.value) AiIcons.Remove else AiIcons.Add,
+                                    stringResource(when {
+                                        expanded.value -> R.string.art_less
+                                        fold -> R.string.art_more
+                                        else -> R.string.art_full
+                                    }), "instructions-${report.runId}") { expanded.value = !expanded.value }
+                            }
+                            if (showQuote) {
+                                ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-task-${report.runId}") {
+                                    references.pick(dev.ai.elements.demo.ReferenceKey(dev.ai.elements.demo.ReferenceKind.TASK,
+                                        reply.id, task.id, report.runId))
+                                }
+                            }
+                            if (showNext) {
+                                ChatAction(AiIcons.PlaylistAdd, stringResource(R.string.stage_adopt),
+                                    "chat-next-${report.runId}") { onNext(task) }
                             }
                         }
-                    } else null
-                    AgentTimeline(
-                        report.runId, report.status,
-                        if (count > 0) stringResource(R.string.art_calls, count) else stringResource(R.string.reply_details),
-                        open, steps = steps.timelineRows(),
-                        onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
-                        action = more,
-                    )
-                    val references = LocalReferenceDraft.current
-                    if (!published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
-                        references != null && reply.text.isNotBlank()) {
-                        TextButton(onClick = {
-                            references.pick(dev.ai.elements.demo.ReferenceKey(dev.ai.elements.demo.ReferenceKind.TASK,
-                                reply.id, task.id, report.runId))
-                        }, modifier = Modifier.testTag("quote-task-${report.runId}")) { Text(stringResource(R.string.ref_quote)) }
                     }
-                    if (onNext != null && task.runId == report.runId && task.nextSuggestion() != null) {
-                        TextButton(onClick = { onNext(task) }, modifier = Modifier.testTag("chat-next-${report.runId}")) {
-                            Text(stringResource(R.string.stage_adopt))
-                        }
+                    if (calls.isEmpty() && count == 0) {
+                        ChatAction(AiIcons.Subject, details, "details-${report.runId}", onClick = open)
+                        actions()
+                    } else {
+                        AgentTimeline(
+                            report.runId, report.status, stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
+                            open, steps = calls,
+                            onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
+                            action = actions.takeIf { showMore || showQuote || showNext },
+                        )
                     }
                 }
                 if (canOfferRetry(task, report)) recover?.invoke(task)
@@ -339,9 +346,8 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, 
                 )
                 Text(parts.joinToString("  ·  "), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.testTag("run-metrics-${attempt.runId}")) {
-                    Text(stringResource(if (expanded) UiR.string.ai_collapse else R.string.run_metrics))
-                }
+                ChatAction(AiIcons.DataUsage, stringResource(if (expanded) UiR.string.ai_collapse else R.string.run_metrics),
+                    "run-metrics-${attempt.runId}") { expanded = !expanded }
             }
         }
         if (!compact || expanded) {

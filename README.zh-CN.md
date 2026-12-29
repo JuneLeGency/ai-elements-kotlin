@@ -73,7 +73,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
-开发版[执行详情](docs/zh/guides/personal-agent.md#run-progress)支持流式 Markdown、离线 Mermaid 图表、全屏缩放控件和模型返回的思考摘要。Demo 支持从工具详情引用原轮次的结果，看过中断记录后也能回到聊天继续处理。
+开发版[执行详情](docs/zh/guides/personal-agent.md#run-progress)支持流式 Markdown、离线 Mermaid 图表、全屏缩放控件和模型返回的思考摘要。在 Demo 中点链接图标引用工具结果，长按图标查看操作说明。会话与执行设置收在「对话选项」。
 
 开发版支持[引用消息、工具结果、任务和文件版本](docs/zh/guides/elements.md#prompt-references)，工具卡可按语义展示摘要。
 

@@ -26,6 +26,28 @@ import org.junit.Test
 class TimelineInteractionTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun compactReceiptKeepsOneAccessibleDetailActionAtLargeType() {
+        val job = dev.ai.elements.harness.runtime.AgentTask("task", "chat", "run", "local", "Trip", 1,
+            AgentTaskStatus.COMPLETED)
+        val receipt = TaskReport(job.id, job.runId, job.conversationId, job.status, job.goal, "Ready", 2)
+        val opened = mutableListOf<Pair<String, String>>()
+        val row = dev.ai.elements.demo.ui.reportsFor("chat", listOf(job), listOf(receipt),
+            { id, run -> opened.add(id to run) }).single()
+        compose.setContent {
+            AiElementsTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.6f)) {
+                    Column(Modifier.width(276.dp)) { row.content() }
+                }
+            }
+        }
+        val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.route_open_run)
+        compose.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("timeline-toggle-run", true).assertDoesNotExist()
+        compose.onNodeWithTag("details-run").assertContentDescriptionEquals(label)
+            .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("task" to "run"), opened)
+    }
+
     @Test fun actionInspectionAndExpansionAreIndependentAndScoped() {
         var opened = 0
         var responded = 0

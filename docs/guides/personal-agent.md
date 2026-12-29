@@ -259,7 +259,7 @@ Choose **Save copy** on a file or the download action in a preview and select a 
 
 For a completed local task with its original provider selected, tap **Edit** on a file up to 64 KiB. Enter a change such as “add a timer” and confirm sending that version to the task model. A successful edit publishes a separate file in a new run. Use **Original** to open or edit the base again. Version numbers follow task turns, so gaps are possible. Switching the displayed file does not delete a version or persist a new default. File validation does not certify application behavior.
 
-In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Open **View progress** while it runs. Tap the tool count in the reply to inspect the original attempt. Open **Run offline** from chat or the original run history. Long instructions can be expanded below the file.
+In a development build, enable workspace files and use personal mode with a local assistant and a tool-capable model. Ask it to make a touch-friendly Three.js cube game. Tap the progress row while it runs. Tap the tool count in the reply to inspect the original attempt. Tap the play icon to run offline from chat or the original run history. Long instructions can be expanded below the file.
 
 The host binds `publish_artifact` to one task and run. File names are labels. The tool can create HTML, Markdown, plain text, JSON and CSV up to 512 KiB per file, eight files and 2 MiB per run. It cannot edit workspace paths. The Demo checks the saved bytes with `FileArtifactStore`, uses the UI-only `Artifact` card and deletes the sandbox when forgetting the task. A verified file does not establish that the program works.
 
@@ -271,7 +271,7 @@ HTML runs only on demand with network loads, file access and navigation blocked.
 
 - When several tasks need attention, choose the action on the corresponding chat message. Switching requests preserves unsubmitted answers in memory. After restart, check the new request before granting approval.
 - After inspecting an interruption, return to its chat receipt. The Demo offers retry only for the current restartable attempt delivered to this chat with a valid grant. Verify external effects before confirming. A retry starts a fresh attempt and cannot reuse an old approval.
-- Expand a completed task and select a tool step. Review the redacted excerpt and destination before adding it to the draft. Sending rechecks the source and grant. Reading does not run the tool again. Quoting grants no permission. Pending, denied, ambiguous and question calls are ineligible.
+- Expand a completed task and select a tool step, then tap the link icon. Review the redacted excerpt and destination before adding it to the draft. Sending rechecks the source and grant. Reading does not run the tool again. Quoting grants no permission. Pending, denied, ambiguous and question calls are ineligible.
 
 The Demo connects recovery and references to the runtime and composer. Read-only components hold no grants, input drafts or execution callbacks.
 
@@ -292,7 +292,7 @@ In **0.7.0**, open **Chat mode and tasks**. Classic chat and Personal assistant 
 | Run in background | Sending text creates an independent task when the selected backend supports it. Attachments stay in chat. |
 | Let the agent choose | An eligible message reaches the router. If it is waiting on a delegated task, **Continue in background** releases the wait without starting another request. |
 
-With chat delivery enabled, tap **View progress** in the original conversation. You can also use **Task center → task → Run history** in either mode. Expand a tool for its available input, intermediate output, result or error. Use **Respond in task** for a pending action. The read-only page follows the selected run as it finishes. A follow-up gets a new run ID and cannot replace that page.
+With chat delivery enabled, tap the progress row in the original conversation. You can also use **Task center → task → Run history** in either mode. Expand a tool for its available input, intermediate output, result or error. Use the checklist icon for a pending action. The read-only page follows the selected run as it finishes. A follow-up gets a new run ID and cannot replace that page.
 
 For a host integration, collect `TaskRuntime.tasks` for the authorized owner. Capture all three IDs on click and keep them stable while the page is open. Feed each update to the following code.
 
@@ -364,7 +364,7 @@ The sample uses `viewModelScope`. Rotation retains the ViewModel. Finishing the 
 
 ## Control a task from the Demo
 
-Open **Chat mode and tasks** in the top bar. In the development Demo, choose **Personal assistant** to queue eligible text with Send or **Let the agent choose** to enable automatic routing. See [mode settings](harness.md#try-the-task-controls-in-the-demo).
+Open **Chat mode and tasks** in the top bar. In the development Demo, choose **Personal assistant** to queue eligible text with Send or **Chat options → Let the agent choose** to enable automatic routing. See [mode settings](harness.md#try-the-task-controls-in-the-demo).
 
 Use a text-only message in the conversation that owns the task. These examples assume the original goal was exactly `Report` or `周报`.
 

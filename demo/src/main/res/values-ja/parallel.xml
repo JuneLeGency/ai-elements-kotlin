@@ -1,15 +1,14 @@
 <resources>
     <string name="reply_now">今すぐ回答</string>
-    <string name="reply_combine">結果をまとめる</string>
-    <string name="reply_working">まとめています…</string>
-    <string name="reply_wait">資料を待っています</string>
-    <string name="reply_approval">確認をお願いします</string>
-    <string name="reply_question">もう少し教えてください</string>
-    <string name="reply_continue">続けます…</string>
-    <string name="reply_failed">完了できませんでした。詳細で原因を確認できます。</string>
-    <string name="reply_interrupted">中断しました。再開前に進捗を確認してください。</string>
+    <string name="reply_working">処理中…</string>
+    <string name="reply_wait">待機中</string>
+    <string name="reply_approval">承認待ち</string>
+    <string name="reply_question">回答待ち</string>
+    <string name="reply_continue">再開中…</string>
+    <string name="reply_failed">失敗しました</string>
+    <string name="reply_interrupted">中断しました</string>
     <string name="reply_empty">結果は詳細から確認できます。</string>
-    <string name="reply_details">詳細を見る  ›</string>
+    <string name="chat_options">チャット設定</string>
     <string name="goal_verify_loop">独立検証 · 最大5回のモデル呼び出し</string>
     <string name="goal_memory_opt">共有メインノートの先頭600文字を参照</string>
     <string name="goal_memory_add">記憶候補に追加</string>

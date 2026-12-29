@@ -473,9 +473,9 @@ at intervals of at least 15 minutes. It may miss brief transitions between sampl
 
 ## Try the task controls in the demo
 
-Install the [Demo app](../develop/demo-app.md) and open **Chat mode and tasks** in the top bar. Switching layouts sets a send default. You can still override execution separately.
+Install the [Demo app](../develop/demo-app.md) and open **Chat mode and tasks** in the top bar. Switching layouts sets a send default. Open **Chat options** to select the conversation layout, execution mode and device. Long-press an action icon for its label.
 
-- **Classic chat** starts inline. In the development Demo, choosing **Personal assistant** makes Send queue eligible text in the background. Tap the progress or result card for tool history, or choose **Send in chat** beside the composer for one foreground message.
+- **Classic chat** starts inline. In the development Demo, choosing **Personal assistant** makes Send queue eligible text in the background. Tap the progress or result card for tool history, or tap the chat bubble beside the composer for one foreground message.
 - **One conversation** pins the current chat across launches. **Multiple conversations** restores
   access to the history. Background tasks in other chats keep running.
 - The composer shows where Send will route the current draft. Switch back to **Classic chat** for inline sends. Existing tasks keep running.

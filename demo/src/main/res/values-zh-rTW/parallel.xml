@@ -1,15 +1,14 @@
 <resources>
     <string name="reply_now">這次直接回答</string>
-    <string name="reply_combine">幫我彙整這些結果</string>
-    <string name="reply_working">我在整理，稍後回覆你…</string>
-    <string name="reply_wait">資料齊全後我會繼續</string>
-    <string name="reply_approval">有一步需要你確認</string>
-    <string name="reply_question">我還想確認一個細節</string>
-    <string name="reply_continue">收到，我會繼續…</string>
-    <string name="reply_failed">這次沒能完成，可查看原因。</string>
-    <string name="reply_interrupted">上次中斷了，請先查看進度。</string>
+    <string name="reply_working">處理中…</string>
+    <string name="reply_wait">排隊中</string>
+    <string name="reply_approval">待審批</string>
+    <string name="reply_question">待補充</string>
+    <string name="reply_continue">繼續處理…</string>
+    <string name="reply_failed">未完成</string>
+    <string name="reply_interrupted">任務中斷</string>
     <string name="reply_empty">結果已放在詳情中。</string>
-    <string name="reply_details">查看過程  ›</string>
+    <string name="chat_options">對話選項</string>
     <string name="goal_verify_loop">獨立驗收 · 最多共 5 次模型呼叫</string>
     <string name="goal_memory_opt">參考已分享的主記憶偏好（前 600 字）</string>
     <string name="goal_memory_add">提議記住這項結論</string>

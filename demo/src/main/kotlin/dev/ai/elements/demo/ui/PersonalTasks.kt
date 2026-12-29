@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.ui.icons.AiIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,8 @@ import dev.ai.elements.ui.chat.InputDraftCard
 import dev.ai.elements.demo.maskText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -36,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -125,6 +128,7 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
         modeLabel
     }
     var expanded by remember { mutableStateOf(false) }
+    var advanced by remember { mutableStateOf(false) }
     var devices by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
     if (devices) TaskDevicePicker(viewModel) { devices = false }
@@ -155,85 +159,111 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
         }
     }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("chat-mode")) {
+        IconButton(onClick = { advanced = false; expanded = true }, modifier = Modifier.testTag("chat-mode")) {
             Icon(if (personal) DemoIcons.Person else DemoIcons.Chat, modeDescription)
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.personal_center)) },
-                modifier = Modifier.testTag("open-task-center"),
-                leadingIcon = { Icon(DemoIcons.Checklist, null) },
-                trailingIcon = when {
-                    badge.urgentCount > 0 -> {
-                        {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
+            if (!advanced) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.personal_center)) },
+                    modifier = Modifier.testTag("open-task-center"),
+                    leadingIcon = { Icon(DemoIcons.Checklist, null) },
+                    trailingIcon = when {
+                        badge.urgentCount > 0 -> {
+                            {
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError,
+                                ) { Text(badge.urgentCount.coerceAtMost(99).toString()) }
+                            }
                         }
-                    }
-                    badge.activeCount > 0 -> {
-                        { Text(badge.activeCount.toString(), style = MaterialTheme.typography.labelMedium) }
-                    }
-                    else -> null
-                },
-                onClick = {
-                    expanded = false
-                    viewModel.openTasks()
-                },
-            )
-            HorizontalDivider()
-            ModeItem(R.string.classic_mode, "mode-classic", !personal) {
-                settings.selectChatMode(false)
-                expanded = false
-            }
-            ModeItem(R.string.personal_mode, "mode-personal", personal) {
-                settings.selectChatMode(true)
-                expanded = false
-            }
-            HorizontalDivider()
-            ModeItem(R.string.personal_single, "mode-single", single != null) {
-                settings.setSingleChat(viewModel.conversationId.value)
-                expanded = false
-            }
-            ModeItem(R.string.personal_multiple, "mode-multiple", single == null) {
-                settings.setSingleChat(null)
-                expanded = false
-            }
-            HorizontalDivider()
-            ExecutionMode.entries.forEach { mode ->
-                val label = when (mode) {
-                    ExecutionMode.INLINE -> R.string.personal_inline
-                    ExecutionMode.BACKGROUND -> R.string.personal_background
-                    ExecutionMode.AUTO -> R.string.personal_auto
-                }
-                ModeItem(label, "execution-${mode.name.lowercase()}", execution == mode) {
-                    settings.setExecutionMode(mode)
+                        badge.activeCount > 0 -> {
+                            { Text(badge.activeCount.toString(), style = MaterialTheme.typography.labelMedium) }
+                        }
+                        else -> null
+                    },
+                    onClick = {
+                        expanded = false
+                        viewModel.openTasks()
+                    },
+                )
+                HorizontalDivider()
+                ModeItem(R.string.classic_mode, "mode-classic", !personal, DemoIcons.Chat) {
+                    settings.selectChatMode(false)
                     expanded = false
                 }
+                ModeItem(R.string.personal_mode, "mode-personal", personal, DemoIcons.Person) {
+                    settings.selectChatMode(true)
+                    expanded = false
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_options)) },
+                    leadingIcon = { Icon(DemoIcons.Tune, null) },
+                    trailingIcon = { Icon(AiIcons.ChevronRight, null) },
+                    modifier = Modifier.testTag("chat-options"),
+                    onClick = { advanced = true },
+                )
+            } else {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_options)) },
+                    leadingIcon = { Icon(DemoIcons.ArrowBack, stringResource(R.string.back)) },
+                    modifier = Modifier.testTag("chat-options-back"),
+                    onClick = { advanced = false },
+                )
+                HorizontalDivider()
+                ModeItem(R.string.personal_single, "mode-single", single != null) {
+                    settings.setSingleChat(viewModel.conversationId.value)
+                    expanded = false
+                }
+                ModeItem(R.string.personal_multiple, "mode-multiple", single == null) {
+                    settings.setSingleChat(null)
+                    expanded = false
+                }
+                HorizontalDivider()
+                ExecutionMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        ExecutionMode.INLINE -> R.string.personal_inline
+                        ExecutionMode.BACKGROUND -> R.string.personal_background
+                        ExecutionMode.AUTO -> R.string.personal_auto
+                    }
+                    ModeItem(label, "execution-${mode.name.lowercase()}", execution == mode) {
+                        settings.setExecutionMode(mode)
+                        expanded = false
+                    }
+                }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.route_device)) },
+                    leadingIcon = { Icon(DemoIcons.Computer, null) },
+                    onClick = { expanded = false; devices = true },
+                    modifier = Modifier.testTag("task-device"),
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.route_controls)) },
+                    leadingIcon = { Icon(DemoIcons.Chat, null) },
+                    onClick = { expanded = false; help = true },
+                    modifier = Modifier.testTag("task-command-help"),
+                )
             }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.route_device)) },
-                leadingIcon = { Icon(DemoIcons.Computer, null) },
-                onClick = { expanded = false; devices = true },
-                modifier = Modifier.testTag("task-device"),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.route_controls)) },
-                leadingIcon = { Icon(DemoIcons.Chat, null) },
-                onClick = { expanded = false; help = true },
-                modifier = Modifier.testTag("task-command-help"),
-            )
         }
     }
 }
 
 @Composable
-private fun ModeItem(label: Int, tag: String, selected: Boolean, onClick: () -> Unit) {
+private fun ModeItem(label: Int, tag: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(stringResource(label)) },
-        leadingIcon = { RadioButton(selected = selected, onClick = null) },
+        leadingIcon = {
+            when {
+                icon != null -> Icon(icon, null)
+                selected -> Icon(DemoIcons.Check, null, tint = MaterialTheme.colorScheme.primary)
+                else -> Box(Modifier.size(24.dp))
+            }
+        },
+        trailingIcon = if (selected && icon != null) {
+            { Icon(DemoIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }
+        } else null,
         onClick = onClick,
         modifier = Modifier.testTag(tag).semantics { this.selected = selected },
     )
@@ -304,42 +334,37 @@ internal fun ParentInteraction(
     val request = task.interactionFor(conversation) ?: return
     key(task.id, request.runId, request.status, request.requestId, request.revision) {
         var revision by remember { mutableIntStateOf(0) }
-        Surface(
-            modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 12.dp)
-                .testTag("parent-request"),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.medium,
+        Column(
+            Modifier.widthIn(max = 840.dp).fillMaxWidth().padding(horizontal = 12.dp)
+                .testTag("parent-request").heightIn(max = if (compact) 160.dp else 398.dp)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(Modifier.heightIn(max = if (compact) 160.dp else 398.dp)
-                .verticalScroll(rememberScrollState()).padding(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(maskText(task.goal), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall)
-                    if (requests.size > 1) {
-                        TextButton(onClick = { select(requests[(index + 1) % requests.size].runId) },
-                            modifier = Modifier.testTag("parent-next")) {
-                            Text(stringResource(R.string.parent_next, index + 1, requests.size))
-                        }
-                    }
-                    TextButton(onClick = { viewModel.openRun(conversation, task.id, task.runId, allowLive = true) },
-                        modifier = Modifier.testTag("parent-details")) {
-                        Text(stringResource(R.string.route_open_task))
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(maskText(task.goal), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (requests.size > 1) {
+                    Text("${index + 1}/${requests.size}", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    ChatAction(AiIcons.SwapHoriz, stringResource(R.string.parent_next, index + 1, requests.size),
+                        "parent-next") { select(requests[(index + 1) % requests.size].runId) }
                 }
-                val draft = drafts[index]
-                if (draft != null) {
-                    InputDraftCard(draft, onRespond = { response ->
-                        viewModel.respondInChat(request, null, response) { draft.allowRetry() }
-                    }, modifier = Modifier.testTag("agent-attention-${task.id}"))
-                } else key(revision) {
-                    AgentAttentionCard(task.asView(),
-                        onToolDecision = { id, decision ->
-                            if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }
-                        },
-                        onInputResponse = { id, response ->
-                            if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
-                        })
+                ChatAction(AiIcons.OpenInFull, stringResource(R.string.route_open_task), "parent-details") {
+                    viewModel.openRun(conversation, task.id, task.runId, allowLive = true)
                 }
+            }
+            val draft = drafts[index]
+            if (draft != null) {
+                InputDraftCard(draft, onRespond = { response ->
+                    viewModel.respondInChat(request, null, response) { draft.allowRetry() }
+                }, modifier = Modifier.testTag("agent-attention-${task.id}"))
+            } else key(revision) {
+                AgentAttentionCard(task.asView(),
+                    onToolDecision = { id, decision ->
+                        if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }
+                    },
+                    onInputResponse = { id, response ->
+                        if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
+                    })
             }
         }
     }
@@ -401,11 +426,9 @@ internal fun PersonalTaskActions(
                     modifier = Modifier.testTag("detach-task"),
                 ) { Text(stringResource(R.string.personal_detach)) }
             } else if (canDelegate && (canSubmit || !background)) {
-                TextButton(
-                    onClick = onSubmit,
-                    enabled = canSubmit,
-                    modifier = Modifier.testTag(if (background) "inline-once" else "delegate-task"),
-                ) { Text(stringResource(if (background) R.string.reply_now else R.string.personal_delegate)) }
+                ChatAction(if (background) DemoIcons.Chat else DemoIcons.Schedule,
+                    stringResource(if (background) R.string.reply_now else R.string.personal_delegate),
+                    if (background) "inline-once" else "delegate-task", enabled = canSubmit, onClick = onSubmit)
             } else {
                 if (!canDelegate) Text(stringResource(R.string.personal_provider_hint), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             }
@@ -494,15 +517,13 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             }, onDismiss = { trace = false })
                         }
                         if (task?.isActive == true) {
-                            TextButton(
-                                onClick = { scope.launch { viewModel.taskAction { runtime.cancel(task.id, task.runId) } } },
-                                modifier = Modifier.testTag("personal-task-stop"),
-                            ) { Text(stringResource(R.string.personal_stop)) }
+                            ChatAction(DemoIcons.Stop, stringResource(R.string.personal_stop), "personal-task-stop") {
+                                scope.launch { viewModel.taskAction { runtime.cancel(task.id, task.runId) } }
+                            }
                         }
                         if (task == null && !showFiles) {
-                            TextButton(onClick = { showFiles = true }, modifier = Modifier.testTag("open-artifacts")) {
-                                Icon(DemoIcons.FolderOpen, null)
-                                Text(stringResource(R.string.art_library), Modifier.padding(start = 6.dp))
+                            ChatAction(DemoIcons.FolderOpen, stringResource(R.string.art_library), "open-artifacts") {
+                                showFiles = true
                             }
                         }
                         IconButton(onClick = viewModel::closeTasks, modifier = Modifier.testTag("close-tasks")) {
@@ -1080,18 +1101,15 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
             draft?.catalog?.inspectedTool(task.id, runId, inspectCall)
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(modifier = Modifier.testTag("show-entire-run"),
-                onClick = { viewModel.openRun(task.conversationId, task.id, runId) }) {
-                Text(stringResource(R.string.route_open_run))
+            ChatAction(AiIcons.Subject, stringResource(R.string.route_open_run), "show-entire-run") {
+                viewModel.openRun(task.conversationId, task.id, runId)
             }
             if (draft != null && item != null) {
-                FilledTonalButton(onClick = {
+                ChatAction(AiIcons.Link, stringResource(R.string.ref_use), "quote-inspected-tool", enabled = !draft.busy) {
                     val fresh = draft.catalog.inspectedTool(task.id, runId, inspectCall)
                     draft.error = fresh != item
                     if (fresh == item) draft.preview = item
                     viewModel.closeTasks()
-                }, enabled = !draft.busy, modifier = Modifier.testTag("quote-inspected-tool")) {
-                    Text(stringResource(R.string.ref_use))
                 }
             }
         }
@@ -1122,19 +1140,19 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     }
     if (task != null && attempt != null) {
         val source = attempt.restartedFrom
-        if (source != null && source != runId && task.runSnapshot(source) != null) {
-            TextButton(
-                onClick = { viewModel.openRun(task.conversationId, task.id, source, fromTask = true) },
-                modifier = Modifier.align(Alignment.End).testTag("open-source-run"),
-            ) { Text(stringResource(R.string.tool_steps_original)) }
-        }
-        TextButton(
-            onClick = {
+        Row(Modifier.align(Alignment.End)) {
+            if (source != null && source != runId && task.runSnapshot(source) != null) {
+                ChatAction(AiIcons.Replay, stringResource(R.string.tool_steps_original), "open-source-run") {
+                    viewModel.openRun(task.conversationId, task.id, source, fromTask = true)
+                }
+            }
+            ChatAction(DemoIcons.Checklist,
+                stringResource(if (attempt.status.needsAttention) R.string.route_respond else R.string.route_open_task),
+                "open-live-task") {
                 if (attempt.status.isActive) viewModel.openRun(task.conversationId, task.id, runId, allowLive = true)
                 else viewModel.openTasks(task.id)
-            },
-            modifier = Modifier.align(Alignment.End).testTag("open-live-task"),
-        ) { Text(stringResource(if (attempt.status.needsAttention) R.string.route_respond else R.string.route_open_task)) }
+            }
+        }
     }
 }
 
@@ -1154,9 +1172,9 @@ private fun TaskFollowUp(viewModel: ChatViewModel, task: AgentTask) {
             maxLines = 3,
             modifier = Modifier.weight(1f).testTag("task-followup"),
         )
-        TextButton(
-            enabled = text.isNotBlank() && !sending,
-            modifier = Modifier.testTag("task-followup-send"),
+        ChatAction(if (task.isActive) AiIcons.PlaylistAdd else AiIcons.Send,
+            stringResource(if (task.isActive) R.string.personal_queue else R.string.personal_send),
+            "task-followup-send", enabled = text.isNotBlank() && !sending,
             onClick = {
                 val message = text
                 sending = true
@@ -1166,6 +1184,6 @@ private fun TaskFollowUp(viewModel: ChatViewModel, task: AgentTask) {
                     sending = false
                 }
             },
-        ) { Text(stringResource(if (task.isActive) R.string.personal_queue else R.string.personal_send)) }
+        )
     }
 }

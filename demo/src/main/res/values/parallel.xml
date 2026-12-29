@@ -1,15 +1,14 @@
 <resources>
     <string name="reply_now">Reply now</string>
-    <string name="reply_combine">Compare these results</string>
-    <string name="reply_working">I’m putting this together…</string>
-    <string name="reply_wait">Waiting for the inputs…</string>
-    <string name="reply_approval">I need your approval.</string>
-    <string name="reply_question">I have a question.</string>
-    <string name="reply_continue">Thanks, I’ll continue.</string>
-    <string name="reply_failed">I couldn’t finish this. Open the details to see why.</string>
-    <string name="reply_interrupted">I was interrupted. Check what’s saved before continuing.</string>
+    <string name="reply_working">Working…</string>
+    <string name="reply_wait">Queued</string>
+    <string name="reply_approval">Awaiting approval</string>
+    <string name="reply_question">Input needed</string>
+    <string name="reply_continue">Resuming…</string>
+    <string name="reply_failed">Task failed</string>
+    <string name="reply_interrupted">Task interrupted</string>
     <string name="reply_empty">The result is available in the details.</string>
-    <string name="reply_details">View steps  ›</string>
+    <string name="chat_options">Chat options</string>
     <string name="goal_verify_loop">Independent review · up to 5 calls total</string>
     <string name="goal_memory_opt">Use the shared main note for preferences (first 600 characters)</string>
     <string name="goal_memory_add">Propose for memory</string>

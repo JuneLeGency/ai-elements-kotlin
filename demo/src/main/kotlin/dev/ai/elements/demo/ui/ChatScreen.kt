@@ -513,6 +513,9 @@ private fun ChatPane(
 
     // Short windows (phone landscape) with the keyboard up: give every pixel to the conversation.
     val hideTopBar = compactHeight && WindowInsets.isImeVisible
+    val coordination = if (personal) remember(conversationId, currentTasks, deliveries, profiles, selectedId, tokenVersion, policy) {
+        coordinationState(viewModel, conversationId, currentTasks, deliveries)
+    } else null
     Scaffold(containerColor = Color.Transparent, 
         modifier = modifier.noAutoFocusInTouchMode(),
         topBar = {
@@ -524,6 +527,10 @@ private fun ChatPane(
                 },
                 title = { ProviderButton(provider, onClick = { providerSheet = true }) },
                 actions = {
+                    if (coordination?.shortcut == true) {
+                        ChatAction(AiIcons.AccountTree, stringResource(R.string.coord_summary), "coord-summary",
+                            onClick = viewModel::showSummary)
+                    }
                     TaskModeMenu(viewModel)
                     if (pinned == null) {
                         IconButton(onClick = viewModel::newChat, enabled = state.messages.isNotEmpty() || currentTasks.isNotEmpty(), shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("new-chat")) {
@@ -583,23 +590,23 @@ private fun ChatPane(
                                 val number = tool.output?.trim()?.takeIf {
                                     tool.name == "calculate" && it.length in 1..48 && it.toDoubleOrNull()?.isFinite() == true
                                 }
-                                if (number != null && tool.source == null) {
-                                    TextButton(onClick = {
-                                        if (viewModel.conversationId.value == conversationId) {
-                                            input = if (input.isBlank()) number else "$input $number"
+                                Row {
+                                    if (number != null && tool.source == null) {
+                                        ChatAction(AiIcons.PlaylistAdd, stringResource(R.string.step_insert, number), "use-calculation") {
+                                            if (viewModel.conversationId.value == conversationId) {
+                                                input = if (input.isBlank()) number else "$input $number"
+                                            }
                                         }
-                                    }, modifier = Modifier.testTag("use-calculation")) {
-                                        Text(stringResource(R.string.step_insert, number))
                                     }
-                                }
-                                if (canReference && tool.quotable() != null) {
-                                    TextButton(onClick = {
-                                        val source = viewModel.chatState.value.messages.singleOrNull { message ->
-                                            message.parts.any { it === tool }
+                                    if (canReference && tool.quotable() != null) {
+                                        ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-tool") {
+                                            val source = viewModel.chatState.value.messages.singleOrNull { message ->
+                                                message.parts.any { it === tool }
+                                            }
+                                            if (source != null) references.pick(ReferenceKey(ReferenceKind.TOOL, source.id, call = tool.id))
+                                            else references.error = true
                                         }
-                                        if (source != null) references.pick(ReferenceKey(ReferenceKind.TOOL, source.id, call = tool.id))
-                                        else references.error = true
-                                    }, modifier = Modifier.testTag("quote-tool")) { Text(stringResource(R.string.ref_quote)) }
+                                    }
                                 }
                             } }
                         }
@@ -629,7 +636,7 @@ private fun ChatPane(
                     onSendNow = { viewModel.sendQueuedNow(it.id) },
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
-                if (personal) CoordinationPanel(viewModel, conversationId, currentTasks, deliveries)
+                if (coordination != null) CoordinationPanel(viewModel, conversationId, currentTasks, deliveries, coordination)
                 ParentInteraction(viewModel, conversationId, interrupted, requests, selectedRun,
                     { selectedRun = it }, compactHeight || WindowInsets.isImeVisible)
                 if (routing.showTaskControls) {

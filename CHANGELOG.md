@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Simplify the Demo chat menu and group task, tool and file actions behind labeled icons. Keep approval decisions explicit. Library defaults are unchanged.
+
 - Keep recovery available on the current chat receipt after inspection. The Demo can preview and attach an authorized background tool result from its read-only detail view. Ambiguous calls cannot be quoted.
 
 - Add zoom and fit-to-width buttons to the built-in full-screen Mermaid viewer. Pinch and pan remain available.

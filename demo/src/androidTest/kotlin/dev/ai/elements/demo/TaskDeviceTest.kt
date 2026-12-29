@@ -151,6 +151,7 @@ class TaskDeviceTest {
             fun owned() = app.tasks.tasks.value.filter { it.conversationId == parent }
             try {
                 tap("chat-mode")
+                tap("chat-options")
                 tap("task-device", true)
                 tap("attach-peer-${device.key}", true)
                 compose.onNodeWithTag("attach-id").performTextReplacement(remote.id())
@@ -218,6 +219,7 @@ class TaskDeviceTest {
                 tap("chat-mode")
                 tap("mode-personal")
                 tap("chat-mode")
+                tap("chat-options")
                 tap("task-device")
                 compose.onNodeWithTag("task-skill-filter").performTextInput("research")
                 scenario.hideKeyboard()

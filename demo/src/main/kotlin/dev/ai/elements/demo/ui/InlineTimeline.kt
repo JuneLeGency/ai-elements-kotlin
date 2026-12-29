@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.ui.icons.AiIcons
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,15 +54,14 @@ private fun inlineTimeline(owner: String, message: Message, state: ChatState?): 
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         Row {
-                            TextButton(onClick = { selected = null }, modifier = Modifier.testTag("close-inline-timeline")) {
-                                Text(stringResource(R.string.close))
-                            }
+                            ChatAction(DemoIcons.Close, stringResource(R.string.close), "close-inline-timeline") { selected = null }
+                            Spacer(Modifier.weight(1f))
                             val draft = LocalReferenceDraft.current
                             if (draft != null && message.quotableTool(tool) != null) {
-                                TextButton(onClick = {
+                                ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-inline-step") {
                                     selected = null
                                     draft.pick(ReferenceKey(ReferenceKind.TOOL, message.id, call = tool))
-                                }, modifier = Modifier.testTag("quote-inline-step")) { Text(stringResource(R.string.ref_quote)) }
+                                }
                             }
                         }
                         if (tool.isEmpty()) AgentRunTranscript(snapshot, Modifier.weight(1f))

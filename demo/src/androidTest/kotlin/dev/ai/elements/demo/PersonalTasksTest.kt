@@ -171,8 +171,10 @@ class PersonalTasksTest {
                 scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
                 parent = vm.conversationId.value
                 tap("chat-mode")
+                tap("chat-options")
                 tap("mode-single")
                 tap("chat-mode")
+                tap("chat-options")
                 compose.onNodeWithTag("mode-single").assertIsSelected()
                 compose.onNodeWithTag("execution-auto").performScrollTo().performClick()
                 scenario.onActivity {
@@ -208,6 +210,7 @@ class PersonalTasksTest {
             val parent = vm.conversationId.value
             try {
                 tap("chat-mode")
+                tap("chat-options")
                 compose.onNodeWithTag("execution-auto").performScrollTo().performClick()
                 compose.submitTaskText("wait: long report")
                 tap("detach-task")
@@ -248,6 +251,35 @@ class PersonalTasksTest {
         }
     }
 
+    @Test fun chatOptionsAreSecondaryAndBackPreservesTheMode() {
+        val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        fun capture(name: String) {
+            if (!app.packageName.startsWith("dev.ai.elements.demo.recovery.")) return
+            val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            compose.waitForIdle()
+            app.filesDir.resolve("$name.png").outputStream().use {
+                check(inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            tap("chat-mode")
+            compose.onNodeWithTag("mode-classic").assertIsSelected()
+            compose.onNodeWithTag("mode-single").assertDoesNotExist()
+            compose.onNodeWithTag("task-device").assertDoesNotExist()
+            capture("modes")
+            tap("chat-options")
+            compose.onNodeWithTag("mode-classic").assertDoesNotExist()
+            compose.onNodeWithTag("execution-inline").assertIsSelected()
+            capture("options")
+            tap("chat-options-back")
+            compose.onNodeWithTag("mode-classic").assertIsSelected()
+            tap("mode-personal")
+            tap("chat-mode")
+            compose.onNodeWithTag("mode-personal").assertIsSelected()
+            tap("mode-classic")
+        }
+    }
+
     @Test
     fun singleChat_andBackgroundExecution_areIndependentPreferences() {
         val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
@@ -257,14 +289,17 @@ class PersonalTasksTest {
             val origin = vm.conversationId.value
             try {
                 tap("chat-mode")
+                tap("chat-options")
                 tap("mode-single")
                 compose.onNodeWithTag("new-chat").assertDoesNotExist()
                 tap("chat-mode")
+                tap("chat-options")
                 compose.onNodeWithTag("execution-background").performScrollTo().performClick()
                 compose.submitTaskText("Copy a pinned task")
                 compose.waitUntil(20_000) { app.tasks.tasks.value.any { it.conversationId == origin && it.needsAttention } }
                 assertTrue(vm.chatState.value.messages.isEmpty())
                 tap("chat-mode")
+                tap("chat-options")
                 tap("mode-multiple")
                 tap("new-chat")
                 compose.waitUntil(5_000) { vm.conversationId.value != origin }
