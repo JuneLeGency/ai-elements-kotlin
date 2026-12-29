@@ -269,7 +269,7 @@ HTML runs only on demand with network loads, file access and navigation blocked.
 
 With workspace files enabled, the assistant can use `read_artifact` to inspect a UTF-8 file up to 16 KiB by exact label in this attempt. If a task stops after publishing a file, check its card in the original chat. Tap the link icon, review the excerpt and destination, and confirm before sending a new request. The interrupted attempt stays in history. The new request receives only the selected excerpt from the file, with no inherited approval.
 
-The Demo checks the task, run, recipient, grant, publication receipt, file ID and digest. A missing or stale receipt cannot authorize sharing unfinished output. This is explicit handoff to a new request. It does not automatically resume a write or guarantee that a service will deduplicate an external effect.
+The Demo checks the task, run, recipient, grant, publication receipt, file ID and digest. If the app stops after local creation but before the tool returns, the Demo checks a pre-write fingerprint, the original call and the actual file bytes. Only a unique, verified match is recovered in chat, history and the file library. The original task remains interrupted. This is explicit handoff to a new request. It does not automatically resume a write or guarantee that a service will deduplicate an external effect.
 
 ## Inspect a background run { #run-progress }
 

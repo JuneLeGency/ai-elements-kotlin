@@ -77,6 +77,36 @@ class TaskArtifactTest {
         assertEquals(R.string.step_read_file, job(tool.copy(name = "read_artifact")).messages.single().stepSummaries().single().label)
     }
 
+    @Test fun reconcileLostReceiptRequiresUniqueBoundIntentAndVerifiedBytes() = runBlocking {
+        val body = "fare,42"
+        val input = """{"filename":"trip.csv","content":"fare,42"}"""
+        val call = ToolPart("call", "publish_artifact", ToolState.OUTPUT_ERROR, input, errorText = "Interrupted")
+        fun job(vararg tools: ToolPart) = AgentTask("job", "chat", "run", "local/composed", "goal", 1,
+            AgentTaskStatus.INTERRUPTED, messages = listOf(Message("reply", Role.ASSISTANT, tools.toList())),
+            attempts = listOf(TaskAttempt("run", AgentTaskStatus.INTERRUPTED, 1, reportMessageId = "reply")))
+        val root = folder.root
+        val task = job(call)
+        val intent = PublicationIntent(root, task)
+        val bytes = body.toByteArray()
+        val store = artifactStore(root, task.id, task.runId)
+        val handle = store.putOnce(bytes, "text/csv", "trip.csv")
+        assertNull(intent.reconcile { true }) // A matching filename and bytes alone cannot authorize reuse.
+        intent.record("call", "trip.csv", "text/csv", bytes) { true }
+        val result = publicationKey(task, task.runId, handle)
+        repeat(2) { assertEquals(result, intent.reconcile { true }) }
+        assertNull(intent.reconcile { false })
+        assertNotEquals(result, publicationKey(task, task.runId, handle.copy(id = "different")))
+        for (wrong in listOf(task.copy(conversationId = "another"), task.copy(agent = "other"),
+            task.copy(restartable = true), job(call, call.copy(id = "second")),
+            job(call.copy(id = "unknown")), job(call.copy(input = input.replace("42", "43"))),
+            job(call.copy(state = ToolState.OUTPUT_DENIED)), job(call.copy(errorText = "failed")))) {
+            assertNull(PublicationIntent(root, wrong).reconcile { true })
+        }
+        assertEquals(listOf(handle), store.list())
+        root.walk().single { it.name == "${handle.id}.bin" }.writeText("fare,43")
+        assertTrue(runCatching { intent.reconcile { true } }.isFailure)
+    }
+
     @Test fun legacyHtmlRequiresOneCompleteUnmaskedBlock() {
         val html = "<!DOCTYPE html>\n<html lang='zh'><body>hello</body></html>"
         val fenced = "```html\n$html\n```"

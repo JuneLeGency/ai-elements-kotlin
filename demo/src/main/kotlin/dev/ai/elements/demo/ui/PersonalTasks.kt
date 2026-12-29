@@ -1119,8 +1119,14 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         AgentRunTranscript(snapshot, Modifier.weight(1f)) {
             Column {
                 AttemptSummary(attempt, spend, compact = true)
-                if (!snapshot.isActive && snapshot.messages.singleOrNull().hasPublishedFile()) {
-                    TaskFiles(task, runId, null, history = true)
+                if (!snapshot.isActive) {
+                    val reports by viewModel.automation.reports.collectAsStateWithLifecycle()
+                    val recovery = reports.singleOrNull {
+                        it.taskId == task.id && it.conversationId == task.conversationId && it.runId == runId
+                    }?.recoveredPublication
+                    if (snapshot.messages.singleOrNull().hasPublishedFile() || recovery != null) {
+                        TaskFiles(task, runId, null, history = true, recovery = recovery)
+                    }
                 }
                 ToolSpendSummary(fees?.filter { it.runId == runId }, runId)
                 TaskIdentitySummary(viewModel, task)

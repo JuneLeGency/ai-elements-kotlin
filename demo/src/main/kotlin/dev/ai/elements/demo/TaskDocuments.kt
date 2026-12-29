@@ -49,7 +49,7 @@ internal class TaskDocuments(
         check(allowed())
         val text = current()?.runSnapshot(run)?.messages?.singleOrNull()?.text
         val page = requireNotNull(savedPageCandidate(text.orEmpty()))
-        PublishArtifact(store, ::allowed).execute(buildJsonObject {
+        PublishArtifact(store, authorized = ::allowed).execute(buildJsonObject {
             put("filename", "index.html")
             put("content", page)
         })

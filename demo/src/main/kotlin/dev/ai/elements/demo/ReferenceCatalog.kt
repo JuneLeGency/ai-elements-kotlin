@@ -103,11 +103,10 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
         return task.takeIf { vm.automation.reports.value.any { report ->
             report.taskId == id && report.runId == run && report.conversationId == owner &&
                 (report.status == AgentTaskStatus.COMPLETED ||
-                    file != null && report.status == AgentTaskStatus.INTERRUPTED && task.hasSavedReceipt(run, file))
+                    file != null && report.status == AgentTaskStatus.INTERRUPTED &&
+                        (task.hasSavedReceipt(run, file) || report.recoveredPublication == publicationKey(task, run, file)))
         } }
     }
-
-    private fun sourceTask(id: String, run: String): AgentTask = checkNotNull(eligibleTask(id, run))
 
     private fun message(key: ReferenceKey): Message {
         check(current())
@@ -202,15 +201,17 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
         }
         vm.chatState.value.messages.asReversed().take(80).forEach { collect(it) }
         for (report in vm.automation.reports.value.sortedByDescending { it.finishedAt }.filter { it.conversationId == owner &&
-            it.status == AgentTaskStatus.COMPLETED }.take(40)) {
+            (it.status == AgentTaskStatus.COMPLETED || it.recoveredPublication != null) }.take(40)) {
             try {
-                val task = sourceTask(report.taskId, report.runId)
+                val task = app.tasks.tasks.value.singleOrNull { it.id == report.taskId && it.conversationId == owner } ?: continue
+                if (!app.runtime.ownsChatTask(task) || !app.runtime.hasParentGrant(task)) continue
                 val msg = task.runSnapshot(report.runId)?.messages?.singleOrNull() ?: continue
-                collect(msg, task, report.runId)
+                if (report.status == AgentTaskStatus.COMPLETED) collect(msg, task, report.runId)
                 if (!app.agents.settings.value.workspaceFiles) continue
                 val docs = app.documentsFor(task, report.runId)
                 val version = task.attempts.indexOfFirst { it.runId == report.runId } + 1
                 for (file in docs.list()) {
+                    if (eligibleTask(task.id, report.runId, file) == null) continue
                     val key = ReferenceKey(ReferenceKind.FILE, msg.id, task.id, report.runId, file = file)
                     add(key, "${file.label} · v$version", "")
                 }

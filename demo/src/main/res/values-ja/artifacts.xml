@@ -32,4 +32,5 @@
     <string name="art_full">全文を表示</string>
     <string name="run_metrics">実行情報</string>
     <string name="run_tool_count">ツール呼び出し %1$d 回</string>
+    <string name="art_recovered">タスクが中断しました。保存済みファイルを確認しました</string>
 </resources>

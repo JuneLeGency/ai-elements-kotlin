@@ -47,7 +47,11 @@ internal const val ARTIFACT_GUIDE =
     "Preview is offline. Only Three.js r128 is bundled: use <script src=\"https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\"></script> for THREE. No imports or other dependencies."
 
 /** Create-only. The host selects the store. Model-supplied names are labels, never paths. */
-internal class PublishArtifact(private val store: FileArtifactStore, private val authorized: () -> Boolean) : AgentTool {
+internal class PublishArtifact(
+    private val store: FileArtifactStore,
+    private val intent: PublicationIntent? = null,
+    private val authorized: () -> Boolean,
+) : AgentTool {
     override val name = "publish_artifact"
     override val description = "Create a new file in this run's private sandbox. Supports html, txt, md, csv and json. Never overwrites files."
     override val parameters = buildJsonObject {
@@ -76,7 +80,10 @@ internal class PublishArtifact(private val store: FileArtifactStore, private val
             else -> error("Unsupported file type")
         }
         val bytes = content.toByteArray()
+        val call = dev.ai.elements.core.agent.ToolCallContext.current()?.toolCallId
+        if (intent != null && !call.isNullOrBlank()) intent.record(call, label, type, bytes, authorized)
         val handle = store.putOnce(bytes, type, label, authorized)
+        if (intent != null) publicationCommitted()
         check(store.read(handle.id, authorized).contentEquals(bytes)) { "Cannot verify file" }
         return handle.publicationReceipt()
     }

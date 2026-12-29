@@ -37,10 +37,10 @@ internal fun ArtifactLibrary(vm: ChatViewModel, tasks: List<AgentTask>) {
             val task = byId[report.taskId] ?: return@mapNotNull null
             if (!settings.workspaceFiles || task.conversationId != report.conversationId ||
                 (pinned != null && task.conversationId != pinned) || !vm.runtime.ownsChatTask(task) ||
-                report.status != AgentTaskStatus.COMPLETED) return@mapNotNull null
+                (report.status != AgentTaskStatus.COMPLETED && report.recoveredPublication == null)) return@mapNotNull null
             val run = task.runSnapshot(report.runId) ?: return@mapNotNull null
-            if (!run.messages.singleOrNull().hasPublishedFile()) return@mapNotNull null
-            task to run.runId
+            if (!run.messages.singleOrNull().hasPublishedFile() && report.recoveredPublication == null) return@mapNotNull null
+            Triple(task, run.runId, report.recoveredPublication)
         }.distinctBy { it.first.id }
     }
     if (rows.isEmpty()) {
@@ -51,7 +51,7 @@ internal fun ArtifactLibrary(vm: ChatViewModel, tasks: List<AgentTask>) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        items(rows, key = { it.second }) { (task, run) ->
+        items(rows, key = { it.second }) { (task, run, recovery) ->
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(maskText(task.goal), modifier = Modifier.weight(1f), maxLines = 1,
@@ -61,7 +61,7 @@ internal fun ArtifactLibrary(vm: ChatViewModel, tasks: List<AgentTask>) {
                         if (vm.conversationId.value == task.conversationId) vm.closeTasks()
                     }) { Text(stringResource(R.string.art_conversation)) }
                 }
-                TaskFiles(task, run, null, history = true)
+                TaskFiles(task, run, null, history = true, recovery = recovery)
             }
         }
     }

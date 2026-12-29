@@ -33,6 +33,7 @@ def main():
     parser.add_argument("--serial", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--xiaomi", action="store_true", help="Explicitly launch the test activity if necessary")
+    parser.add_argument("--receipt-gap", action="store_true", help="Stop after local commit before the tool can return")
     args = parser.parse_args()
     logs = args.output
     logs.mkdir(parents=True, exist_ok=False)
@@ -115,7 +116,7 @@ def main():
 
     def phase(name):
         command = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "goalPhase", name,
-                         "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
+                         "-e", "receiptGap", str(args.receipt_gap).lower(), "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
                          "-e", "fixtureId", token, "-e", "class", "dev.ai.elements.demo.WorkspaceRecoveryEvaluationTest",
                          test + "/androidx.test.runner.AndroidJUnitRunner"]
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -139,7 +140,7 @@ def main():
                 for _ in range(200):
                     if proc.poll() is not None:
                         break
-                    if paused.is_set() and len(pull(marker).splitlines()) == 5:
+                    if (args.receipt_gap or paused.is_set()) and len(pull(marker).splitlines()) == 5:
                         device("shell", "am", "force-stop", app)
                         killed = True
                         break
@@ -162,13 +163,13 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             phase("workspace")
-            print("Interrupted after verified publication", flush=True)
+            print("Interrupted before tool receipt" if args.receipt_gap else "Interrupted after verified publication", flush=True)
             release.set()
             phase("workspace-reopen")
             resumed = [r for r in records if r["resumed"]]
             require(resumed and resumed[0]["reference"], "Missing file reference")
             require(all("publish_artifact" not in r["tools"] for r in resumed), "Unexpected replay")
-            print("W1 passed", flush=True)
+            print("W1 gap passed" if args.receipt_gap else "W1 passed", flush=True)
         finally:
             release.set()
             server.shutdown()

@@ -1484,10 +1484,12 @@ class AgentRuntime(
                     val authorized = {
                         agents.settings.value.workspaceFiles && hasParentGrant(task) &&
                             (appContext as DemoApplication).tasks.tasks.value.any {
-                                it.id == task.id && it.runId == task.runId && it.isActive
+                                it.id == task.id && it.runId == task.runId && it.conversationId == task.conversationId &&
+                                    it.agent == task.agent && it.isActive
                             }
                     }
-                    val publish = PublishArtifact(store, authorized)
+                    val intent = if (revision == null && "/composed" in task.agent) PublicationIntent(appContext.filesDir, task) else null
+                    val publish = PublishArtifact(store, intent, authorized)
                     if (revision == null) StaticCapability(
                         tools = listOf(publish, ReadArtifact(store, authorized)), instructions = ARTIFACT_GUIDE,
                     )

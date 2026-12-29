@@ -230,7 +230,9 @@ internal fun reportsFor(
                     }
                 }
                 if (older && !reveal) return@Column
-                if (published || source != null) TaskFiles(task, report.runId, source)
+                if (published || source != null || report.recoveredPublication != null) {
+                    TaskFiles(task, report.runId, source, recovery = report.recoveredPublication)
+                }
                 else if (change != null) Text(stringResource(R.string.art_unchanged))
                 val fold = published && answer.length > 160 && report.status == AgentTaskStatus.COMPLETED &&
                     report.sources.isEmpty() && task.nextSuggestion() == null
@@ -240,6 +242,7 @@ internal fun reportsFor(
                 }
                 val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
                 AsyncReply(when {
+                    report.recoveredPublication != null -> ""
                     source != null -> stringResource(R.string.art_source)
                     fold && !expanded.value -> ""
                     full != null -> if (expanded.value) full else readableExcerpt(answer)

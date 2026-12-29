@@ -33,16 +33,18 @@ import dev.ai.elements.ui.icons.AiIcons
 import kotlinx.coroutines.*
 
 @Composable
-internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: Boolean = false) {
+internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: Boolean = false, recovery: String? = null) {
     val app = LocalContext.current.applicationContext as? DemoApplication ?: return
     val settings by app.agents.settings.collectAsState()
     val version by app.providers.tokenVersion.collectAsState()
     val profiles by app.providers.profiles.collectAsState()
-    if (!settings.workspaceFiles || !app.runtime.hasParentGrant(task)) {
+    val selected by app.providers.selectedId.collectAsState()
+    if (!settings.workspaceFiles || !app.runtime.hasParentGrant(task) ||
+        recovery != null && !app.runtime.ownsChatTask(task)) {
         Text(stringResource(R.string.art_error))
         return
     }
-    key(task.conversationId, task.id, task.agent, run, version, profiles) {
+    key(task.conversationId, task.id, task.agent, run, version, profiles, recovery, selected) {
         val documents = remember { app.documentsFor(task, run) }
         var retry by remember { mutableIntStateOf(0) }
         var importing by remember { mutableStateOf(false) }
@@ -58,7 +60,12 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
         val selectedRun = if (original) base?.run ?: run else run
         val ordinal = task.attempts.indexOfFirst { it.runId == selectedRun } + 1
         LaunchedEffect(retry) { load {
-            files = documents.list()
+            val listed = documents.list()
+            files = if (recovery == null) listed else {
+                val verified = listed.single { publicationKey(task, run, it) == recovery }
+                documents.sourceText(verified)
+                listOf(verified)
+            }
             if (!history) base = documents.previous()
         } }
         if (files == null && !failed) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 12.dp))
@@ -70,16 +77,17 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
                 }
             }) { Text(stringResource(R.string.art_save)) }
         }
-        if (!history && files?.isNotEmpty() == true) {
+        if ((!history || recovery != null) && files?.isNotEmpty() == true) {
             val web = files?.singleOrNull()?.mediaType == "text/html"
             val note = when {
+                recovery != null -> stringResource(R.string.art_recovered)
                 original -> stringResource(R.string.art_viewing, ordinal)
                 base != null -> stringResource(R.string.art_revised, task.attempts.indexOfFirst { it.runId == base?.run } + 1, ordinal)
                 web -> stringResource(R.string.art_page_ready)
                 else -> stringResource(R.string.art_ready)
             }
-            Text(note,
-                modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyLarge)
+            Text(note, modifier = Modifier.padding(vertical = 8.dp).testTag("file-note-$run"),
+                style = MaterialTheme.typography.bodyLarge)
         }
         val visible = if (original) listOfNotNull(base?.file) else files.orEmpty()
         visible.forEach { file ->
@@ -87,7 +95,7 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
                 val selected = remember { if (selectedRun == run) documents else app.documentsFor(task, selectedRun) }
                 TaskFileCard(app, task, file, selected, run, ordinal, history,
                     if (base == null) null else if (original) R.string.art_new else R.string.art_original,
-                    switchVersion = { original = !original })
+                    recovered = recovery != null && !original, switchVersion = { original = !original })
             }
         }
         if (failed || (files?.isEmpty() == true && source == null)) {
@@ -100,7 +108,7 @@ internal fun TaskFiles(task: AgentTask, run: String, source: String?, history: B
 @Composable
 private fun TaskFileCard(
     app: DemoApplication, task: AgentTask, file: ArtifactHandle, documents: TaskDocuments, run: String,
-    ordinal: Int, history: Boolean, versionLabel: Int?, switchVersion: () -> Unit,
+    ordinal: Int, history: Boolean, versionLabel: Int?, recovered: Boolean, switchVersion: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
@@ -181,7 +189,7 @@ private fun TaskFileCard(
                 val reply = task.runSnapshot(documents.run)?.messages?.singleOrNull()
                 if (references != null && reply != null &&
                     (task.runSnapshot(documents.run)?.status == AgentTaskStatus.COMPLETED ||
-                        task.hasSavedReceipt(documents.run, file))) {
+                        task.hasSavedReceipt(documents.run, file) || recovered)) {
                     ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-file-$run") {
                         references.pick(ReferenceKey(ReferenceKind.FILE, reply.id, task.id, documents.run, file = file))
                     }

@@ -32,4 +32,5 @@
     <string name="art_full">展開全文</string>
     <string name="run_metrics">執行資料</string>
     <string name="run_tool_count">工具呼叫 %1$d 次</string>
+    <string name="art_recovered">任務中斷，已核對儲存的檔案</string>
 </resources>

@@ -120,6 +120,7 @@ internal data class TaskReport(
     val finishedAt: Long,
     val sources: List<SourcePart> = emptyList(),
     val sourceDetails: List<SourceDetails> = emptyList(),
+    val recoveredPublication: String? = null,
 )
 
 internal enum class PowerCondition {
@@ -287,12 +288,14 @@ internal class PersonalAutomation(private val app: DemoApplication) {
             task.isFinalStage -> app.getString(R.string.stage_verify) + " · " + task.goal
             else -> task.goal
         }
+        val recovery = app.reconcilePublication(task)
         val record = TaskReport(
             task.id, task.runId, task.conversationId, task.status, maskText(title), summary,
-            task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(),
+            task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(), recovery,
         )
         saveHistory(history.value + record) {
-            DeliveryChannel.CHAT in policy.value.channels && app.runtime.hasParentGrant(task)
+            DeliveryChannel.CHAT in policy.value.channels && app.runtime.hasParentGrant(task) &&
+                (recovery == null || app.publicationAllowed(task))
         }
     }
 

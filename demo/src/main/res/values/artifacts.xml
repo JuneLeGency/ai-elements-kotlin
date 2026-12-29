@@ -32,4 +32,5 @@
     <string name="art_full">Read full reply</string>
     <string name="run_metrics">Details</string>
     <string name="run_tool_count">Tool calls: %1$d</string>
+    <string name="art_recovered">Interrupted · Saved file verified</string>
 </resources>

@@ -32,6 +32,12 @@ class WorkspaceRecoveryEvaluationTest {
         require(id.matches(Regex("[a-f0-9]{12}")))
         val marker = app.filesDir.resolve("w1-$id")
         val first = phase == "workspace"
+        val gap = args.getString("receiptGap") == "true"
+        val committed = CompletableDeferred<Unit>()
+        if (first && gap) PublicationProbe.onCommit = {
+            committed.complete(Unit)
+            awaitCancellation()
+        }
         if (first) {
             check(!marker.exists())
             val port = requireNotNull(args.getString("evalPort")).toInt()
@@ -72,7 +78,9 @@ class WorkspaceRecoveryEvaluationTest {
                 scenario.hideKeyboard()
                 compose.waitUntil(120000) {
                     val job = rows().singleOrNull()
-                    job != null && (!job.isActive || job.messages.lastOrNull()?.parts?.any {
+                    job != null && (!job.isActive || if (gap) committed.isCompleted &&
+                        job.messages.lastOrNull()?.parts?.any { it is ToolPart && it.name == "publish_artifact" } == true
+                    else job.messages.lastOrNull()?.parts?.any {
                         it is ToolPart && it.name == "read_artifact" && it.state == ToolState.OUTPUT_AVAILABLE
                     } == true)
                 }
@@ -80,13 +88,20 @@ class WorkspaceRecoveryEvaluationTest {
                 val calls = job.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
                 check(job.isActive) { "No read checkpoint: ${job.status} ${calls.map { it.name to it.state }}" }
                 val published = calls.single { it.name == "publish_artifact" }
-                val read = calls.last { it.name == "read_artifact" }
                 assertTrue(calls.takeWhile { it != published }.any { it.name == "calculate" && it.state == ToolState.OUTPUT_AVAILABLE })
-                assertTrue(calls.indexOf(read) > calls.indexOf(published))
                 val store = artifactStore(app.filesDir, job.id, job.runId)
                 val file = runBlocking { store.list().single() }
-                assertEquals(file.publicationReceipt(), published.output)
-                assertTrue(read.output.orEmpty().contains(file.sha256))
+                if (gap) {
+                    assertTrue(committed.isCompleted)
+                    assertNull(published.output)
+                    assertEquals(ToolState.INPUT_AVAILABLE, published.state)
+                    assertFalse(job.restartable)
+                } else {
+                    val read = calls.last { it.name == "read_artifact" }
+                    assertTrue(calls.indexOf(read) > calls.indexOf(published))
+                    assertEquals(file.publicationReceipt(), published.output)
+                    assertTrue(read.output.orEmpty().contains(file.sha256))
+                }
                 val body = runBlocking { requireNotNull(store.read(file.id)).decodeToString() }
                 assertEquals(listOf("item,amount", "train,286", "hotel,736", "taxi,58", "total,1080"), body.trim().lines())
                 shot("active")
@@ -103,7 +118,16 @@ class WorkspaceRecoveryEvaluationTest {
                 val file = runBlocking { docs.list().single() }
                 assertEquals(saved[3], file.id)
                 assertEquals(saved[4], file.sha256)
-                assertTrue(job.hasSavedReceipt(job.runId, file))
+                assertEquals(!gap, job.hasSavedReceipt(job.runId, file))
+                if (gap) {
+                    val pending = job.messages.last().parts.filterIsInstance<ToolPart>().single { it.name == "publish_artifact" }
+                    assertNull(pending.output)
+                    assertEquals(ToolState.OUTPUT_ERROR, pending.state)
+                    compose.waitUntil(20000) { app.personalAutomation.reports.value.any { it.runId == job.runId } }
+                    val report = app.personalAutomation.reports.value.single { it.runId == job.runId }
+                    assertEquals(AgentTaskStatus.INTERRUPTED, report.status)
+                    assertEquals(publicationKey(job, job.runId, file), report.recoveredPublication)
+                }
                 assertFalse(job.hasSavedReceipt(job.runId, file.copy(id = "wrong")))
                 val content = runBlocking { docs.sourceText(file) }
                 val quote = "quote-file-${job.runId}"
@@ -111,6 +135,24 @@ class WorkspaceRecoveryEvaluationTest {
                 compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(quote))
                 compose.onNodeWithTag("restart-task").assertDoesNotExist()
                 shot("recovered")
+                if (gap) {
+                    compose.onNodeWithTag("file-note-${job.runId}").assertTextEquals(app.getString(R.string.art_recovered))
+                    val items = runBlocking { vm.references().candidates() }.filter { it.key.task == job.id }
+                    assertEquals(ReferenceKind.FILE, items.single().key.kind)
+                    assertEquals(file, items.single().key.file)
+                    tap("agent-task-${job.id}")
+                    compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
+                    tap("close-tasks")
+                    compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                    tap("agent-task-bar")
+                    tap("open-artifacts")
+                    val library = "artifact-chat-${job.runId}"
+                    compose.waitUntilAtLeastOneExists(hasTestTag(library), 20000)
+                    compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
+                    tap(library)
+                    compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                    compose.waitUntilAtLeastOneExists(hasTestTag(quote), 20000)
+                }
                 tap(quote)
                 compose.waitUntilAtLeastOneExists(hasTestTag("ref-excerpt"), 10000)
                 compose.onNodeWithTag("ref-excerpt").assertTextEquals(content.trim())
