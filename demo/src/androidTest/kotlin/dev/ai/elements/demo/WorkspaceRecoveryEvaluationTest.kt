@@ -25,13 +25,15 @@ class WorkspaceRecoveryEvaluationTest {
     @Test fun resumeFromVerifiedFile() {
         val args = InstrumentationRegistry.getArguments()
         val phase = args.getString("goalPhase")
-        assumeTrue(phase == "workspace" || phase == "workspace-reopen")
+        assumeTrue(phase in setOf("workspace", "workspace-reopen", "workspace-dispatch"))
         val app = ApplicationProvider.getApplicationContext<DemoApplication>()
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery.workspace"))
         val id = requireNotNull(args.getString("evidenceId"))
         require(id.matches(Regex("[a-f0-9]{12}")))
         val marker = app.filesDir.resolve("w1-$id")
         val first = phase == "workspace"
+        val handoff = args.getString("handoff") ?: "none"
+        val pending = app.filesDir.resolve("w1-$id-queued")
         val gap = args.getString("receiptGap") == "true"
         val committed = CompletableDeferred<Unit>()
         if (first && gap) PublicationProbe.onCommit = {
@@ -130,38 +132,75 @@ class WorkspaceRecoveryEvaluationTest {
                 }
                 assertFalse(job.hasSavedReceipt(job.runId, file.copy(id = "wrong")))
                 val content = runBlocking { docs.sourceText(file) }
-                val quote = "quote-file-${job.runId}"
-                compose.waitUntilAtLeastOneExists(hasTestTag(quote), 30000)
-                compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(quote))
-                compose.onNodeWithTag("restart-task").assertDoesNotExist()
-                shot("recovered")
-                if (gap) {
-                    compose.onNodeWithTag("file-note-${job.runId}").assertTextEquals(app.getString(R.string.art_recovered))
-                    val items = runBlocking { vm.references().candidates() }.filter { it.key.task == job.id }
-                    assertEquals(ReferenceKind.FILE, items.single().key.kind)
-                    assertEquals(file, items.single().key.file)
-                    tap("agent-task-${job.id}")
-                    compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
-                    tap("close-tasks")
-                    compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
-                    tap("agent-task-bar")
-                    tap("open-artifacts")
-                    val library = "artifact-chat-${job.runId}"
-                    compose.waitUntilAtLeastOneExists(hasTestTag(library), 20000)
-                    compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
-                    tap(library)
-                    compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
-                    compose.waitUntilAtLeastOneExists(hasTestTag(quote), 20000)
+                if (phase != "workspace-dispatch") {
+                    val quote = "quote-file-${job.runId}"
+                    // Restoring the task ledger may finish before the Activity has a Compose root.
+                    compose.waitUntil(30000) {
+                        try {
+                            compose.onAllNodesWithTag(quote).fetchSemanticsNodes().size == 1
+                        } catch (missing: IllegalStateException) {
+                            if (missing.message?.startsWith("No compose hierarchies") != true) throw missing
+                            false
+                        }
+                    }
+                    compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(quote))
+                    compose.onNodeWithTag("restart-task").assertDoesNotExist()
+                    shot("recovered")
+                    if (gap) {
+                        compose.onNodeWithTag("file-note-${job.runId}").assertTextEquals(app.getString(R.string.art_recovered))
+                        val items = runBlocking { vm.references().candidates() }.filter { it.key.task == job.id }
+                        assertEquals(ReferenceKind.FILE, items.single().key.kind)
+                        assertEquals(file, items.single().key.file)
+                        tap("agent-task-${job.id}")
+                        compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
+                        tap("close-tasks")
+                        compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                        tap("agent-task-bar")
+                        tap("open-artifacts")
+                        val library = "artifact-chat-${job.runId}"
+                        compose.waitUntilAtLeastOneExists(hasTestTag(library), 20000)
+                        compose.waitUntilAtLeastOneExists(hasTestTag("history-preview-${job.runId}"), 20000)
+                        tap(library)
+                        compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                        compose.waitUntilAtLeastOneExists(hasTestTag(quote), 20000)
+                    }
+                    tap(quote)
+                    compose.waitUntilAtLeastOneExists(hasTestTag("ref-excerpt"), 10000)
+                    compose.onNodeWithTag("ref-excerpt").assertTextEquals(content.trim())
+                    tap("ref-confirm")
+                    assertEquals(1, rows().size)
+                    if (handoff != "none") runBlocking {
+                        app.tasks.setResourceCapacities(mapOf("local-inference" to 0))
+                    }
+                    compose.submitTaskText("继续核对引用的差旅表。已预付 800 元，请用计算工具算出还需报销多少。只回复金额，不要创建或修改文件。")
+                    scenario.hideKeyboard()
+                    if (handoff != "none") {
+                        compose.waitUntil(20000) { rows().singleOrNull { it.id != job.id }?.status == AgentTaskStatus.QUEUED }
+                        val queued = rows().single { it.id != job.id }
+                        val context = queued.messages.first().parts.filterIsInstance<dev.ai.elements.core.model.DataPart>().single()
+                        val pins = requireNotNull(context.workspaceBinding(app.agents.settings.value))
+                        assertEquals(file.sha256, pins.files.single().digest)
+                        assertEquals(job.runId, pins.files.single().run)
+                        if (handoff == "revoke") runBlocking {
+                            check(app.agents.saveWorkspace(app.agents.settings.value, false))
+                            check(app.agents.saveWorkspace(app.agents.settings.value, true))
+                            assertFalse(queued.workspaceGrantValid(app.agents.settings.value))
+                        }
+                        pending.writeText(queued.id)
+                        runBlocking { withTimeout(90000) { awaitCancellation() } }
+                    }
                 }
-                tap(quote)
-                compose.waitUntilAtLeastOneExists(hasTestTag("ref-excerpt"), 10000)
-                compose.onNodeWithTag("ref-excerpt").assertTextEquals(content.trim())
-                tap("ref-confirm")
-                assertEquals(1, rows().size)
-                compose.submitTaskText("继续核对引用的差旅表。已预付 800 元，请用计算工具算出还需报销多少。只回复金额，不要创建或修改文件。")
-                scenario.hideKeyboard()
                 compose.waitUntil(90000) { rows().singleOrNull { it.id != job.id }?.isActive == false }
                 val next = rows().single { it.id != job.id }
+                if (handoff != "none") assertEquals(pending.readText(), next.id)
+                if (handoff == "revoke") {
+                    assertFalse(next.workspaceGrantValid(app.agents.settings.value))
+                    assertTrue(next.status == AgentTaskStatus.FAILED || next.status == AgentTaskStatus.INTERRUPTED)
+                    assertTrue(next.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }.isEmpty())
+                    assertEquals(file, runBlocking { docs.list().single() })
+                    app.settings.setSingleChat(null)
+                    return@use
+                }
                 assertEquals(AgentTaskStatus.COMPLETED, next.status)
                 val tools = next.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
                 check(tools.isNotEmpty() && tools.all { it.name == "calculate" })

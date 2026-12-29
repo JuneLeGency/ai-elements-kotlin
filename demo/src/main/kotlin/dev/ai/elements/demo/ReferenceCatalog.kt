@@ -26,7 +26,7 @@ internal data class DraftReference(
 }
 
 internal const val MAX_REFERENCES = 4
-private const val CONTEXT_PREFIX = "selected-source:"
+internal const val CONTEXT_PREFIX = "selected-source:"
 
 internal fun referenceText(raw: String): String =
     maskText(raw).trim().let { if (it.length <= 16384) it else it.take(16383).dropLastWhile(Char::isHighSurrogate) + "…" }
@@ -77,7 +77,11 @@ internal fun List<Message>.forRecipientTurn(recipient: String): List<Message> = 
             false
         }
     }
-    if (kept.size == message.parts.size) message else message.copy(parts = kept)
+    val visible = kept.map { part ->
+        if (part is DataPart && part.name == DataPart.MODEL_CONTEXT && part.id.startsWith(CONTEXT_PREFIX))
+            part.withoutWorkspaceBinding() else part
+    }
+    if (visible == message.parts) message else message.copy(parts = visible)
 }
 
 /** Only a completed local publication can be salvaged. No interrupted text or tool output is shared. */
@@ -94,6 +98,7 @@ internal fun AgentTask.hasSavedReceipt(run: String, file: ArtifactHandle): Boole
 internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: DemoApplication) {
     private val owner = vm.conversationId.value
     private val recipient = vm.runtime.routeOwner(vm.providers.selected)
+    private val revision = app.agents.settings.value.workspaceRevision
 
     fun current() = vm.conversationId.value == owner && vm.runtime.routeOwner(vm.providers.selected) == recipient
     private fun eligibleTask(id: String, run: String, file: ArtifactHandle? = null): AgentTask? {
@@ -160,13 +165,17 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
         return item.copy(text = body)
     }
 
-    suspend fun prepare(items: List<DraftReference>): DataPart {
+    suspend fun prepare(items: List<DraftReference>, background: Boolean = false): DataPart {
         require(items.size in 1..MAX_REFERENCES)
         items.forEach { check(it.owner == owner && it.recipient == recipient && resolve(it.key) == it.text) }
         // A file read may suspend while a different source is removed.
         items.forEach { message(it.key) }
         check(current())
-        return buildReferences(items, owner, recipient)
+        val context = buildReferences(items, owner, recipient)
+        if (!background || items.none { it.key.kind == ReferenceKind.FILE }) return context
+        val settings = app.agents.settings.value
+        check(settings.workspaceFiles && settings.workspaceRevision == revision)
+        return context.bindWorkspace(items, revision)
     }
 
     suspend fun candidates(): List<DraftReference> {

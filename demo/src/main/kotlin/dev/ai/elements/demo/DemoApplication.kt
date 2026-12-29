@@ -73,7 +73,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
             policy = guardedTaskPolicy(gatedTaskPolicy(runtime::taskPolicy) { task ->
                 dependentGoals.waitingFor(task) ?: connectedText.waitingFor(task)
-            }) { task -> runtime.hasParentGrant(task) && dependentGoals.valid(task) },
+            }) { task -> runtime.hasParentGrant(task) && task.workspaceGrantValid(agents.settings.value) && dependentGoals.valid(task) },
             cancelRemote = runtime::cancelRemote,
             canReconnect = runtime::canReconnect,
             backend = runtime::taskBackend,

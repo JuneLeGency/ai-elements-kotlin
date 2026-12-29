@@ -34,6 +34,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--xiaomi", action="store_true", help="Explicitly launch the test activity if necessary")
     parser.add_argument("--receipt-gap", action="store_true", help="Stop after local commit before the tool can return")
+    parser.add_argument("--handoff", choices=["none", "resume", "revoke"], default="none",
+                        help="Force-stop again after enqueue, optionally rotate workspace access first")
     args = parser.parse_args()
     logs = args.output
     logs.mkdir(parents=True, exist_ok=False)
@@ -47,6 +49,7 @@ def main():
     release = threading.Event()
     start = time.monotonic()
     records = []
+    violation = threading.Event()
 
     def device(*command):
         return subprocess.run(adb + list(command), capture_output=True, check=True,
@@ -78,6 +81,10 @@ def main():
                 self.send_error(403)
                 return
             raw = self.rfile.read(int(self.headers["Content-Length"]))
+            if b"_demoWorkspace" in raw or (args.handoff == "revoke" and release.is_set()):
+                violation.set()
+                self.send_error(403)
+                return
             data = json.loads(raw)
             require(data["model"] == MODEL, "Unexpected model")
             messages = data["messages"]
@@ -116,7 +123,7 @@ def main():
 
     def phase(name):
         command = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "goalPhase", name,
-                         "-e", "receiptGap", str(args.receipt_gap).lower(), "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
+                         "-e", "handoff", args.handoff, "-e", "receiptGap", str(args.receipt_gap).lower(), "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
                          "-e", "fixtureId", token, "-e", "class", "dev.ai.elements.demo.WorkspaceRecoveryEvaluationTest",
                          test + "/androidx.test.runner.AndroidJUnitRunner"]
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -136,11 +143,14 @@ def main():
                         break
                     time.sleep(.5)
             killed = False
-            if name == "workspace":
+            stop_queued = name == "workspace-reopen" and args.handoff != "none"
+            if name == "workspace" or stop_queued:
                 for _ in range(200):
                     if proc.poll() is not None:
                         break
-                    if (args.receipt_gap or paused.is_set()) and len(pull(marker).splitlines()) == 5:
+                    ready = (bool(re.fullmatch(rb"[a-zA-Z0-9-]{6,100}", pull(marker + "-queued").strip())) if stop_queued else
+                             (args.receipt_gap or paused.is_set()) and len(pull(marker).splitlines()) == 5)
+                    if ready:
                         device("shell", "am", "force-stop", app)
                         killed = True
                         break
@@ -150,7 +160,7 @@ def main():
             except subprocess.TimeoutExpired:
                 raise RuntimeError("Instrumentation timeout") from None
             (logs / (name + ".log")).write_text(output)
-            require(killed if name == "workspace" else "OK (1 test)" in output, name + " failed")
+            require(killed if name == "workspace" or stop_queued else "OK (1 test)" in output, name + " failed")
         finally:
             if proc.poll() is None:
                 device("shell", "am", "force-stop", app)
@@ -166,7 +176,16 @@ def main():
             print("Interrupted before tool receipt" if args.receipt_gap else "Interrupted after verified publication", flush=True)
             release.set()
             phase("workspace-reopen")
+            if args.handoff != "none":
+                require(not any(r["resumed"] for r in records), "Inference ran before dispatch")
+                print("Interrupted queued handoff", flush=True)
+                phase("workspace-dispatch")
+            require(not violation.is_set(), "Unexpected request or local metadata reached transport")
             resumed = [r for r in records if r["resumed"]]
+            if args.handoff == "revoke":
+                require(not resumed, "An expired handoff was sent")
+                print("Revoked handoff blocked before inference", flush=True)
+                return
             require(resumed and resumed[0]["reference"], "Missing file reference")
             require(all("publish_artifact" not in r["tools"] for r in resumed), "Unexpected replay")
             print("W1 gap passed" if args.receipt_gap else "W1 passed", flush=True)

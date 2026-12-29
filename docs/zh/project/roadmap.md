@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[跨任务文件接续](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 和 API 37 模拟器使用百炼 Qwen4-Max 实测两次进程强停。原文件引用在派发前重验，授权有效时接续，关闭并重开工作区权限后旧任务在本地停止。聊天记录损坏时禁止覆盖。
+
 ✅ **[工作区回执缺口](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 与 API 37 模拟器在文件写入后、工具返回前强停。重开后自动比对写前指纹、完整调用和文件内容，确认唯一成果供用户引用。保留原轮次中断状态，不自动重放写入。
 
 ✅ **[工作区恢复 W1](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 两轮和 API 37 模拟器一轮使用百炼 Qwen4-Max 实测，差旅 CSV 发布并读回后强停，原聊天显式引用接续，未重复发布。双进程竞争同一文件标签只提交一份。

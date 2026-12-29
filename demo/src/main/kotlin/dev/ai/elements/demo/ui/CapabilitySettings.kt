@@ -221,7 +221,14 @@ internal fun OnDevicePane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
 private fun InAppAgentItems(viewModel: ChatViewModel, settings: dev.ai.elements.demo.data.CapabilitySettings) {
     val sandbox by viewModel.runtime.sandbox.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    CapabilitySwitch(DemoIcons.FolderOpen, R.string.cap_workspace, stringResource(R.string.cap_workspace_desc), settings.workspaceFiles, "cap-workspace") { on -> viewModel.agents.update { it.copy(workspaceFiles = on) } }
+    val workspaceContext = LocalContext.current
+    CapabilitySwitch(DemoIcons.FolderOpen, R.string.cap_workspace, stringResource(R.string.cap_workspace_desc),
+        settings.workspaceFiles, "cap-workspace") { enabled ->
+        scope.launch {
+            val saved = withContext(NonCancellable) { viewModel.agents.saveWorkspace(settings, enabled) }
+            if (!saved) Toast.makeText(workspaceContext, R.string.research_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
     if (settings.workspaceFiles) SharedFolderItems(viewModel.runtime.sharedFolders)
     CapabilitySwitch(
         DemoIcons.Terminal, R.string.cap_sandbox,

@@ -844,9 +844,10 @@ class AgentRuntime(
     /** Only the originating direct-model grant may expose an actionable prompt in chat. */
     internal fun canRespondInChat(task: AgentTask): Boolean = task.needsAttention && ownsChatTask(task)
 
-    internal fun ownsChatTask(task: AgentTask): Boolean =
-        !task.inlinePending && !task.reportedInline && sharedWithChat(task) &&
-            task.parentKey() == routeOwner(providers.selected)
+    internal fun ownsChatTask(task: AgentTask): Boolean = sharesWithRecipient(task, routeOwner(providers.selected))
+
+    internal fun sharesWithRecipient(task: AgentTask, recipient: String): Boolean =
+        !task.inlinePending && !task.reportedInline && sharedWithChat(task) && task.parentKey() == recipient
 
     internal fun coordinates(task: AgentTask): Boolean =
         ownsChatTask(task) && !task.agent.startsWith("scheduled:") && !task.isParallelGoal &&
@@ -1392,12 +1393,13 @@ class AgentRuntime(
                     ),
                 )
             }
+        appContext.checkWorkspaceSources(task, slice.lastOrNull { it.role == Role.USER }, routeOwner(profile))
         return summarizeHistoryWithModel(
-            omitted = slice,
+            omitted = slice.forRecipientTurn(routeOwner(profile)),
             model = model,
             stillAuthorized = {
                 val current = agents.settings.value
-                providers.profiles.value.any { it == profile } &&
+                task.workspaceGrantValid(current) && providers.profiles.value.any { it == profile } &&
                     current.search == snapshot.search &&
                     current.research == snapshot.research &&
                     (assignment.memoryGrant == null || notebooks.valid(profile, assignment.memoryGrant)) &&
@@ -1425,6 +1427,7 @@ class AgentRuntime(
         return ChatBackend { history -> flow {
             var sessionBrowser: WebBrowser? = null
             val request = history.lastOrNull { it.role == Role.USER }
+            appContext.checkWorkspaceSources(task, request, routeOwner(worker.profile))
             val revision = if (task.attempts.size > 1 && request?.text?.isRevisionRequest() == true) {
                 require("artifacts" in assignment.tools.groups)
                 revisionSource(appContext.filesDir, task, request.text) {

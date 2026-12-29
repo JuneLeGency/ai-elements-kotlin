@@ -69,7 +69,7 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 **Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.7.0.
 
-**Development build** · [Recover a saved file](docs/guides/personal-agent.md#workspace-recovery) after an interruption. The Demo checks the receipt or reconciles a missing response against the original write intent and file bytes. Reuse requires explicit selection.
+**Development build** · [Recover a saved file](docs/guides/personal-agent.md#workspace-recovery) after an interruption. The Demo checks the receipt or reconciles a missing response against the original write intent and file bytes. Reuse requires explicit selection. New background requests recheck the selected file version and access at dispatch.
 
 **Development build** · [Read a live task transcript](docs/guides/personal-agent.md#run-progress) with Markdown, offline Mermaid diagrams with full-screen zoom controls and model-provided reasoning summaries. In the Demo, tap the link icon to quote a result. Long-press an action for its label. Open **Chat options** for conversation and execution settings.
 

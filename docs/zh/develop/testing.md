@@ -292,3 +292,5 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/docs-preview
 主机配置 `BAILIAN_API_KEY` 后运行 `python3 tools/evaluate-workspace.py --serial SERIAL --output NEW_DIRECTORY`。小米可附加 `--xiaomi` 显式启动验收 Activity。脚本先比对两个已安装包的摘要，再通过本地中继发送固定模拟题给 Qwen4-Max，最多接收 12 次请求。文件读回后挂起最终推理，等设备证据就绪再强停。被挂起的请求未发给服务商。第二阶段必须引用所选文件、算出 280 且未再次发布。保留 requests.json、日志和截图，仅使用合成数据。
 
 增加 `--receipt-gap` 可在文件提交后、工具返回前强停调试包。测试先确认工具没有输出，再确认重开后自动生成核查记录。本地核对不产生模型请求。
+
+在 `--receipt-gap` 后加 `--handoff resume` 可暂停派发，在用户确认引用并入队后再次强停。重开后测试核对原请求编号、所选版本、接续结果和写入次数。使用 `--handoff revoke` 可在排队后关闭并重开工作区权限，再次强停后应在本地阻断旧请求。中继会拒绝意外的恢复请求或夹带本地文件绑定的请求。每次运行使用新的证据目录。

@@ -292,4 +292,5 @@
     <string name="personal_task_prompt">想让我帮你做什么？</string>
     <string name="personal_reconnect">查询远程任务状态</string>
     <string name="task_send_remote">将此任务发送到 %1$s？\n%2$s</string>
+    <string name="chat_storage_error">聊天记录暂时不可用，最近的更改可能未保存。</string>
 </resources>

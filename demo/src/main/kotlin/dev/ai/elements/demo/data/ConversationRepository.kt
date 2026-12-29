@@ -4,11 +4,12 @@ import android.content.Context
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,43 +31,58 @@ data class Conversation(
 )
 
 /** All conversations in one JSON file; small enough for a demo, atomic via temp-file rename. */
-class ConversationRepository(context: Context) {
-    private val file = File(context.filesDir, "conversations.json")
+class ConversationRepository internal constructor(private val file: File) {
+    constructor(context: Context) : this(File(context.filesDir, "conversations.json"))
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ListSerializer(Conversation.serializer())
-    private val writeLock = Mutex()
 
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
     val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
 
+    private fun read(): List<Conversation> {
+        if (!file.exists()) return emptyList()
+        val rows = json.decodeFromString(serializer, file.readText())
+        check(rows.all { it.id.isNotBlank() } && rows.distinctBy { it.id }.size == rows.size)
+        return rows.sortedByDescending { it.updatedAt }
+    }
+
     suspend fun load() = withContext(Dispatchers.IO) {
-        val loaded = runCatching { json.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList())
-        _conversations.value = loaded.sortedByDescending { it.updatedAt }
+        writeLock.withLock { _conversations.value = read() }
     }
 
     fun get(id: String): Conversation? = _conversations.value.firstOrNull { it.id == id }
 
     suspend fun save(conversation: Conversation) {
-        _conversations.update { list ->
-            (listOf(conversation) + list.filterNot { it.id == conversation.id }).sortedByDescending { it.updatedAt }
+        require(conversation.id.isNotBlank())
+        change { rows ->
+            (listOf(conversation) + rows.filterNot { it.id == conversation.id }).sortedByDescending { it.updatedAt }
         }
-        persist()
     }
 
-    suspend fun delete(id: String) {
-        _conversations.update { list -> list.filterNot { it.id == id } }
-        persist()
-    }
+    suspend fun delete(id: String) = change { rows -> rows.filterNot { it.id == id } }
 
-    private suspend fun persist() = withContext(Dispatchers.IO) {
+    // Re-read under the same lock so a failed load cannot turn into an empty replacement.
+    // Publish to observers only after a successful disk commit.
+    private suspend fun change(transform: (List<Conversation>) -> List<Conversation>) = withContext(Dispatchers.IO) {
         writeLock.withLock {
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(serializer, _conversations.value))
-            tmp.renameTo(file)
+            val next = transform(read())
+            val tmp = File.createTempFile("chat-", ".tmp", file.absoluteFile.parentFile)
+            try {
+                FileOutputStream(tmp).use {
+                    it.write(json.encodeToString(serializer, next).toByteArray())
+                    it.fd.sync()
+                }
+                if (!tmp.renameTo(file)) throw IOException("Cannot commit conversation history")
+                _conversations.value = next
+            } finally {
+                tmp.delete()
+            }
         }
     }
 
     companion object {
+        private val writeLock = Mutex()
+
         fun titleFor(messages: List<Message>): String =
             messages.firstOrNull { it.role == Role.USER }?.text?.lineSequence()?.firstOrNull()?.take(60)?.trim()
                 .orEmpty() // blank until the first message; the UI shows "New chat"

@@ -431,7 +431,7 @@ private fun ChatPane(
     val background = routing.primary == SendTarget.TASK
     val options by viewModel.agents.settings.collectAsStateWithLifecycle()
     val canReference = selectedDevice == null && viewModel.runtime.profileAllowed(provider, options, background)
-    val references = remember(conversationId, provider, tokenVersion, options.workspaceFiles, canReference) {
+    val references = remember(conversationId, provider, tokenVersion, options.workspaceFiles, options.workspaceRevision, canReference) {
         ReferenceDraft(viewModel.references())
     }
     BindChatComposer(references.takeIf { canReference })

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Persist file provenance with new background requests and check it before dispatch. A workspace permission change invalidates old queued access. Protect damaged chat history from accidental replacement.
+
 - Recover a unique local file after process loss between its commit and the tool receipt. Reconcile the recorded intent and bytes before exposing it. Keep the attempt interrupted and require explicit reuse.
 
 - Add scoped, retry-safe `FileArtifactStore.putOnce`. The Demo can read back small files and explicitly reuse a verified file after an interruption. Prevent an upstream streaming error from leaking into a router exception during concurrent cancellation.

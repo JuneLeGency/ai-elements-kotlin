@@ -29,6 +29,30 @@ class ReferenceCatalogTest {
         assertFalse(referenceText("token=hidden").contains("hidden"))
     }
 
+    @Test fun queuedFileSurvivesSerializationWithoutSendingLocalBindings() {
+        val file = dev.ai.elements.harness.ArtifactHandle("private-file", "text/csv", 2, "digest", 1, "trip.csv")
+        val selected = quoted.copy(key = ReferenceKey(ReferenceKind.FILE, "message", "private-task", "private-run", file = file),
+            text = "42", title = "trip.csv")
+        val items = listOf(quoted, selected)
+        val context = buildReferences(items, "chat", "provider").bindWorkspace(items, "epoch")
+        val request = Message("queued", Role.USER, listOf(TextPart("text", "Continue"), context))
+        val restored = Json.decodeFromString(Message.serializer(), Json.encodeToString(Message.serializer(), request))
+        val saved = restored.parts.filterIsInstance<DataPart>().single()
+        val settings = dev.ai.elements.demo.data.CapabilitySettings(workspaceRevision = "epoch")
+        val pin = requireNotNull(saved.workspaceBinding(settings)).files.single()
+        assertEquals(1, pin.position)
+        assertEquals(file.id, pin.file)
+        assertEquals("private-run", pin.run)
+        assertTrue(runCatching { saved.workspaceBinding(settings.copy(workspaceFiles = false)) }.isFailure)
+        assertTrue(runCatching { saved.workspaceBinding(settings.copy(workspaceRevision = "another")) }.isFailure)
+        val sent = listOf(restored).forRecipientTurn("provider").single().parts.filterIsInstance<DataPart>().single()
+        assertFalse(sent.data.toString().contains("private-"))
+        assertFalse(sent.data.toString().contains("_demoWorkspace"))
+        assertTrue(sent.data.toString().contains("42"))
+        assertTrue(runCatching { sent.workspaceBinding(settings) }.isFailure)
+        assertTrue(runCatching { listOf(restored).forRecipientTurn("another") }.isFailure)
+    }
+
     @Test fun onlySettledResultsCanBecomeQuotes() {
         assertEquals("84", tool.quotable())
         assertNull(tool.copy(preliminary = true).quotable())

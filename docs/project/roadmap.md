@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Queued file handoff](../guides/personal-agent.md#workspace-recovery)** · Xiaomi 12 Pro and API 37 with Bailian Qwen4-Max verified two process stops, pinned file reuse after relaunch and local rejection after workspace access was revoked and restored. Conversation history refuses to overwrite malformed files.
+
 ✅ **[Missing workspace receipts](../guides/personal-agent.md#workspace-recovery)** · Xiaomi 12 Pro and API 37 emulator tests stopped the process after file commit but before the tool returned. On relaunch the Demo matched the original intent, call and file bytes. The interrupted attempt remained intact and the user could reference the verified file without repeating the write.
 
 ✅ **[Workspace recovery W1](../guides/personal-agent.md#workspace-recovery)** · Two Xiaomi 12 Pro runs and one API 37 emulator run with Bailian Qwen4-Max verified an expense CSV, force-stop before the final reply, and explicit reuse of the same file without republishing. Local publication also passed a two-process contention test.

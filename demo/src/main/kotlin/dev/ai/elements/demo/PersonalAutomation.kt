@@ -258,6 +258,8 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         delivery.update { next.copy(excludedInbox = it.excludedInbox) }
     }
 
+    internal suspend fun awaitReportHistory() = reportGate.withLock { loadHistory() }
+
     private suspend fun loadHistory() {
         if (historyLoaded) return
         history.value = withContext(Dispatchers.IO) {

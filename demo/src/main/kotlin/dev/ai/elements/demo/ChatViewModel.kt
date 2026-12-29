@@ -553,7 +553,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { skills.refresh() }
         viewModelScope.launch {
-            repository.load()
+            historyOperation { repository.load() }
             settings.singleChat.value?.let { id ->
                 if (!chat.state.value.isBusy && chat.state.value.messages.isEmpty()) {
                     repository.get(id)?.let {
@@ -566,7 +566,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var wasBusy = false
             demo.agentRuns.stop = { viewModelScope.launch { chat.stop() } }
             chat.state.collect { state ->
-                if (!state.isBusy && state.messages.isNotEmpty()) persist(state)
+                if (!state.isBusy && state.messages.isNotEmpty()) historyOperation { persist(state) }
                 demo.agentRuns.update(state, ConversationRepository.titleFor(state.messages).ifBlank { demo.getString(R.string.app_name) })
                 if (state.isBusy && !wasBusy) AgentRunService.start(demo)
                 wasBusy = state.isBusy
@@ -584,7 +584,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val profile = providers.selected
         val background = target == SendTarget.TASK
         if (text.isBlank() || !catalog.current()) return false
-        val context = catalog.prepare(selected)
+        val context = catalog.prepare(selected, background)
         if (conversationId.value != owner || !catalog.current() || providers.selected != profile ||
             !runtime.profileAllowed(profile, agents.settings.value, background)) return false
         if (background) {
@@ -693,6 +693,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 Toast.makeText(demo, R.string.automation_delete_blocked, Toast.LENGTH_LONG).show()
                 return@launch
             }
+            if (!historyOperation { repository.load() }) return@launch
             val removed = taskAction {
                 taskRuntime.forgetConversation(id) { task -> runtime.clearTaskData(listOf(task)) }
             }
@@ -702,7 +703,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 .mapNotNull { dev.ai.elements.core.protocol.agui.AgUiEventLog.runsOf(it)?.first }.toSet()
                 .forEach { runtime.agUiEventLog.delete(it) }
             runtime.clearBackgroundToolResults(id)
-            repository.delete(id)
+            if (!historyOperation { repository.delete(id) }) return@launch
             if (id == _conversationId.value) newChat()
         }
     }
@@ -757,6 +758,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Name and description from a remote agent's A2A card. */
     suspend fun agentCard(url: String) = runtime.a2aAgent(url).card()
+
+    private suspend fun historyOperation(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        Toast.makeText(demo, R.string.chat_storage_error, Toast.LENGTH_LONG).show()
+        false
+    }
 
     private suspend fun persist(state: ChatState) {
         val id = _conversationId.value

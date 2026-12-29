@@ -85,6 +85,7 @@ data class CapabilitySettings(
     val taskHistoryRevision: String = "",
     val fallback: ModelFallback = ModelFallback(),
     val spending: Map<String, TaskSpendSettings> = emptyMap(),
+    val workspaceRevision: String = "",
 )
 
 val DefaultSubAgents = listOf(
@@ -128,6 +129,8 @@ class AgentsStore(context: Context) {
             notebooks = if (proposed.memory) proposed.notebooks else proposed.notebooks.mapValues { (_, access) ->
                 access.copy(shareMain = false, shareRevision = "")
             },
+            workspaceRevision = if (proposed.workspaceFiles == previous.workspaceFiles) previous.workspaceRevision
+                else UUID.randomUUID().toString(),
             memoryRevision = if (proposed.memory == previous.memory) previous.memoryRevision
                 else UUID.randomUUID().toString(),
             toolStepsRevision = if (proposed.toolSteps == previous.toolSteps) previous.toolStepsRevision
@@ -182,6 +185,11 @@ class AgentsStore(context: Context) {
                 backgroundReads = current.backgroundReads + (owner to BackgroundReadGrant(enabled, UUID.randomUUID().toString())),
             )
         }
+
+    suspend fun saveWorkspace(expected: CapabilitySettings, enabled: Boolean) = savePolicy {
+        if (it.workspaceRevision == expected.workspaceRevision && it.workspaceFiles == expected.workspaceFiles)
+            it.copy(workspaceFiles = enabled) else null
+    }
 
     suspend fun saveMemory(expected: CapabilitySettings, enabled: Boolean): Boolean =
         savePolicy { if (it.memoryRevision == expected.memoryRevision) it.copy(memory = enabled) else null }

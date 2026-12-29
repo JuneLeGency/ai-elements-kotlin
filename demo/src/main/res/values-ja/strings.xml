@@ -292,4 +292,5 @@
     <string name="personal_task_prompt">何をお手伝いしましょうか？</string>
     <string name="personal_reconnect">リモートタスクの状態を確認</string>
     <string name="task_send_remote">このタスクを %1$s に送信しますか？\n%2$s</string>
+    <string name="chat_storage_error">履歴にアクセスできません。最近の変更が保存されていない可能性があります。</string>
 </resources>
