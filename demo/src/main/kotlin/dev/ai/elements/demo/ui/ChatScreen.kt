@@ -609,13 +609,7 @@ private fun ChatPane(
                             )
                         }
                     } else {
-                        val labels = mapOf(
-                            "calculate" to stringResource(R.string.step_calculate),
-                            "web_search" to stringResource(R.string.step_search),
-                            "web_fetch" to stringResource(R.string.step_read),
-                            "search_knowledge" to stringResource(R.string.step_knowledge),
-                            "publish_artifact" to stringResource(R.string.step_file),
-                        )
+                        val labels = chatToolLabels()
                         val summary = remember(labels) {
                             { part: ToolPart -> labels[part.name]?.let { semanticSummary(part, it) } }
                         }
@@ -649,7 +643,7 @@ private fun ChatPane(
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
                             Conversation(
-                                state = remember(state) { state.forInlineDisplay() },
+                                state = remember(state, labels) { state.forInlineDisplay(labels["web_fetch"]) },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,
                                 onToolApproval = viewModel::respondToApproval,
@@ -902,3 +896,12 @@ private fun ModelChip(viewModel: ChatViewModel, provider: ProviderProfile) {
         }
     }
 }
+
+@Composable
+internal fun chatToolLabels() = mapOf(
+    "calculate" to stringResource(R.string.step_calculate),
+    "web_search" to stringResource(R.string.step_search),
+    "web_fetch" to stringResource(R.string.step_read),
+    "search_knowledge" to stringResource(R.string.step_knowledge),
+    "publish_artifact" to stringResource(R.string.step_file),
+)

@@ -183,10 +183,20 @@ internal fun Message.indexedTools(): Boolean {
 }
 
 /** Render one reasoning block and one timeline without changing the controller or its model history. */
-internal fun ChatState.forInlineDisplay(): ChatState {
+internal fun ChatState.forInlineDisplay(webTitle: String? = null): ChatState {
     var changed = false
     val display = messages.mapIndexed { index, reply ->
-        if (!reply.indexedTools() || index == messages.lastIndex && isBusy) return@mapIndexed reply
+        if (!reply.indexedTools() || index == messages.lastIndex && isBusy) {
+            if (webTitle == null || reply.role != Role.ASSISTANT || index != messages.lastIndex) return@mapIndexed reply
+            val localized = reply.parts.map { part ->
+                if (part is ToolPart && part.name == "web_fetch" && part.source == null &&
+                    part.category == dev.ai.elements.core.model.ToolCategory.FETCH && part.title == "Read web page" &&
+                    part.state == ToolState.APPROVAL_REQUESTED) part.copy(title = webTitle) else part
+            }
+            if (localized == reply.parts) return@mapIndexed reply
+            changed = true
+            return@mapIndexed reply.copy(parts = localized)
+        }
         changed = true
         val thoughts = reply.parts.filterIsInstance<ReasoningPart>()
         val merged = thoughts.firstOrNull()?.copy(

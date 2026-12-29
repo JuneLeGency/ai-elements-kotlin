@@ -6,6 +6,7 @@ import dev.ai.elements.ui.chat.LocalAiElementsRenderers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -140,6 +141,7 @@ internal fun MarkdownBlock(content: String, immediate: Boolean = true, settledTr
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
     val body = AiType.body
+    val heading = content.startsWith("#") && content.dropWhile { it == '#' }.startsWith(' ')
     val components = remember(settledTranscript) {
         markdownComponents(
             codeFence = { model ->
@@ -168,7 +170,7 @@ internal fun MarkdownBlock(content: String, immediate: Boolean = true, settledTr
         colors = markdownColor(
             text = scheme.onSurface,
             codeBackground = scheme.surfaceContainerHighest,
-            inlineCodeBackground = scheme.surfaceContainerHighest,
+            inlineCodeBackground = scheme.surfaceContainerHigh,
             tableBackground = scheme.surfaceContainerLow,
         ),
         typography = markdownTypography(
@@ -180,7 +182,7 @@ internal fun MarkdownBlock(content: String, immediate: Boolean = true, settledTr
             h6 = AiType.h4,
             text = body,
             code = AiType.code,
-            inlineCode = body.copy(fontFamily = LocalCodeFontFamily.current, fontSize = 14.sp, color = scheme.tertiary),
+            inlineCode = body.copy(fontFamily = LocalCodeFontFamily.current, fontSize = 14.sp, letterSpacing = 0.sp, color = scheme.primary),
             quote = body.copy(color = scheme.onSurfaceVariant),
             bullet = body,
             list = body,
@@ -191,13 +193,13 @@ internal fun MarkdownBlock(content: String, immediate: Boolean = true, settledTr
                 style = SpanStyle(
                     color = scheme.primary,
                     fontWeight = FontWeight.Medium,
-                    background = scheme.primary.copy(alpha = 0.10f),
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
                 ),
             ),
         ),
-        padding = markdownPadding(block = 0.dp, listIndent = 8.dp, listItemTop = 2.dp, listItemBottom = 2.dp),
+        padding = markdownPadding(block = 0.dp, listIndent = 12.dp, listItemTop = 3.dp, listItemBottom = 3.dp),
         dimens = markdownDimens(codeBackgroundCornerSize = 12.dp, tableCornerSize = 12.dp, tableCellWidth = 160.dp, tableCellPadding = 8.dp),
         components = components,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = if (heading) 4.dp else 0.dp),
     )
 }

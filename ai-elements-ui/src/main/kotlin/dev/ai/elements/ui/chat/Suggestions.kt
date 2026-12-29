@@ -139,7 +139,7 @@ fun ChatEmptyState(
             )
             Icon(AiIcons.AutoAwesome, null, Modifier.size(40.dp), scheme.onPrimary)
         }
-        val headline = MaterialTheme.typography.headlineMedium
+        val headline = if (hero?.decorated == true) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
         Text(
             title,
             style = if (hero == null) headline else headline.copy(fontWeight = FontWeight.SemiBold),
@@ -207,14 +207,14 @@ private fun PromptTiles(suggestions: List<Suggestion>, onSelect: (Suggestion) ->
                             modifier = Modifier.weight(1f).fillMaxHeight().minimumInteractiveComponentSize().testTag("suggestion"),
                         ) {
                             if (columns == 2) {
-                                Column(Modifier.padding(AiSpacing.m), verticalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     if (symbol != null) {
                                         val (base, tint) = when ((row * columns + column) % 3) {
                                             0 -> colors.primaryContainer to colors.onPrimaryContainer
                                             1 -> colors.tertiaryContainer to colors.onTertiaryContainer
                                             else -> colors.secondaryContainer to colors.onSecondaryContainer
                                         }
-                                        Box(Modifier.size(32.dp).clip(CircleShape).background(base), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(36.dp).clip(CircleShape).background(base), contentAlignment = Alignment.Center) {
                                             Icon(symbol, null, Modifier.size(18.dp), tint = tint)
                                         }
                                     }

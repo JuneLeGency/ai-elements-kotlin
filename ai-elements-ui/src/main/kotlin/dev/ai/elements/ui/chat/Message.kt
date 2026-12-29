@@ -101,7 +101,7 @@ fun MessageItem(
 fun UserMessage(message: Message, modifier: Modifier = Modifier) {
     val files = message.parts.filterIsInstance<FilePart>()
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        val bubbleMax = maxWidth * 0.85f
+        val bubbleMax = minOf(maxWidth * 0.86f, 560.dp)
         val imageMax = minOf(maxWidth * 0.7f, 320.dp)
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
             files.forEach { file -> FileAttachment(file, Modifier.widthIn(max = imageMax)) }
@@ -121,13 +121,27 @@ private fun UserBubble(text: String, modifier: Modifier) {
         shape = style?.shape ?: RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp),
         modifier = modifier.testTag("user-message"),
     ) {
-        SelectionContainer {
-            Text(
-                text,
-                style = AiType.body,
-                modifier = if (style?.decorated == true) Modifier.padding(horizontal = AiSpacing.l, vertical = AiSpacing.m)
-                else Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            )
+        val styled = style?.decorated == true
+        var expanded by androidx.compose.runtime.saveable.rememberSaveable(text) { mutableStateOf(false) }
+        var overflow by remember(text) { mutableStateOf(false) }
+        Column {
+            SelectionContainer {
+                Text(
+                    text,
+                    style = AiType.body,
+                    modifier = Modifier.padding(horizontal = if (styled) 16.dp else 14.dp, vertical = 10.dp),
+                    maxLines = if (styled && !expanded) 6 else Int.MAX_VALUE,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+                )
+            }
+            if (styled && (expanded || overflow)) IconButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.align(Alignment.End).testTag("bubble-expand"),
+            ) {
+                Icon(AiIcons.ExpandMore, stringResource(if (expanded) R.string.ai_collapse else R.string.ai_expand),
+                    Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f })
+            }
         }
     }
 }

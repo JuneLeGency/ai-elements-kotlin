@@ -399,14 +399,28 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, 
                 attempt.finishedAt?.let { end -> (end - start).coerceAtLeast(0) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val colors = MaterialTheme.colorScheme
+                val accent = when (attempt.status) {
+                    AgentTaskStatus.FAILED -> colors.error
+                    AgentTaskStatus.COMPLETED -> colors.primary
+                    else -> colors.onSurfaceVariant
+                }
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = accent.copy(alpha = .09f)) {
+                    Text(stringResource(statusLabel(attempt.status)), Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = accent, style = MaterialTheme.typography.labelMedium)
+                }
+                val automatic = attempt.decisions.count { it.outcome == "AUTO_APPROVED" }
                 val parts = listOfNotNull(
-                    stringResource(statusLabel(attempt.status)),
                     elapsed?.let { android.text.format.DateUtils.formatElapsedTime(it / 1000) },
                     if (attempt.toolCalls > 0) stringResource(R.string.run_tool_count, attempt.toolCalls) else null,
                 )
-                Text(parts.joinToString("  ·  "), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ChatAction(AiIcons.DataUsage, stringResource(if (expanded) UiR.string.ai_collapse else R.string.run_metrics),
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    if (parts.isNotEmpty()) Text(parts.joinToString("  ·  "), style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant)
+                    if (automatic > 0) Text(stringResource(R.string.auto_site_count, automatic),
+                        style = MaterialTheme.typography.labelSmall, color = colors.primary)
+                }
+                ChatAction(if (expanded) AiIcons.ExpandMore else AiIcons.DataUsage, stringResource(if (expanded) UiR.string.ai_collapse else R.string.run_metrics),
                     "run-metrics-${attempt.runId}") { expanded = !expanded }
             }
         }

@@ -464,6 +464,13 @@ internal fun AgentComputerCard(message: Message, modifier: Modifier = Modifier) 
     val steps = remember(message) { agentSteps(message) }
     val current = steps.lastOrNull() ?: return
     val shot = steps.lastOrNull { it.files.isNotEmpty() }?.files?.last()
+    // A sequence of already summarized functions needs no duplicate preview card.
+    // Keep visual output and the message playback action available.
+    val summary = LocalToolSummary.current
+    if (shot == null && summary != null && steps.all { step ->
+            !step.tool.isDelegation && step.tool.source == null &&
+                (step.tool.state == dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED || summary(step.tool) != null)
+        }) return
     Surface(
         onClick = { computer.open(message.id) },
         shape = MaterialTheme.shapes.large,

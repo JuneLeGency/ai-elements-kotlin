@@ -1237,7 +1237,15 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         return
     }
     if (snapshot != null && attempt != null) {
-        AgentRunTranscript(snapshot, Modifier.weight(1f)) {
+        val labels = chatToolLabels()
+        val transcript = remember(snapshot, labels) {
+            snapshot.copy(messages = snapshot.messages.map { message ->
+                message.copy(parts = message.parts.map { part ->
+                    if (part is ToolPart && part.name in labels) part.copy(title = labels[part.name]) else part
+                })
+            })
+        }
+        AgentRunTranscript(transcript, Modifier.weight(1f)) {
             Column {
                 task.reviewPhase(attempt.status, recorded?.messages?.singleOrNull())?.let {
                     ReviewReceipt(task, runId, it)

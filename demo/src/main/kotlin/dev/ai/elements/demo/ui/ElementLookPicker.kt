@@ -70,14 +70,16 @@ internal fun ElementLook.style(): AiElementStyle = when (this) {
             shape = RoundedCornerShape(22.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f)),
         )
-        base.withConversation(turnSpacing = 20.dp, body = base.body.copy(lineHeight = 26.sp))
+        base.withConversation(turnSpacing = 22.dp, body = base.body.copy(lineHeight = 26.sp, letterSpacing = 0.sp))
             .withSurface(AiElementSlot.UserBubble, paper.copy(
-                containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
-                border = null, shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)))
+                containerColor = colors.primary.copy(alpha = .095f), contentColor = colors.onSurface,
+                border = null, shape = RoundedCornerShape(23.dp, 23.dp, 9.dp, 23.dp)))
             .withSurface(AiElementSlot.Hero, paper.copy(
                 containerColor = colors.primary, contentColor = colors.onPrimary,
-                border = null, shape = CircleShape, decorated = false))
-            .withSurface(AiElementSlot.Suggestion, paper.copy(shape = RoundedCornerShape(18.dp)))
+                border = null, shape = CircleShape, decorated = true, accentColor = colors.tertiaryContainer))
+            .withSurface(AiElementSlot.Suggestion, paper.copy(
+                containerColor = colors.surfaceContainerLowest, border = null,
+                shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp))
             .withSurface(AiElementSlot.Form, paper)
             .withSurface(AiElementSlot.Approval, paper)
             .withSurface(AiElementSlot.Composer, paper.copy(shape = RoundedCornerShape(26.dp), shadowElevation = 1.dp))
