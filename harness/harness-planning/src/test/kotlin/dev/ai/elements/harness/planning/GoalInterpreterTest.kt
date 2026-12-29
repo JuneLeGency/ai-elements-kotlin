@@ -85,6 +85,27 @@ class GoalInterpreterTest {
         assertEquals(2, restored.progress().size)
     }
 
+    @Test fun continuationAcceptsOnlyKnownParentEchoesAndPinsTheVerifiedSnapshot() = runBlocking<Unit> {
+        val agent = agent()
+        val workflow = single(agent)
+        val first = workflow.execute(1, 1) { it.runId }.progress.single()
+        suspend fun advance() = agent.advance("inspect", workflow, excerpt = { _, _ -> "B" }) { _, _ -> true }
+        response = plan(step("b", "B", "missing"))
+        assertNull(advance())
+        response = plan(step("a", "B", "a"))
+        assertNull(advance())
+        response = plan(step("b", "B"), step("c", "B"))
+        assertNull(advance())
+        assertEquals(first.runId, workflow.progress().single().runId)
+        response = plan(step("b", "B", "a"))
+        val updated = requireNotNull(advance())
+        assertEquals(setOf("a"), updated.draft.steps.last().dependsOn)
+        assertEquals(1, updated.execute(1, 2) { job ->
+            assertEquals(first.runId, job.inputs.single().reference)
+            job.runId
+        }.outcomes.size)
+    }
+
     @Test fun replacementIsScopedAndRetainsTheOriginalCriterionAndRetryLimit() = runBlocking<Unit> {
         val fallback = object : AgentTool by lookup { override val name = "alternate" }
         val agent = agent(listOf(lookup, fallback))

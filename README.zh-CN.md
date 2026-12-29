@@ -73,6 +73,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 **[主动汇报](docs/zh/guides/personal-agent.md#task-wakeups) · 0.7.0**　单独授权后按会话合并任务状态，遵守静默时段与费用预算。
 
+通过[五项本地修复评测](docs/zh/develop/testing.md#adaptive-eval)对比工具协作、恢复和模型用量。
+
 [只读补查](docs/zh/guides/personal-agent.md)可在宿主明确允许的范围内替换失败的读取，保留原验收条件。
 
 [修复依赖](docs/zh/guides/personal-agent.md#coordination)时只需替换失效项，已确认的结果保留原顺序。

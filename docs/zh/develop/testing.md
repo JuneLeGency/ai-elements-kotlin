@@ -43,6 +43,16 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 - 第二条另加两个模拟器用例，要求已启动的专用模拟器和本机无需密钥的 `http://127.0.0.1:PORT/v1` 模型。脚本安装独立包 `dev.ai.elements.demo.eval`，只重置这个测试包的配置。通过 `adb reverse` 连接，结束后移除本次转发。WorkManager 预约 12 秒后执行，切回普通模式并核对原会话报告。另一用例验证授权任务只产生一次主动简报。预约任务不继承聊天简报授权。
 - `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` 接受输入和输出每百万 Token 美元价及每次搜索美元价。缺单价或用量不完整时，`estimatedUsd` 为 `null`。内置虚拟测试预算只限制执行，不能代替厂商发票。用例耗时含等待与调度，成功用例按场景统计中位数。失败、跳过和缺失证据返回非零状态。报告不含原始提示、来源内容或模型回答。
 
+## 本地只读修复评测 { #adaptive-eval }
+
+在已授权的本地模型会话中设置 `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` 和 `LIVE_OPENAI_MODEL`。使用实际回环端口和该服务的模型 ID。共享 GPU 需要由调用方持有租约，直到整个评测完成。不同模型按顺序运行，避免并发写入同一份 JUnit 报告。
+
+```bash
+python3 tools/evaluate-live-harness.py --adaptive --rounds 3 > adaptive.json
+```
+
+每轮五个场景：计算器语法修正、检索结果交给计算器、空结果改写、两次未命中后停止、内置指南片段补查与计算。使用固定的合成输入和真实推理。报告按场景统计成功次数、中位耗时、请求数、缺失用量的请求数和已报告的 token。失败与跳过不会算作成功。此模式不连接外部搜索服务。
+
 ## 个人助理评测 { #personal-eval }
 
 沿用真实模型的环境配置。此模式仅使用合成偏好、行程和展览资料，调用真实模型，不需要搜索密钥或模拟器。每轮执行十个独立场景，可能产生模型费用。

@@ -47,6 +47,16 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 - The second adds two emulator tests. Start a disposable emulator and a keyless `http://127.0.0.1:PORT/v1` model. The runner installs and resets only the separate `dev.ai.elements.demo.eval` fixture. It removes its `adb reverse` mapping on exit. WorkManager schedules a job 12 seconds ahead. The test switches back to classic mode and checks delivery to the original chat. A separate authorized chat task produces exactly one proactive brief. Scheduled work does not inherit that permission.
 - `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` accepts USD per million input and output tokens and per search. With no prices or incomplete usage, `estimatedUsd` is `null`. Synthetic budget limits guard the test and cannot verify an invoice. Durations include waiting and scheduling. Medians use successful cases by scenario. Failures, skips and missing evidence result in a nonzero exit. Reports omit raw prompts, source contents and replies.
 
+## Local read repair evaluation { #adaptive-eval }
+
+Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.
+
+```bash
+python3 tools/evaluate-live-harness.py --adaptive --rounds 3 > adaptive.json
+```
+
+Each round exercises calculator syntax repair, retrieval-to-calculator handoff, a rewritten search, stopping after repeated misses and a Chinese fragment lookup followed by calculation. The fixtures use synthetic inputs and live inference. Reports retain failures and skips, per-case medians for successful attempts, model request counts, missing usage counts and reported tokens. No external search is needed.
+
 ## Personal agent evaluation { #personal-eval }
 
 Use the same model environment as above. This suite sends synthetic preferences, itineraries and exhibition facts to a real model. It needs no search key or emulator. Each round runs ten independent cases and can incur model charges.

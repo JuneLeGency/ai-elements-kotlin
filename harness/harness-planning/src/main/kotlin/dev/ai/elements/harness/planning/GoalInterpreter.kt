@@ -54,6 +54,7 @@ class GoalInterpreter(
 
     private suspend fun proposeReads(
         goal: String, context: String, exposed: Set<String>? = null,
+        verifiedParents: Set<String>? = null,
     ): GoalPlanDraft? {
         check(authorized())
         require(goal.isNotBlank() && goal.length <= 4000)
@@ -65,10 +66,14 @@ class GoalInterpreter(
             }
         })
         require(catalog.toString().length <= 32_768)
+        val task = if (verifiedParents == null) "Plan the minimum read-only steps needed for this goal."
+            else "Continue the existing plan with ONE missing read. Do not plan the whole goal again."
+        val shape = if (verifiedParents == null) "Use 1 to $maxSteps steps, unique short ASCII ids and no cycles."
+            else "Use one step with a short ASCII id and dependsOn=[]. The host binds all verified parents."
         val prompt = """
-            Plan the minimum read-only steps needed for this goal. Select only relevant listed tools.
+            $task Select only relevant listed tools.
             Return JSON only: {"steps":[{"id":"a","tool":"name","arguments":{},"criterion":"observable result","dependsOn":[]}]}.
-            Use 1 to $maxSteps steps, unique short ASCII ids and no cycles. Each step is one call.
+            $shape Each step is one call.
             Supply literal arguments matching the tool schema. No placeholders, credentials or guessed facts.
             Do not repeat identical reads. Comparison is performed later, never add a call for it.
             A criterion describes only the directly observable result requested by the user for that tool.
@@ -83,6 +88,7 @@ class GoalInterpreter(
             require(root.keys == setOf("steps"))
             val steps = root.getValue("steps").jsonArray
             if (steps.isEmpty()) return@propose null
+            if (verifiedParents != null && steps.size != 1) return@propose null
             require(steps.size <= maxSteps)
             val draft = GoalPlanDraft(steps.map { element ->
                 val row = element.jsonObject
@@ -91,8 +97,11 @@ class GoalInterpreter(
                 require(id.matches(Regex("[A-Za-z0-9_-]{1,48}")))
                 val deps = row.getValue("dependsOn").jsonArray.map { it.jsonPrimitive.also { p -> require(p.isString) }.content }
                 require(deps.distinct().size == deps.size)
+                // Continuations are parsed as a single-step draft. A model may echo an
+                // existing parent's ID. Never treat that echo as a new edge or authority.
+                if (verifiedParents != null && (id in deps || !verifiedParents.containsAll(deps))) return@propose null
                 val item = GoalDraftStep(id, JsonObject(row.filterKeys { it == "tool" || it == "arguments" }).toString(),
-                    deps.toSet(), row.string("criterion"))
+                    if (verifiedParents == null) deps.toSet() else emptySet(), row.string("criterion"))
                 if (exposed != null && row.string("tool") !in exposed) return@propose null
                 read(item)
                 item
@@ -203,6 +212,7 @@ class GoalInterpreter(
         }
         val facts = JsonArray(inputs.map {
             buildJsonObject {
+                put("id", it.item.id)
                 put("read", Json.parseToJsonElement(it.item.content))
                 put("result", values.getValue(it.item.id))
             }
@@ -220,7 +230,7 @@ class GoalInterpreter(
             Use literal arguments, including any required values from results. Never guess missing values.
             Facts: $facts
         """.trimIndent()
-        val proposal = proposeReads(goal, context, alternatives)?.steps?.singleOrNull() ?: return null
+        val proposal = proposeReads(goal, context, alternatives, values.keys)?.steps?.singleOrNull() ?: return null
         val candidate = if (alternatives != null) proposal.copy(activeForm = requireNotNull(target).activeForm) else proposal
         val read = read(candidate)
         if (alternatives != null) {

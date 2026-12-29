@@ -24,6 +24,19 @@ class PersonalReportTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 metrics(ET.fromstring(f"<testsuite><system-out>PERSONAL_EVAL {data}</system-out></testsuite>"))
 
+    def test_adaptive_report_excludes_other_suites_and_preserves_missing_usage(self):
+        name = "localGuideFragmentToCalculator"
+        root = ET.fromstring(f"""<testsuite><system-out>private response
+ADAPTIVE_EVAL {name} 5 1 300 70
+PERSONAL_EVAL hostFilteredBrief 3 0 30 20</system-out></testsuite>""")
+        values = metrics(root, adaptive=True)
+        self.assertEqual({name: dict(requests=5, unknown=1, input=300, output=70)}, values)
+        result = runner["personal_report"]("local", [dict(case=name, status="pass", seconds=2, **values[name])],
+                                           runner["ADAPTIVE"])
+        self.assertEqual(1, result["unknown"])
+        self.assertEqual(5, len(result["byCase"]))
+        self.assertNotIn("private", str(result))
+
     def test_only_allowlisted_numeric_evidence_is_exported(self):
         root = ET.fromstring("""<testsuite><system-out>private prompt
 PERSONAL_EVAL memoryCorrectionAndForgetting 4 0 101 37

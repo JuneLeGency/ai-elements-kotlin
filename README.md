@@ -69,6 +69,8 @@ Version 0.6.1 also supports [task model budgets](docs/guides/personal-agent.md#t
 
 **Optional [proactive updates](docs/guides/personal-agent.md#task-wakeups)** · Batch status counts in the original chat with explicit consent, quiet hours and a task budget in 0.7.0.
 
+Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to compare tools, recovery and model usage.
+
 [Recover a missed local lookup](docs/guides/personal-agent.md) with a host-approved read alternative and the original evidence requirements.
 
 [Repair a goal](docs/guides/personal-agent.md#coordination) by replacing unavailable inputs while keeping valid results in their original order.

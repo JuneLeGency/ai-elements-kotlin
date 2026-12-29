@@ -30,7 +30,11 @@ internal val AgentTask.isInterpreted get() = adaptiveReads || "/interpret-v1:" i
 /** Policy for this Demo's catalog only. Permission checks still run outside the model. */
 internal fun readGoalInstructions(guides: Boolean): String = buildString {
     append("A valid calculator result counts as evidence without any explanation.")
-    if (guides) append(" When correcting a failed guide search, shorten the query to the subject using only exact words from the goal.")
+    if (guides) {
+        append(" For fragment search reuse the original exact phrase: the alternate index splits it into fragments.")
+        append(" Shorten a failed query only when retrying the same tool, using exact words from the goal.")
+        append(" If a verified passage already gives the requested number, use it for the requested calculation.")
+    }
 }
 
 /** Local, static reads only. No external search, device actions or model-defined permissions. */

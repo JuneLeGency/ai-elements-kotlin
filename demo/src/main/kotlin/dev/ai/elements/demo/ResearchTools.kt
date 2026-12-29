@@ -32,14 +32,7 @@ internal class ResearchTools(private val assets: AssetManager, private val setti
         val provider = KnowledgeProvider { query, limit ->
             withContext(Dispatchers.Default) { guideFragments(documents, query, limit) }
         }
-        val tool = guarded(snapshot, KnowledgeSearch(provider, maxUses = 1, requiresApproval = false)).tools().single()
-        return object : AgentTool by tool {
-            override val name = GUIDE_FRAGMENTS
-            override val title = "Guide passages"
-            override fun titleFor(arguments: JsonObject) = title
-            override val description = "Find passages by overlapping text fragments in the same offline guides. " +
-                "Use an exact subject phrase from the goal. No web access."
-        }
+        return fragmentTool(guarded(snapshot, KnowledgeSearch(provider, maxUses = 1, requiresApproval = false)))
     }
 
     fun capabilities(snapshot: ResearchSettings): List<Capability> = buildList {
@@ -66,6 +59,17 @@ internal class ResearchTools(private val assets: AssetManager, private val setti
 }
 
 internal const val GUIDE_FRAGMENTS = "search_guide_fragments"
+
+internal suspend fun fragmentTool(search: Capability): AgentTool {
+    val tool = search.tools().single()
+    return object : AgentTool by tool {
+        override val name = GUIDE_FRAGMENTS
+        override val title = "Guide passages"
+        override fun titleFor(arguments: JsonObject) = title
+        override val description = "Find passages by overlapping text fragments in the same offline guides. " +
+            "Keep the full failed phrase intact. No web access."
+    }
+}
 
 /** A lexical fallback for compound phrases without spaces. The reference text stays verbatim. */
 internal fun guideFragments(docs: List<KnowledgeDocument>, query: String, limit: Int): List<KnowledgeDocument> {

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Accept verified prerequisite IDs echoed during a single read continuation. Reject unknown, circular and extra steps. The Demo preserves compound guide queries for fragment fallback and the live evaluation runner now measures five adaptive scenarios.
+
 - Add opt-in read replacement and execution history to the planner. Keep the default same-tool correction behavior. The Demo can recover a missed guide lookup from the same authorized documents.
 
 - Preserve valid source positions when repairing a failed goal in the Demo. Require confirmation of replacements and recheck the exact source runs at admission.

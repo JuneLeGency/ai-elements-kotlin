@@ -18,21 +18,27 @@ PERSONAL = {"reviewedProfileAcrossChats", "memoryCorrectionAndForgetting", "rese
             "parallelBranchFailureResumesWithoutReplayingSibling"}
 
 
-def personal_metrics(root):
+ADAPTIVE = {"realCalculatorSyntaxError", "localGuideFragmentToCalculator", "resultToCalculator",
+            "correctEmptyLookup", "stopAfterTwoMisses"}
+
+
+def personal_metrics(root, adaptive=False):
     result = {}
+    expected = ADAPTIVE if adaptive else PERSONAL
+    marker = "ADAPTIVE_EVAL" if adaptive else "PERSONAL_EVAL"
     for name, requests, unknown, incoming, outgoing in re.findall(
-        r"^PERSONAL_EVAL (\w+) (\d+) (\d+) (\d+) (\d+)$", root.findtext("system-out", ""), re.M
+        rf"^{marker} (\w+) (\d+) (\d+) (\d+) (\d+)$", root.findtext("system-out", ""), re.M
     ):
-        if name not in PERSONAL or name in result or int(unknown) > int(requests):
-            raise ValueError("Inconsistent personal evaluation evidence")
+        if name not in expected or name in result or int(unknown) > int(requests):
+            raise ValueError("Inconsistent evaluation evidence")
         result[name] = dict(requests=int(requests), unknown=int(unknown), input=int(incoming), output=int(outgoing))
     return result
 
 
-def personal_report(model, rows):
+def personal_report(model, rows, expected=PERSONAL):
     totals = {k: sum(r.get(k, 0) for r in rows) for k in ("requests", "unknown", "input", "output")}
     cases = {}
-    for name in sorted(PERSONAL):
+    for name in sorted(expected):
         group = [r for r in rows if r["case"] == name]
         times = [r["seconds"] for r in group if r["status"] == "pass"]
         cases[name] = dict(passed=len(times), trials=len(group),
@@ -52,9 +58,12 @@ def check_environment():
             raise SystemExit("BAILIAN_API_KEY is required for an opted-in Bailian run.")
 
 
-def evaluate(rounds, personal=False):
+def evaluate(rounds, personal=False, adaptive=False):
     check_environment()
-    suite = "LivePersonalAgentTest" if personal else "LiveQwen4Test"
+    if adaptive and not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+/v1", os.environ["LIVE_OPENAI_BASE_URL"]):
+        raise SystemExit("Adaptive JVM evaluation requires a loopback model.")
+    suite = "LiveAdaptiveGoalTest" if adaptive else "LivePersonalAgentTest" if personal else "LiveQwen4Test"
+    expected = ADAPTIVE if adaptive else PERSONAL if personal else None
     report = ROOT / f"demo/build/test-results/testDebugUnitTest/TEST-dev.ai.elements.demo.{suite}.xml"
     results = []
     names = None
@@ -62,29 +71,30 @@ def evaluate(rounds, personal=False):
         report.unlink(missing_ok=True)
         build = subprocess.run(
             ["./gradlew", "--console=plain", ":demo:testDebugUnitTest", "--rerun", "--tests", f"*{suite}*"],
-            env=dict(os.environ, LIVE_PERSONAL_AGENT="1" if personal else "0"), timeout=1200,
+            env=dict(os.environ, LIVE_PERSONAL_AGENT="1" if personal else "0",
+                     LIVE_GOAL_INTERPRETER="1" if adaptive else "0"), timeout=1200,
             cwd=ROOT, stdout=sys.stderr,
         )
         if not report.is_file():
             raise SystemExit("Build did not produce a fresh live evaluation report.")
         root = ET.parse(report).getroot()
         cases = root.findall("testcase")
-        measurements = personal_metrics(root) if personal else {}
+        measurements = personal_metrics(root, adaptive) if expected else {}
         current = {case.attrib["name"] for case in cases}
         if not current or len(current) != len(cases) or (names is not None and current != names):
             raise SystemExit("Missing, repeated or inconsistent test cases.")
-        if personal and current != PERSONAL:
-            raise SystemExit("Incomplete personal evaluation suite")
+        if expected and current != expected:
+            raise SystemExit("Incomplete live evaluation suite")
         names = current
         passed = 0
         for case in cases:
             status = next((tag for tag in ("failure", "error", "skipped") if case.find(tag) is not None), "pass")
             passed += status == "pass"
             name = case.attrib["name"]
-            if personal and status == "pass" and not measurements.get(name, {}).get("requests"):
-                raise SystemExit("Missing personal model usage")
+            if expected and status == "pass" and not measurements.get(name, {}).get("requests"):
+                raise SystemExit("Missing model request evidence")
             evidence = measurements.get(name, {})
-            if personal and status != "pass":
+            if expected and status != "pass":
                 # Only a stable failure label is allowed out of the raw JUnit report.
                 failure = case.find("failure")
                 if failure is not None:
@@ -102,6 +112,7 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, default=1, choices=range(1, 11))
     suites = parser.add_mutually_exclusive_group()
     suites.add_argument("--personal", action="store_true", help="Live personal assistant workflows with synthetic facts")
+    suites.add_argument("--adaptive", action="store_true", help="Local read repair, evidence handoff and bounded stopping")
     suites.add_argument("--journeys", action="store_true",
                         help="Live model and real Brave search. At most one search per round.")
     parser.add_argument("--emulator", help="Also test WorkManager and brief delivery on this disposable emulator.")
@@ -122,9 +133,10 @@ if __name__ == "__main__":
         rows = harness_journeys.evaluate(args.rounds, args.emulator)
         print(json.dumps(dict(model=os.environ["LIVE_OPENAI_MODEL"],
                               summary=harness_journeys.summarize(rows, rates), rows=rows), indent=2))
-    elif args.personal:
-        rows = evaluate(args.rounds, personal=True)
-        print(json.dumps(personal_report(os.environ["LIVE_OPENAI_MODEL"], rows), indent=2))
+    elif args.personal or args.adaptive:
+        rows = evaluate(args.rounds, personal=args.personal, adaptive=args.adaptive)
+        selected = ADAPTIVE if args.adaptive else PERSONAL
+        print(json.dumps(personal_report(os.environ["LIVE_OPENAI_MODEL"], rows, selected), indent=2))
     else:
         rows = evaluate(args.rounds)
         print(json.dumps(rows, indent=2))
