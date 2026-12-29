@@ -295,7 +295,7 @@ class AgentRuntime(
     private fun classicModel(
         profile: ProviderProfile, allowSearch: Boolean, recall: ConversationSearch? = null,
         foreground: Boolean = false, allowMemory: Boolean = false, identity: IdentitySelection? = null,
-        user: UserGrant? = null,
+        user: UserGrant? = null, chatCurrent: (() -> Boolean)? = null,
     ) = ModelBinding { tools, prompt, approver ->
         deferredBackend {
             val snapshot = agents.settings.value
@@ -329,7 +329,12 @@ class AgentRuntime(
             }
             val instructions = dev.ai.elements.core.agent.composeInstructions(prompt, extras)
             val all = selected + dev.ai.elements.core.agent.collectTools(extras)
-            val backend = model.withConfiguredHistory(profile, snapshot).backend(all, instructions, approver)
+            val reading = snapshot.research
+            val reviewer = if (chatCurrent != null && option == null && reading.automaticInChat &&
+                research.trustedReader(all, reading)) {
+                chatReadApprover(approver, reading) { chatCurrent() && agents.settings.value.research == reading }
+            } else approver
+            val backend = model.withConfiguredHistory(profile, snapshot).backend(all, instructions, reviewer)
             if (memoryGrant == null && identity == null) backend else backend.guardModelRequests {
                 (memoryGrant == null || providers.selected == profile && notebooks.valid(profile, memoryGrant)) &&
                     (identity == null || identities.valid(profile, identity) &&
@@ -341,12 +346,13 @@ class AgentRuntime(
     private fun classicBackend(
         profile: ProviderProfile, approver: ToolApprover, allowSearch: Boolean, recall: ConversationSearch? = null,
         allowFallback: Boolean = false, allowMemory: Boolean = true, allowIdentity: Boolean = true, allowUserProfile: Boolean = true,
+        chatCurrent: (() -> Boolean)? = null,
     ) = deferredBackend {
         val root = if (allowIdentity) identities.selected(profile, identities.chat) else null
         val user = if (allowUserProfile) userGrant(profile, agents.settings.value, task = false) else null
         val harness = AgentHarness(
             model = classicModel(profile, allowSearch, recall, foreground = allowFallback,
-                allowMemory = allowMemory, identity = root, user = user),
+                allowMemory = allowMemory, identity = root, user = user, chatCurrent = chatCurrent),
             capabilities = {
                 val snapshot = agents.settings.value
                 buildList {
@@ -385,9 +391,13 @@ class AgentRuntime(
         return routeKey("${profile.taskKey()}:${providers.credentialRevision(profile.id)}:$revision")
     }
 
-    internal fun historyBackend(profile: ProviderProfile, approver: ToolApprover, recall: ConversationSearch): ChatBackend {
-        require(!profile.kind.serverSideAgent && profile.useTools)
-        return classicBackend(profile, approver, allowSearch = true, recall = recall)
+    internal fun primaryChat(
+        profile: ProviderProfile, approver: ToolApprover, recall: ConversationSearch? = null,
+        current: () -> Boolean,
+    ): ChatBackend {
+        if (profile.kind.serverSideAgent) return backend(approver)
+        return classicBackend(profile, approver, allowSearch = true, recall = recall,
+            allowFallback = recall == null, chatCurrent = current)
     }
 
     /** A queued turn stays bound to its original profile, including endpoint and model. */

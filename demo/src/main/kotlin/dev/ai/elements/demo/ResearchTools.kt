@@ -46,14 +46,23 @@ internal class ResearchTools(private val assets: AssetManager, private val setti
         }
     }
 
+    private inner class GuardedRead(
+        private val tool: AgentTool, val snapshot: ResearchSettings, val web: Boolean,
+    ) : AgentTool by tool {
+        override suspend fun execute(arguments: JsonObject): String {
+            check(settings.settings.value.research == snapshot) { "Research permission changed." }
+            return tool.execute(arguments)
+        }
+    }
+
+    fun trustedReader(tools: List<AgentTool>, policy: ResearchSettings): Boolean {
+        val reader = tools.singleOrNull { it.name == "web_fetch" } as? GuardedRead ?: return false
+        return reader.web && reader.snapshot == policy
+    }
+
     private fun guarded(snapshot: ResearchSettings, capability: Capability) = object : Capability by capability {
         override suspend fun tools() = capability.tools().map { tool ->
-            object : AgentTool by tool {
-                override suspend fun execute(arguments: JsonObject): String {
-                    check(settings.settings.value.research == snapshot) { "Research permission changed." }
-                    return tool.execute(arguments)
-                }
-            }
+            GuardedRead(tool, snapshot, capability is dev.ai.elements.harness.fetch.WebFetch)
         }
     }
 }

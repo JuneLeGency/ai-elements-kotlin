@@ -23,7 +23,7 @@ def run_chat(args, device, app, test):
             if not args.source_relay or self.path != "raw.githubusercontent.com:443":
                 return self.send_error(403)
             with lock:
-                if len(tunnels) >= (2 if args.scoped or args.grouped else 1):
+                if len(tunnels) >= (2 if args.scoped or args.grouped or args.direct else 1):
                     return self.send_error(403)
                 tunnels.append(self.path)
             with socket.create_connection(("raw.githubusercontent.com", 443), timeout=8) as remote:
@@ -75,6 +75,7 @@ def run_chat(args, device, app, test):
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             cmd = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "chatPort", port,
+                         "-e", "direct", "yes" if args.direct else "no",
                          "-e", "grouped", "yes" if args.grouped else "no",
                          "-e", "automatic", "yes" if args.automatic else "no",
                          "-e", "scoped", "yes" if args.scoped else "no",
@@ -94,9 +95,9 @@ def run_chat(args, device, app, test):
                 if image.startswith(b"\x89PNG"):
                     (out / (name + ".png")).write_bytes(image)
             passed = ("OK (1 test)" in (out / "device.log").read_text() and
-                      (calls.count("source") >= 4 if args.grouped else
+                      (calls.count("source") >= 4 if args.grouped or args.direct else
                        1 <= calls.count("verify") == calls.count("review") <= 2))
-            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:

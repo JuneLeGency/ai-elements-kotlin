@@ -493,7 +493,9 @@ In Personal assistant mode type `/summary` to inspect the current chat's deliver
 
 ### Reduce repeated prompts within one run { #run-consent }
 
-Personal assistant reading settings accept up to eight public HTTPS URLs for automatic reads. The list starts empty. Use exact URLs on allowed hosts without queries or fragments. Sites receive paths and models receive page content. Clear and save to revoke. Review two to four simultaneous page requests in the original chat to approve just the listed reads together.
+Reading settings accept up to eight public HTTPS URLs for automatic reads. The list starts empty. Use exact URLs on allowed hosts without queries or fragments. Sites receive paths and models receive page content. Clear and save to revoke. Review two to four simultaneous page requests in the original chat to approve just the listed reads together.
+
+Direct chat requires a separate opt-in under web reading. It shares the exact page list with enabled background tasks. Remote agents, child agents and fallback routes do not inherit this foreground authorization.
 
 `reviewedTaskPolicy` → `ReadReview.AUTOMATIC` / `GROUP` / `INDIVIDUAL`. `TaskRuntime.approveGroup` checks live requests in one conversation. Hosts must verify provenance, arguments and authorization. Classification errors require individual review.
 

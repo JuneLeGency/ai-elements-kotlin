@@ -20,8 +20,9 @@
     <string name="audit_next">下一步建議</string>
     <string name="auto_site_count">已自動允許 %1$d 次讀取</string>
     <string name="auto_pages">免確認頁面（選填）</string>
-    <string name="auto_pages_hint">僅個人助理。填寫已允許網站的完整 HTTPS 網址，每行一個，最多 8 個，不含參數或片段。清空即可撤銷。</string>
+    <string name="auto_pages_hint">適用於已開啟的背景任務或主聊天。填寫已允許網站的完整 HTTPS 網址，每行一個，最多 8 個，不含參數或片段。清空即可撤銷。</string>
     <string name="group_review">一起檢視 %1$d 個頁面</string>
     <string name="group_once">僅允許這次</string>
     <string name="group_given">已合併確認</string>
+    <string name="auto_chat_pages">主聊天也使用免確認清單</string>
 </resources>

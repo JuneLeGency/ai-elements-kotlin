@@ -32,6 +32,7 @@ class LiveChatLoopTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         check(inst.targetContext.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
         val page = "https://raw.githubusercontent.com/androidx/androidx/androidx-main/work/work-runtime/src/main/java/androidx/work/PeriodicWorkRequest.kt"
+        val direct = args.getString("direct") == "yes"
         val automatic = args.getString("automatic") == "yes"
         val model = requireNotNull(args.getString("modelId"))
         val profile = ProviderProfile("live-chat-loop", "Qwen4", ProviderKind.OPENAI, "http://127.0.0.1:$port/v1", model, useTools = true)
@@ -39,9 +40,9 @@ class LiveChatLoopTest {
         app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
         app.leanAgent()
         app.agents.update { it.copy(research = ResearchSettings(
-            web = true, guides = true, tasks = true, hosts = setOf("raw.githubusercontent.com"),
-            automaticPages = if (automatic) setOf(page, page.replace("PeriodicWorkRequest", "OneTimeWorkRequest")) else emptySet())) }
-        app.settings.selectChatMode(true)
+            web = true, guides = !direct, tasks = !direct, automaticInChat = direct, hosts = setOf("raw.githubusercontent.com"),
+            automaticPages = if (direct) setOf(page) else if (automatic) setOf(page, page.replace("PeriodicWorkRequest", "OneTimeWorkRequest")) else emptySet())) }
+        app.settings.selectChatMode(!direct)
         fun node(tag: String): SemanticsNodeInteraction {
             compose.waitUntil(18000) { compose.onAllNodesWithTag(tag, true).fetchSemanticsNodes().size == 1 }
             return compose.onNodeWithTag(tag, true)
@@ -131,6 +132,32 @@ class LiveChatLoopTest {
             try {
                 node("prompt-input")
                 shot("home")
+                if (InstrumentationRegistry.getArguments().getString("direct") == "yes") {
+                    fun reads() = vm.chatState.value.messages.flatMap { callsFor -> callsFor.parts.filterIsInstance<ToolPart>() }
+                        .filter { it.name == "web_fetch" }
+                    compose.submitTaskText("仅调用一次 web_fetch 读取 $page ，仅根据返回内容，用 Markdown 二级标题和两条短列表说明类名和用途。不要追加调查。")
+                    scenario.hideKeyboard()
+                    compose.waitUntil(60000) { !vm.chatState.value.isBusy && reads().isNotEmpty() }
+                    assertEquals(page, reads().single().location)
+                    assertEquals(ToolState.OUTPUT_AVAILABLE, reads().single().state)
+                    assertTrue("PeriodicWorkRequest" in vm.chatState.value.messages.last().text)
+                    assertTrue(rows().isEmpty())
+                    compose.waitForIdle()
+                    Thread.sleep(700)
+                    shot("sources")
+                    compose.submitTaskText("仅调用一次 web_fetch 读取 $otherPage ，仅根据该页简述一次性任务用途。不要追加调查。")
+                    scenario.hideKeyboard()
+                    compose.waitUntil(45000) { reads().last().state == ToolState.APPROVAL_REQUESTED }
+                    assertEquals(otherPage, reads().last().location)
+                    node("approve").performScrollTo().assertIsDisplayed()
+                    shot("approval")
+                    tap("approve")
+                    compose.waitUntil(60000) { !vm.chatState.value.isBusy }
+                    assertEquals(2, reads().size)
+                    assertTrue(reads().all { it.state == ToolState.OUTPUT_AVAILABLE })
+                    assertTrue(rows().isEmpty())
+                    return
+                }
                 if (InstrumentationRegistry.getArguments().getString("grouped") == "yes") {
                     val a = submit("请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
                     compose.waitUntil(45000) { row(a).needsAttention }

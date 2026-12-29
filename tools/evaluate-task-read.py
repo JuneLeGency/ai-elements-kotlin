@@ -32,10 +32,13 @@ def main():
     parser.add_argument("--chat-ui", type=Path, help="Drive the real chat on a disposable fixture and save evidence here")
     parser.add_argument("--source-relay", action="store_true", help="Allow one TLS tunnel to raw.githubusercontent.com for this test process")
     parser.add_argument("--tomorrow", action="store_true", help="Advance only the chat fixture clock across midnight")
+    parser.add_argument("--direct", action="store_true", help="Read a preauthorized page and confirm a sibling in direct chat")
     parser.add_argument("--grouped", action="store_true", help="Confirm two pending reads together in chat")
     parser.add_argument("--automatic", action="store_true", help="Preauthorize the two exact public pages for --scoped")
     parser.add_argument("--scoped", action="store_true", help="Approve two public reads once on the same host")
     args = parser.parse_args()
+    if args.direct and (args.grouped or args.scoped or args.tomorrow or not args.chat_ui):
+        parser.error("--direct requires --chat-ui without background options")
     if args.grouped and (args.scoped or args.tomorrow or not args.chat_ui):
         parser.error("--grouped requires --chat-ui without --scoped or --tomorrow")
     if args.automatic and not args.scoped:

@@ -561,7 +561,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun chatBackend(approver: ToolApprover) = ChatBackend { incoming ->
         val owner = conversationId.value
         val profile = providers.selected
-        val history = incoming.forRecipientTurn(runtime.routeOwner(profile))
+        val recipient = runtime.routeOwner(profile)
+        val reading = agents.settings.value.research
+        val personal = settings.personalMode.value
+        fun current() = conversationId.value == owner && providers.selected == profile &&
+            runtime.routeOwner(profile) == recipient && agents.settings.value.research == reading &&
+            settings.personalMode.value == personal && runtime.selectedDevice.value == null
+        val history = incoming.forRecipientTurn(recipient)
         val target = settings.executionMode.value.target(
             runtime.canDelegate, textOnly = history.lastOrNull()?.parts?.all { it is TextPart } == true,
         )
@@ -572,7 +578,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             grant == null -> flow {
                 var failed = false
                 val bound = runtime.withBackgroundToolResults(
-                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.backend(approver)),
+                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.primaryChat(profile, approver, current = ::current)),
                 )
                 bound.stream(history).collect { event ->
                     if (event is ChatEvent.Error) failed = true
@@ -589,7 +595,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 var failed = false
                 val bound = runtime.withBackgroundToolResults(
-                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.historyBackend(profile, approver, recall)),
+                    owner, profile, runtime.withHumanFeedback(owner, profile, runtime.primaryChat(profile, approver, recall, ::current)),
                 )
                 bound.stream(history).collect { event ->
                     if (event is ChatEvent.Error) failed = true

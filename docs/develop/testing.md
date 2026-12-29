@@ -77,6 +77,8 @@ If the device cannot reach the source host directly, `--source-relay` allows one
 
 With `--tomorrow`, the test selects next-day review and advances the app fixture clock across New Year. It checks that an early wake leaves work queued, the deadline releases it and a duplicate wake is stale. This does not change system time or test overnight OS scheduling.
 
+Run `--direct` separately to read one preauthorized page in chat and confirm a second page on the same host.
+
 Use `--scoped --automatic` for two preauthorized reads. Separately run `--grouped` for two background tasks sharing one confirmation in chat.
 
 Add `--scoped` to verify two distinct public source files with one approval. The test selects **Allow for run**, checks the manual and automatic receipts and verifies cleanup. With `--source-relay`, this permits at most two TLS connections to the same source host.

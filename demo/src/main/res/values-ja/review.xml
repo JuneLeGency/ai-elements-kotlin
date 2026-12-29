@@ -20,8 +20,9 @@
     <string name="audit_next">次のアクション</string>
     <string name="auto_site_count">自動許可した読み取り · %1$d</string>
     <string name="auto_pages">確認不要のページ（任意）</string>
-    <string name="auto_pages_hint">個人アシスタント専用。許可したサイトの完全な HTTPS URL を各行に最大 8 件。クエリとフラグメントは不可。空欄で解除。</string>
+    <string name="auto_pages_hint">有効にしたタスクまたはチャットに適用。許可したサイトの完全な HTTPS URL を各行に最大 8 件。クエリとフラグメントは不可。空欄で解除。</string>
     <string name="group_review">%1$d 件のページをまとめて確認</string>
     <string name="group_once">今回のみ許可</string>
     <string name="group_given">一括承認済み</string>
+    <string name="auto_chat_pages">通常のチャットでもリストを使用</string>
 </resources>

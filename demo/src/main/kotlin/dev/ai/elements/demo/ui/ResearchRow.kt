@@ -54,7 +54,8 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
         hosts = if (draft.web) hosts.split(',', '\n', '，').map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
             else initial.hosts,
         tasks = draft.tasks && draft.active,
-        automaticPages = if (draft.web && draft.tasks)
+        automaticInChat = draft.web && draft.automaticInChat,
+        automaticPages = if (draft.web && (draft.tasks || draft.automaticInChat))
             pages.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet() else emptySet(),
     )
     val valid = !next.web || (next.hosts.size in 1..16 && runCatching { next.webReader() }.isSuccess)
@@ -86,7 +87,10 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
                 SearchCheck(R.string.search_tasks, "reading-tasks", next.tasks, draft.active && valid && !saving) {
                     draft = draft.copy(tasks = it)
                 }
-                if (next.web && next.tasks) OutlinedTextField(
+                if (next.web) SearchCheck(R.string.auto_chat_pages, "reading-chat", next.automaticInChat, valid && !saving) {
+                    draft = draft.copy(automaticInChat = it)
+                }
+                if (next.web && (next.tasks || next.automaticInChat)) OutlinedTextField(
                     pages, { pages = it }, enabled = !saving, maxLines = 4, isError = !pagesValid,
                     label = { Text(stringResource(R.string.auto_pages)) },
                     supportingText = { Text(stringResource(R.string.auto_pages_hint)) },
