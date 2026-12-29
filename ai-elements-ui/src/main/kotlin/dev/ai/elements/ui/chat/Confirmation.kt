@@ -117,7 +117,8 @@ internal fun ConfirmationContent(
                     description,
                     style = MaterialTheme.typography.bodySmall,
                     color = style?.supportingColor ?: LocalContentColor.current,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    maxLines = if (description.startsWith("https://") && description.length <= 2048) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

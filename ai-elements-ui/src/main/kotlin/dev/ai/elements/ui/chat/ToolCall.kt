@@ -166,9 +166,10 @@ private fun ToolCallContent(
             }
             if (!inspect && part.state == ToolState.APPROVAL_REQUESTED) {
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
+                val target = part.approvalTarget()
                 ConfirmationContent(
                     title = stringResource(R.string.ai_allow_tool, part.displayName),
-                    description = part.input.compactJson().ifBlank { stringResource(R.string.ai_no_arguments) },
+                    description = target ?: part.input.compactJson().ifBlank { stringResource(R.string.ai_no_arguments) },
                     onApprove = decide?.let { { it(ToolDecision(true)) } },
                     onDeny = decide?.let { { it(ToolDecision(false)) } },
                     modifier = Modifier.padding(top = 8.dp),
@@ -371,5 +372,16 @@ private fun String.parseJsonOrNull(): JsonElement? =
 
 private fun String.prettyJson(): String =
     parseJsonOrNull()?.let { prettyJson.encodeToString(JsonElement.serializer(), it) } ?: this
+
+/** Show a complete HTTPS destination only when it accounts for every argument. */
+internal fun ToolPart.approvalTarget(): String? {
+    val url = location ?: return null
+    if (category != ToolCategory.FETCH || !url.startsWith("https://") || url.length > 2048 ||
+        url.any { it.code !in 33..126 }) return null
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+    if (uri.host == null || uri.userInfo != null) return null
+    val args = input.parseJsonOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
+    return url.takeIf { args.size == 1 && args["url"] == kotlinx.serialization.json.JsonPrimitive(url) }
+}
 
 internal fun String.compactJson(): String = parseJsonOrNull()?.toString() ?: this
