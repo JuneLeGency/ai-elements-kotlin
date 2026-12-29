@@ -19,4 +19,6 @@
     <string name="step_insert">将 %1$s 填入输入框</string>
     <string name="live_read_file">正在读取已保存的文件</string>
     <string name="step_read_file">读取文件</string>
+    <string name="step_fragments">指南片段补查</string>
+    <string name="step_no_match">未匹配到内容</string>
 </resources>

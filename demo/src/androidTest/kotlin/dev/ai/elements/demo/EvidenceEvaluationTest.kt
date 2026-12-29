@@ -80,6 +80,56 @@ class EvidenceEvaluationTest {
         assertEquals(2, app.runtime.spendEntries(done).size)
     }
 
+    @Test fun recoverLocalGuideMiss() {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("goalPhase") == "guide-repair")
+        val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+        check(app.packageName.startsWith("dev.ai.elements.demo.recovery.workspace"))
+        val stamp = requireNotNull(args.getString("evidenceId"))
+        require(stamp.matches(Regex("[a-f0-9]{12}")))
+        val port = requireNotNull(args.getString("evalPort")).toInt()
+        require(port in 1024..65535)
+        val profile = ProviderProfile("guide-repair", "Bailian", ProviderKind.OPENAI,
+            "http://127.0.0.1:$port/v1", requireNotNull(args.getString("modelId")), useTools = true)
+        resetDemoApp(profile)
+        app.leanAgent()
+        app.providers.setApiKey(profile.id, requireNotNull(args.getString("fixtureId")))
+        app.settings.selectChatMode(true)
+        runBlocking {
+            check(app.agents.saveResearch(app.agents.settings.value.research, ResearchSettings(guides = true, tasks = true)))
+            app.tasks.restore()
+        }
+        val existing = app.tasks.tasks.value.map { it.id }.toSet()
+        fun row() = app.tasks.tasks.value.singleOrNull { it.id !in existing }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            tap("agent-task-bar")
+            tap("goal-new")
+            waitFor("goal-query")
+            compose.onNodeWithTag("goal-query").performTextReplacement(
+                "在内置指南中先用完整短语“每项限单行长度上限”检索，查出并行任务每项限单行多少字符。再使用计算器将该字符数乘以 2。")
+            scenario.hideKeyboard()
+            tap("goal-start")
+            compose.waitUntil(140000) { row()?.isActive == false }
+            val done = requireNotNull(row())
+            val calls = done.messages.flatMap { it.parts.filterIsInstance<ToolPart>() }
+            val trail = calls.map { it.name to it.state }.toString()
+            app.filesDir.resolve("w1-$stamp-result.png").outputStream().use {
+                check(compose.onNodeWithTag("task-center-panel").captureToImage().asAndroidBitmap()
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+            assertEquals(trail, AgentTaskStatus.COMPLETED, done.status)
+            assertEquals(trail, listOf("search_knowledge", GUIDE_FRAGMENTS, "calculate"), calls.map { it.name })
+            assertEquals("No matching knowledge.", calls.first().output)
+            assertEquals(3, calls.map { it.id }.distinct().size)
+            assertTrue(calls[1].output.orEmpty().contains("每项限单行 600 字符"))
+            assertEquals("1200", calls.last().output)
+            assertTrue(done.messages.last().text.startsWith(app.getString(R.string.goal_supported)))
+            assertTrue(done.alternativeReads)
+            runBlocking { check(app.agents.saveResearch(app.agents.settings.value.research, ResearchSettings())) }
+            assertTrue(runCatching { app.runtime.taskPolicy(done) }.isFailure)
+        }
+    }
+
     @Test fun interruptBeforeReadingAndReopen() {
         val args = InstrumentationRegistry.getArguments()
         val phase = args.getString("goalPhase")

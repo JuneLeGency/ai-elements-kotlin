@@ -162,7 +162,7 @@ internal fun semanticSummary(part: ToolPart, label: String): ToolSummary? {
                 it.length <= 48 && it.toDoubleOrNull()?.isFinite() == true }
             field("expression") + (result?.let { " = $it" } ?: "")
         }
-        "web_search", "search_knowledge" -> field("query")
+        "web_search", "search_knowledge", GUIDE_FRAGMENTS -> field("query")
         "web_fetch" -> field("url").substringBefore('?')
         "publish_artifact" -> field("filename")
         "get_current_time" -> field("timezone")

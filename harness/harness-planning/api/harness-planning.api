@@ -88,6 +88,7 @@ public final class dev/ai/elements/harness/planning/GoalInterpreter {
 	public final fun execute (Ldev/ai/elements/harness/planning/GoalDispatch;Lkotlin/jvm/functions/Function1;Ldev/ai/elements/core/chat/ToolApprover;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun interpret (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun read (Ldev/ai/elements/harness/planning/GoalDraftStep;)Ldev/ai/elements/harness/planning/GoalRead;
+	public final fun replaceFailedRead (Ljava/lang/String;Ldev/ai/elements/harness/planning/GoalWorkflow;Ldev/ai/elements/harness/planning/GoalStepProgress;Ljava/util/Set;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/harness/planning/GoalPlan {
@@ -185,6 +186,7 @@ public final class dev/ai/elements/harness/planning/GoalWorkflow {
 	public final fun execute (IILjava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun execute$default (Ldev/ai/elements/harness/planning/GoalWorkflow;IILjava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getDraft ()Ldev/ai/elements/harness/planning/GoalPlanDraft;
+	public final fun priorExecutions (Ldev/ai/elements/harness/planning/GoalStepProgress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun progress (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun reconcile (Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun revise (Ldev/ai/elements/harness/planning/GoalPlanDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

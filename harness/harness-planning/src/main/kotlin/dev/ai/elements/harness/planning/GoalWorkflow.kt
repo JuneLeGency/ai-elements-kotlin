@@ -100,6 +100,17 @@ class GoalWorkflow internal constructor(
         return graph.progress(store).also { check(authorized()) }
     }
 
+    /**
+     * Historical execution IDs of this exact current step, oldest first. They identify
+     * receipts for auditing only. They cannot complete the step or authorize another call.
+     * Reopen the workflow after any concurrent change.
+     */
+    suspend fun priorExecutions(step: GoalStepProgress): List<String> {
+        val row = snapshotRows().single { it.item.id == step.item.id }
+        check(row.item == step.item && row.runId == step.runId && authorized()) { "Stale execution" }
+        return row.priorOwners.toList()
+    }
+
     internal suspend fun snapshotRows(): List<TaskPlanStore.Step> =
         store.evaluate { rows, _ ->
             check(authorized())

@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
-internal val AgentTask.adaptiveReads get() = "/interpret-v2:" in agent
+internal val AgentTask.alternativeReads get() = "/interpret-v3:" in agent
+internal val AgentTask.adaptiveReads get() = alternativeReads || "/interpret-v2:" in agent
 internal val AgentTask.isInterpreted get() = adaptiveReads || "/interpret-v1:" in agent
 
 /** Policy for this Demo's catalog only. Permission checks still run outside the model. */
@@ -48,7 +49,7 @@ internal class InterpretedGoal(
         val value = (input.values.single() as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return false
         return when (read.tool) {
             "calculate" -> "expression" in input && value.matches(Regex("""[0-9 +*/().%-]{1,120}"""))
-            "search_knowledge" -> "query" in input && value.isNotBlank() && value.length <= 160 && value.none(Char::isISOControl)
+            "search_knowledge", GUIDE_FRAGMENTS -> "query" in input && value.isNotBlank() && value.length <= 160 && value.none(Char::isISOControl)
             else -> false
         }
     }
@@ -87,7 +88,13 @@ internal class InterpretedGoal(
     fun backend() = ChatBackend {
         channelFlow {
             check(valid())
-            val interpreter = GoalInterpreter(model, tools(), valid, { send(it) }, maxSteps = 3)
+            val catalog = tools()
+            val primary = catalog.filterNot { it.name == GUIDE_FRAGMENTS }
+            val planner = GoalInterpreter(model, primary, valid, { send(it) }, maxSteps = 3)
+            val alternatives = task.alternativeReads && catalog.any { it.name == GUIDE_FRAGMENTS } &&
+                primary.any { it.name == "search_knowledge" }
+            val interpreter = if (alternatives) GoalInterpreter(model, catalog, valid, { send(it) }, maxSteps = 3)
+                else planner
             val prior = task.messages.filter { it.role == Role.ASSISTANT }.flatMap { it.parts }.filterIsInstance<ToolPart>()
             val receipts = ConcurrentHashMap<String, ToolPart>()
             var actions = emptyMap<String, GoalRead>()
@@ -102,7 +109,7 @@ internal class InterpretedGoal(
             val newGoal = store.get().isEmpty()
             val proposed = when {
                 !newGoal -> null
-                task.adaptiveReads -> interpreter.begin(task.goal)
+                task.adaptiveReads -> planner.begin(task.goal)
                 else -> interpreter.interpret(task.goal)
             }
             if (newGoal && proposed == null) {
@@ -154,7 +161,29 @@ internal class InterpretedGoal(
                 pendingRetries = emptyMap()
                 check(valid())
                 val failed = if (result.completed) {
-                    assessment = interpreter.assess(task.goal, workflow, ::excerpt) { it.keys == actions.keys }
+                    // Keep the exact negative lookup as evidence of the attempt, never as a fact
+                    // for grounding or as permission to repeat the step.
+                    val history = mutableMapOf<String, String>()
+                    for (step in result.progress) {
+                        if (actions[step.item.id]?.tool != GUIDE_FRAGMENTS) continue
+                        val owners = workflow.priorExecutions(step)
+                        val misses = owners.mapNotNull { owner ->
+                            (receipts[owner] ?: prior.singleOrNull { it.id == owner })?.takeIf {
+                                it.name == "search_knowledge" && !it.preliminary && it.errorText == null &&
+                                    it.state == ToolState.OUTPUT_AVAILABLE && it.output == "No matching knowledge."
+                            }
+                        }
+                        val miss = misses.singleOrNull() ?: continue
+                        history[step.runId] = "First search_knowledge ${miss.input.take(320)}: no matches. " +
+                            "Follow-up on the same guide corpus: "
+                    }
+                    fun reviewExcerpt(id: String, run: String): String? {
+                        val value = excerpt(id, run) ?: return null
+                        if (actions[id]?.tool != GUIDE_FRAGMENTS) return value
+                        val prefix = history[run] ?: return null
+                        return (prefix + value).take(1500).dropLastWhile { it.isHighSurrogate() }
+                    }
+                    assessment = interpreter.assess(task.goal, workflow, ::reviewExcerpt) { it.keys == actions.keys }
                     if (assessment != GoalAssessment.INSUFFICIENT) break
                     null
                 } else {
@@ -163,9 +192,16 @@ internal class InterpretedGoal(
                     stopped
                 }
                 if (round == 3 || !task.adaptiveReads) break
-                workflow = interpreter.advance(task.goal, workflow, failed, ::excerpt) { read, facts ->
-                    allowed(read) && grounded(read, facts) &&
-                        (failed == null || safeCorrection(actions.getValue(failed.item.id), read))
+                val original = failed?.let { actions.getValue(it.item.id) }
+                workflow = if (failed != null && original?.tool == "search_knowledge" && alternatives) {
+                    interpreter.replaceFailedRead(task.goal, workflow, failed, setOf(GUIDE_FRAGMENTS), ::excerpt) { read, facts ->
+                        allowed(read) && grounded(read, facts)
+                    }
+                } else {
+                    interpreter.advance(task.goal, workflow, failed, ::excerpt) { read, facts ->
+                        read.tool != GUIDE_FRAGMENTS && allowed(read) && grounded(read, facts) &&
+                            (original == null || safeCorrection(original, read))
+                    }
                 } ?: break
                 actions = workflow.draft.steps.associate { it.id to interpreter.read(it) }
             }
@@ -174,7 +210,7 @@ internal class InterpretedGoal(
                 val action = actions.getValue(step.item.id)
                 val raw = requireNotNull(evidence(step.item.id, step.runId))
                 val input = action.arguments.values.single() as JsonPrimitive
-                val excerpt = if (action.tool == "search_knowledge") {
+                val excerpt = if (action.tool == "search_knowledge" || action.tool == GUIDE_FRAGMENTS) {
                     raw.substringBefore("\n\n").lines().filterNot { it.startsWith("https://") }.joinToString(" ")
                 } else raw
                 val text = (input.content + " → " + excerpt.take(420))

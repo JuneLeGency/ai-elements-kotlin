@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add opt-in read replacement and execution history to the planner. Keep the default same-tool correction behavior. The Demo can recover a missed guide lookup from the same authorized documents.
+
 - Preserve valid source positions when repairing a failed goal in the Demo. Require confirmation of replacements and recheck the exact source runs at admission.
 
 - Persist file provenance with new background requests and check it before dispatch. A workspace permission change invalidates old queued access. Protect damaged chat history from accidental replacement.

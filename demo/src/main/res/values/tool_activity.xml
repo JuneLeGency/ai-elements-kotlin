@@ -19,4 +19,6 @@
     <string name="step_insert">Insert %1$s into draft</string>
     <string name="live_read_file">Reading the saved file</string>
     <string name="step_read_file">Read file</string>
+    <string name="step_fragments">Guide fragment search</string>
+    <string name="step_no_match">No matching passage</string>
 </resources>

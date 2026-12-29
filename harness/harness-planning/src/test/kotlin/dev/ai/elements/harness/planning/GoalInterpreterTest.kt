@@ -32,7 +32,7 @@ class GoalInterpreterTest {
             return "open"
         }
     }
-    private fun agent() = GoalInterpreter(ChatBackend { history -> flow {
+    private fun agent(catalog: List<AgentTool> = listOf(lookup)) = GoalInterpreter(ChatBackend { history -> flow {
         requests++
         val prompt = history.single().text
         assertFalse("secret" in prompt)
@@ -41,7 +41,7 @@ class GoalInterpreterTest {
         assertFalse(prompt.contains("shorten the query", ignoreCase = true))
         emit(ChatEvent.TextDelta("t", response))
         emit(ChatEvent.Finish)
-    } }, listOf(lookup), { granted }, {}, 4)
+    } }, catalog, { granted }, {}, 4)
 
     private fun step(id: String, arg: String, parent: String = ""): String {
         val deps = if (parent.isEmpty()) "[]" else """["$parent"]"""
@@ -83,6 +83,36 @@ class GoalInterpreterTest {
             agent.advance("inspect", restored, excerpt = { _, _ -> proof }) { _, _ -> proof = "changed"; true }
         }.isFailure)
         assertEquals(2, restored.progress().size)
+    }
+
+    @Test fun replacementIsScopedAndRetainsTheOriginalCriterionAndRetryLimit() = runBlocking<Unit> {
+        val fallback = object : AgentTool by lookup { override val name = "alternate" }
+        val agent = agent(listOf(lookup, fallback))
+        val workflow = single(agent)
+        val failed = workflow.execute(1, 1) { null }.progress.single()
+        val before = requests
+        suspend fun replace(allow: Boolean) = agent.replaceFailedRead("inspect", workflow, failed,
+            setOf("alternate"), { _, _ -> null }) { read, _ -> allow && read.criterion == "check a" }
+        assertTrue(runCatching {
+            agent.replaceFailedRead("inspect", workflow, failed, setOf("unlisted"), { _, _ -> null }) { _, _ -> true }
+        }.isFailure)
+        assertEquals(before, requests)
+        response = plan(step("new", "B"))
+        assertNull(replace(true))
+        response = response.replace("lookup", "alternate")
+        assertNull(agent.advance("inspect", workflow, failed, { _, _ -> null }) { _, _ -> true })
+        assertNull(replace(false))
+        val next = requireNotNull(replace(true))
+        val active = next.progress().single()
+        assertEquals(listOf(failed.runId), next.priorExecutions(active))
+        assertTrue(runCatching { next.priorExecutions(failed) }.isFailure)
+        assertEquals("alternate", agent.read(next.draft.steps.single()).tool)
+        assertEquals("check a", next.draft.steps.single().activeForm)
+        val second = next.execute(1, 1) { null }.progress.single()
+        assertNotEquals(failed.runId, second.runId)
+        val used = requests
+        assertNull(agent.replaceFailedRead("inspect", next, second, setOf("lookup"), { _, _ -> null }) { _, _ -> true })
+        assertEquals(used, requests)
     }
 
     @Test fun correctionRequiresExactStoppedOwnerAndCannotLoopOrReplay() = runBlocking<Unit> {

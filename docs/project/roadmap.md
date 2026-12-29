@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Read-only fallback](../guides/personal-agent.md)** · Xiaomi Mi 9 (API 30) and an API 37 emulator with Bailian Qwen4-Max verified an empty lookup, fragment search over the same guides, calculation and review. A prior miss records an attempt only.
+
 ✅ **[Replanning after a source changes](../guides/personal-agent.md#coordination)** · On Xiaomi 12 Pro and API 37 with Bailian Qwen4-Max, a changed prerequisite stopped the original join before inference. The user confirmed a replacement and released the new join. The other source ran once and retained its position.
 
 ✅ **[Queued file handoff](../guides/personal-agent.md#workspace-recovery)** · Xiaomi 12 Pro and API 37 with Bailian Qwen4-Max verified two process stops, pinned file reuse after relaunch and local rejection after workspace access was revoked and restored. Conversation history refuses to overwrite malformed files.

@@ -1,4 +1,4 @@
-"""W1 and P3 on a preinstalled, isolated Android fixture. Never supply a production package."""
+"""W1, P3 and local guide repair on a preinstalled, isolated Android fixture. Never supply a production package."""
 import argparse
 import hashlib
 import http.server
@@ -37,7 +37,10 @@ def main():
     parser.add_argument("--handoff", choices=["none", "resume", "revoke"], default="none",
                         help="Force-stop again after enqueue, optionally rotate workspace access first")
     parser.add_argument("--replan", action="store_true", help="Replace a changed prerequisite before releasing a held join")
+    parser.add_argument("--guide-repair", action="store_true", help="Recover a local guide miss and calculate from the replacement")
     args = parser.parse_args()
+    require(not args.guide_repair or (not args.replan and args.handoff == "none" and not args.receipt_gap),
+            "Select one scenario")
     require(not args.replan or (args.handoff == "none" and not args.receipt_gap), "Select one scenario")
     logs = args.output
     logs.mkdir(parents=True, exist_ok=False)
@@ -93,6 +96,8 @@ def main():
             tools = [call["function"]["name"] for m in messages for call in m.get("tool_calls", [])]
             record = dict(seconds=round(time.monotonic() - start, 2), tools=tools,
                           reference=b"User-selected excerpts" in raw, resumed=release.is_set())
+            if args.guide_repair:
+                record["reviewed_miss"] = b"First search_knowledge" in raw and b"no matches" in raw
             if args.replan and b"Selected task results" in raw:
                 record["join"] = True
                 require(b"LAKE88" in raw and ((b"RIVER73" in raw) != (b"PINE42" in raw)), "Stale dependency")
@@ -129,6 +134,8 @@ def main():
     def phase(name):
         suite = "StageEvaluationTest" if args.replan else "WorkspaceRecoveryEvaluationTest"
         method = "coordinate" if args.replan else "resumeFromVerifiedFile"
+        if args.guide_repair:
+            suite, method = "EvidenceEvaluationTest#recoverLocalGuideMiss", "recoverLocalGuideMiss"
         command = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "goalPhase", name,
                          "-e", "exercise", "repair" if args.replan else "workspace",
                          "-e", "handoff", args.handoff, "-e", "receiptGap", str(args.receipt_gap).lower(), "-e", "evidenceId", evidence, "-e", "evalPort", str(port), "-e", "modelId", MODEL,
@@ -180,6 +187,12 @@ def main():
         device("reverse", "--no-rebind", remote, remote)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
+            if args.guide_repair:
+                phase("guide-repair")
+                require(not violation.is_set() and 1 <= len(records) <= 5, "Unexpected planning calls")
+                require(records[-1].get("reviewed_miss"), "Final assessment omitted the original miss")
+                print("Guide repair passed", flush=True)
+                return
             if args.replan:
                 phase("staged")
                 require(len(records) == 4 and records[-1].get("join") and not violation.is_set(), "Unexpected model requests")

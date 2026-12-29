@@ -29,6 +29,30 @@ import org.junit.rules.TemporaryFolder
 class PlanProgressConsumerTest {
     @get:Rule val files = TemporaryFolder()
 
+    @Test fun anExplicitLocalAlternativePreservesTheCriterion() = runBlocking<Unit> {
+        val backup = object : dev.ai.elements.core.agent.AgentTool by CalculatorTool {
+            override val name = "backup_math"
+        }
+        val answers = listOf("calculate", "backup_math").iterator()
+        val model = ChatBackend {
+            val call = """{"id":"x","tool":"${answers.next()}","arguments":{"expression":"6*7"},"criterion":"product","dependsOn":[]}"""
+            flowOf(ChatEvent.TextDelta("proposal", """{"steps":[$call]}"""), ChatEvent.Finish)
+        }
+        val agent = GoalInterpreter(model, listOf(CalculatorTool, backup), { true }, {}, maxSteps = 2)
+        val original = TaskPlanStore(files.root, "repair", "seed").prepareGoal(
+            { true }, { true }, { _, run, ref -> run == ref },
+        ) { requireNotNull(agent.begin("Multiply 6 by 7")) }
+        val stopped = original.execute(1, 1) { null }.progress.single()
+        val updated = requireNotNull(agent.replaceFailedRead("Multiply 6 by 7", original, stopped,
+            setOf(backup.name), { _, _ -> null }) { read, _ -> read.criterion == "product" })
+        assertEquals(listOf(stopped.runId), updated.priorExecutions(updated.progress().single()))
+        assertEquals(backup.name, agent.read(updated.draft.steps.single()).tool)
+        assertTrue(updated.execute(1, 1) { job ->
+            val value = agent.execute(job, { it.tool == backup.name }, ToolApprover { false }) {}
+            job.runId.takeIf { value == "42" }
+        }.completed)
+    }
+
     @Test fun publishedConsumerCanAppendAReadBoundToAnExistingReceipt() = runBlocking<Unit> {
         val answers = listOf("6*7", "42+8").iterator()
         val backend = ChatBackend {

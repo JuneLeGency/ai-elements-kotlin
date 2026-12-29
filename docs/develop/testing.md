@@ -310,3 +310,5 @@ Add `--receipt-gap` to stop the debug fixture **after** the file commits and **b
 Add `--handoff resume` after `--receipt-gap` to hold dispatch and stop again after the approved follow-up enters the queue. On relaunch check the same request ID, pinned source, result and write count. Use `--handoff revoke` to turn workspace access off and back on while queued. The old request must stop locally. The proxy rejects unexpected inference after revocation and any request carrying local file bindings. Choose a new evidence directory each time.
 
 Use `--replan` by itself on the same isolated fixture for P3. Change one of two synthetic reservation records while the join waits for review. Check that the original join never starts, the retained source runs only once, the user chooses the new version, and the four model requests produce an ordered answer.
+
+Use `--guide-repair` by itself to test an empty guide lookup, a replacement fragment search, a calculator receipt of 1200 and revocation. Bailian receives a fixed Chinese goal and bundled excerpts. The relay checks that final review includes the original miss.

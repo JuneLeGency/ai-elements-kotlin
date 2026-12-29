@@ -605,11 +605,16 @@ class AgentRuntime(
     internal fun parallelGoal(id: String): ParallelGoal =
         parallelGoals.computeIfAbsent(id) { ParallelGoal(taskDirectory.resolve("parallel"), it) }
 
-    internal fun interpretedAgent(adaptive: Boolean = true): String {
+    internal fun interpretedAgent(adaptive: Boolean = true, alternatives: Boolean = adaptive): String {
         val route = parallelRoute()
         val research = agents.settings.value.research
         val guides = research.taskGrant?.takeIf { research.guides } ?: "none"
-        return route.owner + (if (adaptive) "/interpret-v2:" else "/interpret-v1:") + guides + route.spend
+        val version = when {
+            !adaptive -> 1
+            alternatives && guides != "none" -> 3
+            else -> 2
+        }
+        return route.owner + "/interpret-v$version:" + guides + route.spend
     }
 
     internal fun evidenceAgent(): String {
@@ -630,7 +635,7 @@ class AgentRuntime(
         fun valid() = providers.selected == profile && agents.settings.value.let {
             it.search == snapshot.search && it.research == snapshot.research && it.spending[profile.id] == price
         } && runCatching {
-            (if (task.isInterpreted) interpretedAgent(task.adaptiveReads) else evidenceAgent()) == task.agent
+            (if (task.isInterpreted) interpretedAgent(task.adaptiveReads, task.alternativeReads) else evidenceAgent()) == task.agent
         }.getOrDefault(false)
         check(valid())
         val plain = profile.copy(systemPrompt = "")
@@ -645,6 +650,7 @@ class AgentRuntime(
             if (guides) {
                 reads += dev.ai.elements.core.agent.collectTools(research.capabilities(snapshot.research))
                     .filter { it.name == "search_knowledge" }
+                if (task.alternativeReads) reads += research.fragmentLookup(snapshot.research)
             }
             reads
         }, ::valid, binding.backend(emptyList(), readGoalInstructions(guides), ToolApprover { false }), approvals) { verdict ->
@@ -1326,12 +1332,15 @@ class AgentRuntime(
                 maxTaskMillis = 600_000L, maxTaskTokens = 64_000L, allowLocalRestart = true)
         }
         if (task.isEvidenceTask || task.isInterpreted) {
-            val target = if (task.isInterpreted) interpretedAgent(task.adaptiveReads) else evidenceAgent()
+            val target = if (task.isInterpreted) interpretedAgent(task.adaptiveReads, task.alternativeReads) else evidenceAgent()
             require(task.agent == target && task.goal.length in 2..200 && task.goal.none(Char::isISOControl) &&
                 task.attempts.drop(1).all { it.restartedFrom != null })
             val reads = if (task.isInterpreted) buildSet {
                 add("calculate")
-                if (agents.settings.value.research.let { it.guides && it.taskGrant != null }) add("search_knowledge")
+                if (agents.settings.value.research.let { it.guides && it.taskGrant != null }) {
+                    add("search_knowledge")
+                    if (task.alternativeReads) add(GUIDE_FRAGMENTS)
+                }
             } else setOf("search_knowledge", "web_search", "web_fetch")
             return TaskPolicy(timeoutMillis = 300_000, maxTaskMillis = 900_000, maxToolCalls = 5,
                 maxTaskToolCalls = 10, maxTaskTokens = 32_000, allowedTools = reads,

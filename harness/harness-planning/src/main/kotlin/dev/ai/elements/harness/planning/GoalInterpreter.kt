@@ -52,10 +52,12 @@ class GoalInterpreter(
     suspend fun begin(goal: String): GoalPlanDraft? = proposeReads(goal,
         "If a later call needs a result, plan ONLY the prerequisites now. Do not guess their output.")
 
-    private suspend fun proposeReads(goal: String, context: String): GoalPlanDraft? {
+    private suspend fun proposeReads(
+        goal: String, context: String, exposed: Set<String>? = null,
+    ): GoalPlanDraft? {
         check(authorized())
         require(goal.isNotBlank() && goal.length <= 4000)
-        val catalog = JsonArray(tools.values.map { tool ->
+        val catalog = JsonArray(tools.values.filter { exposed == null || it.name in exposed }.map { tool ->
             buildJsonObject {
                 put("name", tool.name)
                 put("description", tool.description.take(512))
@@ -91,6 +93,7 @@ class GoalInterpreter(
                 require(deps.distinct().size == deps.size)
                 val item = GoalDraftStep(id, JsonObject(row.filterKeys { it == "tool" || it == "arguments" }).toString(),
                     deps.toSet(), row.string("criterion"))
+                if (exposed != null && row.string("tool") !in exposed) return@propose null
                 read(item)
                 item
             }, source = "model")
@@ -145,6 +148,35 @@ class GoalInterpreter(
         failed: GoalStepProgress? = null,
         excerpt: (stepId: String, runId: String) -> String?,
         approve: (GoalRead, Map<String, String>) -> Boolean,
+    ): GoalWorkflow? = advanceInternal(goal, workflow, failed, null, excerpt, approve)
+
+    /**
+     * Replace a stopped read after a host-confirmed negative receipt. Only schemas in
+     * [alternatives] are offered to the planner. They must belong to the approved read catalog.
+     * Never use on cancellation, rejected consent, unknown execution or any possible write.
+     * The host validates the replacement arguments and authority. The original criterion,
+     * parents and step ID survive. A second replacement of this step is not permitted.
+     */
+    suspend fun replaceFailedRead(
+        goal: String,
+        workflow: GoalWorkflow,
+        failed: GoalStepProgress,
+        alternatives: Set<String>,
+        excerpt: (stepId: String, runId: String) -> String?,
+        approve: (GoalRead, Map<String, String>) -> Boolean,
+    ): GoalWorkflow? {
+        val allowed = alternatives.toSet()
+        require(allowed.isNotEmpty() && tools.keys.containsAll(allowed))
+        return advanceInternal(goal, workflow, failed, allowed, excerpt, approve)
+    }
+
+    private suspend fun advanceInternal(
+        goal: String,
+        workflow: GoalWorkflow,
+        failed: GoalStepProgress?,
+        alternatives: Set<String>?,
+        excerpt: (String, String) -> String?,
+        approve: (GoalRead, Map<String, String>) -> Boolean,
     ): GoalWorkflow? {
         check(authorized())
         val original = workflow.snapshotRows()
@@ -175,8 +207,12 @@ class GoalInterpreter(
                 put("result", values.getValue(it.item.id))
             }
         })
-        val reason = if (target == null) "The available facts do not yet satisfy the goal." else
-            "This read failed. Correct its arguments using the SAME tool: ${target.content}."
+        val reason = when {
+            target == null -> "The available facts do not yet satisfy the goal."
+            alternatives == null -> "This read failed. Correct its arguments using the SAME tool: ${target.content}."
+            else -> "This read returned no usable evidence: ${target.content}. " +
+                "Select one listed replacement for the same purpose: ${target.activeForm}."
+        }
         val context = """
             $reason
             Return ONE new read with dependsOn=[] or an empty list. Do not repeat a previous call.
@@ -184,9 +220,12 @@ class GoalInterpreter(
             Use literal arguments, including any required values from results. Never guess missing values.
             Facts: $facts
         """.trimIndent()
-        val candidate = proposeReads(goal, context)?.steps?.singleOrNull() ?: return null
+        val proposal = proposeReads(goal, context, alternatives)?.steps?.singleOrNull() ?: return null
+        val candidate = if (alternatives != null) proposal.copy(activeForm = requireNotNull(target).activeForm) else proposal
         val read = read(candidate)
-        if (target != null && read.tool != read(target).tool) return null
+        if (alternatives != null) {
+            if (read.tool !in alternatives) return null
+        } else if (target != null && read.tool != read(target).tool) return null
         if (previous.any { read(it).let { old -> old.tool == read.tool && old.arguments == read.arguments } }) return null
         if (!approve(read, values.toMap())) return null
         val id = target?.id ?: (1..maxSteps).map { "next_$it" }.first { name -> previous.none { it.id == name } }

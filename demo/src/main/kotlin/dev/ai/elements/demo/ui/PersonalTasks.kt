@@ -83,6 +83,11 @@ import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.isParallelGoal
 import dev.ai.elements.demo.isEvidenceTask
 import dev.ai.elements.demo.isInterpreted
+import dev.ai.elements.demo.GUIDE_FRAGMENTS
+import dev.ai.elements.ui.chat.LocalToolSummary
+import dev.ai.elements.ui.chat.ToolSummary
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
 import androidx.compose.foundation.layout.FlowRow
 import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
@@ -709,10 +714,12 @@ private fun ReadGoalLauncher(vm: ChatViewModel, interpret: Boolean) {
     TextButton({ open = true }, Modifier.testTag("$tag-new")) { Text(title) }
     if (!open) return
     val target = remember { runCatching { if (interpret) vm.runtime.interpretedAgent() else vm.runtime.evidenceAgent() }.getOrNull() }
-    val destination = remember {
+    val guideLabel = stringResource(R.string.goal_read_tools)
+    val calculator = stringResource(R.string.step_calculate)
+    val destination = remember(guideLabel, calculator) {
         vm.providers.selected.model + " · " + if (interpret) {
             if (vm.agents.settings.value.research.let { it.guides && it.taskGrant != null })
-                "calculate, search_knowledge" else "calculate"
+                guideLabel else calculator
         } else vm.agents.settings.value.search.label
     }
     var query by remember { mutableStateOf("") }
@@ -1064,7 +1071,27 @@ internal fun TaskScopedDetail(
             ),
         )
     }
-    CompositionLocalProvider(LocalAiElementsRenderers provides taskRenderers) {
+    val summary = if (task.isInterpreted) {
+        val lookup = stringResource(R.string.step_knowledge)
+        val fragments = stringResource(R.string.step_fragments)
+        val miss = stringResource(R.string.step_no_match)
+        val calculate = stringResource(R.string.step_calculate)
+        remember(lookup, fragments, miss, calculate) {
+            { part: ToolPart ->
+                when (part.name) {
+                    "calculate" -> semanticSummary(part, calculate)
+                    "search_knowledge", GUIDE_FRAGMENTS -> {
+                        val label = if (part.name == GUIDE_FRAGMENTS) fragments else lookup
+                        if (part.state == ToolState.OUTPUT_AVAILABLE && !part.preliminary &&
+                            part.output == "No matching knowledge.") ToolSummary(label, miss)
+                        else semanticSummary(part, label)
+                    }
+                    else -> null
+                }
+            }
+        }
+    } else LocalToolSummary.current
+    CompositionLocalProvider(LocalAiElementsRenderers provides taskRenderers, LocalToolSummary provides summary) {
         AgentTaskDetail(
             task = task.asView(),
             onToolDecision = { id, decision -> onToolDecision(taskId, taskRunId, id, decision) },

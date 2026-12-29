@@ -44,6 +44,7 @@ internal fun Message?.stepSummaries(): List<StepSummary> {
             "web_search" -> R.string.step_search
             "web_fetch" -> R.string.step_read
             "search_knowledge" -> R.string.step_knowledge
+            GUIDE_FRAGMENTS -> R.string.step_fragments
             "calculate" -> R.string.step_calculate
             "ask_user_question" -> R.string.step_question
             "publish_artifact" -> R.string.step_file
@@ -71,7 +72,7 @@ internal fun AgentTask.activityLabel(owner: String): Int? {
         ToolState.INPUT_AVAILABLE -> when (tool.name) {
             "web_search" -> R.string.live_search
             "web_fetch" -> R.string.live_read
-            "search_knowledge" -> R.string.live_knowledge
+            "search_knowledge", GUIDE_FRAGMENTS -> R.string.live_knowledge
             "calculate" -> R.string.live_calculate
             "publish_artifact" -> R.string.live_file
             "read_artifact" -> R.string.live_read_file
