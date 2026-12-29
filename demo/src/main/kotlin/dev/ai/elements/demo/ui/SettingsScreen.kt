@@ -33,6 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.selected
+import dev.ai.elements.ui.icons.AiIcons
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -169,6 +174,7 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
     val active = profiles.firstOrNull { it.id == selectedId }
     val onDevice = listOf(settings.builtinTools, settings.workspaceFiles, settings.sandboxShell, settings.memory, settings.planning, settings.webBrowser, settings.search.enabled, settings.research.active, settings.deviceTools, settings.speech, settings.scheduledTasks).count { it }
     val off = stringResource(R.string.off)
+    @Composable fun countLabel(count: Int) = if (count == 0) off else stringResource(R.string.cap_enabled_count, count)
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(stringResource(R.string.settings)) },
@@ -176,13 +182,13 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
             colors = transparentAppBarColors(),
         )
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("settings-list")) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("settings-list"), contentPadding = PaddingValues(bottom = 24.dp)) {
             item { SectionHeader(stringResource(R.string.settings_agent)) }
-            item { HomeRow(SettingsPage.PROVIDERS, DemoIcons.SmartToy, R.string.agent_providers, active?.name ?: "", highlighted, onOpen) }
-            item { HomeRow(CapabilityPage.MCP, DemoIcons.Hub, R.string.cap_mcp, if (settings.mcpEnabled) stringResource(R.string.cap_enabled_count, servers.count { it.enabled }) else off, highlighted, onOpen) }
-            item { HomeRow(CapabilityPage.SKILLS, DemoIcons.AutoStories, R.string.cap_skills, if (settings.skillsEnabled) stringResource(R.string.cap_enabled_count, skills.count { it.skill.name !in settings.disabledSkills }) else off, highlighted, onOpen) }
-            item { HomeRow(CapabilityPage.AGENTS, DemoIcons.Groups, R.string.cap_agents, stringResource(R.string.cap_enabled_count, settings.subAgents.count { it.enabled } + settings.remoteAgents.count { it.enabled }), highlighted, onOpen) }
-            item { HomeRow(SettingsPage.DEVICE, DemoIcons.PhoneAndroid, R.string.cap_in_app, stringResource(R.string.cap_enabled_count, onDevice), highlighted, onOpen) }
+            item { HomeRow(SettingsPage.PROVIDERS, DemoIcons.SmartToy, R.string.agent_providers, active?.chatTitle() ?: "", highlighted, onOpen) }
+            item { HomeRow(CapabilityPage.MCP, DemoIcons.Hub, R.string.cap_mcp, if (settings.mcpEnabled) countLabel(servers.count { it.enabled }) else off, highlighted, onOpen) }
+            item { HomeRow(CapabilityPage.SKILLS, DemoIcons.AutoStories, R.string.cap_skills, if (settings.skillsEnabled) countLabel(skills.count { it.skill.name !in settings.disabledSkills }) else off, highlighted, onOpen) }
+            item { HomeRow(CapabilityPage.AGENTS, DemoIcons.Groups, R.string.cap_agents, countLabel(settings.subAgents.count { it.enabled } + settings.remoteAgents.count { it.enabled }), highlighted, onOpen) }
+            item { HomeRow(SettingsPage.DEVICE, DemoIcons.PhoneAndroid, R.string.cap_in_app, countLabel(onDevice), highlighted, onOpen) }
             item {
                 HomeRow(SettingsPage.BACKGROUND, DemoIcons.Schedule, R.string.scheduler_title,
                     stringResource(R.string.scheduler_summary), highlighted, onOpen)
@@ -220,13 +226,54 @@ private fun SettingsHome(viewModel: ChatViewModel, highlighted: String?, onOpen:
 
 @Composable
 private fun HomeRow(key: String, icon: ImageVector, title: Int, summary: String, highlighted: String?, onOpen: (String) -> Unit) {
-    ListItem(
-        selected = key == highlighted,
-        onClick = { onOpen(key) },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        supportingContent = { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("settings-$key"),
-    ) { Text(stringResource(title)) }
+    val colors = MaterialTheme.colorScheme
+    val first = key == SettingsPage.PROVIDERS || key == SettingsPage.APPEARANCE
+    val last = key == SettingsPage.BACKGROUND || key == SettingsPage.DIAGRAMS
+    val active = key == highlighted
+    val accent = when (key) {
+        SettingsPage.PROVIDERS, SettingsPage.APPEARANCE -> colors.primary
+        CapabilityPage.SKILLS, SettingsPage.BACKGROUND, SettingsPage.VOICE -> colors.tertiary
+        else -> colors.secondary
+    }
+    val inline = key in setOf(CapabilityPage.MCP, CapabilityPage.AGENTS, CapabilityPage.SKILLS, SettingsPage.DEVICE)
+    SettingsEntry("settings-$key", icon, stringResource(title), summary, first, last, active,
+        accent, inline, current = false) { onOpen(key) }
+}
+
+@Composable
+private fun SettingsEntry(
+    tag: String, icon: ImageVector, title: String, summary: String,
+    first: Boolean, last: Boolean, active: Boolean, accent: Color,
+    inline: Boolean, current: Boolean, onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val top = if (first) 22.dp else 5.dp
+    val bottom = if (last) 22.dp else 5.dp
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(top, top, bottom, bottom),
+        color = if (active) colors.primaryContainer else colors.surfaceContainerLowest,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 1.dp).fillMaxWidth()
+            .semantics { selected = active || current }.testTag(tag),
+    ) {
+        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(36.dp).background(accent.copy(alpha = .10f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(21.dp), tint = accent)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!inline && summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (inline) Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                modifier = Modifier.widthIn(max = 100.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (current) Icon(DemoIcons.CheckCircle, stringResource(R.string.active),
+                Modifier.size(21.dp), tint = colors.primary)
+            else Icon(AiIcons.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+        }
+    }
 }
 
 /** Theme, element style, color and contrast. */
@@ -571,10 +618,11 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
             ProviderEditor(viewModel, profile, showBack = true, onClose = { editingId = null }, inDialog = true)
         }
     }
+    val firstGroup = ConnectionGroup.entries.firstOrNull { group -> profiles.any { it.kind.connectionGroup == group } }
     PaneScaffold(stringResource(R.string.agent_providers), showBack, onClose, modifier) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                SectionHeader(stringResource(R.string.provider_list), Modifier.weight(1f))
+                SectionHeader(stringResource(firstGroup?.title ?: R.string.provider_list), Modifier.weight(1f))
                 Box {
                     TextButton(onClick = { addGroup = null; addMenu = true }, modifier = Modifier.padding(end = 8.dp).testTag("add-connection")) {
                         Icon(DemoIcons.Add, null, Modifier.size(AiSize.compactIcon))
@@ -654,39 +702,24 @@ private fun ProvidersPane(viewModel: ChatViewModel, showBack: Boolean, onClose: 
         ConnectionGroup.entries.forEach { group ->
             val groupProfiles = profiles.filter { it.kind.connectionGroup == group }
             if (groupProfiles.isNotEmpty()) {
-                item(key = group.name) { SectionHeader(stringResource(group.title)) }
+                if (group != firstGroup) item(key = group.name) { SectionHeader(stringResource(group.title)) }
                 items(groupProfiles, key = { it.id }) { profile ->
                     val tokenVersion by viewModel.providers.tokenVersion.collectAsStateWithLifecycle()
                     val hasKey = remember(profile.id, highlightedId, tokenVersion) {
                         if (profile.usesTokens) viewModel.providers.tokenStore(profile.id).load() != null
                         else viewModel.providers.apiKey(profile.id).isNotBlank()
                     }
-                    ListItem(
-                        selected = profile.id == highlightedId,
-                        onClick = { onEdit(profile.id) },
-                        supportingContent = {
-                            Text(
-                                buildString {
-                                    append(if (profile.kind == ProviderKind.MOCK) noNetwork else profile.kind.label)
-                                    when {
-                                        profile.oauth != null -> append(" · ").append(if (hasKey) signedInLabel else notSignedInLabel)
-                                        profile.kind.needsKey -> append(" · ").append(if (hasKey) keySet else noKey)
-                                    }
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        leadingContent = {
-                            Icon(profile.kind.icon, null, tint = MaterialTheme.colorScheme.primary)
-                        },
-                        trailingContent = {
-                            if (profile.id == selectedId) {
-                                Icon(DemoIcons.CheckCircle, stringResource(R.string.active), tint = MaterialTheme.colorScheme.primary)
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("settings-provider-${profile.id}"),
-                    ) { Text(profile.name) }
+                    val summary = buildString {
+                        append(if (profile.kind == ProviderKind.MOCK) noNetwork else profile.kind.label)
+                        when {
+                            profile.oauth != null -> append(" · ").append(if (hasKey) signedInLabel else notSignedInLabel)
+                            profile.kind.needsKey -> append(" · ").append(if (hasKey) keySet else noKey)
+                        }
+                    }
+                    SettingsEntry("settings-provider-${profile.id}", profile.kind.icon, profile.chatTitle(),
+                        summary, profile == groupProfiles.first(), profile == groupProfiles.last(),
+                        active = profile.id == highlightedId, accent = MaterialTheme.colorScheme.primary,
+                        inline = false, current = profile.id == selectedId) { onEdit(profile.id) }
                 }
             }
         }

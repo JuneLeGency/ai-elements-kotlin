@@ -16,6 +16,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDisplayTest {
+    @Test fun toolLabelsKeepDistinctCallIdsWithoutCopyingPayloads() {
+        val names = listOf("read_file", "read_task_result", "read_task_result", "unregistered")
+        val steps = Message("reply", Role.ASSISTANT, names.mapIndexed { index, name ->
+            ToolPart("id-$index", name, ToolState.OUTPUT_AVAILABLE, "private-args", "private-result")
+        }).stepSummaries()
+        assertEquals(listOf(R.string.step_read_file, R.string.step_report, R.string.step_report,
+            R.string.step_other), steps.map { it.label })
+        assertEquals(names.indices.map { "id-$it" }, steps.map { it.id })
+        assertFalse(steps.toString().contains("private"))
+    }
+
     @Test fun transcriptOnlyKeepsRedactedTopLevelSummaries() {
         val summary = ReasoningPart("visible", "检查路线 token=hidden", isStreaming = true, startedAt = 7)
         val nested = Message("child", Role.ASSISTANT, listOf(summary.copy(id = "nested", text = "private-child")))

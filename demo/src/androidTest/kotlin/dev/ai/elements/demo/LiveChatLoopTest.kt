@@ -101,14 +101,20 @@ class LiveChatLoopTest {
             fun calls(task: AgentTask) = task.messages.last().parts.filterIsInstance<ToolPart>()
             fun verifySource(id: String, tool: String): TaskReport {
                 val result = report(id)
-                val read = calls(row(id)).single { it.name == tool }
-                check(read.state == ToolState.OUTPUT_AVAILABLE) { "$tool: ${read.errorText}" }
-                check("15" in read.output.orEmpty()) { "No interval in $tool result" }
+                val reads = calls(row(id)).filter { it.name == tool }
+                if (tool == "search_knowledge") {
+                    // The local guide can be queried again with a distinct phrase.
+                    assertTrue(reads.size in 1..3)
+                    assertEquals(reads.size, reads.map { Json.parseToJsonElement(it.input) }.distinct().size)
+                } else assertEquals(1, reads.size)
+                check(reads.all { it.state == ToolState.OUTPUT_AVAILABLE }) { "$tool: failed read" }
+                check(reads.any { "15" in it.output.orEmpty() }) { "No interval in $tool result" }
                 assertTrue("15" in result.summary && result.sources.isNotEmpty())
                 return result
             }
             try {
                 node("prompt-input")
+                shot("home")
                 val guide = submit("在知识库搜索「重复计划的最短间隔」，用一句话告诉我结果。")
                 val first = verifySource(guide, "search_knowledge")
                 val online = submit("请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
@@ -119,6 +125,8 @@ class LiveChatLoopTest {
                 val call = calls(pending).single { it.id == pending.approvalId }
                 assertEquals("web_fetch", call.name)
                 assertEquals(page, Json.parseToJsonElement(call.input).jsonObject.getValue("url").jsonPrimitive.content)
+                compose.waitForIdle()
+                Thread.sleep(550)
                 shot("approval")
                 tap("approve")
                 compose.waitUntil(10000) { !row(online).needsAttention }
@@ -223,6 +231,8 @@ class LiveChatLoopTest {
                 assertEquals(AgentTaskStatus.WAITING_INPUT, row(choice).status)
                 tap("input-option-时段-下午")
                 node("input-option-时段-下午").assertIsSelected()
+                compose.waitForIdle()
+                Thread.sleep(550)
                 shot("question")
                 tap("input-submit")
                 compose.waitUntil(15000) { !row(choice).needsAttention }
@@ -232,6 +242,35 @@ class LiveChatLoopTest {
                 node("chat-report-${ack.runId}").performScrollTo()
                 shot("answered")
                 assertNull(vm.taskPanel.value)
+                node("history-open").performClick()
+                node("drawer-settings").performClick()
+                node("settings-list")
+                compose.waitForIdle()
+                Thread.sleep(650)
+                shot("settings")
+                val appearance = app.settings.appearance.value
+                try {
+                    compose.runOnIdle {
+                        app.settings.update(appearance.copy(
+                            themeMode = dev.ai.elements.demo.data.ThemeMode.DARK,
+                            textSize = dev.ai.elements.demo.data.TextSize.EXTRA_LARGE,
+                        ))
+                    }
+                    compose.waitForIdle()
+                    Thread.sleep(650)
+                    shot("dark-settings")
+                    node("settings-list").performScrollToNode(hasTestTag("settings-page:diagrams"))
+                    node("settings-page:diagrams").assertIsDisplayed()
+                    node("settings-list").performScrollToNode(hasTestTag("settings-page:providers"))
+                } finally {
+                    compose.runOnIdle { app.settings.update(appearance) }
+                }
+                compose.waitForIdle()
+                node("settings-page:providers").performClick()
+                node("settings-page")
+                compose.waitForIdle()
+                Thread.sleep(650)
+                shot("providers")
             } catch (e: Throwable) {
                 runCatching { shot("failure") }
                 throw e

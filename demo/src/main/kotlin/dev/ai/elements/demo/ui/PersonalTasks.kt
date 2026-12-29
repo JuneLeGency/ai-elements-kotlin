@@ -344,15 +344,13 @@ internal fun ParentInteraction(
                 .testTag("parent-request").heightIn(max = if (compact) 160.dp else 398.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (requests.size > 1) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(maskText(task.goal), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (requests.size > 1) {
-                    Text("${index + 1}/${requests.size}", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    ChatAction(AiIcons.SwapHoriz, stringResource(R.string.parent_next, index + 1, requests.size),
-                        "parent-next") { select(requests[(index + 1) % requests.size].runId) }
-                }
+                Text("${index + 1}/${requests.size}", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+                ChatAction(AiIcons.SwapHoriz, stringResource(R.string.parent_next, index + 1, requests.size),
+                    "parent-next") { select(requests[(index + 1) % requests.size].runId) }
                 ChatAction(AiIcons.OpenInFull, stringResource(R.string.route_open_task), "parent-details") {
                     viewModel.openRun(conversation, task.id, task.runId, allowLive = true)
                 }
@@ -363,7 +361,18 @@ internal fun ParentInteraction(
                     viewModel.respondInChat(request, null, response) { draft.allowRetry() }
                 }, modifier = Modifier.testTag("agent-attention-${task.id}"))
             } else key(revision) {
-                AgentAttentionCard(task.asView(),
+                val original = task.asView()
+                val webTitle = stringResource(R.string.step_read)
+                val presented = remember(original, webTitle) {
+                    original.copy(messages = original.messages.map { reply ->
+                        reply.copy(parts = reply.parts.map { part ->
+                            if (part is dev.ai.elements.core.model.ToolPart && part.id == request.requestId &&
+                                part.name == "web_fetch" && part.category == dev.ai.elements.core.model.ToolCategory.FETCH &&
+                                part.title == "Read web page") part.copy(title = webTitle) else part
+                        })
+                    })
+                }
+                AgentAttentionCard(presented,
                     onToolDecision = { id, decision ->
                         if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }
                     },

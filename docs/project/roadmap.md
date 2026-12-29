@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Chat and settings** · Named tool actions, full web approval destinations, selectable form rows and grouped connection settings. Mi 9 checks cover web approval, form submission, large text in dark mode and connection navigation.
+
 ✅ **Goals and task selection** · Create goals in a bottom sheet with a single mode, selectable result previews and optional settings. Expand dependencies in the task summary. Mi 9 checks cover switching modes, removing and reselecting sources, submission and replies.
 
 ✅ **[Chat comparison](../develop/testing.md#chat-loop-eval)** · Xiaomi Mi 9 with both Qwen4 variants on RTX 5090 exercised chat controls for local knowledge, approved AndroidX source retrieval, pinned lookups, independent review, next-step drafts and clarification. The year boundary was simulated in the app. Source retrieval used a test-only HTTPS tunnel.

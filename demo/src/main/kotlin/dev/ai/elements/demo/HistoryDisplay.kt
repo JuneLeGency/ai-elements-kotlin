@@ -48,7 +48,8 @@ internal fun Message?.stepSummaries(): List<StepSummary> {
             "calculate" -> R.string.step_calculate
             "ask_user_question" -> R.string.step_question
             "publish_artifact" -> R.string.step_file
-            "read_artifact" -> R.string.step_read_file
+            "read_artifact", "read_file" -> R.string.step_read_file
+            "read_task_result" -> R.string.step_report
             else -> R.string.step_other
         }
         StepSummary(part.id, title, part.state, part.preliminary)

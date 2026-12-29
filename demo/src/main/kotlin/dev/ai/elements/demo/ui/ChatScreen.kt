@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Suggestion
@@ -365,7 +366,8 @@ private fun ChatPane(
             viewModel.runtime.hasParentGrant(task)
     }
     val promptTimes = state.messages.filter { it.role == dev.ai.elements.core.model.Role.USER }.map { it.createdAt }
-    val reports = remember(conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
+    val replyFocus = LocalFocusManager.current
+    val reports = remember(replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         val inspect = { taskId: String, runId: String, callId: String ->
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
@@ -380,7 +382,10 @@ private fun ChatPane(
         progressRows(running, feedback, open, directRuns, activity, inspect,
             currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(),
             queuedDeadlines(visibleTasks), respond = { taskId, runId ->
-            if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
+            if (runId in directRuns) {
+                    replyFocus.clearFocus()
+                    selectedRun = runId
+                } else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
             reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect,
                 compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) }) { task ->
@@ -696,6 +701,7 @@ private fun ChatPane(
                     onStop = viewModel::stop,
                     busy = state.isBusy && (!background || input.isBlank()),
                     placeholder = if (background) stringResource(R.string.personal_task_prompt)
+                        else if (provider.kind == ProviderKind.MOCK) stringResource(R.string.start_offline_input)
                         else stringResource(R.string.message_placeholder, provider.chatTitle()),
                     attachments = attachments,
                     onAddAttachment = {
@@ -717,7 +723,9 @@ private fun ChatPane(
                             dictationBase?.let { input = it }
                             dictationBase = null
                         })
-                        ModelChip(viewModel, provider)
+                        if (provider.kind != ProviderKind.MOCK) {
+                            ModelChip(viewModel, provider)
+                        }
                         CapabilitiesButton(viewModel, provider, onManage = onOpenSettings)
                     },
                     modifier = Modifier
@@ -823,6 +831,8 @@ private fun ModelChip(viewModel: ChatViewModel, provider: ProviderProfile) {
     var open by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var models by remember(provider.id) { mutableStateOf<List<String>>(emptyList()) }
+    val modelName = provider.model.ifBlank { stringResource(R.string.default_model) }
+    val compact = modelName.length > 8 || modelName.equals(provider.chatTitle(), ignoreCase = true)
     var error by remember(provider.id) { mutableStateOf<String?>(null) }
 
     Box {
@@ -839,7 +849,7 @@ private fun ModelChip(viewModel: ChatViewModel, provider: ProviderProfile) {
                 }
             },
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.secondaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.minimumInteractiveComponentSize().testTag("model-chip"),
         ) {
             Row(
@@ -847,17 +857,17 @@ private fun ModelChip(viewModel: ChatViewModel, provider: ProviderProfile) {
                 horizontalArrangement = Arrangement.spacedBy(AiSpacing.s),
                 modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
             ) {
-                Text(
-                    provider.model.ifBlank { stringResource(R.string.default_model) },
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 120.dp),
-                )
+                if (compact) Icon(DemoIcons.AutoAwesome,
+                    stringResource(R.string.pick_model) + " · " + modelName,
+                    Modifier.size(AiSize.compactIcon), tint = MaterialTheme.colorScheme.primary)
+                else Text(modelName, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 76.dp))
                 Icon(DemoIcons.ArrowDropDown, null, Modifier.size(AiSize.compactIcon))
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (compact && modelName !in models) Text(modelName, Modifier.widthIn(max = 280.dp).padding(16.dp),
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             when {
                 loading -> Box(Modifier.padding(16.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     LoadingIndicator(Modifier.size(32.dp))

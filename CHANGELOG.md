@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Refresh the Demo chat toolbar, task activity labels, approval cards, settings and connections. Styled choice forms highlight the whole selection and keep radio and checkbox semantics.
+
 - Redesign the Demo goal editor and task summary sheets. Choose one execution mode, preview selected reports, and review optional permissions without exposing internal task identifiers.
 
 - Add opt-in `TaskRouter.withRequiredResults` for investigations that must read pinned reports before delivery. Existing summary-based callers are unchanged.

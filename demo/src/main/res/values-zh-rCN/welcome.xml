@@ -14,4 +14,6 @@
     <string name="start_outline">整理演讲提纲</string>
     <string name="start_outline_prompt">为五分钟的演讲整理提纲，主题是如何养成好习惯。</string>
     <string name="start_check_failed">连接失败，请检查地址、凭证和网络。</string>
+    <string name="start_offline_input">试试离线示例</string>
+    <string name="step_report">查阅任务结果</string>
 </resources>

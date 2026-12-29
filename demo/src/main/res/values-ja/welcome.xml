@@ -14,4 +14,6 @@
     <string name="start_outline">スピーチの構成</string>
     <string name="start_outline_prompt">よい習慣の作り方をテーマに、5 分間のスピーチの構成を考えてください。</string>
     <string name="start_check_failed">接続できません。アドレス、認証情報、ネットワークを確認してください。</string>
+    <string name="start_offline_input">オフラインの例を試す</string>
+    <string name="step_report">タスクの結果を確認</string>
 </resources>

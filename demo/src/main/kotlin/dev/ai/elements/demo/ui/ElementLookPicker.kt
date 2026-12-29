@@ -62,7 +62,20 @@ import dev.ai.elements.ui.theme.LocalAiElementStyle
 @Composable
 internal fun ElementLook.style(): AiElementStyle = when (this) {
     ElementLook.PLAIN -> AiElementStyles.Plain
-    ElementLook.BLOOM -> AiElementStyles.bloom()
+    ElementLook.BLOOM -> {
+        val base = AiElementStyles.bloom()
+        val colors = MaterialTheme.colorScheme
+        val paper = requireNotNull(base[AiElementSlot.Form]).copy(
+            shape = RoundedCornerShape(22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f)),
+        )
+        base.withSurface(AiElementSlot.Form, paper)
+            .withSurface(AiElementSlot.Approval, paper)
+            .withSurface(AiElementSlot.Composer, paper.copy(shape = RoundedCornerShape(26.dp), shadowElevation = 1.dp))
+            .withSurface(AiElementSlot.Tool, paper.copy(shape = RoundedCornerShape(16.dp)))
+            .withSurface(AiElementSlot.Timeline, requireNotNull(base[AiElementSlot.Timeline]).copy(
+                shape = RoundedCornerShape(18.dp), containerColor = colors.primary.copy(alpha = .055f)))
+    }
     ElementLook.INK -> AiElementStyles.ink()
     ElementLook.MIST -> AiElementStyles.mist()
 }

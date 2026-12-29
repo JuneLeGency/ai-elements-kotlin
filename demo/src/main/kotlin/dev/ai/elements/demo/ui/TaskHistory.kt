@@ -157,6 +157,7 @@ internal fun progressRows(
         val projected = activity[run.id to run.runId]
         val tool = projected?.label
         val label = when {
+            run.needsAttention && directRuns.singleOrNull() == run.runId -> R.string.route_open_run
             run.status == AgentTaskStatus.WAITING_APPROVAL -> R.string.reply_approval
             run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
             run.status == AgentTaskStatus.QUEUED -> R.string.reply_wait
@@ -325,7 +326,11 @@ internal fun reportsFor(
                         actions()
                     } else {
                         AgentTimeline(
-                            report.runId, report.status, stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
+                            report.runId, report.status,
+                            if (steps.isNotEmpty() && count <= steps.size && steps.first().label != R.string.step_other &&
+                                steps.all { it.label == steps.first().label })
+                                stringResource(steps.first().label) + if (steps.size > 1) " · ${steps.size}" else ""
+                            else stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
                             open, steps = calls,
                             onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
                             action = actions.takeIf { showMore || showQuote || showNext || showCompare },

@@ -117,7 +117,10 @@ class ArtifactEvaluationTest {
                 tap("instructions-$run")
             }
             val count = done.attempts.single { it.runId == run }.toolCalls
-            compose.onNode(hasText(app.getString(R.string.art_calls, count)) and
+            // The timeline labels a single action by its purpose. Run metrics still show the exact count.
+            if (count == 1) compose.onNode(hasText(app.getString(R.string.step_file)) and
+                hasAnyAncestor(hasTestTag("chat-report-$run"))).assertExists()
+            compose.onNode(hasTestTag("agent-task-${done.id}") and
                 hasAnyAncestor(hasTestTag("chat-report-$run"))).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 10000)
             tap("run-metrics-$run")
