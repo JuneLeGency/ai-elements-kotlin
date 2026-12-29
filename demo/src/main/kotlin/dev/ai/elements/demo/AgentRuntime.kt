@@ -885,12 +885,29 @@ class AgentRuntime(
     internal fun goalRoute(
         dependencies: dev.ai.elements.harness.runtime.TaskDependencies, review: Boolean,
         draft: Boolean = false, finalAt: Long? = null, loop: Boolean = false, note: String = "",
-        recover: Boolean = false,
+        recover: Boolean = false, investigateAt: Long? = null, extra: Boolean = false,
     ): String {
         require(!recover || (!review && !draft && finalAt == null && !loop && note.isEmpty()))
+        require(!extra || investigateAt != null)
+        if (investigateAt != null) {
+            require(!draft && finalAt == null && !loop && note.isEmpty() && !recover &&
+                dependencies.required.size == 2 && (!review || investigateAt == 0L))
+        }
         return goalKey(providers.selected) + reviewOptions(loop, note) + stageKey(draft, finalAt) +
+            (investigateAt?.let { investigationKey(providers.selected, it, extra) } ?: "") +
             (if (recover) "/recover-join" else "") +
             (if (review) "/review-join" else "") + dependencies.routeSuffix(finalAt != null)
+    }
+
+    internal fun canInvestigate(extra: Boolean) = runCatching {
+        investigationReads(providers.selected, agents.settings.value, extra)
+    }.isSuccess
+
+    private fun investigationKey(profile: ProviderProfile, at: Long, extra: Boolean): String {
+        require(at >= 0)
+        val reads = investigationReads(profile, agents.settings.value, extra)
+        val grant = routeKey((reads.names.sorted() + reads.grants).joinToString("|"))
+        return "/investigate:" + (if (extra) "more" else "pair") + ":$at:$grant"
     }
 
     private fun goalProfile(task: AgentTask) = providers.profiles.value.single {
@@ -898,11 +915,15 @@ class AgentRuntime(
     }
 
     internal fun validGoalRoute(task: AgentTask): Boolean =
+        (!task.investigates || (!task.recoverJoin && !task.isDraftStage && !task.isFinalStage &&
+            (!task.reviewBeforeJoin || task.investigationTime == 0L) && task.notePin.isEmpty() &&
+            task.dependencies().required.size == 2 && providers.selected == goalProfile(task))) &&
         (!task.recoverJoin || (!task.reviewBeforeJoin && !task.isDraftStage && !task.isFinalStage && task.notePin.isEmpty())) &&
         (!task.autoReview || task.isFinalStage) &&
         (task.notePin.isEmpty() || task.notePin.substringBefore('.') == goalMemoryOwner(goalProfile(task))) &&
         task.agent == goalKey(goalProfile(task)) + reviewOptions(task.autoReview, task.notePin) +
             stageKey(task.isDraftStage, task.stageDeadline.takeIf { task.isFinalStage }) +
+            (if (task.investigates) investigationKey(goalProfile(task), task.investigationTime, task.extraReads) else "") +
             (if (task.recoverJoin) "/recover-join" else "") +
             (if (task.reviewBeforeJoin) "/review-join" else "") + task.dependencies().routeSuffix(task.isFinalStage)
 
@@ -911,10 +932,31 @@ class AgentRuntime(
             source.agent.substringBefore('/') == target.agent.substringBefore('/') &&
             !source.inlinePending && !source.reportedInline
 
-    private fun dependentBackend(task: AgentTask): ChatBackend = ChatBackend { history -> flow {
+    private suspend fun additionalReads(task: AgentTask, profile: ProviderProfile, live: () -> Boolean): List<AgentTool> {
+        if (!task.extraReads) return emptyList()
+        val settings = agents.settings.value
+        val selected = investigationReads(profile, settings, true).names
+        val tools = mutableListOf<AgentTool>()
+        if ("read_file" in selected) tools += FileSystem(workspace, readOnly = true).tools().single { it.name == "read_file" }
+        if (settings.research.taskGrant != null)
+            tools += dev.ai.elements.core.agent.collectTools(research.capabilities(settings.research))
+        if ("web_search" in selected)
+            tools += settings.search.capability(providers.secrets) { agents.settings.value.search }.tools()
+        val price = settings.spending[profile.id]
+        val limits = price?.toolLimits()
+        check(live() && tools.map { it.name }.toSet() == selected)
+        return tools.map { tool ->
+            val priced = if (limits == null || tool.name !in price.toolPrices()) tool else
+                toolSpendLedger(spendAccount(profile)).wrap(task = task, tool = tool, limits = limits,
+                    prices = price.toolPrices(), stillAuthorized = live)
+            investigationTool(priced)
+        }
+    }
+
+    private fun dependentBackend(task: AgentTask, approver: ToolApprover): ChatBackend = ChatBackend { history -> flow {
         val goals = (appContext as DemoApplication).dependentGoals
         val profile = goalProfile(task)
-        val clean = profile.copy(useTools = false, systemPrompt = "")
+        val clean = profile.copy(useTools = task.investigates, systemPrompt = "")
         val spend = agents.settings.value.spending[profile.id]
         fun live() = goals.valid(task) && hasParentGrant(task)
         check(live())
@@ -923,6 +965,30 @@ class AgentRuntime(
             stillAuthorized = ::live,
             apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
         )
+        if (task.investigates) {
+            val refs = task.dependencies().required
+            fun source(row: AgentTask) = refs.any { it.taskId == row.id && it.runId == row.runId } &&
+                sameGoalOwner(row, task) && sharedWithChat(row) && live()
+            val reader = router.resultReader(task.conversationId, ::source)
+            val tools = additionalReads(task, profile, ::live)
+            val agent = AgentHarness(model, capabilities = {
+                listOf(taskInvestigation(reader, verifyDecision = true) { true }, StaticCapability(
+                    instructions = "This is an analysis-only assignment. Read both originals and apply the user's " +
+                        "decision rule yourself. When both originals support the same qualifying evidence, use it " +
+                        "immediately even if preliminary values disagree. Do NOT request confirmation of a resolved " +
+                        "draft. Only ask when the decision cannot be made from the available evidence. " +
+                        "Use approved extra sources only when relevant. Never upload private data. " +
+                        "Emit no progress prose. Respect the requested final format exactly.",
+                    tools = tools,
+                ))
+            })
+            val decisions = investigationApprover(task, taskRuntime().tasks, approver)
+            val backend = agent.backend(decisions).reviewFirstQuestion().guardModelRequests(::live)
+            val scoped = router.withCoordinatedContext(task.conversationId, backend, 2, ::source)
+            emitAll(scoped.stream(listOf(history.last())))
+            check(live())
+            return@flow
+        }
         val (baseRequest, inputs) = goals.inputs(task, history)
         if (task.recoverJoin && task.attempts.size == 1) {
             // Persist the wake before crossing the model boundary.
@@ -1173,7 +1239,7 @@ class AgentRuntime(
             buildList {
                 add(dispatch)
                 if (proposal != null && pinned == null) {
-                    add(taskInvestigation(router.resultReader(conversationId, ::permitted), ::hasComparison))
+                    add(taskInvestigation(router.resultReader(conversationId, ::permitted), hasComparison = ::hasComparison))
                 } else add(AskUser())
                 if (proposal != null) add(StaticCapability(
                     instructions = "For requests to continue or change existing work, use propose_task_update once " +
@@ -1344,6 +1410,7 @@ class AgentRuntime(
     internal fun baseTaskPolicy(task: AgentTask): TaskPolicy {
         if (task.isDependentGoal) {
             check(validGoalRoute(task))
+            if (task.investigates) return investigationReads(goalProfile(task), agents.settings.value, task.extraReads).policy()
             return TaskPolicy(timeoutMillis = 180_000L, maxToolCalls = 0, allowedTools = emptySet(),
                 maxTaskMillis = 600_000L, maxTaskTokens = 64_000L, allowLocalRestart = true)
         }
@@ -1436,7 +1503,7 @@ class AgentRuntime(
 
     /** Resolve capabilities again at execution. The runtime also enforces the admitted allow-list. */
     fun taskBackend(task: AgentTask, approver: ToolApprover): ChatBackend {
-        if (task.isDependentGoal) return dependentBackend(task)
+        if (task.isDependentGoal) return dependentBackend(task, approver)
         if (task.isEvidenceTask || task.isInterpreted) return readGoalBackend(task, approver)
         if (task.isParallelGoal) return parallelBackend(task)
         if (task.isConnectedText) return onlineBackend(task)

@@ -95,6 +95,12 @@ Check the task, run and delivery grant before calling `TaskOutbox.enqueue`. On r
 
 Within one process, overlapping `FileBackgroundToolResults.bind` streams cannot carry the same batch concurrently. Empty, failed or cancelled streams retain it. Repeated registration must match the original tool and grant. Keep one proactive update owner. During handoff, instances using the same file serialize their claims.
 
+### Scheduled comparison of two reports { #background-investigation }
+
+Select two source tasks in the personal assistant's follow-on goal and enable original report verification. Optionally hold for manual release or schedule for 9 a.m. the next day. After both reports arrive and the gate opens, the worker can investigate without a follow-up prompt. A missing decision goes to the original chat and is scoped to that run.
+
+Only report lookup and questions are enabled by default. Opt in separately to configured task research and the app workspace. File and network reads require individual approval. Shared mounts are excluded. The host rechecks the recipient, source runs and grants. The limit is eight tool calls and 30 minutes including user wait time. A scheduled start applies to queued work only. Automatic restart of interrupted tool runs is disabled.
+
 ## Optional read-only recovery { #read-recovery }
 
 Use `ReadRecoveryWorker.enqueueLocal` for on-device reads that do not need a validated external network. The same run identity and wake limits apply. Scheduling never grants replay permission. The Demo uses this entry only for loopback hosts `127.0.0.1` and `::1`. Remote services keep using `enqueue`.

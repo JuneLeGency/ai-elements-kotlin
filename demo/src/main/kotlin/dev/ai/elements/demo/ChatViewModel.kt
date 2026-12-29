@@ -188,6 +188,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal fun confirmGoal(
         draft: GoalDraft, ids: Set<String>, text: String, review: Boolean,
         staged: Boolean = false, finalAt: Long = 0, loop: Boolean = false, useNote: Boolean = false, recover: Boolean = false,
+        investigate: Boolean = false, extra: Boolean = false,
     ) {
         if (pendingGoal.value !== draft || !pendingGoal.compareAndSet(draft, null)) return
         viewModelScope.launch {
@@ -195,6 +196,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (conversationId.value != draft.conversation || !settings.personalMode.value ||
                     runtime.routeOwner(providers.selected) != draft.owner || text.trim().length !in 1..2000 ||
                     ids.size !in 1..4) return@taskAction false
+                if (investigate && (staged || draft.repairOf != null || recover || loop || useNote || ids.size != 2))
+                    return@taskAction false
                 val note = if (useNote) runtime.pinGoalNote() else ""
                 if (conversationId.value != draft.conversation || runtime.routeOwner(providers.selected) != draft.owner)
                     return@taskAction false
@@ -225,7 +228,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         dev.ai.elements.harness.runtime.TaskStage(key, text.trim())
                     }
-                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review, note = note, recover = recover), text.trim(), "after-" + draft.nonce)
+                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(
+                    plan, review, note = note, recover = recover, investigateAt = finalAt.takeIf { investigate }, extra = extra,
+                ), text.trim(), "after-" + draft.nonce)
                 true
             }
         }

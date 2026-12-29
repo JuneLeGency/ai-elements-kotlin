@@ -10,6 +10,7 @@ import dev.ai.elements.demo.isDependentGoal
 import dev.ai.elements.demo.reviewBeforeJoin
 import dev.ai.elements.demo.isDraftStage
 import dev.ai.elements.demo.isFinalStage
+import dev.ai.elements.demo.investigates
 import dev.ai.elements.demo.stageDeadline
 import dev.ai.elements.demo.nextSuggestion
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,8 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
     var review by remember(draft.nonce) { mutableStateOf(draft.review) }
     var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
     var loop by remember(draft.nonce) { mutableStateOf(false) }
+    var investigate by remember(draft.nonce) { mutableStateOf(false) }
+    var extra by remember(draft.nonce) { mutableStateOf(false) }
     var recover by remember(draft.nonce) { mutableStateOf(false) }
     var useNote by remember(draft.nonce) { mutableStateOf(false) }
     var tomorrow by remember(draft.nonce) { mutableStateOf(draft.tomorrow) }
@@ -79,12 +82,29 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Checkbox(review, null)
                     Text(stringResource(R.string.goal_hold))
                 }
-                Row(Modifier.fillMaxWidth().testTag("stage-enable").toggleable(staged) { staged = it },
+                if (!repairing && !staged && !useNote && !recover && (investigate || vm.runtime.canInvestigate(false))) {
+                    Row(Modifier.fillMaxWidth().testTag("goal-investigate").toggleable(investigate) {
+                        investigate = it
+                        tomorrow = false
+                        extra = false
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(investigate, null)
+                        Text(stringResource(R.string.goal_investigate))
+                    }
+                    if (investigate && (extra || vm.runtime.canInvestigate(true))) Row(
+                        Modifier.fillMaxWidth().testTag("goal-extra").toggleable(extra) { extra = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(extra, null)
+                        Text(stringResource(R.string.goal_extra))
+                    }
+                }
+                if (!investigate) Row(Modifier.fillMaxWidth().testTag("stage-enable").toggleable(staged) { staged = it },
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(staged, null)
                     Text(stringResource(R.string.stage_enable))
                 }
-                if (staged) Row(Modifier.fillMaxWidth().testTag("stage-tomorrow").toggleable(tomorrow) { tomorrow = it },
+                if (staged || (investigate && !review)) Row(Modifier.fillMaxWidth().testTag("stage-tomorrow").toggleable(tomorrow) { tomorrow = it },
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(tomorrow, null)
                     Text(stringResource(R.string.stage_tomorrow))
@@ -94,12 +114,12 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Checkbox(loop, null)
                     Text(stringResource(R.string.goal_verify_loop))
                 }
-                if (vm.runtime.canUseGoalNote()) Row(Modifier.fillMaxWidth().testTag("goal-note")
+                if (!investigate && vm.runtime.canUseGoalNote()) Row(Modifier.fillMaxWidth().testTag("goal-note")
                     .toggleable(useNote) { useNote = it }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(useNote, null)
                     Text(stringResource(R.string.goal_memory_opt))
                 }
-                if (!repairing && !review && !staged && !useNote) Row(
+                if (!investigate && !repairing && !review && !staged && !useNote) Row(
                     Modifier.fillMaxWidth().testTag("goal-recover").toggleable(recover) { recover = it },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -112,7 +132,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                 for (task in ordered) {
                     val checked = task.id in selected
                     val retained = draft.repairOf != null && task.id in draft.selected
-                    val limit = if (draft.repairOf == null) 4 else slots.size
+                    val limit = if (investigate) 2 else if (draft.repairOf == null) 4 else slots.size
                     val editable = !retained && (checked || (selected.size < limit && valid(task)))
                     Row(Modifier.fillMaxWidth().testTag("goal-source-${task.id}")
                         .toggleable(checked, enabled = editable) {
@@ -144,9 +164,10 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
             }
         },
         confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
-                if (staged && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote,
-                recover && !repairing && !review && !staged && !useNote) },
+                if ((staged || (investigate && !review)) && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote,
+                recover && !repairing && !review && !staged && !useNote, investigate, investigate && extra) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
+                (!investigate || (selected.size == 2 && vm.runtime.canInvestigate(extra))) &&
                 draft.resolve(selected) != null &&
                 draft.candidates.filter { it.id in selected }.all(::valid),
             modifier = Modifier.testTag("goal-commit")) {
@@ -159,8 +180,8 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
 @Composable
 private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTask>, reports: List<TaskReport>) {
     val links = runCatching { task.dependencies().required }.getOrNull() ?: return
-    if (task.isDraftStage || task.isFinalStage) {
-        Text(stringResource(if (task.isDraftStage) R.string.stage_draft else R.string.stage_verify),
+    if (task.isDraftStage || task.isFinalStage || task.investigates) {
+        Text(stringResource(if (task.investigates) R.string.goal_checking else if (task.isDraftStage) R.string.stage_draft else R.string.stage_verify),
             color = MaterialTheme.colorScheme.primary)
         if (task.stageDeadline > 0L && task.isActive) {
             Text(stringResource(R.string.stage_time, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)

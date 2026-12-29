@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Let personal assistant users schedule a two-report investigation and respond in the original chat. File and network reads require a separate opt-in and individual approvals.
+
 - Add `ReadRecoveryWorker.enqueueLocal` for on-device reads. The Demo can retry an opted-in interrupted synthesis once and consult original reports before requesting a decision.
 
 - Preserve summary truncation in Demo receipts and identify each selected source during synthesis. The personal assistant checks both reports when comparing incomplete results. Add a process interruption trial to the task lookup evaluation.

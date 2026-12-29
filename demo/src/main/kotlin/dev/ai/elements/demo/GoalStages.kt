@@ -24,7 +24,7 @@ internal fun nextGoalMorning(now: Long, zone: ZoneId = ZoneId.systemDefault()): 
 
 internal val AgentTask.isDraftStage get() = "/stage-draft/" in agent
 internal val AgentTask.isFinalStage get() = "/stage-final:" in agent
-internal val AgentTask.stageDeadline get() = if (isFinalStage)
+internal val AgentTask.stageDeadline get() = if (investigates) investigationTime else if (isFinalStage)
     agent.substringAfter("/stage-final:").substringBefore('/').toLong().also { require(it >= 0) } else 0L
 
 internal fun stageKey(draft: Boolean, finalAt: Long?): String = when {

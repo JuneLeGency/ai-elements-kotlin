@@ -63,6 +63,8 @@ Use `--unattended resolve` or `--unattended ask` instead of `--conflict` on a di
 
 The test then submits a follow-up. Two synthetic reports disagree. The live parent must consult both originals. In the first case they share a final determination. In the second, the parent must ask one structured question and use a simulated user response. `preflight` indicates a question returned for evidence before display. `clarified` indicates receipt of a form answer. This tests the runtime without driving the form UI.
 
+Use `--background resolve`, `--background ask` or `--background file` for a single submitted verification goal. The fixture clock advances from 23:59 to 09:00 the next day through the normal deadline handler. These trials cover sufficient evidence, a missing decision and an approved synthetic workspace file. Answers and approvals use the original chat interface programmatically. The trials do not exercise overnight OS wake-up or UI clicks.
+
 ## Local read repair evaluation { #adaptive-eval }
 
 Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.

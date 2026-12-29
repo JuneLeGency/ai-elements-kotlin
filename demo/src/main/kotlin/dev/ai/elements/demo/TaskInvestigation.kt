@@ -30,9 +30,17 @@ internal const val CHECK_REPORTS = "Evidence check required. No question was sho
     "Their summaries are truncated. Only ask if the originals do not resolve it. " +
     "If unrelated, repeat the question directly. Send tool calls alone. Preserve the requested final format."
 
+internal const val CHECK_DECISION = "Decision check. No question was shown. Compare the two original results " +
+    "against the user's decision rule now. If both support a common final determination, return it directly " +
+    "in the requested format. Do not seek approval for analysis. If a material choice remains unresolved, " +
+    "call ask_user_question again now. Do not repeat reads or guess."
+
 /** Decision policy for the personal assistant. Ordinary chat keeps its own clarification policy. */
-internal fun taskInvestigation(reader: AgentTool, hasComparison: () -> Boolean): StaticCapability {
+internal fun taskInvestigation(
+    reader: AgentTool, verifyDecision: Boolean = false, hasComparison: () -> Boolean,
+): StaticCapability {
     val reviewOffered = AtomicBoolean()
+    val decisionChecked = AtomicBoolean()
     val prompted = AtomicBoolean()
     val read = object : AgentTool by reader {
         override suspend fun execute(arguments: JsonObject): String {
@@ -49,6 +57,7 @@ internal fun taskInvestigation(reader: AgentTool, hasComparison: () -> Boolean):
                 if (reviewOffered.compareAndSet(false, true)) return CHECK_REPORTS
                 // Invalid arguments are not a user interaction. Let the model repair them.
                 dev.ai.elements.core.agent.askUserQuestions(arguments)
+                if (verifyDecision && decisionChecked.compareAndSet(false, true)) return CHECK_DECISION
                 if (!prompted.compareAndSet(false, true)) return "No further question. Leave the decision unresolved."
             }
             return AskUser.tool.execute(arguments)

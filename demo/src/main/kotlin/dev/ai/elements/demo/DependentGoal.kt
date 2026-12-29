@@ -52,7 +52,7 @@ internal class DependentGoals(private val app: DemoApplication) {
     @Volatile private var testClock: java.time.Clock? = null
     fun clock(): java.time.Clock = testClock ?: java.time.Clock.systemDefaultZone()
 
-    internal fun useFixtureClock(value: java.time.Clock) {
+    internal fun useFixtureClock(value: java.time.Clock?) {
         check(app.packageName.startsWith("dev.ai.elements.demo.recovery."))
         testClock = value
     }
@@ -61,7 +61,7 @@ internal class DependentGoals(private val app: DemoApplication) {
         app.tasks.restore()
         val task = app.tasks.tasks.value.singleOrNull { it.id == taskId && it.runId == runId }
             ?: return ReadRecoveryResult.STALE
-        if (!task.isFinalStage || task.stageDeadline == 0L || task.status != AgentTaskStatus.QUEUED)
+        if ((!task.isFinalStage && !task.investigates) || task.stageDeadline == 0L || task.status != AgentTaskStatus.QUEUED)
             return ReadRecoveryResult.STALE
         if (clock().millis() < task.stageDeadline) return ReadRecoveryResult.WAIT_FOR_NETWORK
         return kotlinx.coroutines.withTimeoutOrNull(210_000) {
@@ -190,10 +190,12 @@ internal class DependentGoals(private val app: DemoApplication) {
             if (runs.isNotEmpty()) {
                 app.tasks.restore()
                 for (task in app.tasks.tasks.value) {
-                    if (testClock != null || task.runId !in runs || !task.isFinalStage || task.status != AgentTaskStatus.QUEUED ||
+                    if (testClock != null || task.runId !in runs || (!task.isFinalStage && !task.investigates) || task.status != AgentTaskStatus.QUEUED ||
                         task.stageDeadline <= 0 || !valid(task)) continue
-                    ReadRecoveryWorker.enqueue(app, GoalStageWorker::class.java, task.id, task.runId,
-                        (task.stageDeadline - clock().millis()).coerceAtLeast(0))
+                    val wait = (task.stageDeadline - clock().millis()).coerceAtLeast(0)
+                    if (task.investigates && localJoinEndpoint(app.providers.selected.baseUrl))
+                        ReadRecoveryWorker.enqueueLocal(app, GoalStageWorker::class.java, task.id, task.runId, wait)
+                    else ReadRecoveryWorker.enqueue(app, GoalStageWorker::class.java, task.id, task.runId, wait)
                 }
             }
         }.retry { cause ->

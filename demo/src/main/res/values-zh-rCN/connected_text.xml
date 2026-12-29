@@ -5,4 +5,7 @@
     <string name="connected_text_changed">模型或预算已变更，请关闭后重新授权。</string>
     <string name="connected_text_wait">等待联网调度</string>
     <string name="recover_join">汇总开始后 10 分钟内允许自动重试一次（可能计费）</string>
+    <string name="goal_investigate">核对两份原报告，证据不足时问我</string>
+    <string name="goal_extra">允许使用已配置的检索与工作区。读取文件和联网前逐次确认。</string>
+    <string name="goal_checking">核对来源</string>
 </resources>

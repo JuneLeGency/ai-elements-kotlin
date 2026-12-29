@@ -28,8 +28,12 @@ def main():
     parser.add_argument("--port", required=True, type=int, help="Keyless loopback OpenAI-compatible service")
     parser.add_argument("--conflict", action="store_true", help="Stop the fixture mid-synthesis, resume and compare two reports")
     parser.add_argument("--unattended", choices=("ask", "resolve"), help="Kill the isolated process and wait for OS recovery")
+    parser.add_argument("--background", choices=("ask", "resolve", "file"), help="Simulate next-day investigation without another prompt")
     args = parser.parse_args()
-    args.conflict = args.conflict or bool(args.unattended)
+    if args.background and (args.unattended or args.conflict):
+        parser.error("--background is a separate scenario")
+    decision = args.background or args.unattended
+    args.conflict = args.conflict or bool(decision)
     require(re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", args.model) and 1024 <= args.port <= 65535, "Invalid endpoint")
 
     def device(*command, timeout=30):
@@ -62,9 +66,9 @@ def main():
     stopped = threading.Event()
     original_pid = []
     joint = str(50000 + secrets.randbelow(40000))
-    if args.unattended:
+    if decision:
         conclusion = ("双方已签章的联合复核结论：最终金额为" + joint + "元。"
-                      if args.unattended == "resolve" else "联合复核尚未签章，无共同确认结论。")
+                      if decision == "resolve" else "联合复核尚未签章，无共同确认结论。")
         reports = [report + "。" + conclusion for report in reports]
     stages = []
     woke = threading.Event()
@@ -99,7 +103,7 @@ def main():
                     self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode())
                 self.wfile.write(b"data: [DONE]\n\n")
                 return
-            if args.conflict and len(stages) in (2, 3):
+            if args.conflict and not args.background and len(stages) in (2, 3):
                 require(all(a in str(messages) for a in amounts) and "resultCoverage" in str(messages)
                         and not any(c in str(messages) for c in codes), "Missing or overexposed summary")
                 if len(stages) == 2:
@@ -134,7 +138,7 @@ def main():
             else:
                 tools = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
                 calls = [c for m in messages for c in m.get("tool_calls", [])]
-                if (args.unattended and calls and calls[0]["function"]["name"] == "ask_user_question"
+                if (decision and calls and calls[0]["function"]["name"] == "ask_user_question"
                         and tools[calls[0]["id"]].startswith("Evidence check required. No question was shown.")):
                     calls = calls[1:]
                     if not calls:
@@ -142,6 +146,16 @@ def main():
                         stages.append("preflight")
                         self.forward(raw)
                         return
+                if args.background:
+                    checked = [c for c in calls if c["function"]["name"] == "ask_user_question" and
+                               tools[c["id"]].startswith("Decision check. No question was shown.")]
+                    require(len(checked) <= 1, "Repeated decision check")
+                    if checked and calls[-1] == checked[0]:
+                        require(stages[-1] == "lookup2", "Decision check before reading both sources")
+                        stages.append("decision_check")
+                        self.forward(raw)
+                        return
+                    calls = [c for c in calls if c not in checked]
                 names = [c["function"]["name"] for c in calls]
                 reads = [tools[c["id"]] for c in calls if c["function"]["name"] == "read_task_result"]
                 seen = sum(c in str(reads) for c in codes)
@@ -150,8 +164,11 @@ def main():
                                               "delegate_task") else "other" for n in names]
                     stages.append("unexpected:" + ",".join(safe_names))
                     return self.send_error(400, "Missing or repeated evidence")
-                if args.unattended == "ask" and names == ["read_task_result"] * 2 + ["ask_user_question"]:
-                    require(stages[-1] == "lookup2" and amounts[1] in tools[calls[-1]["id"]], "Premature or missing clarification")
+                if decision == "file" and names == ["read_task_result"] * 2 + ["read_file"]:
+                    require(stages[-1] == "lookup2" and joint in tools[calls[-1]["id"]], "Missing approved file")
+                    stages.append("approved_file")
+                elif decision == "ask" and names == ["read_task_result"] * 2 + ["ask_user_question"]:
+                    require(stages[-1] in ("lookup2", "decision_check") and amounts[1] in tools[calls[-1]["id"]], "Premature or missing clarification")
                     stages.append("clarified")
                 else:
                     require(names == ["read_task_result"] * seen, "Unexpected tool")
@@ -178,40 +195,46 @@ def main():
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             if args.conflict:
+                target = "LiveBackgroundInvestigationTest" if args.background else "LiveConflictTest"
+
                 def phase(name):
                     return device("shell", "am", "instrument", "-w", "-r", "-e", "readPort", port,
-                                  "-e", "decision", args.unattended or "manual", "-e", "joint", joint,
+                                  "-e", "decision", decision or "manual", "-e", "joint", joint,
                                   "-e", "conflictPhase", name, "-e", "session", session,
                                   "-e", "oldPid", original_pid[0] if original_pid else "0",
                                   "-e", "modelId", args.model, "-e", "amounts", ",".join(amounts),
-                                  "-e", "codes", ",".join(codes), "-e", "class", "dev.ai.elements.demo.LiveConflictTest",
+                                  "-e", "codes", ",".join(codes), "-e", "class", "dev.ai.elements.demo." + target,
                                   test + "/androidx.test.runner.AndroidJUnitRunner", timeout=165)
-                phase("seed")
-                require(stopped.wait(5), "Did not interrupt synthesis")
-                if args.unattended:
-                    require(woke.wait(100), "No autonomous synthesis request within 100 seconds")
-                    # Do not launch instrumentation until durable delivery in the new process.
-                    for _ in range(90):
-                        data = device("shell", "run-as", app, "cat", "shared_prefs/personal-automation.xml")
-                        receipts = json.loads(ET.fromstring(data).findtext("./string[@name='reports']", "[]"))
-                        if any(r["conversationId"] == session and r["status"] == "COMPLETED" and
-                               r["goal"].startswith("核对北辰项目") for r in receipts):
-                            break
-                        time.sleep(1)
-                    else:
-                        raise RuntimeError("No durable unattended report")
-                output = phase("resume")
+                if args.background:
+                    output = phase("background")
+                else:
+                    phase("seed")
+                    require(stopped.wait(5), "Did not interrupt synthesis")
+                    if args.unattended:
+                        require(woke.wait(100), "No autonomous synthesis request within 100 seconds")
+                        # Do not launch instrumentation until durable delivery in the new process.
+                        for _ in range(90):
+                            data = device("shell", "run-as", app, "cat", "shared_prefs/personal-automation.xml")
+                            receipts = json.loads(ET.fromstring(data).findtext("./string[@name='reports']", "[]"))
+                            if any(r["conversationId"] == session and r["status"] == "COMPLETED" and
+                                   r["goal"].startswith("核对北辰项目") for r in receipts):
+                                break
+                            time.sleep(1)
+                        else:
+                            raise RuntimeError("No durable unattended report")
+                    output = phase("resume")
                 verified = "INSTRUMENTATION_STATUS: conflictRead=verified=true" in output
                 exact = "INSTRUMENTATION_STATUS: conflictRead=verified=true exact=true" in output
-                extra = ["clarified"] if args.unattended == "ask" else []
-                path = [stage for stage in stages if stage != "preflight"]
+                extra = {"ask": ["clarified"], "file": ["approved_file"]}.get(decision, [])
+                path = [stage for stage in stages if stage not in ("preflight", "decision_check")]
+                prefix = ["fixture", "fixture"] + ([] if args.background else ["interrupt", "resume"])
                 passed = verified and exact and "OK (1 test)" in output and path in (
-                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup2"] + extra,
-                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup1", "lookup2"] + extra)
-                print(json.dumps(dict(model=args.model, stages=stages, liveRequests=len(stages) - 3,
-                                      decision=args.unattended, wakeSeconds=timing.get("delay"),
+                    prefix + ["excerpt", "lookup2"] + extra,
+                    prefix + ["excerpt", "lookup1", "lookup2"] + extra)
+                print(json.dumps(dict(model=args.model, stages=stages, liveRequests=len(stages) - (2 if args.background else 3),
+                                      decision=decision, background=bool(args.background), wakeSeconds=timing.get("delay"),
                                       verified=verified, exact=exact, passed=passed,
-                                      failures=re.findall(r"LiveConflictTest.kt:[0-9]+", output)[:2])))
+                                      failures=re.findall(target + r".kt:[0-9]+", output)[:2])))
                 require(passed, "Conflict recovery failed")
                 return
             output = device("shell", "am", "instrument", "-w", "-r", "-e", "readPort", port,

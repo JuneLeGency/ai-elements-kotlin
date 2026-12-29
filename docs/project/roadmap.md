@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Scheduled investigation](../guides/personal-agent.md#background-investigation)** · Qwen4 original and SC117 each passed 5/5 simulated next-day trials on Mi 9. Workers compared two synthetic reports without a follow-up and answered directly, requested a decision or obtained file approval. Responses used the parent API. No overnight or live search claim.
+
 ✅ **[Unattended recovery and clarification](../develop/testing.md#task-read-eval)** · With background execution allowed on Xiaomi Mi 9, Qwen4 original and SC117 each passed two cases. All four syntheses delivered before reopening, with recovery requests after 17.34–17.42 seconds. On follow-up the parent checked two synthetic reports and either answered directly or requested a simulated choice.
 
 ✅ **[Conflict checks after process loss](../develop/testing.md#task-read-eval)** · On Xiaomi Mi 9, Qwen4 original and SC117 each passed 3/3 trials with an explicit restart of interrupted synthesis. Each synthetic worker ran once. The parent retrieved both reports and identified the disagreement in source order.

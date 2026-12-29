@@ -59,6 +59,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 然后由验收程序提交追问。两份合成报告的开头金额不同，真实主模型需核查两份原文。前者有共同结论，不应询问。后者没有结论，需触发一次结构化表单并采用测试程序模拟的用户选择。`preflight` 只表示提问被退回查证，`clarified` 表示收到表单回传。评测覆盖运行时，未操作表单界面。
 
+使用 `--background resolve`、`--background ask` 或 `--background file` 直接验证后台核验。测试时钟从 23:59 推进到次日 09:00，调用正式到期处理入口，不改系统时间。每轮仅提交一次核验目标。分别检查证据充分、需要补充信息和需要批准读取工作区合成文件三条路径。回传通过原会话接口模拟，不点击界面。本组不测试系统实际隔夜唤醒。
+
 ## 本地只读修复评测 { #adaptive-eval }
 
 在已授权的本地模型会话中设置 `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` 和 `LIVE_OPENAI_MODEL`。使用实际回环端口和该服务的模型 ID。共享 GPU 需要由调用方持有租约，直到整个评测完成。不同模型按顺序运行，避免并发写入同一份 JUnit 报告。
