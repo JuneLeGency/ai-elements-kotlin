@@ -191,7 +191,7 @@ internal fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Ag
             Spacer(Modifier.height(6.dp))
             if (timed) GoalSwitch(AiIcons.Schedule, "stage-tomorrow",
                 if (investigate && !loop) R.string.compare_tomorrow else R.string.stage_tomorrow, tomorrow) { tomorrow = it }
-            if (staged || investigate) GoalSwitch(AiIcons.CheckCircle, "goal-loop", R.string.goal_independent, loop,
+            if (staged || investigate) GoalSwitch(AiIcons.CheckCircle, "goal-loop", R.string.audit_option, loop,
                 if (investigate) R.string.compare_loop else R.string.goal_verify_loop) { loop = it }
             if (!investigate) GoalSwitch(AiIcons.PanTool, "goal-review", R.string.goal_hold, review) {
                 review = it
@@ -279,7 +279,7 @@ internal fun TaskSheet(
 }
 
 @Composable
-private fun GoalSwitch(
+internal fun GoalSwitch(
     icon: ImageVector, tag: String, title: Int, checked: Boolean, detail: Int? = null, toggle: (Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme

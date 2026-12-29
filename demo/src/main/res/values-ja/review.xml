@@ -1,0 +1,22 @@
+<resources>
+    <string name="audit_prepare">回答を作成中</string>
+    <string name="audit_check">根拠を確認中</string>
+    <string name="audit_revise">回答を修正中</string>
+    <string name="audit_recheck">修正版を確認中</string>
+    <string name="audit_pass">自動確認済み</string>
+    <string name="audit_pass_revised">修正後に確認済み</string>
+    <string name="audit_unsupported">審査未通過</string>
+    <string name="audit_invalid">審査結果を検証できません</string>
+    <string name="audit_interrupted">審査中断</string>
+    <string name="audit_option">自動確認</string>
+    <string name="audit_delivery">書き込み結果の確認</string>
+    <string name="auto_site">今回許可</string>
+    <string name="auto_site_detail">このページと %1$s の追加2ページまで。パスを送信し、クエリは除外。</string>
+    <string name="auto_site_live">自動確認中 · %1$s</string>
+    <string name="auto_site_stop">取り消す</string>
+    <string name="auto_site_given">今回の同一サイトを許可</string>
+    <string name="auto_site_used">自動で許可済み</string>
+    <string name="audit_explain">独立した文脈で%1$d件を照合。操作の許可は含みません。</string>
+    <string name="audit_next">次のアクション</string>
+    <string name="auto_site_count">自動許可した読み取り · %1$d</string>
+</resources>

@@ -20,9 +20,12 @@ def run_chat(args, device, app, test):
             pass
 
         def do_CONNECT(self):
-            if not args.source_relay or self.path != "raw.githubusercontent.com:443" or tunneled.is_set():
+            if not args.source_relay or self.path != "raw.githubusercontent.com:443":
                 return self.send_error(403)
-            tunneled.set()
+            with lock:
+                if len(tunnels) >= (2 if args.scoped else 1):
+                    return self.send_error(403)
+                tunnels.append(self.path)
             with socket.create_connection(("raw.githubusercontent.com", 443), timeout=8) as remote:
                 self.send_response(200, "Connection Established")
                 self.end_headers()
@@ -63,7 +66,8 @@ def run_chat(args, device, app, test):
                 upstream.close()
 
     adb = [os.environ.get("SHARED_ADB", "adb"), "-s", args.serial]
-    tunneled = threading.Event()
+    lock = threading.Lock()
+    tunnels = []
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
         port = str(server.server_port)
         remote = "tcp:" + port
@@ -71,6 +75,7 @@ def run_chat(args, device, app, test):
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             cmd = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "chatPort", port,
+                         "-e", "scoped", "yes" if args.scoped else "no",
                          "-e", "tomorrow", "yes" if args.tomorrow else "no",
                          "-e", "sourceRelay", "yes" if args.source_relay else "no",
                          "-e", "modelId", args.model, "-e", "class", "dev.ai.elements.demo.LiveChatLoopTest",
@@ -81,14 +86,14 @@ def run_chat(args, device, app, test):
                 except subprocess.TimeoutExpired:
                     device("shell", "am", "force-stop", app)
                     raise
-            for name in ("home", "approval", "sources", "goal", "waiting", "result", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
+            for name in ("home", "approval", "sources", "goal", "waiting", "result", "audit", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
                 image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/loop-" + name + ".png"],
                                        capture_output=True, timeout=15).stdout
                 if image.startswith(b"\x89PNG"):
                     (out / (name + ".png")).write_bytes(image)
             passed = ("OK (1 test)" in (out / "device.log").read_text() and
                       1 <= calls.count("verify") == calls.count("review") <= 2)
-            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=tunneled.is_set(), tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:

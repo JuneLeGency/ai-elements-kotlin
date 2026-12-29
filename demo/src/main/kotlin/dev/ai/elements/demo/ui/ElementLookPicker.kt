@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role as MessageRole
 import dev.ai.elements.core.model.TextPart
@@ -69,7 +70,15 @@ internal fun ElementLook.style(): AiElementStyle = when (this) {
             shape = RoundedCornerShape(22.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .65f)),
         )
-        base.withSurface(AiElementSlot.Form, paper)
+        base.withConversation(turnSpacing = 20.dp, body = base.body.copy(lineHeight = 26.sp))
+            .withSurface(AiElementSlot.UserBubble, paper.copy(
+                containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
+                border = null, shape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)))
+            .withSurface(AiElementSlot.Hero, paper.copy(
+                containerColor = colors.primary, contentColor = colors.onPrimary,
+                border = null, shape = CircleShape, decorated = false))
+            .withSurface(AiElementSlot.Suggestion, paper.copy(shape = RoundedCornerShape(18.dp)))
+            .withSurface(AiElementSlot.Form, paper)
             .withSurface(AiElementSlot.Approval, paper)
             .withSurface(AiElementSlot.Composer, paper.copy(shape = RoundedCornerShape(26.dp), shadowElevation = 1.dp))
             .withSurface(AiElementSlot.Tool, paper.copy(shape = RoundedCornerShape(16.dp)))

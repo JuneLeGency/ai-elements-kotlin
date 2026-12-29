@@ -94,7 +94,8 @@ private fun AutomationSettings(viewModel: ChatViewModel, close: () -> Unit) {
                 }
                 if (DeliveryChannel.CHAT in policy.channels) Text(stringResource(R.string.automation_briefs_hint))
                 if (policy.channels.isEmpty()) Text(stringResource(R.string.automation_silent))
-                Option(stringResource(R.string.automation_post_write), policy.requirePostWriteObservation, "delivery-post-write") {
+                GoalSwitch(DemoIcons.Checklist, "delivery-post-write", R.string.audit_delivery,
+                    policy.requirePostWriteObservation, R.string.automation_post_write) {
                     automation.configure(policy.copy(requirePostWriteObservation = it))
                 }
                 Option(stringResource(R.string.automation_quiet), policy.quiet, "delivery-quiet") {

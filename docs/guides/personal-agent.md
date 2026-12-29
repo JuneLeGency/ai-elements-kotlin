@@ -491,6 +491,14 @@ In Personal assistant mode type `/summary` to inspect the current chat's deliver
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:coordination"
 ```
 
+### Reduce repeated prompts within one run { #run-consent }
+
+For an eligible personal chat web read, **Allow** approves the current page. **Allow for run** also permits two more reads on exactly the same trusted HTTPS host during this task run. Paths go to the site and results go to the current model. Revoke from chat to stop future admissions. A different approval scope, query string, changed permission or credential cannot use the grant. It does not cover files, writes, paid searches or questions. Investigation tools with separate permissions still require individual approvals.
+
+Call `TaskRuntime.approveForRun` only after the user confirms the specific request and scope. For trusted local reads, validate the tool implementation, recipient, grant revision and actual arguments. A category alone is insufficient. Do not include secrets in the scope label. Observe `approvalScopes` and call `revokeApprovalScope` to withdraw consent. A follow-up, restart or new process receives no prior authority. `APPROVED_SCOPE` and `AUTO_APPROVED` are receipts only. Tool budgets and grants still apply.
+
+Automatic goal review checks the candidate in a separate context. A pass requires both explicit acceptance and successful completion. This never grants permission to run tools or guarantees factual correctness.
+
 ## Human decisions and the main agent { #human-feedback }
 
 In 0.7.0 the host can observe human interaction immediately and choose how much context reaches the main model. A task starts independently when submitted. The direct Demo router waits up to two seconds for a quick result. An approval, a question or a manual handoff ends that wait early. Only the worker waits for the decision.

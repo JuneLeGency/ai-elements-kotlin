@@ -450,6 +450,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val waitingRequests = taskRuntime.tasks.map { rows -> rows.filter { it.needsAttention } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
+    internal fun approveSite(request: TaskInteraction, host: String, failed: () -> Unit) {
+        val agent = runtime
+        val settings = demo.settings
+        viewModelScope.launch {
+            if (!taskAction {
+                if (conversationId.value != request.conversationId || !settings.personalMode.value) return@taskAction false
+                taskRuntime.approveForRun(request, host, 2) { task, call ->
+                    if (settings.personalMode.value) agent.webScope(task, call) else null
+                }
+            }) failed()
+        }
+    }
+
+    internal fun revokeSite(id: String, run: String) {
+        viewModelScope.launch { taskRuntime.revokeApprovalScope(id, run) }
+    }
+
     internal fun respondInChat(
         request: TaskInteraction, approval: Boolean?, input: InputResponse?, failed: () -> Unit,
     ) {

@@ -1,0 +1,22 @@
+<resources>
+    <string name="audit_prepare">整理答案</string>
+    <string name="audit_check">正在核对依据</string>
+    <string name="audit_revise">正在修订答案</string>
+    <string name="audit_recheck">正在复核修订稿</string>
+    <string name="audit_pass">自动审核通过</string>
+    <string name="audit_pass_revised">修订后审核通过</string>
+    <string name="audit_unsupported">审核未通过</string>
+    <string name="audit_invalid">无法验证审核结果</string>
+    <string name="audit_interrupted">审核已中断</string>
+    <string name="audit_option">自动审核</string>
+    <string name="audit_delivery">写入结果检查</string>
+    <string name="auto_site">本轮允许</string>
+    <string name="auto_site_detail">允许本页及 %1$s 上最多 2 个后续页面。路径会发往该站，不含查询参数。</string>
+    <string name="auto_site_live">自动审核中 · %1$s</string>
+    <string name="auto_site_stop">撤销</string>
+    <string name="auto_site_given">已授权本轮同站读取</string>
+    <string name="auto_site_used">同站读取已自动通过</string>
+    <string name="audit_explain">独立上下文核对 %1$d 份报告，不授权执行操作。</string>
+    <string name="audit_next">下一步建议</string>
+    <string name="auto_site_count">已自动放行 %1$d 次读取</string>
+</resources>

@@ -66,6 +66,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.demo.reviewPhase
 import dev.ai.elements.harness.runtime.BudgetExtensionDecision
 import dev.ai.elements.harness.runtime.BudgetLedgerState
 import dev.ai.elements.harness.runtime.BudgetWarning
@@ -311,6 +312,20 @@ internal fun ParentInteraction(
     select: (String) -> Unit,
     compact: Boolean,
 ) {
+    val scopes by viewModel.taskRuntime.approvalScopes.collectAsStateWithLifecycle()
+    val rows by viewModel.taskSummaries.collectAsStateWithLifecycle()
+    val personal by viewModel.settings.personalMode.collectAsStateWithLifecycle()
+    if (personal) for ((key, host) in scopes) {
+        val active = rows.singleOrNull { it.conversationId == conversation && it.id == key.taskId &&
+            it.runId == key.runId && it.isActive && viewModel.runtime.ownsChatTask(it) } ?: continue
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(DemoIcons.Language, null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.auto_site_live, host), Modifier.weight(1f).padding(horizontal = 10.dp),
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { viewModel.revokeSite(active.id, active.runId) },
+                modifier = Modifier.testTag("revoke-site-${key.runId}")) { Text(stringResource(R.string.auto_site_stop)) }
+        }
+    }
     // Remember only live forms, never approvals. Removing a request drops its draft.
     val drafts = requests.map { row ->
         val input = row.input
@@ -372,13 +387,30 @@ internal fun ParentInteraction(
                         })
                     })
                 }
+                val pending = original.messages.lastOrNull()?.parts?.filterIsInstance<dev.ai.elements.core.model.ToolPart>()
+                    ?.singleOrNull { it.id == request.requestId && it.state == dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED }
+                val host = if (personal && pending != null) viewModel.runtime.webScope(task, pending) else null
                 AgentAttentionCard(presented,
                     onToolDecision = { id, decision ->
-                        if (id == request.requestId) viewModel.respondInChat(request, decision.approved, null) { revision++ }
+                        if (id == request.requestId) {
+                            viewModel.respondInChat(request, decision.approved, null) { revision++ }
+                        }
                     },
                     onInputResponse = { id, response ->
                         if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
                     })
+                if (host != null) {
+                    Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.auto_site_detail, host), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilledTonalButton(onClick = { viewModel.approveSite(request, host) { revision++ } },
+                            modifier = Modifier.testTag("scope-site")) {
+                            Text(stringResource(R.string.auto_site))
+                        }
+                    }
+                }
             }
         }
     }
@@ -1154,6 +1186,9 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
     if (snapshot != null && attempt != null) {
         AgentRunTranscript(snapshot, Modifier.weight(1f)) {
             Column {
+                task.reviewPhase(attempt.status, recorded?.messages?.singleOrNull())?.let {
+                    ReviewReceipt(task, runId, it)
+                }
                 AttemptSummary(attempt, spend, compact = true)
                 if (!snapshot.isActive) {
                     val reports by viewModel.automation.reports.collectAsStateWithLifecycle()

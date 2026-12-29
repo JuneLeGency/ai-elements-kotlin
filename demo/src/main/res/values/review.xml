@@ -1,0 +1,22 @@
+<resources>
+    <string name="audit_prepare">Preparing the answer</string>
+    <string name="audit_check">Checking evidence</string>
+    <string name="audit_revise">Revising the answer</string>
+    <string name="audit_recheck">Checking the revision</string>
+    <string name="audit_pass">Review passed</string>
+    <string name="audit_pass_revised">Revision passed</string>
+    <string name="audit_unsupported">Review not passed</string>
+    <string name="audit_invalid">Could not validate the review</string>
+    <string name="audit_interrupted">Review interrupted</string>
+    <string name="audit_option">Automatic review</string>
+    <string name="audit_delivery">Check write results</string>
+    <string name="auto_site">Allow for run</string>
+    <string name="auto_site_detail">This page + up to 2 more on %1$s. Paths sent, no query strings.</string>
+    <string name="auto_site_live">Automatic reads · %1$s</string>
+    <string name="auto_site_stop">Revoke</string>
+    <string name="auto_site_given">Allowed for this run</string>
+    <string name="auto_site_used">Automatically allowed</string>
+    <string name="audit_explain">Independent review · Reports checked: %1$d. No action authorized.</string>
+    <string name="audit_next">Suggested next step</string>
+    <string name="auto_site_count">Auto-approved reads · %1$d</string>
+</resources>

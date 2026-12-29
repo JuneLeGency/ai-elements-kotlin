@@ -59,7 +59,7 @@ internal fun Message?.stepSummaries(): List<StepSummary> {
 internal fun AgentTask.runActivity(owner: String): RunActivity? {
     if (conversationId != owner || !isActive || reportedInline || inlinePending) return null
     val message = runProgress(runId)?.messages?.singleOrNull() ?: return null
-    return RunActivity(activityLabel(owner), message.stepSummaries())
+    return RunActivity(reviewPhase(status, message)?.label ?: activityLabel(owner), message.stepSummaries())
 }
 
 /** Only the local resource ID crosses into the timeline. A streamed argument is not a call receipt. */

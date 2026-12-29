@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Run-scoped approvals](../guides/personal-agent.md#run-consent)** · Both Qwen4 variants read two public files on one host with one approval per run on Xiaomi Mi 9. The second read used a scoped receipt. Chat shows automatic reads and separate goal review results.
+
 ✅ **Chat and settings** · Named tool actions, full web approval destinations, selectable form rows and grouped connection settings. Mi 9 checks cover web approval, form submission, large text in dark mode and connection navigation.
 
 ✅ **Goals and task selection** · Create goals in a bottom sheet with a single mode, selectable result previews and optional settings. Expand dependencies in the task summary. Mi 9 checks cover switching modes, removing and reselecting sources, submission and replies.

@@ -52,6 +52,7 @@ class LiveChatLoopTest {
                 check(root.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
+        val scoped = args.getString("scoped") == "yes"
         val previous = java.net.ProxySelector.getDefault()
         val tunnel = args.getString("sourceRelay") == "yes"
         val tomorrow = args.getString("tomorrow") == "yes"
@@ -66,7 +67,7 @@ class LiveChatLoopTest {
             override fun connectFailed(uri: java.net.URI, sa: java.net.SocketAddress, ioe: java.io.IOException) = Unit
         })
         try {
-            runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow)
+            runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow, scoped)
         } finally {
             if (tomorrow) app.dependentGoals.useFixtureClock(null)
             if (tunnel) java.net.ProxySelector.setDefault(previous)
@@ -75,9 +76,10 @@ class LiveChatLoopTest {
 
     private fun runChatActivity(
         app: DemoApplication, page: String, node: (String) -> SemanticsNodeInteraction,
-        tap: (String) -> Unit, capture: (String, Boolean) -> Unit, tomorrow: Boolean,
+        tap: (String) -> Unit, capture: (String, Boolean) -> Unit, tomorrow: Boolean, scoped: Boolean,
     ) {
         fun shot(name: String, dialog: Boolean = false) = capture(name, dialog)
+        val otherPage = page.replace("PeriodicWorkRequest.kt", "OneTimeWorkRequest.kt")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var vm: ChatViewModel
             scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
@@ -106,6 +108,14 @@ class LiveChatLoopTest {
                     // The local guide can be queried again with a distinct phrase.
                     assertTrue(reads.size in 1..3)
                     assertEquals(reads.size, reads.map { Json.parseToJsonElement(it.input) }.distinct().size)
+                } else if (scoped) {
+                    assertEquals(2, reads.size)
+                    assertEquals(setOf(page, otherPage), reads.map {
+                        Json.parseToJsonElement(it.input).jsonObject.getValue("url").jsonPrimitive.content
+                    }.toSet())
+                    assertEquals(listOf("APPROVED_SCOPE", "AUTO_APPROVED"),
+                        row(id).attempts.single().decisions.map { it.outcome })
+                    compose.waitUntil(8000) { app.tasks.approvalScopes.value.isEmpty() }
                 } else assertEquals(1, reads.size)
                 check(reads.all { it.state == ToolState.OUTPUT_AVAILABLE }) { "$tool: failed read" }
                 check(reads.any { "15" in it.output.orEmpty() }) { "No interval in $tool result" }
@@ -117,21 +127,28 @@ class LiveChatLoopTest {
                 shot("home")
                 val guide = submit("在知识库搜索「重复计划的最短间隔」，用一句话告诉我结果。")
                 val first = verifySource(guide, "search_knowledge")
-                val online = submit("请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
+                val online = submit(if (scoped)
+                    "请先读取 $page 再读取 $otherPage ，两份公开源码分别读取一次。比较后只用一句话回答周期任务的最短间隔。"
+                    else "请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
                 compose.waitUntil(45000) { row(online).needsAttention || !row(online).isActive }
                 node("approve")
-                compose.onNodeWithText(page, useUnmergedTree = true).assertIsDisplayed()
+                compose.onNodeWithText(page, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
                 val pending = row(online)
                 val call = calls(pending).single { it.id == pending.approvalId }
                 assertEquals("web_fetch", call.name)
                 assertEquals(page, Json.parseToJsonElement(call.input).jsonObject.getValue("url").jsonPrimitive.content)
                 compose.waitForIdle()
                 Thread.sleep(550)
+                if (scoped) node("scope-site").performScrollTo().assertIsDisplayed()
                 shot("approval")
-                tap("approve")
+                tap(if (scoped) "scope-site" else "approve")
                 compose.waitUntil(10000) { !row(online).needsAttention }
                 val second = verifySource(online, "web_fetch")
                 assertTrue(second.sources.any { it.url == page })
+                if (scoped) {
+                    assertTrue(second.sources.any { it.url == otherPage })
+                    node("details-auto-${second.runId}").performScrollTo().assertIsDisplayed()
+                }
                 val compare = "chat-compare-${second.runId}"
                 node(compare).performScrollTo()
                 shot("sources")
@@ -191,6 +208,17 @@ class LiveChatLoopTest {
                 assertTrue("15" in result.summary)
                 assertTrue(rows().all { it.attempts.size == 1 })
                 assertNull(vm.taskPanel.value)
+                val receipt = "review-${final.runId}"
+                node(receipt).performScrollTo().performClick()
+                node("review-detail-${final.runId}").performScrollTo().assertIsDisplayed()
+                compose.waitForIdle()
+                Thread.sleep(450)
+                app.filesDir.resolve("loop-audit.png").outputStream().use {
+                    check(compose.onNodeWithTag("task-center-panel").captureToImage().asAndroidBitmap()
+                        .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                node("close-tasks").performClick()
+                compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
                 val next = "chat-next-${final.runId}"
                 node(next).performScrollTo()
                 shot("result")

@@ -848,6 +848,14 @@ class AgentRuntime(
     }
 
     /** Only the originating direct-model grant may expose an actionable prompt in chat. */
+    internal fun webScope(task: AgentTask, call: ToolPart): String? {
+        val research = agents.settings.value.research
+        val revision = research.taskGrant ?: return null
+        if (task.agent.substringAfter("/reading:", "").substringBefore('/') != revision ||
+            !coordinates(task) || task.isDependentGoal || task.agent.startsWith("scheduled:")) return null
+        return webReadHost(call, research)
+    }
+
     internal fun canRespondInChat(task: AgentTask): Boolean = task.needsAttention && ownsChatTask(task)
 
     internal fun ownsChatTask(task: AgentTask): Boolean = sharesWithRecipient(task, routeOwner(providers.selected))

@@ -57,12 +57,27 @@ class GoalStagesTest {
         }.toList()
         assertEquals(2, drafts)
         assertEquals(2, reviews)
+        assertEquals(listOf("PREPARE", "CHECK", "REVISE", "RECHECK", "REVISED"),
+            events.filterIsInstance<ChatEvent.Data>().map { it.data.toString().trim('"') })
         assertEquals(4, events.filterIsInstance<ChatEvent.Usage>().size)
         val result = events.filterIsInstance<ChatEvent.TextDelta>().joinToString { it.delta }
         assertFalse("wrong" in result)
         assertTrue("RIVER73" in result && "Check weather" in result)
         assertTrue(runCatching { verdict("""{"verdict":"accept","tool":"write"}""") }.isFailure)
         assertTrue(runCatching { verdict("""{"verdict":"maybe"}""") }.isFailure)
+    }
+
+    @Test fun malformedVerdictLeavesOnlyAFailureMarkerAndNeverTheCandidate() = runBlocking<Unit> {
+        val seen = mutableListOf<ChatEvent>()
+        val failure = runCatching {
+            reviewedStage("compare", inputs, emptyList(), "Next", { true }) { rules, _ ->
+                flowOf(ChatEvent.TextDelta("x", if ("INDEPENDENT_CHECK" in rules) "invalid" else valid))
+            }.toList(seen)
+        }
+        assertTrue(failure.isFailure)
+        assertTrue(seen.none { it is ChatEvent.TextDelta })
+        assertEquals("INVALID", (seen.last() as ChatEvent.Data).data.toString().trim('"'))
+        assertFalse("RIVER73" in seen.toString())
     }
 
     @Test fun tomorrowIsLocalNineAcrossMidnightYearChangeAndDst() {

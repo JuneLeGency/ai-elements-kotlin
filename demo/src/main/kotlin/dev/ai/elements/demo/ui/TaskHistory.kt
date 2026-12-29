@@ -53,6 +53,8 @@ import dev.ai.elements.demo.isParallelGoal
 import dev.ai.elements.demo.isDraftStage
 import dev.ai.elements.demo.isFinalStage
 import dev.ai.elements.demo.nextSuggestion
+import dev.ai.elements.demo.reviewPhase
+import dev.ai.elements.demo.ReviewPhase
 import dev.ai.elements.demo.dependencies
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.TaskReport
@@ -236,12 +238,18 @@ internal fun reportsFor(
             }
             val open = { onOpen(task.id, report.runId) }
             val reply = remember(task, report.runId) { task.runSnapshot(report.runId)?.messages?.singleOrNull() }
+            val review = task.reviewPhase(report.status, reply)
+            val passed = review == ReviewPhase.ACCEPTED || review == ReviewPhase.REVISED
+            val suggestion = if (passed && report.runId == task.runId && onNext != null)
+                task.nextSuggestion()?.let(::maskText) else null
             val published = reply.hasPublishedFile()
             val source = remember(reply) {
                 if (published || report.status != AgentTaskStatus.COMPLETED) null
                 else savedPageCandidate(reply?.text.orEmpty())
             }
             val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls ?: 0
+            val autoCount = task.attempts.singleOrNull { it.runId == report.runId }
+                ?.decisions?.count { it.outcome == "AUTO_APPROVED" } ?: 0
             val steps = remember(reply) { reply.stepSummaries() }
             Column(Modifier.testTag("chat-report-${report.runId}")) {
                 val change = task.runSnapshot(report.runId)?.goal?.takeIf { it.isRevisionRequest() }
@@ -272,7 +280,10 @@ internal fun reportsFor(
                         extendedReply(report.summary, reply?.text) else null
                 }
                 val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
+                if (review != null) ReviewReceipt(task, report.runId, review, open)
                 AsyncReply(when {
+                    suggestion != null -> reply?.parts?.filterIsInstance<TextPart>()
+                        ?.singleOrNull { it.id == "checked" }?.text?.let { reportProse(maskText(it)) } ?: answer
                     report.recoveredPublication != null -> ""
                     source != null -> stringResource(R.string.art_source)
                     fold && !expanded.value -> ""
@@ -292,7 +303,7 @@ internal fun reportsFor(
                     val details = stringResource(R.string.route_open_run)
                     val showMore = (fold || full != null) && source == null
                     val showCompare = onCompare != null && report.runId == compareRun && task.runId == report.runId
-                    val showNext = onNext != null && task.runId == report.runId && task.nextSuggestion() != null
+                    val showNext = suggestion == null && onNext != null && task.runId == report.runId && task.nextSuggestion() != null
                     val showQuote = !published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
                         references != null && reply.text.isNotBlank()
                     val actions: @Composable () -> Unit = {
@@ -322,7 +333,7 @@ internal fun reportsFor(
                         }
                     }
                     if (calls.isEmpty() && count == 0) {
-                        ChatAction(AiIcons.Subject, details, "details-${report.runId}", onClick = open)
+                        if (review == null) ChatAction(AiIcons.Subject, details, "details-${report.runId}", onClick = open)
                         actions()
                     } else {
                         AgentTimeline(
@@ -337,6 +348,12 @@ internal fun reportsFor(
                         )
                     }
                 }
+                if (autoCount > 0) {
+                    Text(stringResource(R.string.auto_site_count, autoCount),
+                        Modifier.testTag("details-auto-${report.runId}").clickable(onClick = open).padding(6.dp),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (suggestion != null && onNext != null) NextStep(suggestion, report.runId) { onNext(task) }
                 if (canOfferRetry(task, report)) recover?.invoke(task)
             }
         }
@@ -464,6 +481,8 @@ internal fun statusLabel(status: AgentTaskStatus) = when (status) {
 
 private fun decisionLabel(outcome: String) = when (outcome) {
     "APPROVED" -> R.string.route_approved
+    "APPROVED_SCOPE" -> R.string.auto_site_given
+    "AUTO_APPROVED" -> R.string.auto_site_used
     "DENIED" -> R.string.route_denied
     "INPUT_ACCEPTED" -> R.string.route_answered
     "INPUT_DECLINED" -> R.string.route_declined

@@ -1,0 +1,22 @@
+<resources>
+    <string name="audit_prepare">整理答案</string>
+    <string name="audit_check">正在核對依據</string>
+    <string name="audit_revise">正在修訂答案</string>
+    <string name="audit_recheck">正在複核修訂稿</string>
+    <string name="audit_pass">自動審核通過</string>
+    <string name="audit_pass_revised">修訂後審核通過</string>
+    <string name="audit_unsupported">審核未通過</string>
+    <string name="audit_invalid">無法驗證審核結果</string>
+    <string name="audit_interrupted">審核已中斷</string>
+    <string name="audit_option">自動審核</string>
+    <string name="audit_delivery">寫入結果檢查</string>
+    <string name="auto_site">本輪允許</string>
+    <string name="auto_site_detail">允許本頁及 %1$s 上最多 2 個後續頁面。路徑會發往該站，不含查詢參數。</string>
+    <string name="auto_site_live">自動審核中 · %1$s</string>
+    <string name="auto_site_stop">撤銷</string>
+    <string name="auto_site_given">已授權本輪同站讀取</string>
+    <string name="auto_site_used">同站讀取已自動通過</string>
+    <string name="audit_explain">獨立上下文核對 %1$d 份報告，不授權執行操作。</string>
+    <string name="audit_next">下一步建議</string>
+    <string name="auto_site_count">已自動允許 %1$d 次讀取</string>
+</resources>
