@@ -1161,9 +1161,12 @@ class AgentRuntime(
                 add(dispatch)
                 if (proposal != null && pinned == null) add(StaticCapability(
                     instructions = "For factual questions about completed work, use read_task_result if the result " +
-                        "is missing or truncated. Do not propose an update or delegate for a lookup. " +
+                        "is missing or truncated. For comparisons check each relevant source separately, up to two reads. " +
+                        "Match results by taskId and runId. Report conflicting claims with their sources, " +
+                        "never pick a winner by recency alone. Do not propose an update or delegate for a lookup. " +
                         "If evidence remains incomplete, explain what is unknown. When the evidence is sufficient, " +
-                        "follow the requested answer format exactly. For a value-only request omit labels and formatting.",
+                        "follow the requested answer format exactly. For an answer-only request, call tools silently " +
+                        "without a preamble or progress narration, then output the requested fields once in the requested order. Do not restate them.",
                     tools = listOf(router.resultReader(conversationId) { sameProvider(it) && coordinates(it) }),
                 ))
                 if (proposal != null) add(StaticCapability(

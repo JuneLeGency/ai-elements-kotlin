@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Preserve summary truncation in Demo receipts and identify each selected source during synthesis. The personal assistant checks both reports when comparing incomplete results. Add a process interruption trial to the task lookup evaluation.
+
 - Add the optional `TaskRouter.resultReader` for read-only follow-up on incomplete results. The Demo enables it for eligible personal assistant turns. Existing callers keep their tool sets.
 
 - Tell the parent agent when visible task records were omitted, how many of them need a response and which goals or results are excerpts. The task board keeps its eight-record bound.

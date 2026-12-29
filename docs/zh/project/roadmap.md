@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[冲突核对与进程恢复](../develop/testing.md#task-read-eval)**　小米 9 强停隔离包后显式恢复后台汇总，千问四原版与 SC117 各通过 3/3 轮。两份合成报告的原任务均只执行一次，主 Agent 补查两份原文并按来源顺序指出分歧。
+
 ✅ **[主 Agent 只读补查](../guides/personal-agent.md#read-task-result)**　小米 9 连接 RTX 5090，千问四原版和 SC117 在格式修正后各通过 3/3 轮[长报告评测](../develop/testing.md#task-read-eval)。工作报告为合成数据，真实主模型每轮补查一次，准确返回摘要外的随机编号，原任务没有重跑。
 
 **[个人助理协作](../guides/personal-agent.md)**　主会话可获知授权范围内省略的任务数、待回应数和字段截断情况。Demo [首次对话](../develop/demo-app.md#first-chat)提供模型连接引导。

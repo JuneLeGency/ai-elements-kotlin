@@ -57,6 +57,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 The runner checks both installed APK hashes before opening a temporary reverse port. The worker receives a fixture report with a fresh random code at the end. Two live model calls drive the parent. Only the second may contain the code. The report separates `lookup` and `exact`. Extra wording fails the trial. This exercises the Demo runtime without driving the chat UI.
 
+Add `--conflict` to run two synthetic reports through a process interruption. This option force-stops **only the verified disposable package** when the synthesis request reaches the relay, before forwarding it to the model. The runner opens a new process and explicitly requests a restart twice with the original run ID. Only one restart may succeed. It checks the amount disagreement in the delivered summary, then asks the live parent to compare the two receipt codes outside the excerpts. Sequential and batched lookups are both valid. This does not test autonomous OS wake-up or a lost remote write receipt.
+
 ## Local read repair evaluation { #adaptive-eval }
 
 Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.

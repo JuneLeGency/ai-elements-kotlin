@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Conflict checks after process loss](../develop/testing.md#task-read-eval)** · On Xiaomi Mi 9, Qwen4 original and SC117 each passed 3/3 trials with an explicit restart of interrupted synthesis. Each synthetic worker ran once. The parent retrieved both reports and identified the disagreement in source order.
+
 ✅ **[Read-only follow-up](../guides/personal-agent.md#read-task-result)** · Xiaomi Mi 9 and RTX 5090, Qwen4 original and SC117 each passed 3/3 [long-report trials](../develop/testing.md#task-read-eval) after a formatting fix. The parent used one lookup to retrieve a random receipt code beyond the excerpt. The report was synthetic. No worker rerun.
 
 **[Assistant coordination](../guides/personal-agent.md)** · The parent receives omission counts and truncation flags for its authorized task context. [First chat](../develop/demo-app.md#first-chat) covers model setup in the Demo.

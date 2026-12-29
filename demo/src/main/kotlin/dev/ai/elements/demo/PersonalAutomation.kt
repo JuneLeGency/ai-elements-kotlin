@@ -121,6 +121,8 @@ internal data class TaskReport(
     val sources: List<SourcePart> = emptyList(),
     val sourceDetails: List<SourceDetails> = emptyList(),
     val recoveredPublication: String? = null,
+    // Older receipts have no proof of completeness.
+    val summaryTruncated: Boolean? = null,
 )
 
 internal enum class PowerCondition {
@@ -281,7 +283,8 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         loadHistory()
         if (history.value.any { it.runId == task.runId }) return@withLock
         val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
-        val summary = maskText(reply?.text.orEmpty()).take(600).dropLastWhile { it.isHighSurrogate() }
+        val text = maskText(reply?.text.orEmpty())
+        val summary = text.take(600).dropLastWhile { it.isHighSurrogate() }
         // Persist the delivered turn's evidence in the same record as its summary. A later
         // follow-up may replace the active turn before this report is opened again.
         val sources = task.reportSources()
@@ -294,6 +297,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         val record = TaskReport(
             task.id, task.runId, task.conversationId, task.status, maskText(title), summary,
             task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(), recovery,
+            summaryTruncated = summary.length < text.length,
         )
         saveHistory(history.value + record) {
             DeliveryChannel.CHAT in policy.value.channels && app.runtime.hasParentGrant(task) &&
