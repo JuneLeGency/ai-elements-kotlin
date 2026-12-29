@@ -121,6 +121,7 @@ class KnowledgeConsumerTest {
             val artifacts = FileArtifactStore(tempDir.resolve("artifacts"), "scope-1")
             val bytes = byteArrayOf(1, 2, 3, 4)
             val saved = GeneratedImage(bytes = bytes, mediaType = "image/png").saveTo(artifacts, label = "receipt")
+            assertEquals(saved, artifacts.putOnce(bytes, "image/png", "receipt"))
             assertArrayEquals(bytes, FileArtifactStore(tempDir.resolve("artifacts"), "scope-1").read(saved.id))
         } finally {
             tempDir.deleteRecursively()

@@ -179,7 +179,9 @@ private fun TaskFileCard(
                 }
                 val references = LocalReferenceDraft.current
                 val reply = task.runSnapshot(documents.run)?.messages?.singleOrNull()
-                if (references != null && reply != null) {
+                if (references != null && reply != null &&
+                    (task.runSnapshot(documents.run)?.status == AgentTaskStatus.COMPLETED ||
+                        task.hasSavedReceipt(documents.run, file))) {
                     ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-file-$run") {
                         references.pick(ReferenceKey(ReferenceKind.FILE, reply.id, task.id, documents.run, file = file))
                     }

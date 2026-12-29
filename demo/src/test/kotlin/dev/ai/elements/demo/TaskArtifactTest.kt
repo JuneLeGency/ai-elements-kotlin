@@ -5,6 +5,9 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.harness.ArtifactHandle
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskAttempt
 import kotlinx.coroutines.runBlocking
@@ -36,6 +39,42 @@ class TaskArtifactTest {
         assertTrue(runCatching { tool.execute(args("a.txt", "hello")) }.isFailure)
         root.walk().single { it.extension == "bin" }.writeText("changed")
         assertNull(runCatching { store.read(saved.id) }.getOrNull())
+    }
+
+    @Test fun readBackRequiresExactRunAndLiveGrant() = runBlocking {
+        val store = artifactStore(folder.root, "task", "first")
+        val publish = PublishArtifact(store) { true }
+        val key = buildJsonObject { put("filename", "trip.csv") }
+        publish.execute(JsonObject(key + ("content" to JsonPrimitive("fare,42"))))
+        var granted = true
+        val read = ReadArtifact(store) { granted }
+        val result = Json.parseToJsonElement(read.execute(key)).jsonObject
+        assertEquals("fare,42", result.getValue("content").jsonPrimitive.content)
+        assertEquals(store.list().single().sha256, result.getValue("sha256").jsonPrimitive.content)
+        val other = ReadArtifact(artifactStore(folder.root, "task", "second")) { true }
+        assertTrue(runCatching { other.execute(key) }.isFailure)
+        assertTrue(runCatching { read.execute(JsonObject(key + ("path" to JsonPrimitive("other")))) }.isFailure)
+        granted = false
+        assertTrue(runCatching { read.execute(key) }.isFailure)
+    }
+
+    @Test fun interruptedWorkspaceSharesOnlyTheExactCommittedReceipt() {
+        val file = ArtifactHandle("file", "text/csv", 8, "abc", 1, "trip.csv")
+        val tool = ToolPart("call", "publish_artifact", ToolState.OUTPUT_AVAILABLE, "{}", file.publicationReceipt())
+        fun job(call: ToolPart) = AgentTask("task", "chat", "run", "local", "goal", 1, AgentTaskStatus.INTERRUPTED,
+            messages = listOf(Message("receipt", Role.ASSISTANT, listOf(call))),
+            attempts = listOf(TaskAttempt("run", AgentTaskStatus.INTERRUPTED, 1, reportMessageId = "receipt")))
+        assertTrue(job(tool).hasSavedReceipt("run", file))
+        assertFalse(job(tool).hasSavedReceipt("another", file))
+        for (changed in listOf(file.copy(id = "other"), file.copy(label = "other.csv"),
+            file.copy(sha256 = "def"), file.copy(sizeBytes = 9))) {
+            assertFalse(job(tool).hasSavedReceipt("run", changed))
+        }
+        for (invalid in listOf(tool.copy(name = "read_artifact"), tool.copy(preliminary = true),
+            tool.copy(state = ToolState.OUTPUT_ERROR), tool.copy(errorText = "lost receipt"))) {
+            assertFalse(job(invalid).hasSavedReceipt("run", file))
+        }
+        assertEquals(R.string.step_read_file, job(tool.copy(name = "read_artifact")).messages.single().stepSummaries().single().label)
     }
 
     @Test fun legacyHtmlRequiresOneCompleteUnmaskedBlock() {
@@ -157,6 +196,9 @@ class TaskArtifactTest {
         fun tools(enabled: Boolean, scheduled: Boolean) = TaskToolProfile.forWorker("assistant",
             CapabilitySettings(workspaceFiles = enabled), scheduled).policy().allowedTools.orEmpty()
         assertTrue("publish_artifact" in tools(true, false))
+        assertTrue("read_artifact" in tools(true, false))
+        assertFalse("read_artifact" in tools(false, false))
+        assertFalse("read_artifact" in tools(true, true))
         assertFalse("write_file" in tools(true, false))
         assertFalse("publish_artifact" in tools(false, false))
         assertFalse("publish_artifact" in tools(true, true))

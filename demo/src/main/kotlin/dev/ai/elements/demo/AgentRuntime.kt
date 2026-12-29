@@ -1481,13 +1481,16 @@ class AgentRuntime(
                 "files" to { fileSystem },
                 "artifacts" to {
                     val store = artifactStore(appContext.filesDir, task.id, task.runId)
-                    val publish = PublishArtifact(store) {
+                    val authorized = {
                         agents.settings.value.workspaceFiles && hasParentGrant(task) &&
                             (appContext as DemoApplication).tasks.tasks.value.any {
                                 it.id == task.id && it.runId == task.runId && it.isActive
                             }
                     }
-                    if (revision == null) StaticCapability(tools = listOf(publish), instructions = ARTIFACT_GUIDE)
+                    val publish = PublishArtifact(store, authorized)
+                    if (revision == null) StaticCapability(
+                        tools = listOf(publish, ReadArtifact(store, authorized)), instructions = ARTIFACT_GUIDE,
+                    )
                     else StaticCapability(
                         tools = listOf(ReviseArtifact(revision.body, requireNotNull(revision.file.label), publish)),
                         instructions = "Apply the user's change via publish_artifact with exact replacements. " +

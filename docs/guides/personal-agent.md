@@ -265,6 +265,12 @@ The host binds `publish_artifact` to one task and run. File names are labels. Th
 
 HTML runs only on demand with network loads, file access and navigation blocked. Inline scripts and the bundled Three.js r128 script at `https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js` are supported. Other external dependencies require a different host policy. A single complete HTML code block in an earlier reply can be saved manually from the original snapshot. A truncated summary cannot be used as a file.
 
+## Continue from a saved file (development Demo) { #workspace-recovery }
+
+With workspace files enabled, the assistant can use `read_artifact` to inspect a UTF-8 file up to 16 KiB by exact label in this attempt. If a task stops after publishing a file, check its card in the original chat. Tap the link icon, review the excerpt and destination, and confirm before sending a new request. The interrupted attempt stays in history. The new request receives only the selected excerpt from the file, with no inherited approval.
+
+The Demo checks the task, run, recipient, grant, publication receipt, file ID and digest. A missing or stale receipt cannot authorize sharing unfinished output. This is explicit handoff to a new request. It does not automatically resume a write or guarantee that a service will deduplicate an external effect.
+
 ## Inspect a background run { #run-progress }
 
 ### Continue in the original chat (development Demo)

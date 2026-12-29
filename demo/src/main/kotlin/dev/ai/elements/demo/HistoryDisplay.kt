@@ -47,6 +47,7 @@ internal fun Message?.stepSummaries(): List<StepSummary> {
             "calculate" -> R.string.step_calculate
             "ask_user_question" -> R.string.step_question
             "publish_artifact" -> R.string.step_file
+            "read_artifact" -> R.string.step_read_file
             else -> R.string.step_other
         }
         StepSummary(part.id, title, part.state, part.preliminary)
@@ -73,6 +74,7 @@ internal fun AgentTask.activityLabel(owner: String): Int? {
             "search_knowledge" -> R.string.live_knowledge
             "calculate" -> R.string.live_calculate
             "publish_artifact" -> R.string.live_file
+            "read_artifact" -> R.string.live_read_file
             else -> R.string.live_tool
         }
         ToolState.APPROVAL_REQUESTED -> null

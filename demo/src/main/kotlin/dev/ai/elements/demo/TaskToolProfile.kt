@@ -29,7 +29,7 @@ internal class TaskToolProfile private constructor(
         maxTaskTokens = 200_000,
         allowedTools = allowed,
         allowLocalRestart = !unattended,
-        readOnlyTools = setOf("calculate", "read_file", "list_directory", "search_files", "find_files", "file_info"),
+        readOnlyTools = setOf("calculate", "read_artifact", "read_file", "list_directory", "search_files", "find_files", "file_info"),
     )
 
     companion object {
@@ -73,7 +73,7 @@ internal class TaskToolProfile private constructor(
                 include("memory", "read_memory", "search_memory")
                 if (!scheduled) tools.addAll(listOf("write_memory", "delete_memory"))
             }
-            if (!scheduled && settings.workspaceFiles && role == "assistant") include("artifacts", "publish_artifact")
+            if (!scheduled && settings.workspaceFiles && role == "assistant") include("artifacts", "publish_artifact", "read_artifact")
             if (!scheduled && settings.workspaceFiles && role in setOf("researcher", "writer")) {
                 include("files", "read_file", "list_directory", "search_files", "find_files", "file_info")
                 resources.add("workspace:demo")
@@ -95,5 +95,5 @@ internal class TaskToolProfile private constructor(
 internal fun ChatBackend.withTaskLoopDetection() = withToolLoopDetection(
     repeatedCallThreshold = null,
     alternatingCallsThreshold = null,
-    tools = setOf("calculate", "read_file", "list_directory", "search_files", "find_files", "file_info", "search_knowledge"),
+    tools = setOf("calculate", "read_artifact", "read_file", "list_directory", "search_files", "find_files", "file_info", "search_knowledge"),
 )

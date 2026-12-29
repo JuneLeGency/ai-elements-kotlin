@@ -17,4 +17,6 @@
     <string name="step_file">Save file</string>
     <string name="step_other">Tool</string>
     <string name="step_insert">Insert %1$s into draft</string>
+    <string name="live_read_file">Reading the saved file</string>
+    <string name="step_read_file">Read file</string>
 </resources>

@@ -499,6 +499,12 @@ Profile reviewers for the same file share an in-process lock. Memory reviewers d
 
 Submit all profile suggestions from one turn to `UserProfileReview.propose` together with a stable `processedTurnKey`. The processed-turn window suppresses replay. Beyond it, recheck consent, provenance and withdrawals. Sources with a run ID but no task ID now retain an empty task slot. Verify provenance before migrating any such old keys stored by the host.
 
+## Retry-safe local publication (development) { #artifact-once }
+
+Use `FileArtifactStore.putOnce(bytes, mediaType, label, stillAuthorized)` when a retry must resolve to the same handle. Use a private scope for each attempt and an exact canonical label. A matching entry is verified against the bytes before quota checks. A collision, ambiguous legacy label, missing payload or changed content fails closed. Ordinary `ArtifactStore.put` still appends and can create duplicate labels.
+
+Writers using this version share a scope lock across processes. The index rename commits the visible entry. An abrupt exit can leave an unindexed payload. Deleting or clearing releases the label. Do not delete an active scope or its sibling lock. This local operation does not commit a task receipt, charge or remote transaction.
+
 ## Local storage and review in 0.7.0
 
 - Pair `UserProfileReview` with a per-account `FileUserProfileLedgerStore`. Show the source and both values before calling `confirm` with the current revision. On withdrawal, remove the host value and call `withdraw` to discard pending edits referencing it.

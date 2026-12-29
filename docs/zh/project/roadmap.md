@@ -1,5 +1,7 @@
 # 路线图
 
+✅ **[工作区恢复 W1](../guides/personal-agent.md#workspace-recovery)**　小米 12 Pro 两轮和 API 37 模拟器一轮使用百炼 Qwen4-Max 实测，差旅 CSV 发布并读回后强停，原聊天显式引用接续，未重复发布。双进程竞争同一文件标签只提交一份。
+
 ✅ **[Demo 对话操作](../guides/harness.md#try-the-task-controls-in-the-demo)**　常用模式留在首层，执行方式和设备移到对话选项。回复按需显示工具次数、引用和展开图标。API 37 与百炼 Qwen4-Max、离线样例搜索验证审批、强停重试、引用和模式切换，另通过 14 项界面回归。
 
 ✅ **[主会话继续处理](../guides/personal-agent.md#run-progress)**　小米 12 Pro（API 35）、百炼 Qwen4-Max 和样例搜索实测。并行切换提问和审批保留草稿。强停后查看中断记录，回到聊天仍可重试，旧审批失效。切换到经典模式后，工具引用只随选定轮次发送，下一轮未携带。

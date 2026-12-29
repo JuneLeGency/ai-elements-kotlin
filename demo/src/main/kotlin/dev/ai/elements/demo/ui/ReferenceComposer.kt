@@ -110,8 +110,8 @@ private fun ReferencePicker(draft: ReferenceDraft) {
                 list = withContext(Dispatchers.Default) { draft.catalog.candidates() }
             } else {
                 loading = true
-                val source = list ?: withContext(Dispatchers.Default) { draft.catalog.candidates() }
-                val item = source.single { it.key == wanted }
+                val item = if (wanted.kind == ReferenceKind.FILE) checkNotNull(draft.catalog.selectedFile(wanted))
+                else (list ?: withContext(Dispatchers.Default) { draft.catalog.candidates() }).single { it.key == wanted }
                 draft.preview = draft.catalog.preview(item)
                 draft.picker = false
                 draft.wanted = null

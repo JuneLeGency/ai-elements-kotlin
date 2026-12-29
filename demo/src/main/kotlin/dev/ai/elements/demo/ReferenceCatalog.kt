@@ -80,18 +80,30 @@ internal fun List<Message>.forRecipientTurn(recipient: String): List<Message> = 
     if (kept.size == message.parts.size) message else message.copy(parts = kept)
 }
 
+/** Only a completed local publication can be salvaged. No interrupted text or tool output is shared. */
+internal fun AgentTask.hasSavedReceipt(run: String, file: ArtifactHandle): Boolean {
+    val snapshot = runSnapshot(run) ?: return false
+    if (snapshot.status != AgentTaskStatus.INTERRUPTED || file.label.isNullOrBlank()) return false
+    val reply = snapshot.messages.singleOrNull() ?: return false
+    return reply.parts.filterIsInstance<ToolPart>().any {
+        it.name == "publish_artifact" && it.state == ToolState.OUTPUT_AVAILABLE && !it.preliminary &&
+            it.errorText == null && it.output == file.publicationReceipt()
+    }
+}
+
 internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: DemoApplication) {
     private val owner = vm.conversationId.value
     private val recipient = vm.runtime.routeOwner(vm.providers.selected)
 
     fun current() = vm.conversationId.value == owner && vm.runtime.routeOwner(vm.providers.selected) == recipient
-    private fun eligibleTask(id: String, run: String): AgentTask? {
+    private fun eligibleTask(id: String, run: String, file: ArtifactHandle? = null): AgentTask? {
         if (!current()) return null
         val task = app.tasks.tasks.value.singleOrNull { it.id == id && it.conversationId == owner } ?: return null
         if (!app.runtime.ownsChatTask(task) || !app.runtime.hasParentGrant(task)) return null
         return task.takeIf { vm.automation.reports.value.any { report ->
             report.taskId == id && report.runId == run && report.conversationId == owner &&
-                report.status == AgentTaskStatus.COMPLETED
+                (report.status == AgentTaskStatus.COMPLETED ||
+                    file != null && report.status == AgentTaskStatus.INTERRUPTED && task.hasSavedReceipt(run, file))
         } }
     }
 
@@ -99,8 +111,9 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
 
     private fun message(key: ReferenceKey): Message {
         check(current())
+        require((key.kind == ReferenceKind.FILE) == (key.file != null))
         val source = if (key.task == null) vm.chatState.value.messages.single { it.id == key.message }
-        else sourceTask(key.task, requireNotNull(key.run)).runSnapshot(key.run)?.messages?.singleOrNull()
+        else eligibleTask(key.task, requireNotNull(key.run), key.file)?.runSnapshot(key.run)?.messages?.singleOrNull()
         requireNotNull(source)
         require(!source.isStreaming && source.id == key.message && source.role in setOf(Role.USER, Role.ASSISTANT))
         return source
@@ -113,7 +126,7 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
             ReferenceKind.TOOL -> requireNotNull(source.quotableTool(requireNotNull(key.call)))
             ReferenceKind.FILE -> {
                 val run = requireNotNull(key.run)
-                val docs = app.documentsFor(sourceTask(requireNotNull(key.task), run), run)
+                val docs = app.documentsFor(checkNotNull(eligibleTask(requireNotNull(key.task), run, key.file)), run)
                 referenceText(docs.sourceText(requireNotNull(key.file)))
             }
         }
@@ -129,6 +142,16 @@ internal class ReferenceCatalog(private val vm: ChatViewModel, private val app: 
         val label = reply.stepSummaries().singleOrNull { it.id == call }?.label ?: return null
         val key = ReferenceKey(ReferenceKind.TOOL, reply.id, taskId, run, call)
         return DraftReference(key, owner, recipient, app.getString(label) + " · v$version", body)
+    }
+
+    fun selectedFile(key: ReferenceKey): DraftReference? {
+        if (key.kind != ReferenceKind.FILE) return null
+        val file = key.file ?: return null
+        val run = key.run ?: return null
+        val task = eligibleTask(key.task ?: return null, run, file) ?: return null
+        val version = task.attempts.indexOfFirst { it.runId == run } + 1
+        if (version == 0) return null
+        return DraftReference(key, owner, recipient, "${file.label} · v$version", "")
     }
 
     suspend fun preview(item: DraftReference): DraftReference {

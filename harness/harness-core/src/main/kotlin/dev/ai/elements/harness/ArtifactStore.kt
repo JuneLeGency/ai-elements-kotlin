@@ -3,6 +3,7 @@ package dev.ai.elements.harness
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +102,7 @@ class FileArtifactStore(
         require(maxArtifacts in 1..4_096) { "maxArtifacts out of safe range." }
     }
 
-    private val directory = File(root, "scope-${sha256Hex(scopeId.toByteArray(Charsets.UTF_8))}")
+    private val directory = File(root.absoluteFile, "scope-${sha256Hex(scopeId.toByteArray(Charsets.UTF_8))}")
     private val indexFile = File(directory, "index.json")
     private val lock = locks[directory.canonicalPath.hashCode().and(Int.MAX_VALUE) % locks.size]
 
@@ -110,104 +111,148 @@ class FileArtifactStore(
         mediaType: String,
         label: String?,
         stillAuthorized: () -> Boolean,
+    ): ArtifactHandle = publish(bytes, mediaType, label, false, stillAuthorized)
+
+    /**
+     * Create a labeled artifact or reuse the unique identical committed payload in this scope.
+     * Conflicting labels, types, ambiguous legacy entries or damaged bytes fail closed. Labels
+     * must already be canonical. Deleting the entry releases the label. Ordinary [put] remains
+     * append-only, so all writers claiming a label must use this operation.
+     */
+    suspend fun putOnce(
+        bytes: ByteArray,
+        mediaType: String,
+        label: String,
+        stillAuthorized: () -> Boolean = { true },
+    ): ArtifactHandle = publish(bytes, mediaType, label, true, stillAuthorized)
+
+    private suspend fun publish(
+        input: ByteArray,
+        mediaType: String,
+        label: String?,
+        once: Boolean,
+        stillAuthorized: () -> Boolean,
     ): ArtifactHandle {
-        require(bytes.isNotEmpty() && bytes.size.toLong() <= maxArtifactBytes) {
+        require(input.isNotEmpty() && input.size.toLong() <= maxArtifactBytes) {
             "Artifact size must be 1..$maxArtifactBytes bytes."
         }
+        val bytes = if (once) input.copyOf() else input
         val cleanType = mediaType.trim()
         require(MEDIA_TYPE_PATTERN.matches(cleanType)) { "Invalid artifact mediaType." }
         val cleanLabel = label?.replace(Regex("[\\p{Cntrl}\\u2028\\u2029]+"), " ")
             ?.trim()
             ?.take(MAX_LABEL_CHARS)
             ?.ifEmpty { null }
-        authorize(stillAuthorized)
-        return lock.withLock {
-            withContext(Dispatchers.IO) {
-                authorize(stillAuthorized)
-                val entries = readIndex()
-                check(entries.size < maxArtifacts) { "Artifact limit reached ($maxArtifacts)." }
-                val usedBytes = entries.sumOf { it.sizeBytes }
-                check(usedBytes + bytes.size.toLong() <= maxTotalBytes) {
-                    "Artifact quota exceeded ($maxTotalBytes bytes)."
-                }
-                val id = UUID.randomUUID().toString()
-                val handle = ArtifactHandle(
-                    id = id,
-                    mediaType = cleanType,
-                    sizeBytes = bytes.size.toLong(),
-                    sha256 = sha256Hex(bytes),
-                    createdAt = clock(),
-                    label = cleanLabel,
-                )
-                val payloadFile = resolvePayload(id)
-                ensureDirectory()
-                writeAtomically(payloadFile, bytes)
-                try {
+        require(!once || cleanLabel != null && cleanLabel == label) { "Expected an exact, non-blank label." }
+        return inScope(stillAuthorized) {
+            val entries = readIndex()
+            if (once) {
+                val matches = entries.filter { it.label == cleanLabel }
+                if (matches.isNotEmpty()) {
+                    val prior = checkNotNull(matches.singleOrNull()) { "Ambiguous artifact label." }
+                    check(prior.mediaType == cleanType && prior.sizeBytes == bytes.size.toLong() &&
+                        prior.sha256 == sha256Hex(bytes) && verifiedBytes(prior).contentEquals(bytes)) {
+                        "Artifact label already used for different content."
+                    }
                     authorize(stillAuthorized)
-                    writeAtomically(indexFile, encodeIndex(entries + handle))
-                } catch (e: Exception) {
-                    payloadFile.delete()
-                    throw e
+                    return@inScope prior
                 }
-                handle
             }
+            check(entries.size < maxArtifacts) { "Artifact limit reached ($maxArtifacts)." }
+            val usedBytes = entries.sumOf { it.sizeBytes }
+            check(usedBytes + bytes.size.toLong() <= maxTotalBytes) {
+                "Artifact quota exceeded ($maxTotalBytes bytes)."
+            }
+            val id = UUID.randomUUID().toString()
+            val handle = ArtifactHandle(
+                id = id,
+                mediaType = cleanType,
+                sizeBytes = bytes.size.toLong(),
+                sha256 = sha256Hex(bytes),
+                createdAt = clock(),
+                label = cleanLabel,
+            )
+            val payloadFile = resolvePayload(id)
+            ensureDirectory()
+            writeAtomically(payloadFile, bytes)
+            try {
+                authorize(stillAuthorized)
+                writeAtomically(indexFile, encodeIndex(entries + handle))
+            } catch (e: Exception) {
+                payloadFile.delete()
+                throw e
+            }
+            handle
         }
     }
 
     override suspend fun read(id: String, stillAuthorized: () -> Boolean): ByteArray? {
         require(ID_PATTERN.matches(id)) { "Invalid artifact id." }
-        return lock.withLock {
-            withContext(Dispatchers.IO) {
-                authorize(stillAuthorized)
-                val handle = readIndex().firstOrNull { it.id == id } ?: return@withContext null
-                val payloadFile = resolvePayload(id)
-                check(payloadFile.isFile) { "Artifact payload is missing: $id" }
-                val length = payloadFile.length()
-                check(length == handle.sizeBytes && length <= maxArtifactBytes) {
-                    "Artifact size mismatch for $id."
-                }
-                val data = payloadFile.readBytes()
-                check(sha256Hex(data) == handle.sha256) { "Artifact checksum mismatch for $id." }
-                authorize(stillAuthorized)
-                data
-            }
+        return snapshot(stillAuthorized) {
+            val handle = readIndex().firstOrNull { it.id == id } ?: return@snapshot null
+            val data = verifiedBytes(handle)
+            authorize(stillAuthorized)
+            data
         }
     }
 
-    override suspend fun list(stillAuthorized: () -> Boolean): List<ArtifactHandle> = lock.withLock {
-        withContext(Dispatchers.IO) {
-            authorize(stillAuthorized)
-            val entries = readIndex()
-            authorize(stillAuthorized)
-            entries
-        }
-    }
+    override suspend fun list(stillAuthorized: () -> Boolean): List<ArtifactHandle> =
+        snapshot(stillAuthorized) { readIndex().also { authorize(stillAuthorized) } }
 
     override suspend fun delete(id: String, stillAuthorized: () -> Boolean): Boolean {
         require(ID_PATTERN.matches(id)) { "Invalid artifact id." }
-        return lock.withLock {
-            withContext(Dispatchers.IO) {
-                authorize(stillAuthorized)
-                val entries = readIndex()
-                val next = entries.filterNot { it.id == id }
-                if (next.size == entries.size) return@withContext false
-                val payloadFile = resolvePayload(id)
-                if (payloadFile.exists() && !payloadFile.delete()) {
-                    throw IOException("Cannot delete artifact payload: $id")
-                }
-                writeAtomically(indexFile, encodeIndex(next))
-                true
+        return inScope(stillAuthorized) {
+            val entries = readIndex()
+            val next = entries.filterNot { it.id == id }
+            if (next.size == entries.size) return@inScope false
+            val payloadFile = resolvePayload(id)
+            authorize(stillAuthorized)
+            writeAtomically(indexFile, encodeIndex(next))
+            if (payloadFile.exists() && !payloadFile.delete()) {
+                throw IOException("Cannot delete artifact payload: $id")
             }
+            true
         }
     }
 
     override suspend fun clear(stillAuthorized: () -> Boolean) {
-        lock.withLock {
-            withContext(Dispatchers.IO) {
-                authorize(stillAuthorized)
-                if (directory.exists() && !directory.deleteRecursively()) {
-                    throw IOException("Cannot clear artifact store.")
-                }
+        inScope(stillAuthorized) {
+            if (directory.exists() && !directory.deleteRecursively()) {
+                throw IOException("Cannot clear artifact store.")
+            }
+        }
+    }
+
+    private fun verifiedBytes(handle: ArtifactHandle): ByteArray {
+        val file = resolvePayload(handle.id)
+        check(file.isFile && file.length() == handle.sizeBytes && handle.sizeBytes <= maxArtifactBytes) {
+            "Missing or invalid artifact payload."
+        }
+        return file.readBytes().also { check(sha256Hex(it) == handle.sha256) { "Artifact checksum mismatch." } }
+    }
+
+    // Opening an absent or read-only legacy scope must not create a directory or a lock file.
+    // A concurrent deletion can invalidate a read, but never substitutes a different payload.
+    private suspend fun <T> snapshot(allowed: () -> Boolean, block: () -> T): T = lock.withLock {
+        withContext(Dispatchers.IO) {
+            authorize(allowed)
+            block()
+        }
+    }
+
+    // Keep the lock outside the directory removed by clear(). The JVM mutex also prevents
+    // overlapping channel locks from two instances accessing the same scope in one process.
+    private suspend fun <T> inScope(allowed: () -> Boolean, block: () -> T): T = lock.withLock {
+        withContext(Dispatchers.IO) {
+            authorize(allowed)
+            val parent = requireNotNull(directory.parentFile)
+            check(parent.isDirectory || parent.mkdirs() || parent.isDirectory)
+            RandomAccessFile(File(parent, ".${directory.name}.lock"), "rw").use { file ->
+                val guard = file.channel.lock()
+                try {
+                    authorize(allowed)
+                    block()
+                } finally { guard.release() }
             }
         }
     }

@@ -284,3 +284,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/docs-preview
 ```
 
 在浏览器打开 `http://127.0.0.1:8000/ai-elements-kotlin/`，切换到中文并抽查同一页面的示例、截图和 API 链接。
+
+## W1 · 差旅表中断接续
+
+仅使用可重置的隔离验收包。构建参数为 `-I tools/eval-demo.gradle -PrecoveryFixture=workspacewone :demo:assembleDebug :demo:assembleDebugAndroidTest`，安装两个 debug 包到目标设备。新环境选用尚未占用的 workspace 前缀后缀。测试会重置隔离包的模型配置与会话，并仅强停该包。手机保持解锁和测试界面在前台。
+
+主机配置 `BAILIAN_API_KEY` 后运行 `python3 tools/evaluate-workspace.py --serial SERIAL --output NEW_DIRECTORY`。小米可附加 `--xiaomi` 显式启动验收 Activity。脚本先比对两个已安装包的摘要，再通过本地中继发送固定模拟题给 Qwen4-Max，最多接收 12 次请求。文件读回后挂起最终推理，等设备证据就绪再强停。被挂起的请求未发给服务商。第二阶段必须引用所选文件、算出 280 且未再次发布。保留 requests.json、日志和截图，仅使用合成数据。

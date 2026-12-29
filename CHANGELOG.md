@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add scoped, retry-safe `FileArtifactStore.putOnce`. The Demo can read back small files and explicitly reuse a verified file after an interruption. Prevent an upstream streaming error from leaking into a router exception during concurrent cancellation.
+
 - Simplify the Demo chat menu and group task, tool and file actions behind labeled icons. Keep approval decisions explicit. Library defaults are unchanged.
 
 - Keep recovery available on the current chat receipt after inspection. The Demo can preview and attach an authorized background tool result from its read-only detail view. Ambiguous calls cannot be quoted.

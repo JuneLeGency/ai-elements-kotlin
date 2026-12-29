@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Workspace recovery W1](../guides/personal-agent.md#workspace-recovery)** · Two Xiaomi 12 Pro runs and one API 37 emulator run with Bailian Qwen4-Max verified an expense CSV, force-stop before the final reply, and explicit reuse of the same file without republishing. Local publication also passed a two-process contention test.
+
 ✅ **[Demo chat actions](../guides/harness.md#try-the-task-controls-in-the-demo)** · Chat options group execution and device settings. Compact receipts expose tool counts and labeled icons. API 37 with Bailian Qwen4-Max and offline sample search verified approvals, retry after force-stop, references and mode changes. Fourteen additional UI tests passed.
 
 ✅ **[Continue from chat](../guides/personal-agent.md#run-progress)** · Xiaomi 12 Pro (API 35), Bailian Qwen4-Max and sample search. Switched between a question and an approval without losing the answer. After a force-stop, opened the interrupted receipt, retried from chat and verified fresh approval. A tool reference followed the selected turn into classic mode and was absent from the next turn.
