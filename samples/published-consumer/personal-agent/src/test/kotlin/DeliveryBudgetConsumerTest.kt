@@ -116,7 +116,7 @@ class DeliveryBudgetConsumerTest {
             assertTrue("fresh" in reader.execute(args))
             emit(ChatEvent.Finish)
         } }
-        router.withCoordinatedContext("room", backend, 2) { true }
+        router.withRequiredResults(dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(updated)), backend) { true }
             .stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "status"))))).first()
     }
 

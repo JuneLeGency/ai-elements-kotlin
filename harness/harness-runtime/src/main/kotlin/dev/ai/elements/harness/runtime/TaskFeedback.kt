@@ -122,6 +122,8 @@ internal fun List<AgentTask>.withBoard(
                 append(" Their goals are unknown.")
             }
         }
+        if (resultLimit == 0) append(" Lookup required. Read every listed run with read_task_result before answering. " +
+            "The goals here are labels only. Results have been withheld.")
         if (!humanOnly) append(" Missing results and truncated fields are incomplete evidence.")
     }
     val context = DataPart("${user.id}-tasks", DataPart.MODEL_CONTEXT, buildJsonObject {

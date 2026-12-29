@@ -13,6 +13,7 @@ import dev.ai.elements.core.agent.SubAgent
 import dev.ai.elements.core.agent.SubAgents
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatBackendException
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -82,6 +83,9 @@ private class InlineReplies(val owner: TaskRouter, val conversationId: String, v
         reads[task.id] = output to valid
         return output
     }
+
+    @Synchronized
+    fun readAll(expected: Set<String>) = reads.keys.containsAll(expected)
 
     @Synchronized
     fun validReads() = reads.values.all { it.second() }
@@ -288,9 +292,28 @@ class TaskRouter(private val runtime: TaskRuntime) {
         return frontDesk(conversationId, backend, resultLimit, include)
     }
 
+    /**
+     * Require [resultReader] lookups of one or two pinned, delivered runs in this turn.
+     * Provide an authorization and delivery predicate. The initial context has IDs and goals
+     * only. Text and files produced before the reads are discarded. Tool events and usage still
+     * flow. Missing reads fail the turn. Reading a result does not establish factual correctness.
+     */
+    fun withRequiredResults(
+        dependencies: TaskDependencies, backend: ChatBackend, permitted: (AgentTask) -> Boolean,
+    ): ChatBackend {
+        val refs = dependencies.required
+        require(refs.size in 1..2)
+        val ids = refs.mapTo(mutableSetOf()) { it.taskId }
+        return frontDesk(dependencies.conversationId, backend, 0, { row ->
+            row.status == AgentTaskStatus.COMPLETED && !row.inlinePending && row.followUps.isEmpty() &&
+                refs.any { it.taskId == row.id && it.runId == row.runId } && permitted(row) &&
+                row.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.text.isNotBlank() } == true
+        }, ids)
+    }
+
     private fun frontDesk(
         conversationId: String, backend: ChatBackend, resultLimit: Int,
-        include: (AgentTask) -> Boolean,
+        include: (AgentTask) -> Boolean, required: Set<String> = emptySet(),
     ): ChatBackend = ChatBackend { history ->
         flow {
             val replies = InlineReplies(this@TaskRouter, conversationId, include)
@@ -302,7 +325,18 @@ class TaskRouter(private val runtime: TaskRuntime) {
                 val input = runtime.tasks.value.withBoard(conversationId, history, include, resultLimit = resultLimit) {
                     replies.shown = it
                 }
-                backend.withDeliveryCheck(replies::validReads).stream(input).flowOn(replies).collect { event ->
+                if (required.isNotEmpty() && replies.shown.map { it.id }.toSet() != required)
+                    throw ChatBackendException("Required task results are unavailable.")
+                val checked = if (required.isEmpty()) backend else ChatBackend { messages ->
+                    flow {
+                        backend.stream(messages).collect { event ->
+                            if (replies.readAll(required) || event !is ChatEvent.TextDelta && event !is ChatEvent.TextEnd &&
+                                event !is ChatEvent.File && event !is ChatEvent.Finish) emit(event)
+                        }
+                        if (!replies.readAll(required)) throw ChatBackendException("Required task results were not read.")
+                    }
+                }
+                checked.withDeliveryCheck(replies::validReads).stream(input).flowOn(replies).collect { event ->
                     emit(replies.forHistory(event))
                     when (event) {
                         is ChatEvent.Error -> failed = true

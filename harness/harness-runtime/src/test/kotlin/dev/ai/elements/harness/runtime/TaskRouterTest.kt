@@ -101,6 +101,36 @@ class TaskRouterTest {
         assertTrue(router.waitingConversations.value.isEmpty())
     }
 
+    @Test fun requiredLookupsRejectStaleAndPartialReadsWithoutPublishingAGuess() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "private answer")) } }
+        val router = TaskRouter(runtime)
+        val tasks = listOf("a", "b").map { router.dispatch("room", "worker", it, 1000) }
+        val plan = TaskDependencies.capture("room", tasks)
+        val reader = router.resultReader("room") { true }
+        val user = listOf(Message("p", Role.USER, listOf(TextPart("u", "compare"))))
+        var invoked = 0
+        fun run(count: Int) = router.withRequiredResults(plan, ChatBackend { history -> flow {
+            invoked++
+            assertFalse("private answer" in history.toString())
+            emit(ChatEvent.TextDelta("a", "guess"))
+            for (row in tasks.take(count)) {
+                assertTrue("private answer" in reader.execute(buildJsonObject {
+                    put("taskId", row.id)
+                    put("runId", row.runId)
+                }))
+            }
+            emit(ChatEvent.TextDelta("a", "answer"))
+            emit(ChatEvent.Finish)
+        } }) { true }.stream(user)
+        val received = mutableListOf<ChatEvent>()
+        assertTrue(runCatching { run(1).toList(received) }.exceptionOrNull() is dev.ai.elements.core.chat.ChatBackendException)
+        assertTrue(received.isEmpty())
+        assertEquals(listOf(ChatEvent.TextDelta("a", "answer"), ChatEvent.Finish), run(2).toList())
+        assertTrue(runtime.followUp(tasks.first().id, tasks.first().runId, "replace"))
+        assertTrue(runCatching { run(2).toList() }.isFailure)
+        assertEquals(2, invoked)
+    }
+
     @Test fun resultReaderRequiresShownCompletedRunAndKeepsRawTextOutOfHistory() = runTest {
         val runtime = TaskRuntime(this, store) { task, _ ->
             ChatBackend { flowOf(ChatEvent.TextDelta("t", task.goal + "x".repeat(1700) + "private-tail")) }

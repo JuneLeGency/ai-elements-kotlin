@@ -1116,6 +1116,7 @@ public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public static synthetic fun route$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun withCoordinatedContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;ILkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withHumanFeedback (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
+	public final fun withRequiredResults (Ldev/ai/elements/harness/runtime/TaskDependencies;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withTaskContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withTaskContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 }
