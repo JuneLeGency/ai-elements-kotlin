@@ -2,6 +2,10 @@
 
 ## (unreleased)
 
+- Tell the parent agent when visible task records were omitted, how many of them need a response and which goals or results are excerpts. The task board keeps its eight-record bound.
+
+- Distinguish offline examples from a connected model in the Demo. Set up stock cloud providers from chat, preserve drafts on cancellation and show the host for a redirected preset. Reset connection checks when the endpoint or credential changes.
+
 - Accept verified prerequisite IDs echoed during a single read continuation. Reject unknown, circular and extra steps. The Demo preserves compound guide queries for fragment fallback and the live evaluation runner now measures five adaptive scenarios.
 
 - Add opt-in read replacement and execution history to the planner. Keep the default same-tool correction behavior. The Demo can recover a missed guide lookup from the same authorized documents.

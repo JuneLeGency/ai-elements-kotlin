@@ -273,6 +273,8 @@ class HumanFeedbackTest {
         assertTrue("a-result" in board && "b-result" in board)
         assertFalse("foreign" in board || "blocked" in board)
         assertFalse("x".repeat(601) in board)
+        assertEquals(2, Regex("resultTruncated").findAll(board).count())
+        assertFalse("Omitted records" in board)
         router.withTaskContext("parent", main) { it.goal != "blocked" }.stream(listOf(prompt)).toList()
         assertEquals(1, Regex("-result").findAll(data.last()).count())
         assertEquals(1, prompt.parts.size)
@@ -323,6 +325,22 @@ class HumanFeedbackTest {
         assertTrue(runtime.cancel(other.id, other.runId))
     }
 
+    @Test fun truncatedGoalIsMarkedWithoutCountingForeignOrExcludedTasks() {
+        val tasks = (0..10).map { index ->
+            AgentTask("t$index", if (index < 8) "parent" else "other", "r$index", "a",
+                "x".repeat(127) + "😀", 1, AgentTaskStatus.RUNNING)
+        }
+        val history = tasks.withBoard("parent", listOf(prompt), include = { it.id != "t7" })
+        val data = (history.single().parts.last() as DataPart).data.jsonObject
+        assertFalse("Omitted records" in data.getValue("description").jsonPrimitive.content)
+        val rows = Json.parseToJsonElement(data.getValue("value").jsonPrimitive.content).jsonArray
+        assertEquals(7, rows.size)
+        for (row in rows) {
+            assertEquals("true", row.jsonObject.getValue("goalTruncated").jsonPrimitive.content)
+            assertEquals("x".repeat(127), row.jsonObject.getValue("goal").jsonPrimitive.content)
+        }
+    }
+
     @Test fun aWaitingTaskSurvivesTheBoardLimitAndUnknownOutcomesStayLocal() {
         val tasks = (0..12).map { index ->
             val status = if (index == 0) AgentTaskStatus.WAITING_INPUT else AgentTaskStatus.RUNNING
@@ -336,6 +354,19 @@ class HumanFeedbackTest {
         val value = (history.single().parts.last() as DataPart).data.jsonObject.getValue("value").jsonPrimitive.content
         val rows = Json.parseToJsonElement(value).jsonArray
         assertEquals(8, rows.size)
+        val description = (history.single().parts.last() as DataPart).data.jsonObject.getValue("description").jsonPrimitive.content
+        assertTrue("total awaiting human response in this snapshot: 1 " in description)
+        assertTrue("Omitted records: 4 (awaiting human response: 0)" in description)
+        assertTrue("Pending breakdown: 1 shown + 0 omitted = 1 total" in description)
+        val waiting = tasks.map {
+            val attempt = it.currentAttempt().copy(status = AgentTaskStatus.WAITING_INPUT)
+            it.copy(status = attempt.status, attempts = listOf(attempt))
+        }
+        val partial = waiting.withBoard("parent", listOf(prompt), include = { true }, humanOnly = true)
+        val summary = (partial.single().parts.last() as DataPart).data.jsonObject.getValue("description").jsonPrimitive.content
+        assertTrue("Pending breakdown: 8 shown + 5 omitted = 13 total" in summary)
+        assertTrue("0 approvals, 5 input requests" in summary)
+        assertTrue("Omitted records: 5 (awaiting human response: 5)" in summary)
         assertEquals("task-0", rows[0].jsonObject.getValue("taskId").jsonPrimitive.content)
         assertEquals("task-11", rows[1].jsonObject.getValue("taskId").jsonPrimitive.content)
         assertFalse("lastDecision" in rows[1].jsonObject)

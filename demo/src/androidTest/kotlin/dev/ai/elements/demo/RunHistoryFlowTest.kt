@@ -13,7 +13,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.ai.elements.core.chat.AgentTaskStatus
-import dev.ai.elements.core.chat.ToolDecision
+import dev.ai.elements.harness.runtime.interactionFor
 import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
@@ -164,6 +164,7 @@ class RunHistoryFlowTest {
                     compose.waitUntil(30_000) { current()?.status == AgentTaskStatus.WAITING_APPROVAL }
                     val task = requireNotNull(current())
                     val run = task.runId
+                    val request = requireNotNull(task.interactionFor(owner))
                     assertFalse(app.settings.personalMode.value)
                     tap("chat-run-$run")
                     compose.onNodeWithTag("agent-run-progress").performScrollToNode(hasTestTag("tool-copy_to_clipboard"))
@@ -182,15 +183,22 @@ class RunHistoryFlowTest {
                     tap("open-attempt-$run")
                     compose.onNodeWithTag("agent-run-progress").assertExists()
                     assertTrue(action {
-                        app.tasks.decide(task.id, run, requireNotNull(task.approvalId), ToolDecision(false))
+                        app.tasks.decideFromParent(request, false) { it.conversationId == owner }
                     })
+                    // Distinguish a stalled task from a stalled history transition.
+                    compose.waitUntil(30000) { current()?.status == AgentTaskStatus.COMPLETED }
                     compose.waitUntilAtLeastOneExists(hasTestTag("agent-run-history"), 30000)
                     compose.onNodeWithTag("run-detail-$run").assertExists()
                     assertEquals(AgentTaskStatus.COMPLETED, current()?.status)
                     compose.waitUntil(10000) { current()?.unread == false }
                     assertTrue(action { app.tasks.followUp(task.id, run, "Copy follow-up to clipboard") })
                     compose.waitUntil(30000) { current()?.status == AgentTaskStatus.WAITING_APPROVAL }
-                    assertNotEquals(run, current()?.runId)
+                    val followUp = requireNotNull(current())
+                    assertNotEquals(run, followUp.runId)
+                    // A delayed tap from the parent must not approve the next attempt.
+                    assertFalse(action { app.tasks.decideFromParent(request, true) { it.conversationId == owner } })
+                    assertEquals(followUp.approvalId, current()?.approvalId)
+                    assertEquals(AgentTaskStatus.WAITING_APPROVAL, current()?.status)
                     compose.onNodeWithTag("run-detail-$run").assertExists()
                     compose.onNodeWithTag("approve", useUnmergedTree = true).assertDoesNotExist()
                     assertTrue(vm.chatState.value.messages.isEmpty())

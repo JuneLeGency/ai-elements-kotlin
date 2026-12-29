@@ -1,5 +1,7 @@
 # Roadmap
 
+**[Assistant coordination](../guides/personal-agent.md)** · The parent receives omission counts and truncation flags for its authorized task context. Next, measure whether it asks for missing evidence before summarizing. [First chat](../develop/demo-app.md#first-chat) covers model setup in the Demo.
+
 ✅ **[Local model evaluation](../develop/testing.md#adaptive-eval)** · Both Qwen4 variants on the same RTX 5090 passed three runs of 18 synthetic cases each after the fixes, covering personal tasks, read repair and tool selection.
 
 ✅ **[Read-only fallback](../guides/personal-agent.md)** · Xiaomi Mi 9 (API 30) and an API 37 emulator with Bailian Qwen4-Max verified an empty lookup, fragment search over the same guides, calculation and review. A prior miss records an attempt only.
