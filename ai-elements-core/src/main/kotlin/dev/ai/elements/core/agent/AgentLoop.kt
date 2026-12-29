@@ -7,6 +7,11 @@ import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.http.BackendJson
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -19,6 +24,13 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+private class PendingLocalCall(val part: ToolPart) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<PendingLocalCall>
+}
+
+/** The actual local invocation during ToolApprover.decide only. Absent for external approvals. */
+suspend fun currentToolApproval(): ToolPart? = currentCoroutineContext()[PendingLocalCall]?.part
 
 /** Text fed back to the model when the user denies a tool call. */
 internal const val DENIED_RESULT = "The user denied this tool call. Do not retry it; continue without it."
@@ -66,16 +78,15 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
         if (rawArgs.isBlank()) JsonObject(emptyMap()) else BackendJson.parseToJsonElement(rawArgs).jsonObject
     }
     val parsed = args.getOrNull()
-    emit(
-        ChatEvent.ToolInputAvailable(
-            id, name, rawArgs.ifBlank { "{}" },
-            title = parsed?.let { tool?.titleFor(it) } ?: tool?.title,
-            kind = parsed?.let { tool?.kindFor(it) },
-            source = tool?.source,
-            category = parsed?.let { tool?.categoryFor(it) },
-            location = parsed?.let { tool?.locationFor(it) },
-        ),
+    val input = ChatEvent.ToolInputAvailable(
+        id, name, rawArgs.ifBlank { "{}" },
+        title = parsed?.let { tool?.titleFor(it) } ?: tool?.title,
+        kind = parsed?.let { tool?.kindFor(it) },
+        source = tool?.source,
+        category = parsed?.let { tool?.categoryFor(it) },
+        location = parsed?.let { tool?.locationFor(it) },
     )
+    emit(input)
     var executed: JsonObject? = null
     var failed = false
     val result = try {
@@ -84,7 +95,9 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
         if (tool.requiresApproval) {
             emit(ChatEvent.ToolApprovalRequest(id))
             verifyDelivery()
-            val decision = approver.decide(id)
+            val proposed = ToolPart(id, name, ToolState.APPROVAL_REQUESTED, input.input,
+                title = input.title, source = input.source, category = input.category, location = input.location)
+            val decision = withContext(PendingLocalCall(proposed)) { approver.decide(id) }
             verifyDelivery()
             if (!decision.approved) {
                 emit(ChatEvent.ToolDenied(id, decision.reason))

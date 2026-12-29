@@ -1,5 +1,6 @@
 package dev.ai.elements.harness.runtime
 
+import dev.ai.elements.core.agent.currentToolApproval
 import dev.ai.elements.core.agent.withDeliveryCheck
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
@@ -118,6 +119,22 @@ class TaskRuntime(
 
     private val lock = Mutex()
     private val active = mutableMapOf<String, Run>()
+    private val scopeLabels = MutableStateFlow<Map<TaskDependency, String>>(emptyMap())
+
+    /** Live host-defined scopes only. Never restored from decision receipts. */
+    val approvalScopes: StateFlow<Map<TaskDependency, String>> = scopeLabels.asStateFlow()
+
+    private class Grant(
+        val tool: String, val category: dev.ai.elements.core.model.ToolCategory, val label: String, var remaining: Int,
+        val scopeOf: (AgentTask, ToolPart) -> String?,
+    ) {
+        fun matches(task: AgentTask, call: ToolPart): Boolean {
+            if (remaining <= 0 || call.name != tool || call.category != category) return false
+            return try { scopeOf(task, call) == label }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { false }
+        }
+    }
     private class ConversationLimit(val active: Int?, val queued: Int?)
     private val conversationLimits = mutableMapOf<String, ConversationLimit>()
     private val conversationPriorities = mutableMapOf<String, Int>()
@@ -646,7 +663,7 @@ class TaskRuntime(
             // Consent can already be committed while the first receipt is still in flight.
             // Removing a configured endpoint must not turn an issued handoff into a local stop.
             val managed = active[task.id]?.limits?.confirmRemoteCancel == true
-            val accepted = task.currentAttempt().decisions.any { it.outcome == "INPUT_ACCEPTED" || it.outcome == "APPROVED" }
+            val accepted = task.currentAttempt().decisions.any { it.outcome in setOf("INPUT_ACCEPTED", "APPROVED", "APPROVED_SCOPE", "AUTO_APPROVED") }
             val receipt = task.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.hasReceiptMetadata() } == true
             val attached = task.messages.firstOrNull()?.role == Role.ASSISTANT
             if ((managed && (accepted || receipt)) || (attached && receipt) ||
@@ -704,6 +721,47 @@ class TaskRuntime(
         request: TaskInteraction, approved: Boolean, allowed: (AgentTask) -> Boolean,
     ): Boolean = decideChecked(request.taskId, request.runId, request.requestId, ToolDecision(approved)) {
         request.matches(it) && allowed(it)
+    }
+
+    /**
+     * Explicit host opt-in after a human sees the exact request. Scope only trusted local reads.
+     * [scopeOf] must be fast and side-effect free, returning null on revocation, untrusted tools
+     * or out-of-scope arguments. It runs under the queue lock before and after durable admission.
+     * The label must not contain secrets. No grant survives a changed run or process loss.
+     */
+    suspend fun approveForRun(
+        request: TaskInteraction, scopeLabel: String, additionalCalls: Int,
+        scopeOf: (AgentTask, ToolPart) -> String?,
+    ): Boolean = command {
+        require(scopeLabel.isNotBlank() && scopeLabel.length <= 256 && additionalCalls in 1..16)
+        val task = find(request.taskId, request.runId) ?: return@command false
+        val run = active[task.id] ?: return@command false
+        val call = run.approvalCall ?: return@command false
+        if (!request.matches(task) || task.status != AgentTaskStatus.WAITING_APPROVAL ||
+            call.id != request.requestId || task.id to task.runId in stoppingRemote) return@command false
+        val shown = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.parts
+            ?.filterIsInstance<ToolPart>()?.singleOrNull { it.id == call.id } ?: return@command false
+        if (shown.name != call.name || shown.input != call.input || shown.location != call.location ||
+            shown.category != call.category || shown.state != ToolState.APPROVAL_REQUESTED) return@command false
+        val category = call.category ?: return@command false
+        if (category != dev.ai.elements.core.model.ToolCategory.READ && category != dev.ai.elements.core.model.ToolCategory.FETCH &&
+            category != dev.ai.elements.core.model.ToolCategory.SEARCH) return@command false
+        val grant = Grant(call.name, category, scopeLabel, additionalCalls, scopeOf)
+        val pending = run.approval ?: return@command false
+        if (pending.isCompleted || !grant.matches(task, call)) return@command false
+        val ok = resolve(task, call.id, "APPROVED_SCOPE", true, pending, ToolDecision(true)) {
+            request.matches(it) && grant.matches(it, call)
+        }
+        if (ok) run.setGrant(grant)
+        ok
+    }
+
+    /** Revoke future calls. Work already admitted cannot be recalled. */
+    suspend fun revokeApprovalScope(taskId: String, runId: String): Boolean = command {
+        val task = find(taskId, runId) ?: return@command false
+        val run = active[task.id]?.takeIf { it.grant != null } ?: return@command false
+        run.setGrant(null)
+        true
     }
 
     private suspend fun decideChecked(
@@ -906,7 +964,7 @@ class TaskRuntime(
             run.job.invokeOnCompletion {
                 scope.launch {
                     lock.withLock {
-                        active.remove(task.id)
+                        active.remove(task.id)?.setGrant(null)
                         withContext(NonCancellable) { drain() }
                     }
                     report(run.metrics())
@@ -968,6 +1026,14 @@ class TaskRuntime(
         )
         lateinit var job: Job
         var approval: CompletableDeferred<ToolDecision>? = null
+        var approvalCall: ToolPart? = null
+        var grant: Grant? = null
+            private set
+        fun setGrant(next: Grant?) {
+            grant = next
+            val key = TaskDependency(task.id, task.runId)
+            scopeLabels.value = if (next == null) scopeLabels.value - key else scopeLabels.value + (key to next.label)
+        }
         var answer: CompletableDeferred<InputResponse>? = null
         private val questions = Mutex()
         private val seenApprovals = mutableSetOf<String>()
@@ -1033,8 +1099,20 @@ class TaskRuntime(
             try {
                 lock.withLock {
                     val current = current()
-                    approval = pending
-                    save(replace(current.copy(status = AgentTaskStatus.WAITING_APPROVAL, approvalId = toolCallId, input = null).accounted()))
+                    val call = currentToolApproval()?.takeIf { it.id == toolCallId }
+                    val permit = grant
+                    if (call != null && permit != null && permit.matches(current, call)) {
+                        val ok = resolve(current, toolCallId, "AUTO_APPROVED", true, pending, ToolDecision(true)) {
+                            permit.matches(it, call)
+                        }
+                        if (!ok || --permit.remaining == 0) setGrant(null)
+                    } else {
+                        // A scope change always falls back to the normal human interaction.
+                        if (permit != null) setGrant(null)
+                        approvalCall = call
+                        approval = pending
+                        save(replace(current.copy(status = AgentTaskStatus.WAITING_APPROVAL, approvalId = toolCallId, input = null).accounted()))
+                    }
                 }
                 pending.await().also { budget.verifyGrants() }
             } finally {
@@ -1067,6 +1145,7 @@ class TaskRuntime(
                     val abandoned = when {
                         pending === approval -> {
                             approval = null
+                            approvalCall = null
                             current.status == AgentTaskStatus.WAITING_APPROVAL
                         }
                         pending === answer -> {

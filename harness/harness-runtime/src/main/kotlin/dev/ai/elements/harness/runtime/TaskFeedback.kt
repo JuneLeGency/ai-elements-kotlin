@@ -56,6 +56,7 @@ internal fun AgentTask.feedback(): TaskHumanFeedback? {
     val attempt = attempts.singleOrNull { it.runId == runId } ?: return null
     if (attempt.status != status || (attempt.decisions.isEmpty() && !needsAttention)) return null
     val last = when (val outcome = attempt.decisions.lastOrNull()?.outcome) {
+        "APPROVED_SCOPE", "AUTO_APPROVED" -> "APPROVED"
         "APPROVED", "DENIED", "INPUT_ACCEPTED", "INPUT_DECLINED", "INPUT_CANCELLED", "EXPIRED" -> outcome
         else -> null
     }

@@ -47,6 +47,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,6 +68,9 @@ class DeliveryBudgetConsumerTest {
             override suspend fun save(tasks: List<AgentTask>) = Unit
         }) { _, _ -> error("no tasks") }
         runtime.setResourceCapacities(mapOf("shared" to 2))
+        assertTrue(runtime.approvalScopes.value.isEmpty())
+        assertFalse(runtime.revokeApprovalScope("missing", "stale"))
+        assertNull(dev.ai.elements.core.agent.currentToolApproval())
     }
 
     @Test fun stageAdmissionAndRepairDoNotRequireTheAndroidScheduler() = runBlocking<Unit> {
