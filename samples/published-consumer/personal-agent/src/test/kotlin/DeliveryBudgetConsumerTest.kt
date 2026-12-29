@@ -106,8 +106,14 @@ class DeliveryBudgetConsumerTest {
         val updated = withTimeout(5000) { runtime.tasks.first { !it.single().isActive }.single() }
         assertEquals("fresh", updated.messages.last().text)
         assertFalse(runtime.reviseGoal(first, "stale") { true })
+        val reader = router.resultReader("room") { it.runId == updated.runId }
         val backend = ChatBackend { history -> flow {
             assertTrue(history.last().parts.size > 1)
+            val args = kotlinx.serialization.json.buildJsonObject {
+                put("taskId", kotlinx.serialization.json.JsonPrimitive(updated.id))
+                put("runId", kotlinx.serialization.json.JsonPrimitive(updated.runId))
+            }
+            assertTrue("fresh" in reader.execute(args))
             emit(ChatEvent.Finish)
         } }
         router.withCoordinatedContext("room", backend, 2) { true }

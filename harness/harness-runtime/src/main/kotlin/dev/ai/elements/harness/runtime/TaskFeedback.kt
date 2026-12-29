@@ -64,6 +64,7 @@ internal fun AgentTask.feedback(): TaskHumanFeedback? {
 
 internal fun List<AgentTask>.withBoard(
     conversationId: String, history: List<Message>, include: (AgentTask) -> Boolean, humanOnly: Boolean = false, resultLimit: Int = 1,
+    selectedForTurn: (List<AgentTask>) -> Unit = {},
 ): List<Message> {
     val user = history.lastOrNull()?.takeIf { it.role == Role.USER } ?: return history
     val owned = filter { task ->
@@ -78,6 +79,7 @@ internal fun List<AgentTask>.withBoard(
     )
     val selected = (results + ranked).distinctBy { it.id }.take(8)
     if (selected.isEmpty()) return history
+    selectedForTurn(selected)
     val board = buildJsonArray {
         for (task in selected) {
             addJsonObject {

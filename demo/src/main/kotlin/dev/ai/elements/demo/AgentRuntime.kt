@@ -1159,6 +1159,13 @@ class AgentRuntime(
             val dispatch = router.capability(conversationId, routes.distinctBy { it.name }, waitMillis = 2_000)
             buildList {
                 add(dispatch)
+                if (proposal != null && pinned == null) add(StaticCapability(
+                    instructions = "For factual questions about completed work, use read_task_result if the result " +
+                        "is missing or truncated. Do not propose an update or delegate for a lookup. " +
+                        "If evidence remains incomplete, explain what is unknown. When the evidence is sufficient, " +
+                        "follow the requested answer format exactly. For a value-only request omit labels and formatting.",
+                    tools = listOf(router.resultReader(conversationId) { sameProvider(it) && coordinates(it) }),
+                ))
                 if (proposal != null) add(StaticCapability(
                     instructions = "For requests to continue or change existing work, use propose_task_update once " +
                         "and wait for the user. Do not create another task. Use the exact taskId from the current " +

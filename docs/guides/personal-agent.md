@@ -401,6 +401,14 @@ Keep the router instance. Call `detach(conversationId)` when the user sends a ne
 
 `withTaskContext` wraps the entire parent turn. It adds up to eight task records and one recent result summary to a copy of the latest user message. In apps that switch providers, use the `include` predicate to filter by permitted provider and delivery policy before adding any context.
 
+### Look up an incomplete result { #read-task-result }
+
+Register `router.resultReader(conversationId, mayRead)` on the parent agent and wrap its entire turn with `withCoordinatedContext` on the same router. The Demo opts in for automatic personal routing with eligible tasks.
+
+The model calls `read_task_result` with a `taskId` and `runId` from this turn's board. Each turn can read two distinct completed runs, up to 6,000 UTF-16 units from each final assistant message. Treat `resultTruncated` as incomplete evidence. Reading leaves delivery status and approvals untouched and never starts work. Replaced runs and records outside the board are unavailable.
+
+Both the board filter and `mayRead` must synchronously recheck the current account, recipient and credential revision on repeated calls. The built-in loops check delivery throughout the turn. The model receives the excerpt and may quote it. The parent tool transcript keeps a receipt. Revoking access cannot recall data already sent. Custom transports must guard their own sends and logs.
+
 To interpret commands, pass a classifier returning `TaskIntent` to `route`. The app decides whether to act. For `CLARIFY`, show `choices` from that chat. When the user confirms, recheck the parent chat and pass all three IDs to `TaskRouter.followUp` or `cancel`. The [command parser](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt) and [host](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt) show how to keep approvals in the human interaction path.
 
 ## Proactive updates { #task-wakeups }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -98,6 +99,85 @@ class TaskRouterTest {
         assertFalse(task.inlinePending)
         assertFalse(task.reportedInline)
         assertTrue(router.waitingConversations.value.isEmpty())
+    }
+
+    @Test fun resultReaderRequiresShownCompletedRunAndKeepsRawTextOutOfHistory() = runTest {
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", task.goal + "x".repeat(1700) + "private-tail")) }
+        }
+        val router = TaskRouter(runtime)
+        val tasks = (1..5).map { router.dispatch(if (it == 5) "other" else "chat", "worker", "g$it", 1000) }
+        val reader = router.resultReader("chat") { true }
+        fun args(task: AgentTask) = buildJsonObject { put("taskId", task.id); put("runId", task.runId) }
+        assertTrue("unavailable" in reader.execute(args(tasks.first())))
+        val parent = router.withTaskContext("chat", ChatBackend { history ->
+            flow {
+                assertFalse("private-tail" in history.toString())
+                for (invalid in tasks.drop(3) + tasks.first().copy(runId = "wrong")) {
+                    assertTrue("unavailable" in reader.execute(args(invalid)))
+                }
+                val raw = reader.execute(args(tasks.first()))
+                assertTrue("private-tail" in raw)
+                emit(ChatEvent.ToolOutput("call", raw))
+                assertTrue("unavailable" in reader.execute(args(tasks.first())))
+                assertTrue("private-tail" in reader.execute(args(tasks[1])))
+                assertTrue("unavailable" in reader.execute(args(tasks[2])))
+            }
+        }) { it.id != tasks[3].id }
+        val message = Message("u", Role.USER, listOf(TextPart("t", "check")))
+        val events = parent.stream(listOf(message)).toList()
+        assertFalse("private-tail" in events.single().toString())
+        assertEquals(tasks, runtime.tasks.value)
+    }
+
+    @Test fun readerRejectsReplacedRunAndCannotJumpToItsSuccessor() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flowOf(ChatEvent.TextDelta("t", "x".repeat(5999) + "😀tail")) }
+        }
+        val router = TaskRouter(runtime)
+        val first = router.dispatch("chat", "worker", "report", 1000)
+        val reader = router.resultReader("chat") { true }
+        fun args(task: AgentTask) = buildJsonObject { put("taskId", task.id); put("runId", task.runId) }
+        val user = Message("u", Role.USER, listOf(TextPart("t", "check")))
+        router.withTaskContext("chat", ChatBackend {
+            flow {
+                assertTrue(runtime.followUp(first.id, first.runId, "revise"))
+                val second = runtime.tasks.first { it.single().runId != first.runId && !it.single().isActive }.single()
+                assertTrue("unavailable" in reader.execute(args(first)))
+                assertTrue("unavailable" in reader.execute(args(second)))
+                emit(ChatEvent.Finish)
+            }
+        }).stream(listOf(user)).toList()
+        router.withTaskContext("chat", ChatBackend {
+            flow {
+                val result = Json.parseToJsonElement(reader.execute(args(runtime.tasks.value.single()))).jsonObject
+                assertEquals("true", result.getValue("resultTruncated").jsonPrimitive.content)
+                assertEquals("x".repeat(5999), result.getValue("result").jsonPrimitive.content)
+                emit(ChatEvent.Finish)
+            }
+        }).stream(listOf(user)).toList()
+    }
+
+    @Test fun revokedReadStopsDeliveryOfAnInFlightAnswer() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("t", "result")) } }
+        val router = TaskRouter(runtime)
+        val task = router.dispatch("chat", "worker", "goal", 1000)
+        var granted = true
+        val reader = router.resultReader("chat") { granted }
+        val backend = router.withTaskContext("chat", ChatBackend {
+            flow {
+                val args = buildJsonObject { put("taskId", task.id); put("runId", task.runId) }
+                assertTrue("result" in reader.execute(args))
+                granted = false
+                emit(ChatEvent.TextDelta("answer", "result"))
+            }
+        })
+        val received = mutableListOf<ChatEvent>()
+        val failure = runCatching {
+            backend.stream(listOf(Message("u", Role.USER, emptyList()))).toList(received)
+        }.exceptionOrNull()
+        assertTrue(failure is kotlinx.coroutines.CancellationException)
+        assertTrue(received.isEmpty())
     }
 
     @Test fun successfulFrontDeskClaimsOnlyAfterTheReplyReachedTheCollector() = runTest {

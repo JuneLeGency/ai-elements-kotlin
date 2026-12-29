@@ -385,6 +385,14 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 用 `withTaskContext` 包装整个前台轮次。它在最新用户消息的副本上附带最多八条任务记录和一份最近完成的结果摘要。如果应用允许切换模型服务商，可以用 `include` 在附加上下文之前按服务商和交付偏好筛选。
 
+### 摘要不够时补查原结果 { #read-task-result }
+
+把 `router.resultReader(conversationId, mayRead)` 加入主 Agent 的工具集，在同一个路由器上用 `withCoordinatedContext` 包装整个回复。普通聊天和工作 Agent 无需注册。Demo 仅在个人助理自动路由且有可协调任务时启用。
+
+模型用本轮任务列表中的 `taskId` 和 `runId` 调用 `read_task_result`。每轮最多读两个不同的已完成任务，每份只读最后一条助理回复的前 6000 个 UTF-16 代码单元。`resultTruncated` 为真时仍缺证据。读取不会重新派单、标记已读或回应审批。列表外或已被替换的轮次不可读。
+
+宿主的列表过滤器和 `mayRead` 必须能同步、重复检查当前授权，包括账号、接收方与凭证版本。内置工具循环会在发送和交付时复核。模型会看到摘录并可能引用，主聊天的工具输出只保留查阅回执。撤权无法收回已发出的内容，自定义后端需要自行保护发送和日志。
+
 要解释任务指令，把返回 `TaskIntent` 的分类器传给 `route`，由应用决定是否执行。收到 `CLARIFY` 时，展示当前会话内的 `choices`。用户确认时再次核对来源会话，使用会话、任务、运行三个 ID 调用 `TaskRouter.followUp` 或 `cancel`。审批交给用户处理。实现见[指令解析](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/TaskCommands.kt)和[宿主逻辑](https://github.com/JuneLeGency/ai-elements-kotlin/blob/main/demo/src/main/kotlin/dev/ai/elements/demo/ChatViewModel.kt)。
 
 ## 主动汇报 { #task-wakeups }

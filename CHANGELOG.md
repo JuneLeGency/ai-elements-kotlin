@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add the optional `TaskRouter.resultReader` for read-only follow-up on incomplete results. The Demo enables it for eligible personal assistant turns. Existing callers keep their tool sets.
+
 - Tell the parent agent when visible task records were omitted, how many of them need a response and which goals or results are excerpts. The task board keeps its eight-record bound.
 
 - Distinguish offline examples from a connected model in the Demo. Set up stock cloud providers from chat, preserve drafts on cancellation and show the host for a redirected preset. Reset connection checks when the endpoint or credential changes.

@@ -47,6 +47,16 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 - The second adds two emulator tests. Start a disposable emulator and a keyless `http://127.0.0.1:PORT/v1` model. The runner installs and resets only the separate `dev.ai.elements.demo.eval` fixture. It removes its `adb reverse` mapping on exit. WorkManager schedules a job 12 seconds ahead. The test switches back to classic mode and checks delivery to the original chat. A separate authorized chat task produces exactly one proactive brief. Scheduled work does not inherit that permission.
 - `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` accepts USD per million input and output tokens and per search. With no prices or incomplete usage, `estimatedUsd` is `null`. Synthetic budget limits guard the test and cannot verify an invoice. Durations include waiting and scheduling. Medians use successful cases by scenario. Failures, skips and missing evidence result in a nonzero exit. Reports omit raw prompts, source contents and replies.
 
+## Parent result lookup { #task-read-eval }
+
+Use a dedicated test device. This test resets conversations and configuration inside its disposable package. Build `:demo:assembleDebug :demo:assembleDebugAndroidTest` with `-I tools/eval-demo.gradle -PrecoveryFixture=startreader` and install both APKs on the selected device. Provide the port and model ID of a keyless OpenAI-compatible loopback endpoint.
+
+```sh
+python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL"
+```
+
+The runner checks both installed APK hashes before opening a temporary reverse port. The worker receives a fixture report with a fresh random code at the end. Two live model calls drive the parent. Only the second may contain the code. The report separates `lookup` and `exact`. Extra wording fails the trial. This exercises the Demo runtime without driving the chat UI.
+
 ## Local read repair evaluation { #adaptive-eval }
 
 Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.

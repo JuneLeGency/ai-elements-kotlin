@@ -43,6 +43,16 @@ python3 tools/evaluate-live-harness.py --journeys --emulator emulator-5578 > and
 - 第二条另加两个模拟器用例，要求已启动的专用模拟器和本机无需密钥的 `http://127.0.0.1:PORT/v1` 模型。脚本安装独立包 `dev.ai.elements.demo.eval`，只重置这个测试包的配置。通过 `adb reverse` 连接，结束后移除本次转发。WorkManager 预约 12 秒后执行，切回普通模式并核对原会话报告。另一用例验证授权任务只产生一次主动简报。预约任务不继承聊天简报授权。
 - `--usd INPUT_PER_M OUTPUT_PER_M SEARCH` 接受输入和输出每百万 Token 美元价及每次搜索美元价。缺单价或用量不完整时，`estimatedUsd` 为 `null`。内置虚拟测试预算只限制执行，不能代替厂商发票。用例耗时含等待与调度，成功用例按场景统计中位数。失败、跳过和缺失证据返回非零状态。报告不含原始提示、来源内容或模型回答。
 
+## 主 Agent 补查评测 { #task-read-eval }
+
+使用专用测试设备和无个人数据的隔离包。测试会重置这个包的会话和配置。用 `-I tools/eval-demo.gradle -PrecoveryFixture=startreader` 构建 `:demo:assembleDebug :demo:assembleDebugAndroidTest`，将两份 APK 安装在指定设备。保持本机无密钥、兼容 OpenAI 的服务可用，传入其回环端口和模型 ID。
+
+```sh
+python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL"
+```
+
+脚本先校验两份 APK 的摘要，再建立临时反向端口。工作任务收到固定长报告，签收编号每轮随机生成。主 Agent 两次请求使用真实模型。首次只能看到截断摘要，补查后才有编号。分别记录 `lookup` 和 `exact`，多余文字也会使整轮失败。覆盖 Demo 主 Agent 运行时，不经过聊天界面。
+
 ## 本地只读修复评测 { #adaptive-eval }
 
 在已授权的本地模型会话中设置 `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` 和 `LIVE_OPENAI_MODEL`。使用实际回环端口和该服务的模型 ID。共享 GPU 需要由调用方持有租约，直到整个评测完成。不同模型按顺序运行，避免并发写入同一份 JUnit 报告。

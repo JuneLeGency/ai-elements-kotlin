@@ -1,6 +1,8 @@
 # Roadmap
 
-**[Assistant coordination](../guides/personal-agent.md)** · The parent receives omission counts and truncation flags for its authorized task context. Next, measure whether it asks for missing evidence before summarizing. [First chat](../develop/demo-app.md#first-chat) covers model setup in the Demo.
+✅ **[Read-only follow-up](../guides/personal-agent.md#read-task-result)** · Xiaomi Mi 9 and RTX 5090, Qwen4 original and SC117 each passed 3/3 [long-report trials](../develop/testing.md#task-read-eval) after a formatting fix. The parent used one lookup to retrieve a random receipt code beyond the excerpt. The report was synthetic. No worker rerun.
+
+**[Assistant coordination](../guides/personal-agent.md)** · The parent receives omission counts and truncation flags for its authorized task context. [First chat](../develop/demo-app.md#first-chat) covers model setup in the Demo.
 
 ✅ **[Local model evaluation](../develop/testing.md#adaptive-eval)** · Both Qwen4 variants on the same RTX 5090 passed three runs of 18 synthetic cases each after the fixes, covering personal tasks, read repair and tool selection.
 
