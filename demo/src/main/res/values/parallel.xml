@@ -9,11 +9,11 @@
     <string name="reply_interrupted">Task interrupted</string>
     <string name="reply_empty">The result is available in the details.</string>
     <string name="chat_options">Chat options</string>
-    <string name="goal_verify_loop">Independent review · up to 5 calls total</string>
+    <string name="goal_verify_loop">Up to 5 model calls in total</string>
     <string name="goal_memory_opt">Use the shared main note for preferences (first 600 characters)</string>
     <string name="goal_memory_add">Propose for memory</string>
     <string name="goal_memory_pending">Sent for review in Memory. Not saved as a note yet.</string>
-    <string name="stage_enable">Review in two stages · two model calls</string>
+    <string name="stage_enable">Draft and review in two model calls.</string>
     <string name="stage_tomorrow">Review tomorrow at 09:00 local time</string>
     <string name="stage_draft">Stage 1 · Draft</string>
     <string name="stage_verify">Stage 2 · Evidence review</string>
@@ -27,7 +27,7 @@
     <string name="goal_hold">Wait for my approval when ready</string>
     <string name="goal_release">Synthesize now</string>
     <string name="goal_create_after">New dependent goal</string>
-    <string name="goal_after_help">Choose up to four tasks. After these runs deliver, their summaries go to the same model for tool-free synthesis. Changed or failed inputs stop it.</string>
+    <string name="goal_after_help">Summarize up to four results with the same model.</string>
     <string name="goal_after_prompt">What should the assistant produce?</string>
     <string name="goal_after_start">Start goal</string>
     <string name="goal_after_progress">Results ready %1$d/%2$d</string>

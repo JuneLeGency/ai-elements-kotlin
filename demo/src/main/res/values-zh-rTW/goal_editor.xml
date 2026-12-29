@@ -1,0 +1,15 @@
+<resources>
+    <string name="goal_summary_mode">彙整</string>
+    <string name="goal_compare_mode">核對</string>
+    <string name="goal_stages_mode">分階段</string>
+    <string name="goal_sources">關聯任務</string>
+    <string name="goal_independent">獨立複核</string>
+    <string name="goal_more">更多選項</string>
+    <string name="goal_extra_short">檢索與檔案</string>
+    <string name="goal_note_short">參考記憶</string>
+    <string name="goal_retry_short">自動重試</string>
+    <string name="goal_retained">已鎖定的來源</string>
+    <string name="goal_editor_title">建立目標</string>
+    <string name="goal_view_all">查看全部</string>
+    <string name="goal_collapse">收起</string>
+</resources>

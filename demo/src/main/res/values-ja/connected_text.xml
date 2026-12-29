@@ -5,11 +5,11 @@
     <string name="connected_text_changed">モデルまたは予算が変更されました。オフにして再度許可してください。</string>
     <string name="connected_text_wait">ネットワーク接続待ち</string>
     <string name="recover_join">集計開始から10分以内に中断した場合、1回自動再試行（課金の可能性あり）</string>
-    <string name="goal_investigate">元の報告書を2件照合し、不明点があれば質問</string>
+    <string name="goal_investigate">元の報告を2件照合し、不明点を質問します。</string>
     <string name="goal_extra">設定済みの検索と作業領域を使用。ファイル読み取りと通信は毎回確認。</string>
     <string name="goal_checking">情報源を照合</string>
     <string name="compare_reports">2件を照合</string>
     <string name="compare_prompt">2件を照合し、相違点と次の一手を示してください。</string>
-    <string name="compare_loop">個別に確認し、必要に応じて1回修正（追加で最大4回のモデル呼び出し）</string>
+    <string name="compare_loop">必要時に1回修正、最大4回の追加呼び出し</string>
     <string name="compare_tomorrow">明日9時に照合開始</string>
 </resources>

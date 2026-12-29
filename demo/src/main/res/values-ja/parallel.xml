@@ -9,11 +9,11 @@
     <string name="reply_interrupted">中断しました</string>
     <string name="reply_empty">結果は詳細から確認できます。</string>
     <string name="chat_options">チャット設定</string>
-    <string name="goal_verify_loop">独立検証 · 最大5回のモデル呼び出し</string>
+    <string name="goal_verify_loop">合計で最大5回の呼び出し</string>
     <string name="goal_memory_opt">共有メインノートの先頭600文字を参照</string>
     <string name="goal_memory_add">記憶候補に追加</string>
     <string name="goal_memory_pending">記憶センターで承認してください。</string>
-    <string name="stage_enable">2段階の検証 · モデル呼び出し2回</string>
+    <string name="stage_enable">下書きと確認にモデルを2回呼び出します。</string>
     <string name="stage_tomorrow">明日の現地時刻09:00以降に検証</string>
     <string name="stage_draft">第1段階 · 下書き</string>
     <string name="stage_verify">第2段階 · 根拠の確認</string>
@@ -27,7 +27,7 @@
     <string name="goal_hold">結果が揃ったら承認を待つ</string>
     <string name="goal_release">まとめて実行</string>
     <string name="goal_create_after">依存タスクを作成</string>
-    <string name="goal_after_help">最大4件。選んだ結果がすべて届くと、同じモデルがツールを使わずまとめます。失敗や変更があると停止します。</string>
+    <string name="goal_after_help">最大4件の要約を同じモデルでまとめます。</string>
     <string name="goal_after_prompt">何を作成しますか？</string>
     <string name="goal_after_start">開始</string>
     <string name="goal_after_progress">結果 %1$d/%2$d</string>

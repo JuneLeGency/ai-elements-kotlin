@@ -169,6 +169,7 @@ class StageEvaluationTest {
                 node("stage-enable").performScrollTo().performClick()
                 node("stage-tomorrow").performScrollTo().performClick()
                 if (cycle) {
+                    node("goal-advanced").performScrollTo().performClick()
                     node("goal-note").performScrollTo().performClick()
                     node("goal-loop").performScrollTo().performClick()
                 }

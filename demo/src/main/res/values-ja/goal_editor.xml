@@ -1,0 +1,15 @@
+<resources>
+    <string name="goal_summary_mode">要約</string>
+    <string name="goal_compare_mode">照合</string>
+    <string name="goal_stages_mode">段階別</string>
+    <string name="goal_sources">関連タスク</string>
+    <string name="goal_independent">独立した検証</string>
+    <string name="goal_more">その他の設定</string>
+    <string name="goal_extra_short">検索とファイル</string>
+    <string name="goal_note_short">メモリ参照</string>
+    <string name="goal_retry_short">自動再試行</string>
+    <string name="goal_retained">保持された情報源</string>
+    <string name="goal_editor_title">目標を作成</string>
+    <string name="goal_view_all">すべて表示</string>
+    <string name="goal_collapse">閉じる</string>
+</resources>

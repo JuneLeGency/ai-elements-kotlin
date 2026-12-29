@@ -262,7 +262,7 @@ private fun summarize(c: Conversation): ChatSummary {
 }
 
 /** First readable line of Markdown: no fences, headings, list or emphasis markers. */
-private fun plainPreview(markdown: String): String =
+internal fun plainPreview(markdown: String): String =
     markdown.replace(Regex("```[\\s\\S]*?(```|$)"), " ")
         .lineSequence()
         .map { it.trim() }
@@ -276,7 +276,7 @@ private fun plainPreview(markdown: String): String =
  * Drop emphasis/code and citation markers but keep literal punctuation:
  * backslash-escaped characters (`\*`) and a spaced `*` (as in `2 * 3`) survive.
  */
-private fun String.stripInlineMarkdown(): String {
+internal fun String.stripInlineMarkdown(): String {
     // Park escaped characters behind a private-use marker so the marker rules skip them.
     val parked = replace(Regex("""\\(\p{Punct})""")) { "\uE000" + it.groupValues[1] }
     return parked

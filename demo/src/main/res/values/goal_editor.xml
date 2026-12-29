@@ -1,0 +1,15 @@
+<resources>
+    <string name="goal_summary_mode">Summary</string>
+    <string name="goal_compare_mode">Compare</string>
+    <string name="goal_stages_mode">Stages</string>
+    <string name="goal_sources">Source tasks</string>
+    <string name="goal_independent">Independent review</string>
+    <string name="goal_more">More options</string>
+    <string name="goal_extra_short">Research and files</string>
+    <string name="goal_note_short">Memory preferences</string>
+    <string name="goal_retry_short">Automatic retry</string>
+    <string name="goal_retained">Retained source</string>
+    <string name="goal_editor_title">New goal</string>
+    <string name="goal_view_all">Show all</string>
+    <string name="goal_collapse">Collapse</string>
+</resources>

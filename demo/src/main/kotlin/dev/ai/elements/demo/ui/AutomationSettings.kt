@@ -3,6 +3,7 @@ package dev.ai.elements.demo.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -290,12 +290,12 @@ private fun nextHour(hour: Int, delta: Int, other: Int): Int {
 @Composable
 private fun Option(label: String, enabled: Boolean, tag: String, update: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Checkbox, onValueChange = update)
-            .padding(vertical = 8.dp).testTag(tag),
+        Modifier.fillMaxWidth().testTag(tag).toggleable(enabled, role = Role.Checkbox, onValueChange = update)
+            .heightIn(min = 48.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(enabled, onCheckedChange = null)
-        Text(label, Modifier.padding(start = 12.dp))
+        Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        ChoiceMark(enabled)
     }
 }
 

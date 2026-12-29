@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **Goals and task selection** · Create goals in a bottom sheet with a single mode, selectable result previews and optional settings. Expand dependencies in the task summary. Mi 9 checks cover switching modes, removing and reselecting sources, submission and replies.
+
 ✅ **[Chat comparison](../develop/testing.md#chat-loop-eval)** · Xiaomi Mi 9 with both Qwen4 variants on RTX 5090 exercised chat controls for local knowledge, approved AndroidX source retrieval, pinned lookups, independent review, next-step drafts and clarification. The year boundary was simulated in the app. Source retrieval used a test-only HTTPS tunnel.
 
 ✅ **[Scheduled investigation](../guides/personal-agent.md#background-investigation)** · Qwen4 original and SC117 each passed 5/5 simulated next-day trials on Mi 9. Workers compared two synthetic reports without a follow-up and answered directly, requested a decision or obtained file approval. Responses used the parent API. No overnight or live search claim.

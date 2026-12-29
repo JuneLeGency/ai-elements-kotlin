@@ -81,7 +81,7 @@ def run_chat(args, device, app, test):
                 except subprocess.TimeoutExpired:
                     device("shell", "am", "force-stop", app)
                     raise
-            for name in ("approval", "sources", "goal", "waiting", "result", "proposal", "question", "answered", "failure"):
+            for name in ("approval", "sources", "goal", "waiting", "result", "proposal", "overview", "question", "answered", "failure"):
                 image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/loop-" + name + ".png"],
                                        capture_output=True, timeout=15).stdout
                 if image.startswith(b"\x89PNG"):

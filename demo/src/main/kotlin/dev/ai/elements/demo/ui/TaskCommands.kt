@@ -1,16 +1,17 @@
 package dev.ai.elements.demo.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.ui.Alignment
-import dev.ai.elements.demo.GoalDraft
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import dev.ai.elements.ui.icons.AiIcons
 import dev.ai.elements.demo.dependencies
 import dev.ai.elements.demo.isDependentGoal
 import dev.ai.elements.demo.reviewBeforeJoin
-import dev.ai.elements.demo.isDraftStage
-import dev.ai.elements.demo.isFinalStage
-import dev.ai.elements.demo.investigates
 import dev.ai.elements.demo.stageDeadline
 import dev.ai.elements.demo.nextSuggestion
 import androidx.compose.foundation.layout.Arrangement
@@ -50,144 +51,13 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<AgentTask>) {
-    val repairing = draft.repairOf != null
-    val reports by vm.automation.reports.collectAsStateWithLifecycle()
-    var review by remember(draft.nonce) { mutableStateOf(draft.review) }
-    var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
-    var loop by remember(draft.nonce) { mutableStateOf(false) }
-    var investigate by remember(draft.nonce) { mutableStateOf(draft.investigate) }
-    var extra by remember(draft.nonce) { mutableStateOf(false) }
-    var recover by remember(draft.nonce) { mutableStateOf(false) }
-    var useNote by remember(draft.nonce) { mutableStateOf(false) }
-    var tomorrow by remember(draft.nonce) { mutableStateOf(draft.tomorrow) }
-    var selected by remember(draft.nonce) { mutableStateOf(draft.selected) }
-    var text by remember(draft.nonce) { mutableStateOf(draft.text) }
-    val live = current.map { it.id to it.runId }.toSet()
-    fun valid(task: AgentTask) = task.id to task.runId in live && vm.runtime.coordinates(task)
-    AlertDialog(
-        onDismissRequest = vm::dismissGoal,
-        title = { Text(stringResource(if (repairing) R.string.stage_repair else R.string.goal_create_after)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("goal-selection")) {
-                draft.repairCount?.let {
-                    Text(stringResource(R.string.stage_repair_detail, draft.selected.size, it),
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("stage-repair-info"))
-                }
-                if (!repairing && !investigate) Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.goal_after_prompt)) },
-                    modifier = Modifier.fillMaxWidth().testTag("goal-instruction"))
-                Row(Modifier.fillMaxWidth().testTag("goal-review").toggleable(review) { review = it },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(review, null)
-                    Text(stringResource(R.string.goal_hold))
-                }
-                if (!repairing && !staged && !useNote && !recover && (investigate || vm.runtime.canInvestigate(false))) {
-                    Row(Modifier.fillMaxWidth().testTag("goal-investigate").toggleable(investigate) {
-                        investigate = it
-                        loop = false
-                        tomorrow = false
-                        extra = false
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(investigate, null)
-                        Text(stringResource(R.string.goal_investigate))
-                    }
-                    if (investigate && (extra || vm.runtime.canInvestigate(true))) Row(
-                        Modifier.fillMaxWidth().testTag("goal-extra").toggleable(extra) { extra = it },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(extra, null)
-                        Text(stringResource(R.string.goal_extra))
-                    }
-                }
-                if (!investigate) Row(Modifier.fillMaxWidth().testTag("stage-enable").toggleable(staged) { staged = it },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(staged, null)
-                    Text(stringResource(R.string.stage_enable))
-                }
-                if (staged || (investigate && !review)) Row(Modifier.fillMaxWidth().testTag("stage-tomorrow").toggleable(tomorrow) { tomorrow = it },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(tomorrow, null)
-                    Text(stringResource(if (investigate && !loop) R.string.compare_tomorrow else R.string.stage_tomorrow))
-                }
-                if (staged || investigate) Row(Modifier.fillMaxWidth().testTag("goal-loop").toggleable(loop) { loop = it },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(loop, null)
-                    Text(stringResource(if (investigate) R.string.compare_loop else R.string.goal_verify_loop))
-                }
-                if (!investigate && vm.runtime.canUseGoalNote()) Row(Modifier.fillMaxWidth().testTag("goal-note")
-                    .toggleable(useNote) { useNote = it }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(useNote, null)
-                    Text(stringResource(R.string.goal_memory_opt))
-                }
-                if (!investigate && !repairing && !review && !staged && !useNote) Row(
-                    Modifier.fillMaxWidth().testTag("goal-recover").toggleable(recover) { recover = it },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(recover, null)
-                    Text(stringResource(R.string.recover_join))
-                }
-                val slots = if (repairing) draft.slots(selected) else emptyList()
-                val ordered = if (repairing) slots.filterNotNull() + draft.candidates.filterNot { it.id in selected }
-                    else draft.candidates
-                for (task in ordered) {
-                    val checked = task.id in selected
-                    val retained = draft.repairOf != null && task.id in draft.selected
-                    val limit = if (investigate) 2 else if (draft.repairOf == null) 4 else slots.size
-                    val editable = !retained && (checked || (selected.size < limit && valid(task)))
-                    Row(Modifier.fillMaxWidth().testTag("goal-source-${task.id}")
-                        .toggleable(checked, enabled = editable) {
-                            selected = if (it) selected + task.id else selected - task.id
-                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (retained) {
-                            androidx.compose.material3.Icon(DemoIcons.Lock, null, Modifier.padding(end = 6.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else Checkbox(checked, null, enabled = editable)
-                        val position = slots.indexOfFirst { it?.id == task.id }
-                        val prefix = if (position < 0) "" else "${position + 1}. "
-                        Column {
-                            Text(prefix + maskText(task.goal), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            val summary = if (repairing && valid(task)) reports.singleOrNull {
-                                it.taskId == task.id && it.runId == task.runId &&
-                                    it.conversationId == draft.conversation && it.status == AgentTaskStatus.COMPLETED
-                            }?.summary else null
-                            val detail = when {
-                                !valid(task) -> stringResource(R.string.personal_task_changed)
-                                !repairing -> taskIdentity(task)
-                                else -> "v${task.attempts.size} · " +
-                                    (summary?.let(::maskText) ?: stringResource(statusLabel(task.status)))
-                            }
-                            Text(detail, style = MaterialTheme.typography.labelSmall, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
-                if ((staged || (investigate && !review)) && tomorrow) vm.nextReviewTime() else 0L, (staged || investigate) && loop, useNote,
-                recover && !repairing && !review && !staged && !useNote, investigate, investigate && extra) },
-            enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
-                (!investigate || (selected.size == 2 && vm.runtime.canInvestigate(extra))) &&
-                draft.resolve(selected) != null &&
-                draft.candidates.filter { it.id in selected }.all(::valid),
-            modifier = Modifier.testTag("goal-commit")) {
-                Text(stringResource(if (repairing) R.string.stage_repair else R.string.goal_after_start))
-            } },
-        dismissButton = { TextButton(onClick = vm::dismissGoal) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
 private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTask>, reports: List<TaskReport>) {
     val links = runCatching { task.dependencies().required }.getOrNull() ?: return
-    if (task.isDraftStage || task.isFinalStage || task.investigates) {
-        Text(stringResource(if (task.investigates) R.string.goal_checking else if (task.isDraftStage) R.string.stage_draft else R.string.stage_verify),
-            color = MaterialTheme.colorScheme.primary)
-        if (task.stageDeadline > 0L && task.isActive) {
-            Text(stringResource(R.string.stage_time, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                .format(Date(task.stageDeadline))), modifier = Modifier.testTag("stage-due"))
-        }
+    var expanded by remember(task.runId) { mutableStateOf(false) }
+    if (task.stageDeadline > 0L && task.isActive) {
+        Text(stringResource(R.string.stage_time, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+            .format(Date(task.stageDeadline))), modifier = Modifier.testTag("stage-due"),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
     }
     val count = links.count { link ->
         val current = tasks.any { it.id == link.taskId && it.runId == link.runId && it.status == AgentTaskStatus.COMPLETED }
@@ -196,19 +66,28 @@ private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTa
                 it.status == AgentTaskStatus.COMPLETED && it.summary.isNotBlank()
         }
     }
-    Text(stringResource(R.string.goal_after_progress, count, links.size),
-        style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("goal-progress-${task.id}"))
+    Row(Modifier.fillMaxWidth().testTag("goal-progress-${task.id}")
+        .clickable { expanded = !expanded }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(AiIcons.AccountTree, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.goal_after_progress, count, links.size),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+        Icon(if (expanded) AiIcons.ExpandMore else AiIcons.ChevronRight, null,
+            Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (task.status == AgentTaskStatus.QUEUED && task.reviewBeforeJoin && count == links.size) {
         TextButton(onClick = { vm.dismissSummary(); vm.startReadyGoal(task) }, modifier = Modifier.testTag("goal-release")) {
             Text(stringResource(R.string.goal_release))
         }
     }
-    for (link in links) {
-        val original = tasks.singleOrNull { it.id == link.taskId && it.runId == link.runId }
-        val saved = reports.singleOrNull { it.taskId == link.taskId && it.runId == link.runId && it.conversationId == task.conversationId }
-        val label = original?.goal ?: saved?.goal
-        Text("· " + (label?.let(::maskText) ?: stringResource(R.string.personal_task_changed)),
-            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (expanded) Column(Modifier.testTag("goal-links-${task.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (link in links) {
+            val original = tasks.singleOrNull { it.id == link.taskId && it.runId == link.runId }
+            val saved = reports.singleOrNull { it.taskId == link.taskId && it.runId == link.runId && it.conversationId == task.conversationId }
+            val label = saved?.summary?.let(::plainPreview)?.takeIf { it.isNotEmpty() } ?: original?.goal ?: saved?.goal
+            Text("· " + (label?.let(::maskText) ?: stringResource(R.string.personal_task_changed)),
+                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -286,74 +165,90 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
         }
     }
     if (shown != owner) return
-    val counts = stringResource(R.string.coord_counts, rows.count { it.status == AgentTaskStatus.COMPLETED },
-        rows.count { it.isActive }, rows.count(::problem))
-    AlertDialog(
-        onDismissRequest = vm::dismissSummary,
-        title = { Text(stringResource(R.string.coord_summary)) },
-        text = {
-            Column {
-                Text(if (rows.isEmpty()) stringResource(R.string.coord_empty) else counts)
-                if (rows.any { vm.runtime.coordinates(it) && (it.isActive || it.status == AgentTaskStatus.COMPLETED) }) {
-                    TextButton(onClick = { vm.planAfter() }, modifier = Modifier.testTag("goal-create")) {
-                        Text(stringResource(R.string.goal_create_after))
-                    }
+    val visible = timelineTasks(rows)
+    val counts = stringResource(R.string.coord_counts, visible.count { it.status == AgentTaskStatus.COMPLETED },
+        visible.count { it.isActive }, visible.count(::problem))
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    val canPlan = rows.any { vm.runtime.coordinates(it) && (it.isActive || it.status == AgentTaskStatus.COMPLETED) }
+    TaskSheet(stringResource(R.string.coord_summary), "coord-close", vm::dismissSummary, "coord-sheet", action = {
+        if (canPlan) ChatAction(AiIcons.Add, stringResource(R.string.goal_create_after), "goal-create") { vm.planAfter() }
+    }) {
+        Text(if (rows.isEmpty()) stringResource(R.string.coord_empty) else counts,
+            Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp),
+            style = typography.bodySmall, color = colors.onSurfaceVariant)
+        LazyColumn(Modifier.weight(1f, fill = false).testTag("coord-results"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(visible, key = { it.runId }) { task ->
+                val report = delivered[task.id to task.runId]
+                val statusColor = when {
+                    problem(task) -> colors.error
+                    task.needsAttention -> colors.tertiary
+                    else -> colors.primary
                 }
-                LazyColumn(Modifier.heightIn(max = 400.dp).testTag("coord-results")) {
-                    items(rows, key = { it.runId }) { task ->
-                        val report = delivered[task.id to task.runId]
-                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("coord-row-${task.runId}")) {
-                            Text(maskText(task.goal), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(statusLabel(task.status)), color = if (problem(task))
-                                MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            if (task.isDependentGoal) GoalProgress(vm, task, tasks, reports)
-                            if (problem(task)) {
-                                Text(stringResource(if (task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null) R.string.goal_after_blocked else R.string.coord_check))
-                            } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
-                                val text = if (task.nextSuggestion() != null) report.summary.substringBeforeLast("\n\n").substringBeforeLast("\n\n")
-                                    else report.summary
-                                Text(maskText(text), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                val icon = when {
+                    problem(task) -> AiIcons.ErrorOutline
+                    task.needsAttention -> AiIcons.PanTool
+                    task.status == AgentTaskStatus.COMPLETED -> AiIcons.CheckCircle
+                    else -> AiIcons.Schedule
+                }
+                val actionable = vm.runtime.coordinates(task)
+                Surface(Modifier.fillMaxWidth().testTag("coord-row-${task.runId}"),
+                    shape = RoundedCornerShape(20.dp), color = colors.surfaceContainerLow) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, null, Modifier.size(18.dp), tint = statusColor)
+                            Text(stringResource(statusLabel(task.status)), Modifier.weight(1f).padding(start = 6.dp),
+                                style = typography.labelLarge, color = statusColor)
+                            if (actionable && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
+                                ChatAction(AiIcons.Edit, stringResource(R.string.coord_change),
+                                    "coord-edit-${task.id}") { vm.editGoal(task) }
                             }
-                            if (task.isDependentGoal && task.status == AgentTaskStatus.FAILED && vm.runtime.coordinates(task)) {
-                                Text(stringResource(R.string.stage_issue), style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-repair-${task.id}")) {
-                                    Text(stringResource(R.string.stage_repair))
-                                }
+                            ChatAction(AiIcons.OpenInFull, stringResource(R.string.route_open_task),
+                                "coord-open-${task.id}") {
+                                vm.dismissSummary()
+                                vm.openRun(owner, task.id, task.runId, allowLive = true)
                             }
-                            if (task.nextSuggestion() != null && vm.runtime.coordinates(task)) {
-                                Text(stringResource(R.string.stage_next), style = MaterialTheme.typography.labelLarge)
-                                Text(maskText(requireNotNull(task.nextSuggestion())), Modifier.testTag("stage-next"),
-                                    style = MaterialTheme.typography.bodyMedium)
-                                TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-adopt-${task.id}")) {
-                                    Text(stringResource(R.string.stage_adopt))
-                                }
-                                if (vm.runtime.canUseGoalNote()) {
-                                    TextButton(onClick = { vm.proposeGoalMemory(task) }, Modifier.testTag("goal-remember")) {
-                                        Text(stringResource(R.string.goal_memory_add))
-                                    }
-                                }
+                        }
+                        val hosts = remember(report) { report?.sourceHosts().orEmpty() }
+                        Text(remember(task.goal, hosts) { goalPreview(task.goal, hosts) }, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = typography.titleSmall)
+                        if (problem(task)) {
+                            Text(stringResource(if (task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null)
+                                R.string.goal_after_blocked else R.string.coord_check), style = typography.bodyMedium)
+                        } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
+                            val text = if (task.nextSuggestion() != null)
+                                report.summary.substringBeforeLast("\n\n").substringBeforeLast("\n\n") else report.summary
+                            Text(remember(text, hosts) { goalPreview(text, hosts) }, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                        if (task.isDependentGoal) GoalProgress(vm, task, tasks, reports)
+                        if (task.isDependentGoal && task.status == AgentTaskStatus.FAILED && actionable) {
+                            Text(stringResource(R.string.stage_issue), style = typography.bodySmall)
+                            TextButton(onClick = { vm.suggestPlan(task) }, Modifier.testTag("stage-repair-${task.id}")) {
+                                Text(stringResource(R.string.stage_repair))
                             }
-                            Row {
-                                TextButton(onClick = {
-                                    vm.dismissSummary()
-                                    vm.openRun(owner, task.id, task.runId, allowLive = true)
-                                }) { Text(stringResource(R.string.route_open_task)) }
-                                if (vm.runtime.coordinates(task) && (task.isActive || task.status == AgentTaskStatus.COMPLETED)) {
-                                    TextButton(onClick = { vm.editGoal(task) }, Modifier.testTag("coord-edit-${task.id}")) {
-                                        Text(stringResource(R.string.coord_change))
-                                    }
-                                }
+                        }
+                        val suggestion = task.nextSuggestion()
+                        if (suggestion != null && actionable) {
+                            HorizontalDivider(Modifier.padding(top = 6.dp), color = colors.outlineVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.stage_next), Modifier.weight(1f),
+                                    style = typography.labelLarge, color = colors.primary)
+                                if (vm.runtime.canUseGoalNote()) ChatAction(AiIcons.Memory,
+                                    stringResource(R.string.goal_memory_add), "goal-remember") { vm.proposeGoalMemory(task) }
+                                ChatAction(AiIcons.PlaylistAdd, stringResource(R.string.stage_adopt),
+                                    "stage-adopt-${task.id}") { vm.suggestPlan(task) }
                             }
+                            Text(maskText(suggestion), Modifier.testTag("stage-next"), style = typography.bodyMedium)
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = vm::dismissSummary, modifier = Modifier.testTag("coord-close")) {
-            Text(stringResource(R.string.close))
-        } },
-    )
+        }
+    }
 }
 
 @Composable

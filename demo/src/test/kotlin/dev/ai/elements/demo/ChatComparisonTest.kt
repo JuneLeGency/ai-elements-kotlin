@@ -16,6 +16,15 @@ class ChatComparisonTest {
     private val investigation = a.copy(id = "check", runId = "third",
         agent = "model/investigate:pair:0:grant" + TaskDependencies.capture("chat", sources).routeSuffix())
 
+    @Test fun sourcePreviewsKeepTheClaimAndRespectUnrelatedLinks() {
+        val hosts = listOf("example.org")
+        assertEquals("指南说明间隔为 15 分钟", dev.ai.elements.demo.ui.goalPreview(
+            "指南（example.org/guide/）说明间隔为 **15 分钟**", hosts))
+        assertEquals("参考指南", dev.ai.elements.demo.ui.goalPreview("参考[指南](https://example.org/guide)", hosts))
+        assertEquals("原文（example.org.other/test）", dev.ai.elements.demo.ui.goalPreview("原文（example.org.other/test）", hosts))
+        assertEquals("15×60×1000", dev.ai.elements.demo.ui.goalPreview("15*60*1000", emptyList()))
+    }
+
     @Test fun scheduledTimeOnlyAppearsForTheExactQueuedAttempt() {
         val queued = investigation.copy(status = AgentTaskStatus.QUEUED,
             agent = investigation.agent.replace("pair:0:", "pair:100:"))

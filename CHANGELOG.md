@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Redesign the Demo goal editor and task summary sheets. Choose one execution mode, preview selected reports, and review optional permissions without exposing internal task identifiers.
+
 - Add opt-in `TaskRouter.withRequiredResults` for investigations that must read pinned reports before delivery. Existing summary-based callers are unchanged.
 
 - Compare two recent reports from chat and optionally schedule an independent review with one revision. Keep source links with the final answer. Show the full HTTPS target for single-URL fetch approvals.

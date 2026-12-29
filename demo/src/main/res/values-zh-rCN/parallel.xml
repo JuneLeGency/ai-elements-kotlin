@@ -9,11 +9,11 @@
     <string name="reply_interrupted">任务中断</string>
     <string name="reply_empty">结果已经放在详情里了。</string>
     <string name="chat_options">对话选项</string>
-    <string name="goal_verify_loop">独立验收 · 最多共 5 次模型调用</string>
+    <string name="goal_verify_loop">含起草和修订，最多调用 5 次模型</string>
     <string name="goal_memory_opt">参考已共享的主记忆偏好（前 600 字）</string>
     <string name="goal_memory_add">提议记住这条结论</string>
     <string name="goal_memory_pending">已送至记忆中心待审核，尚未写入笔记。</string>
-    <string name="stage_enable">分阶段验收 · 两次模型调用</string>
+    <string name="stage_enable">先起草，再复核，共调用两次模型。</string>
     <string name="stage_tomorrow">明天当地时间 09:00 后复核</string>
     <string name="stage_draft">阶段一 · 草稿</string>
     <string name="stage_verify">阶段二 · 依据复核</string>
@@ -27,7 +27,7 @@
     <string name="goal_hold">结果齐备后等我确认</string>
     <string name="goal_release">确认综合</string>
     <string name="goal_create_after">新建持续目标</string>
-    <string name="goal_after_help">最多选择四项。指定轮次全部送达后，将摘要交给同一模型综合，不调用工具。前置任务失败或换轮时停止。</string>
+    <string name="goal_after_help">将最多四份摘要交给同一模型汇总。</string>
     <string name="goal_after_prompt">希望助理最终交付什么？</string>
     <string name="goal_after_start">启动目标</string>
     <string name="goal_after_progress">前置结果已到 %1$d/%2$d</string>

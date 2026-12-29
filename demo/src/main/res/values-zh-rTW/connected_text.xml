@@ -5,11 +5,11 @@
     <string name="connected_text_changed">模型或預算已變更，請關閉後重新授權。</string>
     <string name="connected_text_wait">等待連線排程</string>
     <string name="recover_join">彙整開始後 10 分鐘內允許自動重試一次（可能計費）</string>
-    <string name="goal_investigate">核對兩份原報告，證據不足時問我</string>
+    <string name="goal_investigate">核對兩份原報告，有疑問時再問你。</string>
     <string name="goal_extra">允許使用已設定的檢索與工作區。讀取檔案和連線前逐次確認。</string>
     <string name="goal_checking">核對來源</string>
     <string name="compare_reports">核對兩份結果</string>
     <string name="compare_prompt">核對兩份結果，說明分歧並建議下一步。</string>
-    <string name="compare_loop">獨立複核，必要時修訂一次（最多追加 4 次模型呼叫）</string>
+    <string name="compare_loop">必要時修訂一次，最多追加 4 次模型呼叫</string>
     <string name="compare_tomorrow">明早 9 點開始核對</string>
 </resources>
