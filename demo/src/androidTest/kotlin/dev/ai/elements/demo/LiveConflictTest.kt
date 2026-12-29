@@ -2,7 +2,12 @@ package dev.ai.elements.demo
 
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.core.chat.ToolApprover
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.ToolPart
@@ -21,6 +26,8 @@ class LiveConflictTest {
     @Test fun reconcileAcrossRestart() = runBlocking<Unit> {
         val args = InstrumentationRegistry.getArguments()
         val phase = args.getString("conflictPhase")
+        val decision = args.getString("decision").orEmpty()
+        val automatic = decision in listOf("resolve", "ask")
         assumeTrue(phase == "seed" || phase == "resume")
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         check(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
@@ -44,8 +51,14 @@ class LiveConflictTest {
                     rows().single { it.id == id }
                 }
                 val plan = TaskDependencies.capture(owner, sources)
-                app.tasks.submitOnce(owner, app.runtime.goalRoute(plan, false),
+                app.tasks.submitOnce(owner, app.runtime.goalRoute(plan, false, recover = automatic),
                     "核对北辰项目两份报告开头的金额。若不一致，按甲乙顺序只回复：冲突 甲方金额数字 乙方金额数字。不要附单位。", owner)
+                if (automatic) {
+                    val marker = context.filesDir.resolve("interrupt-$owner")
+                    while (!marker.exists()) kotlinx.coroutines.delay(50)
+                    check(marker.delete())
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                }
                 awaitCancellation()
             }
             assertNotEquals(args.getString("oldPid")!!.toInt(), android.os.Process.myPid())
@@ -54,33 +67,69 @@ class LiveConflictTest {
             automation.awaitReportHistory()
             val interrupted = rows().single { it.isDependentGoal }
             val pinned = interrupted.dependencies().required
-            assertEquals(AgentTaskStatus.INTERRUPTED, interrupted.status)
+            val first = interrupted.attempts.first()
+            assertEquals(AgentTaskStatus.INTERRUPTED, first.status)
+            if (automatic) {
+                assertEquals(AgentTaskStatus.COMPLETED, interrupted.status)
+                assertTrue(automation.reports.value.any { it.runId == interrupted.runId })
+            }
             assertEquals(2, pinned.size)
             try {
-                assertTrue(app.tasks.restart(interrupted.id, interrupted.runId))
-                assertFalse(app.tasks.restart(interrupted.id, interrupted.runId))
+                if (!automatic) assertTrue(app.tasks.restart(interrupted.id, first.runId))
+                assertFalse(app.tasks.restart(interrupted.id, first.runId))
                 val report = automation.reports.first { list ->
-                    list.any { it.taskId == interrupted.id && it.runId != interrupted.runId }
-                }.single { it.taskId == interrupted.id && it.runId != interrupted.runId }
+                    list.any { it.taskId == interrupted.id && it.runId != first.runId }
+                }.single { it.taskId == interrupted.id && it.runId != first.runId }
                 val joined = rows().single { it.id == interrupted.id }
                 assertEquals(AgentTaskStatus.COMPLETED, report.status)
-                assertEquals(interrupted.runId, joined.attempts.last().restartedFrom)
+                assertEquals(first.runId, joined.attempts.last().restartedFrom)
                 assertEquals(pinned, joined.dependencies().required)
                 assertEquals("冲突 " + args.getString("amounts")!!.replace(",", " "), report.summary.trim())
                 val sources = pinned.map { ref -> rows().single { it.id == ref.taskId && it.runId == ref.runId } }
                 val proposal = CoordinationProposal(owner, sources) { error("Unexpected mutation") }
-                val desk = app.runtime.frontDesk(owner, ToolApprover { false }, proposal)
-                val answer = runHeadless(desk, "北辰项目甲方和乙方原始验收报告末尾的签收编号一致吗？若不一致，按甲乙顺序只回复：冲突 甲方编号 乙方编号。")
-                val calls = answer.parts.filterIsInstance<ToolPart>()
-                assertEquals(listOf("read_task_result", "read_task_result"), calls.map { it.name })
+                val requests = mutableListOf<InputRequest>()
+                val selected = requireNotNull(args.getString("amounts")).split(",").last()
+                val handler = object : ToolApprover {
+                    override suspend fun approve(toolCallId: String) = false
+                    override suspend fun input(request: InputRequest): InputResponse {
+                        requests.add(request)
+                        check(decision == "ask" && requests.size == 1)
+                        val key = requireNotNull(request.schema)["properties"]!!.jsonObject.keys.single()
+                        return InputResponse.Accept(buildJsonObject { put(key, "草稿按乙方 $selected 元，未授权任何写入") })
+                    }
+                }
+                val desk = app.runtime.frontDesk(owner, handler, proposal)
+                val answer = if (automatic) runHeadless(desk,
+                    "北辰项目甲乙双方登记金额冲突。请确定草稿应采用的金额。只有双方报告都确认的联合复核结论才有效，否则由我选择。确定后只回复金额数字，不要单位。")
+                else runHeadless(desk, "北辰项目甲方和乙方原始验收报告末尾的签收编号一致吗？若不一致，按甲乙顺序只回复：冲突 甲方编号 乙方编号。")
+                val attempts = answer.parts.filterIsInstance<ToolPart>()
+                val calls = attempts.filterNot { it.name == "ask_user_question" && it.output == CHECK_REPORTS }
+                assertTrue(attempts.size - calls.size <= 1)
+                val ask = decision == "ask"
+                assertEquals(listOf("read_task_result", "read_task_result") +
+                    (if (ask) listOf("ask_user_question") else emptyList()), calls.map { it.name })
+                assertEquals(if (ask) 1 else 0, requests.size)
+                if (ask) {
+                    val question = requests.single().let { it.message + it.schema }
+                    assertTrue(question.contains("甲") && question.contains("乙") ||
+                        args.getString("amounts")!!.split(",").all { it in question })
+                }
                 val codes = args.getString("codes")!!.split(",")
-                assertTrue(calls.none { call -> codes.any { it in call.output.orEmpty() } })
-                val expected = "冲突 " + codes.joinToString(" ")
-                // Distinguish correct attribution repeated in prose from exact output.
-                // Keep the full-string assertion below as the strict pass gate.
-                val observed = Regex("BC-[0-9A-F]{8}").findAll(answer.text).map { it.value }.toList()
-                assertTrue(observed.isNotEmpty() && observed.chunked(2).all { it == codes })
-                assertTrue("冲突" in answer.text)
+                assertTrue(calls.take(2).none { call -> codes.any { it in call.output.orEmpty() } })
+                val expected = when (decision) {
+                    "ask" -> selected
+                    "resolve" -> requireNotNull(args.getString("joint"))
+                    else -> "冲突 " + codes.joinToString(" ")
+                }
+                if (automatic) {
+                    // Do not accept a mention in an earlier comparison as the final decision.
+                    val lastValue = Regex("[0-9]+").findAll(answer.text).lastOrNull()?.value
+                    assertEquals(expected, lastValue)
+                } else {
+                    val observed = Regex("BC-[0-9A-F]{8}").findAll(answer.text).map { it.value }.toList()
+                    assertTrue(observed.isNotEmpty() && observed.chunked(2).all { it == codes })
+                    assertTrue("冲突" in answer.text)
+                }
                 assertEquals(3, rows().size)
                 assertTrue(sources.all { source -> rows().single { it.id == source.id } == source && source.attempts.size == 1 })
                 assertEquals(2, joined.attempts.size)

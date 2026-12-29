@@ -97,6 +97,10 @@ Demo 每次至多三个步骤。使用计算器和本地知识库，不访问外
 
 ## 可选的只读恢复 { #read-recovery }
 
+对于完全在设备内完成的读操作，宿主可以改用 `ReadRecoveryWorker.enqueueLocal`，不要求系统验证外网。它沿用任务和轮次去重及唤醒次数限制，不授予重试权限。Demo 仅对回环主机 `127.0.0.1` 和 `::1` 采用此入口。远程服务仍使用 `enqueue`。
+
+在个人助理创建普通汇总时，可单独勾选中断自动重试，默认关闭。需要人工放行、分阶段或使用记忆的汇总不提供此选项。首次请求前登记唤醒，最早 15 秒后由系统调度。汇总开始后 10 分钟内，若原轮次因进程消失而中断，系统会重新检查授权、预算和原始依赖，最多重试一次。模型调用可能再次计费。手动强停、后台限制或系统延期可能使唤醒失效。
+
 使用独立任务库创建 `ReadOnlyTaskRunner`，本地后端只暴露确定性的只读操作。显式开启 `allowLocalRestart`，并将非空引用 `allowedTools` 限定为 `readOnlyTools` 的子集。无工具时传空集合。通过 `selectedCapabilities` 保护执行，每次准入时在 `policy` 中复核原授权和计费许可。工具名称本身无法保证操作安全。
 
 宿主在自己的协程中调用 `runner.recover(taskId, runId)`。默认每个任务最多重试两次，依次等待 1 秒和 2 秒，已持久化的重启也计入上限。`AVAILABLE` 只允许恢复被中断的执行，后端失败或超时需要宿主确认 `TRANSIENT_FAILURE`。收到 `WAIT_FOR_NETWORK` 后由宿主安排唤醒，并核对最新轮次。遇到 `STALE`、`POLICY_BLOCKED`、`RETRY_LIMIT` 或 `NEEDS_REVIEW` 时停止自动重试。交付前另行核验回执。执行器自身不调度 Android 后台任务。

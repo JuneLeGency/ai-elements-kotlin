@@ -187,7 +187,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     internal fun confirmGoal(
         draft: GoalDraft, ids: Set<String>, text: String, review: Boolean,
-        staged: Boolean = false, finalAt: Long = 0, loop: Boolean = false, useNote: Boolean = false,
+        staged: Boolean = false, finalAt: Long = 0, loop: Boolean = false, useNote: Boolean = false, recover: Boolean = false,
     ) {
         if (pendingGoal.value !== draft || !pendingGoal.compareAndSet(draft, null)) return
         viewModelScope.launch {
@@ -225,7 +225,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         dev.ai.elements.harness.runtime.TaskStage(key, text.trim())
                     }
-                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review, note = note), text.trim(), "after-" + draft.nonce)
+                } else taskRuntime.submitOnce(draft.conversation, runtime.goalRoute(plan, review, note = note, recover = recover), text.trim(), "after-" + draft.nonce)
                 true
             }
         }

@@ -4,4 +4,5 @@
     <string name="connected_text_setup">Select a direct model, set a task budget and disable model fallback first.</string>
     <string name="connected_text_changed">The model or budget changed. Turn off and authorize again.</string>
     <string name="connected_text_wait">Waiting for network scheduling</string>
+    <string name="recover_join">Allow one retry within 10 min of starting synthesis (may incur charges)</string>
 </resources>

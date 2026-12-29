@@ -4,4 +4,5 @@
     <string name="connected_text_setup">直接接続のモデルを選択し、タスク予算を設定して予備モデルをオフにしてください。</string>
     <string name="connected_text_changed">モデルまたは予算が変更されました。オフにして再度許可してください。</string>
     <string name="connected_text_wait">ネットワーク接続待ち</string>
+    <string name="recover_join">集計開始から10分以内に中断した場合、1回自動再試行（課金の可能性あり）</string>
 </resources>

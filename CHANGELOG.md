@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `ReadRecoveryWorker.enqueueLocal` for on-device reads. The Demo can retry an opted-in interrupted synthesis once and consult original reports before requesting a decision.
+
 - Preserve summary truncation in Demo receipts and identify each selected source during synthesis. The personal assistant checks both reports when comparing incomplete results. Add a process interruption trial to the task lookup evaluation.
 
 - Add the optional `TaskRouter.resultReader` for read-only follow-up on incomplete results. The Demo enables it for eligible personal assistant turns. Existing callers keep their tool sets.

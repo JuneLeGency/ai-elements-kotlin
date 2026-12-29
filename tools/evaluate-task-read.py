@@ -10,6 +10,8 @@ import re
 import secrets
 import subprocess
 import threading
+import time
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +27,9 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--port", required=True, type=int, help="Keyless loopback OpenAI-compatible service")
     parser.add_argument("--conflict", action="store_true", help="Stop the fixture mid-synthesis, resume and compare two reports")
+    parser.add_argument("--unattended", choices=("ask", "resolve"), help="Kill the isolated process and wait for OS recovery")
     args = parser.parse_args()
+    args.conflict = args.conflict or bool(args.unattended)
     require(re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", args.model) and 1024 <= args.port <= 65535, "Invalid endpoint")
 
     def device(*command, timeout=30):
@@ -57,7 +61,14 @@ def main():
     ]
     stopped = threading.Event()
     original_pid = []
+    joint = str(50000 + secrets.randbelow(40000))
+    if args.unattended:
+        conclusion = ("双方已签章的联合复核结论：最终金额为" + joint + "元。"
+                      if args.unattended == "resolve" else "联合复核尚未签章，无共同确认结论。")
+        reports = [report + "。" + conclusion for report in reports]
     stages = []
+    woke = threading.Event()
+    timing = {}
 
     class Relay(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -65,7 +76,7 @@ def main():
 
         def do_POST(self):
             size = int(self.headers.get("Content-Length", "0"))
-            if self.path != "/v1/chat/completions" or not 0 < size < 100000 or len(stages) >= (7 if args.conflict else 3):
+            if self.path != "/v1/chat/completions" or not 0 < size < 100000 or len(stages) >= (9 if args.conflict else 3):
                 return self.send_error(403)
             raw = self.rfile.read(size)
             body = json.loads(raw)
@@ -96,21 +107,58 @@ def main():
                     require(pid.isdigit(), "Expected a single test process")
                     original_pid.append(pid)
                     stages.append("interrupt")
-                    device("shell", "am", "force-stop", app)
+                    if args.unattended:
+                        timing["start"] = time.monotonic()
+                        # Same UID only. A package force-stop would also suppress its scheduled jobs.
+                        device("shell", "run-as", app, "touch", "files/interrupt-" + session)
+                    else:
+                        device("shell", "am", "force-stop", app)
                     stopped.set()
+                    if args.unattended:
+                        for _ in range(40):
+                            if subprocess.run([os.environ.get("SHARED_ADB", "adb"), "-s", args.serial,
+                                               "shell", "pidof", app], capture_output=True, text=True,
+                                              timeout=5).stdout.strip() != pid:
+                                break
+                            time.sleep(.1)
                     return
+                if args.unattended:
+                    current = device("shell", "pidof", app)
+                    require(current.isdigit() and current != original_pid[0], "No cold start")
+                    timing["delay"] = round(time.monotonic() - timing["start"], 2)
+                    woke.set()
                 stages.append("resume")
             elif "excerpt" not in stages:
-                require(not any(c in str(body) for c in codes) and "resultTruncated" in str(messages), "Invalid excerpt")
+                require(not any(c in str(body) for c in codes) and joint not in str(body) and "resultTruncated" in str(messages), "Invalid excerpt")
                 stages.append("excerpt")
             else:
-                tools = [m["content"] for m in messages if m["role"] == "tool"]
-                seen = sum(c in str(tools) for c in codes)
-                require(0 < seen <= count and seen == len(tools), "Missing or repeated evidence")
-                calls = [call for m in messages for call in m.get("tool_calls", [])]
-                require(len(calls) == seen and all(c["function"]["name"] == "read_task_result" for c in calls),
-                        "Unexpected tool")
-                stages.append("lookup" + str(seen) if args.conflict else "lookup")
+                tools = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
+                calls = [c for m in messages for c in m.get("tool_calls", [])]
+                if (args.unattended and calls and calls[0]["function"]["name"] == "ask_user_question"
+                        and tools[calls[0]["id"]].startswith("Evidence check required. No question was shown.")):
+                    calls = calls[1:]
+                    if not calls:
+                        require(stages[-1] == "excerpt", "Duplicate preflight")
+                        stages.append("preflight")
+                        self.forward(raw)
+                        return
+                names = [c["function"]["name"] for c in calls]
+                reads = [tools[c["id"]] for c in calls if c["function"]["name"] == "read_task_result"]
+                seen = sum(c in str(reads) for c in codes)
+                if not 0 < seen <= count or seen != len(reads):
+                    safe_names = [n if n in ("read_task_result", "ask_user_question", "propose_task_update",
+                                              "delegate_task") else "other" for n in names]
+                    stages.append("unexpected:" + ",".join(safe_names))
+                    return self.send_error(400, "Missing or repeated evidence")
+                if args.unattended == "ask" and names == ["read_task_result"] * 2 + ["ask_user_question"]:
+                    require(stages[-1] == "lookup2" and amounts[1] in tools[calls[-1]["id"]], "Premature or missing clarification")
+                    stages.append("clarified")
+                else:
+                    require(names == ["read_task_result"] * seen, "Unexpected tool")
+                    stages.append("lookup" + str(seen) if args.conflict else "lookup")
+            self.forward(raw)
+
+        def forward(self, raw):
             upstream = http.client.HTTPConnection("127.0.0.1", args.port, timeout=90)
             try:
                 upstream.request("POST", self.path, raw, {"Content-Type": "application/json"})
@@ -132,6 +180,7 @@ def main():
             if args.conflict:
                 def phase(name):
                     return device("shell", "am", "instrument", "-w", "-r", "-e", "readPort", port,
+                                  "-e", "decision", args.unattended or "manual", "-e", "joint", joint,
                                   "-e", "conflictPhase", name, "-e", "session", session,
                                   "-e", "oldPid", original_pid[0] if original_pid else "0",
                                   "-e", "modelId", args.model, "-e", "amounts", ",".join(amounts),
@@ -139,13 +188,28 @@ def main():
                                   test + "/androidx.test.runner.AndroidJUnitRunner", timeout=165)
                 phase("seed")
                 require(stopped.wait(5), "Did not interrupt synthesis")
+                if args.unattended:
+                    require(woke.wait(100), "No autonomous synthesis request within 100 seconds")
+                    # Do not launch instrumentation until durable delivery in the new process.
+                    for _ in range(90):
+                        data = device("shell", "run-as", app, "cat", "shared_prefs/personal-automation.xml")
+                        receipts = json.loads(ET.fromstring(data).findtext("./string[@name='reports']", "[]"))
+                        if any(r["conversationId"] == session and r["status"] == "COMPLETED" and
+                               r["goal"].startswith("核对北辰项目") for r in receipts):
+                            break
+                        time.sleep(1)
+                    else:
+                        raise RuntimeError("No durable unattended report")
                 output = phase("resume")
                 verified = "INSTRUMENTATION_STATUS: conflictRead=verified=true" in output
                 exact = "INSTRUMENTATION_STATUS: conflictRead=verified=true exact=true" in output
-                passed = verified and exact and "OK (1 test)" in output and stages in (
-                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup2"],
-                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup1", "lookup2"])
+                extra = ["clarified"] if args.unattended == "ask" else []
+                path = [stage for stage in stages if stage != "preflight"]
+                passed = verified and exact and "OK (1 test)" in output and path in (
+                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup2"] + extra,
+                    ["fixture", "fixture", "interrupt", "resume", "excerpt", "lookup1", "lookup2"] + extra)
                 print(json.dumps(dict(model=args.model, stages=stages, liveRequests=len(stages) - 3,
+                                      decision=args.unattended, wakeSeconds=timing.get("delay"),
                                       verified=verified, exact=exact, passed=passed,
                                       failures=re.findall(r"LiveConflictTest.kt:[0-9]+", output)[:2])))
                 require(passed, "Conflict recovery failed")

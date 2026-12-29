@@ -55,6 +55,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
     var review by remember(draft.nonce) { mutableStateOf(draft.review) }
     var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
     var loop by remember(draft.nonce) { mutableStateOf(false) }
+    var recover by remember(draft.nonce) { mutableStateOf(false) }
     var useNote by remember(draft.nonce) { mutableStateOf(false) }
     var tomorrow by remember(draft.nonce) { mutableStateOf(draft.tomorrow) }
     var selected by remember(draft.nonce) { mutableStateOf(draft.selected) }
@@ -98,6 +99,13 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Checkbox(useNote, null)
                     Text(stringResource(R.string.goal_memory_opt))
                 }
+                if (!repairing && !review && !staged && !useNote) Row(
+                    Modifier.fillMaxWidth().testTag("goal-recover").toggleable(recover) { recover = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(recover, null)
+                    Text(stringResource(R.string.recover_join))
+                }
                 val slots = if (repairing) draft.slots(selected) else emptyList()
                 val ordered = if (repairing) slots.filterNotNull() + draft.candidates.filterNot { it.id in selected }
                     else draft.candidates
@@ -136,7 +144,8 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
             }
         },
         confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
-                if (staged && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote) },
+                if (staged && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote,
+                recover && !repairing && !review && !staged && !useNote) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
                 draft.resolve(selected) != null &&
                 draft.candidates.filter { it.id in selected }.all(::valid),

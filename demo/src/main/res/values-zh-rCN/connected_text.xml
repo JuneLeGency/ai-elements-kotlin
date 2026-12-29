@@ -4,4 +4,5 @@
     <string name="connected_text_setup">请先选择直连模型，设置任务预算，并关闭备用模型。</string>
     <string name="connected_text_changed">模型或预算已变更，请关闭后重新授权。</string>
     <string name="connected_text_wait">等待联网调度</string>
+    <string name="recover_join">汇总开始后 10 分钟内允许自动重试一次（可能计费）</string>
 </resources>

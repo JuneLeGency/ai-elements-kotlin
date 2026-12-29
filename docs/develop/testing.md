@@ -59,6 +59,10 @@ The runner checks both installed APK hashes before opening a temporary reverse p
 
 Add `--conflict` to run two synthetic reports through a process interruption. This option force-stops **only the verified disposable package** when the synthesis request reaches the relay, before forwarding it to the model. The runner opens a new process and explicitly requests a restart twice with the original run ID. Only one restart may succeed. It checks the amount disagreement in the delivered summary, then asks the live parent to compare the two receipt codes outside the excerpts. Sequential and batched lookups are both valid. This does not test autonomous OS wake-up or a lost remote write receipt.
 
+Use `--unattended resolve` or `--unattended ask` instead of `--conflict` on a disposable fixture allowed to run in the background. The test process exits when the relay receives the first synthesis request. The script waits up to 100 seconds for a model request from a new process and checks durable delivery before reopening the app. It neither changes system permissions nor forces a scheduled job to run. Package force-stop can suppress jobs.
+
+The test then submits a follow-up. Two synthetic reports disagree. The live parent must consult both originals. In the first case they share a final determination. In the second, the parent must ask one structured question and use a simulated user response. `preflight` indicates a question returned for evidence before display. `clarified` indicates receipt of a form answer. This tests the runtime without driving the form UI.
+
 ## Local read repair evaluation { #adaptive-eval }
 
 Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.

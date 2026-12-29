@@ -97,6 +97,10 @@ Within one process, overlapping `FileBackgroundToolResults.bind` streams cannot 
 
 ## Optional read-only recovery { #read-recovery }
 
+Use `ReadRecoveryWorker.enqueueLocal` for on-device reads that do not need a validated external network. The same run identity and wake limits apply. Scheduling never grants replay permission. The Demo uses this entry only for loopback hosts `127.0.0.1` and `::1`. Remote services keep using `enqueue`.
+
+Personal assistant users can opt in per synthesis. The option defaults off and excludes review gates, staged work and memory. Before the first request the app schedules a wake with a minimum delay of 15 seconds. Within ten minutes of starting, an interrupted first attempt can retry once after checking grants, budgets and original dependencies. A retry may incur another model charge. Force-stop, background restrictions and delayed scheduling can prevent a wake.
+
 Use `ReadOnlyTaskRunner` with its own store and a local backend exposing only deterministic reads. Set `allowLocalRestart` explicitly and supply a non-null `allowedTools` subset of `readOnlyTools`. Use `selectedCapabilities` to guard execution. Recheck the original grant and spending consent in `policy` on every admission. A tool name alone cannot enforce these guarantees.
 
 Call `runner.recover(taskId, runId)` from a host-owned coroutine. The default is two retries per task, waiting one second and then two. Persisted restarts count toward that limit. `AVAILABLE` permits recovery from interruption only. Backend errors and timeouts require explicit `TRANSIENT_FAILURE` evidence. On `WAIT_FOR_NETWORK`, schedule a wake-up and recheck the latest run ID. Stop on `STALE`, `POLICY_BLOCKED`, `RETRY_LIMIT` or `NEEDS_REVIEW`. Verify receipts separately before delivery. The runner never schedules Android work itself.
