@@ -15,6 +15,8 @@ import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.demo.tools.ClipboardTool
 import dev.ai.elements.harness.runtime.FileTaskStore
 import dev.ai.elements.harness.runtime.guardedTaskPolicy
+import dev.ai.elements.harness.runtime.reviewedTaskPolicy
+import dev.ai.elements.harness.runtime.ReadReview
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.gatedTaskPolicy
 import dev.ai.elements.harness.scheduler.ScheduledRoute
@@ -71,7 +73,14 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     val tasks: TaskRuntime by lazy {
         TaskRuntime(
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
-            policy = guardedTaskPolicy(gatedTaskPolicy(runtime::taskPolicy) { task ->
+            policy = guardedTaskPolicy(gatedTaskPolicy(reviewedTaskPolicy(runtime::taskPolicy) { task, call ->
+                val reading = agents.settings.value.research
+                when {
+                    !settings.personalMode.value || runtime.webScope(task, call, reading) == null -> ReadReview.INDIVIDUAL
+                    call.location in reading.automaticPages -> ReadReview.AUTOMATIC
+                    else -> ReadReview.GROUP
+                }
+            }) { task ->
                 dependentGoals.waitingFor(task) ?: connectedText.waitingFor(task)
             }) { task -> runtime.hasParentGrant(task) && task.workspaceGrantValid(agents.settings.value) && dependentGoals.valid(task) },
             cancelRemote = runtime::cancelRemote,

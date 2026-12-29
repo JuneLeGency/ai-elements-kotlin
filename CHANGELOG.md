@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add host-controlled read review, optional exact-page preauthorization and one confirmation for concurrent reads in the same chat.
+
 - Opt in to a bounded and revocable read grant for one task run. The Demo offers two additional reads on the same trusted website and reports each automatic approval. Personal goal reviews now show their status and next action in chat.
 
 - Refresh the Demo chat toolbar, task activity labels, approval cards, settings and connections. Styled choice forms highlight the whole selection and keep radio and checkbox semantics.

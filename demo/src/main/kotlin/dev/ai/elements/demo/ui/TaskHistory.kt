@@ -481,6 +481,7 @@ internal fun statusLabel(status: AgentTaskStatus) = when (status) {
 
 private fun decisionLabel(outcome: String) = when (outcome) {
     "APPROVED" -> R.string.route_approved
+    "GROUP_APPROVED" -> R.string.group_given
     "APPROVED_SCOPE" -> R.string.auto_site_given
     "AUTO_APPROVED" -> R.string.auto_site_used
     "DENIED" -> R.string.route_denied

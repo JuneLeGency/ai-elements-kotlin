@@ -259,6 +259,8 @@ dev.ai.elements.core
 - DoD：单元测试（解析、校验、路径穿越、审批传递、嵌套事件）；端侧真实模型跑通一次委派和一次技能加载。
 
 ### W2b 内置 Harness 组（见 3.1）
+
+- 降低重复人工介入。Harness 提供可选只读审核、同会话批量确认与逐调用回执。宿主判定可信工具、目标和授权，Demo 负责页面清单和主聊天确认。越权、过期及未知操作不得自动放行。
 - 每个 artifact：能力类实现 `Capability`；工具名和参数与 Pydantic AI Harness 一致；附带 README 和测试；需要权限时给出明确的 UI 请求流程。
 - 覆盖 OpenMinis 的能力集：文件、Linux 沙箱、记忆、浏览器、设备集成、语音、定时任务，全部**重新实现**。
 - 沙箱 DoD：在模拟器和平板上 `run_command("uname -a && apk --version")` 成功；超时、取消、输出截断（保留尾部）行为与 harness 一致。

@@ -301,6 +301,56 @@ private fun TaskFocusAction(task: AgentTask?, tag: String, open: (String) -> Uni
     }
 }
 
+@Composable
+private fun GroupReadReview(
+    viewModel: ChatViewModel, conversation: String, requests: List<AgentTask>, selectedId: String, failed: () -> Unit,
+) {
+    val pages = requests.mapNotNull { row ->
+        val handle = row.interactionFor(conversation) ?: return@mapNotNull null
+        val part = row.messages.lastOrNull()?.parts?.filterIsInstance<dev.ai.elements.core.model.ToolPart>()
+            ?.singleOrNull { it.id == handle.requestId &&
+                it.state == dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED } ?: return@mapNotNull null
+        if (viewModel.runtime.webScope(row, part) == null) return@mapNotNull null
+        val url = part.location ?: return@mapNotNull null
+        Triple(handle, maskText(row.goal.replace(url, "…")), url)
+    }
+    if (pages.size in 2..4 && pages.any { it.first.taskId == selectedId }) {
+        val signature = pages.map { (handle, goal, url) ->
+            listOf(handle.taskId, handle.runId, handle.requestId, handle.revision, goal, url)
+        }
+        var reviewing by remember(conversation, signature) { mutableStateOf(false) }
+        TextButton(onClick = { reviewing = true }, modifier = Modifier.testTag("review-pages")) {
+            Text(stringResource(R.string.group_review, pages.size))
+        }
+        if (reviewing) AlertDialog(
+            onDismissRequest = { reviewing = false },
+            title = { Text(stringResource(R.string.group_review, pages.size)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for ((index, page) in pages.withIndex()) {
+                        val (_, goal, url) = page
+                        val title = url.trimEnd('/').substringAfterLast('/')
+                        if (index > 0) HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                        Text(title, style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        Text(goal, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(url, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            confirmButton = {
+                FilledTonalButton(onClick = {
+                    reviewing = false
+                    viewModel.approveReads(pages.map { it.first }, failed)
+                }, modifier = Modifier.testTag("approve-pages")) { Text(stringResource(R.string.group_once)) }
+            },
+            dismissButton = { TextButton(onClick = { reviewing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
 /** The trusted UI reads only waiting tasks. No child transcript is appended to chat history. */
 @Composable
 internal fun ParentInteraction(
@@ -390,6 +440,9 @@ internal fun ParentInteraction(
                 val pending = original.messages.lastOrNull()?.parts?.filterIsInstance<dev.ai.elements.core.model.ToolPart>()
                     ?.singleOrNull { it.id == request.requestId && it.state == dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED }
                 val host = if (personal && pending != null) viewModel.runtime.webScope(task, pending) else null
+                if (host != null && requests.size > 1) {
+                    GroupReadReview(viewModel, conversation, requests, task.id) { revision++ }
+                }
                 AgentAttentionCard(presented,
                     onToolDecision = { id, decision ->
                         if (id == request.requestId) {

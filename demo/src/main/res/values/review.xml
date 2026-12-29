@@ -19,4 +19,9 @@
     <string name="audit_explain">Independent review · Reports checked: %1$d. No action authorized.</string>
     <string name="audit_next">Suggested next step</string>
     <string name="auto_site_count">Auto-approved reads · %1$d</string>
+    <string name="auto_pages">Auto-approve pages (optional)</string>
+    <string name="auto_pages_hint">Personal assistant only. Up to 8 exact HTTPS URLs on allowed hosts, one per line, without queries or fragments. Clear to revoke.</string>
+    <string name="group_review">Review pages · %1$d</string>
+    <string name="group_once">Allow once</string>
+    <string name="group_given">Approved together</string>
 </resources>

@@ -46,6 +46,7 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
     val initial = remember { settings }
     var draft by remember { mutableStateOf(initial) }
     var hosts by remember { mutableStateOf(initial.hosts.joinToString(", ")) }
+    var pages by remember { mutableStateOf(initial.automaticPages.joinToString("\n")) }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -53,8 +54,13 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
         hosts = if (draft.web) hosts.split(',', '\n', '，').map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
             else initial.hosts,
         tasks = draft.tasks && draft.active,
+        automaticPages = if (draft.web && draft.tasks)
+            pages.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet() else emptySet(),
     )
     val valid = !next.web || (next.hosts.size in 1..16 && runCatching { next.webReader() }.isSuccess)
+    val pagesValid = next.automaticPages.size <= 8 && next.automaticPages.all {
+        dev.ai.elements.demo.publicPageHost(it, next.hosts) != null
+    }
     AlertDialog(
         onDismissRequest = { if (!saving) editing = false },
         title = { Text(stringResource(R.string.research_title)) },
@@ -80,6 +86,12 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
                 SearchCheck(R.string.search_tasks, "reading-tasks", next.tasks, draft.active && valid && !saving) {
                     draft = draft.copy(tasks = it)
                 }
+                if (next.web && next.tasks) OutlinedTextField(
+                    pages, { pages = it }, enabled = !saving, maxLines = 4, isError = !pagesValid,
+                    label = { Text(stringResource(R.string.auto_pages)) },
+                    supportingText = { Text(stringResource(R.string.auto_pages_hint)) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("reading-pages"),
+                )
                 if (failed) Text(stringResource(R.string.research_save_failed), color = MaterialTheme.colorScheme.error)
             }
         },
@@ -91,7 +103,7 @@ internal fun ResearchRow(viewModel: ChatViewModel, settings: ResearchSettings) {
                     if (!failed) editing = false
                     saving = false
                 }
-            }, enabled = valid && !saving, modifier = Modifier.testTag("reading-save")) { Text(stringResource(R.string.save)) }
+            }, enabled = valid && pagesValid && !saving, modifier = Modifier.testTag("reading-save")) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = { editing = false }, enabled = !saving) { Text(stringResource(R.string.cancel)) } },
     )

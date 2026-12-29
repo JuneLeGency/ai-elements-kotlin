@@ -32,13 +32,15 @@ class LiveChatLoopTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         check(inst.targetContext.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
         val page = "https://raw.githubusercontent.com/androidx/androidx/androidx-main/work/work-runtime/src/main/java/androidx/work/PeriodicWorkRequest.kt"
+        val automatic = args.getString("automatic") == "yes"
         val model = requireNotNull(args.getString("modelId"))
         val profile = ProviderProfile("live-chat-loop", "Qwen4", ProviderKind.OPENAI, "http://127.0.0.1:$port/v1", model, useTools = true)
         val app = resetDemoApp(profile)
         app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
         app.leanAgent()
         app.agents.update { it.copy(research = ResearchSettings(
-            web = true, guides = true, tasks = true, hosts = setOf("raw.githubusercontent.com"))) }
+            web = true, guides = true, tasks = true, hosts = setOf("raw.githubusercontent.com"),
+            automaticPages = if (automatic) setOf(page, page.replace("PeriodicWorkRequest", "OneTimeWorkRequest")) else emptySet())) }
         app.settings.selectChatMode(true)
         fun node(tag: String): SemanticsNodeInteraction {
             compose.waitUntil(18000) { compose.onAllNodesWithTag(tag, true).fetchSemanticsNodes().size == 1 }
@@ -47,7 +49,11 @@ class LiveChatLoopTest {
         fun tap(tag: String) { node(tag).performScrollTo().assertIsDisplayed().performClick() }
         fun shot(name: String, dialog: Boolean = false) {
             compose.onNodeWithTag("task-center-panel").assertDoesNotExist()
-            val root = if (dialog) node("goal-editor") else compose.onRoot()
+            val root = when {
+                name == "group" -> compose.onNode(isDialog())
+                dialog -> node("goal-editor")
+                else -> compose.onRoot()
+            }
             app.filesDir.resolve("loop-$name.png").outputStream().use {
                 check(root.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
@@ -67,7 +73,7 @@ class LiveChatLoopTest {
             override fun connectFailed(uri: java.net.URI, sa: java.net.SocketAddress, ioe: java.io.IOException) = Unit
         })
         try {
-            runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow, scoped)
+            runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow, scoped, automatic)
         } finally {
             if (tomorrow) app.dependentGoals.useFixtureClock(null)
             if (tunnel) java.net.ProxySelector.setDefault(previous)
@@ -76,7 +82,7 @@ class LiveChatLoopTest {
 
     private fun runChatActivity(
         app: DemoApplication, page: String, node: (String) -> SemanticsNodeInteraction,
-        tap: (String) -> Unit, capture: (String, Boolean) -> Unit, tomorrow: Boolean, scoped: Boolean,
+        tap: (String) -> Unit, capture: (String, Boolean) -> Unit, tomorrow: Boolean, scoped: Boolean, automatic: Boolean,
     ) {
         fun shot(name: String, dialog: Boolean = false) = capture(name, dialog)
         val otherPage = page.replace("PeriodicWorkRequest.kt", "OneTimeWorkRequest.kt")
@@ -113,7 +119,7 @@ class LiveChatLoopTest {
                     assertEquals(setOf(page, otherPage), reads.map {
                         Json.parseToJsonElement(it.input).jsonObject.getValue("url").jsonPrimitive.content
                     }.toSet())
-                    assertEquals(listOf("APPROVED_SCOPE", "AUTO_APPROVED"),
+                    assertEquals(listOf(if (automatic) "AUTO_APPROVED" else "APPROVED_SCOPE", "AUTO_APPROVED"),
                         row(id).attempts.single().decisions.map { it.outcome })
                     compose.waitUntil(8000) { app.tasks.approvalScopes.value.isEmpty() }
                 } else assertEquals(1, reads.size)
@@ -125,24 +131,48 @@ class LiveChatLoopTest {
             try {
                 node("prompt-input")
                 shot("home")
+                if (InstrumentationRegistry.getArguments().getString("grouped") == "yes") {
+                    val a = submit("请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
+                    compose.waitUntil(45000) { row(a).needsAttention }
+                    val b = submit("请阅读 AndroidX 公开源码 $otherPage ，用一句话说明一次性任务的用途。")
+                    compose.waitUntil(45000) { row(b).needsAttention }
+                    tap("review-pages")
+                    compose.onNode(isDialog()).assertExists()
+                    compose.waitForIdle()
+                    Thread.sleep(500)
+                    shot("group")
+                    node("approve-pages").performClick()
+                    compose.waitUntil(10000) { !row(a).needsAttention && !row(b).needsAttention }
+                    for ((id, target) in listOf(a to page, b to otherPage)) {
+                        assertTrue(report(id).sources.any { it.url == target })
+                        val read = calls(row(id)).single { it.name == "web_fetch" }
+                        assertEquals(ToolState.OUTPUT_AVAILABLE, read.state)
+                        assertEquals(target, read.location)
+                        assertEquals("GROUP_APPROVED", row(id).attempts.single().decisions.single().outcome)
+                    }
+                    shot("sources")
+                    return
+                }
                 val guide = submit("在知识库搜索「重复计划的最短间隔」，用一句话告诉我结果。")
                 val first = verifySource(guide, "search_knowledge")
                 val online = submit(if (scoped)
                     "请先读取 $page 再读取 $otherPage ，两份公开源码分别读取一次。比较后只用一句话回答周期任务的最短间隔。"
                     else "请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
-                compose.waitUntil(45000) { row(online).needsAttention || !row(online).isActive }
-                node("approve")
-                compose.onNodeWithText(page, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-                val pending = row(online)
-                val call = calls(pending).single { it.id == pending.approvalId }
-                assertEquals("web_fetch", call.name)
-                assertEquals(page, Json.parseToJsonElement(call.input).jsonObject.getValue("url").jsonPrimitive.content)
-                compose.waitForIdle()
-                Thread.sleep(550)
-                if (scoped) node("scope-site").performScrollTo().assertIsDisplayed()
-                shot("approval")
-                tap(if (scoped) "scope-site" else "approve")
-                compose.waitUntil(10000) { !row(online).needsAttention }
+                if (!automatic) {
+                    compose.waitUntil(45000) { row(online).needsAttention || !row(online).isActive }
+                    node("approve")
+                    compose.onNodeWithText(page, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                    val pending = row(online)
+                    val call = calls(pending).single { it.id == pending.approvalId }
+                    assertEquals("web_fetch", call.name)
+                    assertEquals(page, Json.parseToJsonElement(call.input).jsonObject.getValue("url").jsonPrimitive.content)
+                    compose.waitForIdle()
+                    Thread.sleep(550)
+                    if (scoped) node("scope-site").performScrollTo().assertIsDisplayed()
+                    shot("approval")
+                    tap(if (scoped) "scope-site" else "approve")
+                    compose.waitUntil(10000) { !row(online).needsAttention }
+                }
                 val second = verifySource(online, "web_fetch")
                 assertTrue(second.sources.any { it.url == page })
                 if (scoped) {

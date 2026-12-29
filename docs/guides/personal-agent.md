@@ -493,6 +493,10 @@ In Personal assistant mode type `/summary` to inspect the current chat's deliver
 
 ### Reduce repeated prompts within one run { #run-consent }
 
+Personal assistant reading settings accept up to eight public HTTPS URLs for automatic reads. The list starts empty. Use exact URLs on allowed hosts without queries or fragments. Sites receive paths and models receive page content. Clear and save to revoke. Review two to four simultaneous page requests in the original chat to approve just the listed reads together.
+
+`reviewedTaskPolicy` → `ReadReview.AUTOMATIC` / `GROUP` / `INDIVIDUAL`. `TaskRuntime.approveGroup` checks live requests in one conversation. Hosts must verify provenance, arguments and authorization. Classification errors require individual review.
+
 For an eligible personal chat web read, **Allow** approves the current page. **Allow for run** also permits two more reads on exactly the same trusted HTTPS host during this task run. Paths go to the site and results go to the current model. Revoke from chat to stop future admissions. A different approval scope, query string, changed permission or credential cannot use the grant. It does not cover files, writes, paid searches or questions. Investigation tools with separate permissions still require individual approvals.
 
 Call `TaskRuntime.approveForRun` only after the user confirms the specific request and scope. For trusted local reads, validate the tool implementation, recipient, grant revision and actual arguments. A category alone is insufficient. Do not include secrets in the scope label. Observe `approvalScopes` and call `revokeApprovalScope` to withdraw consent. A follow-up, restart or new process receives no prior authority. `APPROVED_SCOPE` and `AUTO_APPROVED` are receipts only. Tool budgets and grants still apply.

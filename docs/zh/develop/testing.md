@@ -73,6 +73,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 加 `--tomorrow` 可在界面勾选次日复核，使用应用测试时钟模拟跨年。验证提前一毫秒仍在排队、到期执行、重复唤醒失效。不会改动手机时钟，也不测试真实隔夜唤醒。
 
+加 `--scoped --automatic` 检查两次免确认读取。单独用 `--grouped` 检查两个后台任务各读取一页，在主聊天一次确认。
+
 加 `--scoped` 可验证一次批准两份公开源码。测试会点击「本轮允许」，核对一次人工授权、一次自动通过、两份不同的网页结果以及结束后授权清空。与 `--source-relay` 合用时，同一源码站最多允许两条 TLS 连接。
 
 ## 本地只读修复评测 { #adaptive-eval }

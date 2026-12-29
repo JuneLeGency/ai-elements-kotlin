@@ -11,6 +11,7 @@ data class ResearchSettings(
     val tasks: Boolean = false,
     val hosts: Set<String> = setOf("junelegency.github.io", "kotlinlang.org", "en.wikipedia.org", "zh.wikipedia.org"),
     val revision: String = "",
+    val automaticPages: Set<String> = emptySet(),
 ) {
     val active get() = web || guides
     val taskGrant get() = revision.takeIf { tasks && active && it.isNotEmpty() }

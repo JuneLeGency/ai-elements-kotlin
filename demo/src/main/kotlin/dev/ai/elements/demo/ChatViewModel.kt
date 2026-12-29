@@ -450,6 +450,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal val waitingRequests = taskRuntime.tasks.map { rows -> rows.filter { it.needsAttention } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
+    internal fun approveReads(batch: List<TaskInteraction>, failed: () -> Unit) {
+        viewModelScope.launch {
+            if (!taskAction {
+                taskRuntime.approveGroup(batch) {
+                    conversationId.value == it.conversationId && demo.settings.personalMode.value && runtime.ownsChatTask(it)
+                }
+            }) failed()
+        }
+    }
+
     internal fun approveSite(request: TaskInteraction, host: String, failed: () -> Unit) {
         val agent = runtime
         val settings = demo.settings

@@ -19,4 +19,9 @@
     <string name="audit_explain">独立上下文核对 %1$d 份报告，不授权执行操作。</string>
     <string name="audit_next">下一步建议</string>
     <string name="auto_site_count">已自动放行 %1$d 次读取</string>
+    <string name="auto_pages">免确认页面（可选）</string>
+    <string name="auto_pages_hint">仅个人助理。填写已允许网站的完整 HTTPS 地址，每行一个，最多 8 个，不含参数或片段。清空即撤销。</string>
+    <string name="group_review">一起查看 %1$d 个页面</string>
+    <string name="group_once">仅允许这次</string>
+    <string name="group_given">已合并确认</string>
 </resources>

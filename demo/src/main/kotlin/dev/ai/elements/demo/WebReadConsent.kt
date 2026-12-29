@@ -14,9 +14,14 @@ internal fun webReadHost(call: ToolPart, settings: ResearchSettings): String? {
         call.category != ToolCategory.FETCH || call.source != null || call.subagent != null) return null
     val args = runCatching { Json.parseToJsonElement(call.input) as? JsonObject }.getOrNull() ?: return null
     val raw = (args["url"] as? JsonPrimitive)?.takeIf { args.size == 1 && it.isString }?.content ?: return null
+    return if (call.location == raw) publicPageHost(raw, settings.hosts) else null
+}
+
+internal fun publicPageHost(raw: String, hosts: Set<String>): String? {
+    if (raw.length > 2048) return null
     val url = raw.toHttpUrlOrNull() ?: return null
-    if (url.toString() != raw || call.location != raw || !url.isHttps || url.port != 443 ||
+    if (url.toString() != raw || !url.isHttps || url.port != 443 ||
         url.username.isNotEmpty() || url.password.isNotEmpty() || url.query != null || url.fragment != null ||
-        url.host !in settings.hosts) return null
+        url.host !in hosts) return null
     return url.host
 }
