@@ -65,6 +65,18 @@ The test then submits a follow-up. Two synthetic reports disagree. The live pare
 
 Use `--background resolve`, `--background ask` or `--background file` for a single submitted verification goal. The fixture clock advances from 23:59 to 09:00 the next day through the normal deadline handler. These trials cover sufficient evidence, a missing decision and an approved synthetic workspace file. Answers and approvals use the original chat interface programmatically. The trials do not exercise overnight OS wake-up or UI clicks.
 
+### Real chat journey { #chat-loop-eval }
+
+Use the same disposable package, unlocked with the screen on. This resets fixture conversations and settings. Choose a new output directory. The test operates the composer, web approval, comparison action, independent review, next-step draft and clarification form. It checks tool results from the bundled guide and AndroidX source, links, task attempts and live model request stages. The directory contains test screenshots and logs.
+
+```sh
+python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL" --chat-ui "$OUTPUT"
+```
+
+If the device cannot reach the source host directly, `--source-relay` allows one tunnel to `raw.githubusercontent.com:443` for the test process. The phone still validates HTTPS.
+
+With `--tomorrow`, the test selects next-day review and advances the app fixture clock across New Year. It checks that an early wake leaves work queued, the deadline releases it and a duplicate wake is stale. This does not change system time or test overnight OS scheduling.
+
 ## Local read repair evaluation { #adaptive-eval }
 
 Set `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` and `LIVE_OPENAI_MODEL` to a leased local endpoint and its actual model ID. Keep the lease through the entire evaluation. Run models sequentially because they share a JUnit report path.

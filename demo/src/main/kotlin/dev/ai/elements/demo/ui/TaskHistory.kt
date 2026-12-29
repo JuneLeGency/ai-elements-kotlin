@@ -1,6 +1,8 @@
 package dev.ai.elements.demo.ui
 
 import dev.ai.elements.ui.icons.AiIcons
+import dev.ai.elements.demo.investigates
+import dev.ai.elements.demo.stageDeadline
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,10 +85,16 @@ internal fun Message?.hasPublishedFile() = this?.parts?.any {
 
 /** A plan has one visible reply. Keep the intermediate result in its own trace. */
 internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
-    val drafts = tasks.filter { it.isDraftStage }.associateBy { it.id }
+    val finals = tasks.filter { it.isFinalStage }
+    val joined = finals.filter { it.status == AgentTaskStatus.COMPLETED }.mapNotNull {
+        runCatching { it.dependencies().required.last() }.getOrNull()
+    }
+    val drafts = tasks.filter { it.isDraftStage || it.investigates }.associateBy { it.id }
     return tasks.filterNot { task ->
         when {
             task.isDraftStage -> task.status == AgentTaskStatus.COMPLETED
+            task.investigates -> task.status == AgentTaskStatus.COMPLETED &&
+                joined.any { it.taskId == task.id && it.runId == task.runId }
             task.isFinalStage && task.status == AgentTaskStatus.QUEUED -> {
                 val input = runCatching { task.dependencies().required.last() }.getOrNull()
                 input != null && drafts[input.taskId]?.let { it.runId == input.runId && it.isActive } == true
@@ -125,6 +133,13 @@ internal fun List<StepSummary>.timelineRows(): List<AgentTimelineStep> {
     return rows
 }
 
+internal fun queuedDeadlines(tasks: List<AgentTask>): Map<Pair<String, String>, Long> =
+    tasks.mapNotNull { task ->
+        if (task.status != AgentTaskStatus.QUEUED || (!task.isFinalStage && !task.investigates)) return@mapNotNull null
+        val at = runCatching { task.stageDeadline }.getOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+        (task.id to task.runId) to at
+    }.toMap()
+
 /** The same run ID replaces progress with the reply. Labels never become input to the model. */
 internal fun progressRows(
     runs: List<AgentTaskView>,
@@ -134,6 +149,7 @@ internal fun progressRows(
     activity: Map<Pair<String, String>, RunActivity>,
     inspect: (String, String, String) -> Unit,
     withBubble: Set<String>,
+    deadlines: Map<Pair<String, String>, Long>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
@@ -150,7 +166,11 @@ internal fun progressRows(
         }
         val open = { onOpen(run.id, run.runId) }
         AgentTimeline(
-            run.runId, run.status, stringResource(label), open,
+            run.runId, run.status, deadlines[run.id to run.runId]?.let {
+                stringResource(R.string.stage_time, java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT,
+                ).format(java.util.Date(it)))
+            } ?: stringResource(label), open,
             Modifier.testTag("chat-run-${run.runId}").clickable(onClick = open),
             steps = projected?.steps.orEmpty().timelineRows(),
             context = run.goal.takeIf { runs.size > 1 && run.runId !in withBubble },
@@ -176,6 +196,14 @@ internal fun canOfferRetry(task: AgentTask, report: TaskReport): Boolean =
         task.restartable && task.status == report.status &&
         (task.status == AgentTaskStatus.FAILED || task.status == AgentTaskStatus.INTERRUPTED)
 
+// Protect arithmetic in report prose from Markdown emphasis. Preserve code and URL targets.
+internal fun reportProse(text: String): String {
+    if ('*' !in text) return text
+    return Regex("""```[\s\S]*?```|`[^`\n]*`|https?://\S+|(?<=\d)\*(?=\d)""").replace(text) {
+        if (it.value == "*") "×" else it.value
+    }
+}
+
 /** This projection has no editable tools, decisions or model history of its own. */
 internal fun reportsFor(
     conversationId: String,
@@ -185,6 +213,8 @@ internal fun reportsFor(
     onNext: ((AgentTask) -> Unit)? = null,
     promptTimes: List<Long> = emptyList(),
     inspect: ((String, String, String) -> Unit)? = null,
+    compareRun: String? = null,
+    onCompare: (() -> Unit)? = null,
     recover: (@Composable (AgentTask) -> Unit)? = null,
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
@@ -201,7 +231,7 @@ internal fun reportsFor(
                     httpStatus(task.error.takeIf { task.runId == report.runId }).orEmpty().removeSuffix(" · ")
                 AgentTaskStatus.INTERRUPTED -> stringResource(R.string.reply_interrupted)
                 else -> maskText(report.summary).ifBlank { stringResource(R.string.reply_empty) }
-                    .let { if (task.isFinalStage) it.replace(Regex("(?<!\\n)\\n(?!\\n)"), "\n\n") else it }
+                    .let { if (task.isFinalStage) reportProse(it).replace(Regex("(?<!\\n)\\n(?!\\n)"), "\n\n") else it }
             }
             val open = { onOpen(task.id, report.runId) }
             val reply = remember(task, report.runId) { task.runSnapshot(report.runId)?.messages?.singleOrNull() }
@@ -260,6 +290,7 @@ internal fun reportsFor(
                     val calls = steps.timelineRows()
                     val details = stringResource(R.string.route_open_run)
                     val showMore = (fold || full != null) && source == null
+                    val showCompare = onCompare != null && report.runId == compareRun && task.runId == report.runId
                     val showNext = onNext != null && task.runId == report.runId && task.nextSuggestion() != null
                     val showQuote = !published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
                         references != null && reply.text.isNotBlank()
@@ -279,6 +310,10 @@ internal fun reportsFor(
                                         reply.id, task.id, report.runId))
                                 }
                             }
+                            if (showCompare) {
+                                ChatAction(AiIcons.AccountTree, stringResource(R.string.compare_reports),
+                                    "chat-compare-${report.runId}") { onCompare() }
+                            }
                             if (showNext) {
                                 ChatAction(AiIcons.PlaylistAdd, stringResource(R.string.stage_adopt),
                                     "chat-next-${report.runId}") { onNext(task) }
@@ -293,7 +328,7 @@ internal fun reportsFor(
                             report.runId, report.status, stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
                             open, steps = calls,
                             onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
-                            action = actions.takeIf { showMore || showQuote || showNext },
+                            action = actions.takeIf { showMore || showQuote || showNext || showCompare },
                         )
                     }
                 }

@@ -8,4 +8,8 @@
     <string name="goal_investigate">Verify two original reports and ask me if needed</string>
     <string name="goal_extra">Use configured research and workspace. Confirm each network or file read.</string>
     <string name="goal_checking">Verifying sources</string>
+    <string name="compare_reports">Compare these reports</string>
+    <string name="compare_prompt">Compare both reports, explain any disagreement and suggest what to do next.</string>
+    <string name="compare_loop">Review independently and revise once if needed (up to 4 extra model calls)</string>
+    <string name="compare_tomorrow">Start verification tomorrow at 9 AM</string>
 </resources>

@@ -2,6 +2,10 @@
 
 ## (unreleased)
 
+- Add opt-in `TaskRouter.withRequiredResults` for investigations that must read pinned reports before delivery. Existing summary-based callers are unchanged.
+
+- Compare two recent reports from chat and optionally schedule an independent review with one revision. Keep source links with the final answer. Show the full HTTPS target for single-URL fetch approvals.
+
 - Let personal assistant users schedule a two-report investigation and respond in the original chat. File and network reads require a separate opt-in and individual approvals.
 
 - Add `ReadRecoveryWorker.enqueueLocal` for on-device reads. The Demo can retry an opted-in interrupted synthesis once and consult original reports before requesting a decision.

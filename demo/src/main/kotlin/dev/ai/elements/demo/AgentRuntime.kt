@@ -969,7 +969,7 @@ class AgentRuntime(
             val refs = task.dependencies().required
             fun source(row: AgentTask) = refs.any { it.taskId == row.id && it.runId == row.runId } &&
                 sameGoalOwner(row, task) && sharedWithChat(row) && live()
-            val reader = router.resultReader(task.conversationId, ::source)
+            val reader = pinnedReportReader(router.resultReader(task.conversationId, ::source), refs)
             val tools = additionalReads(task, profile, ::live)
             val agent = AgentHarness(model, capabilities = {
                 listOf(taskInvestigation(reader, verifyDecision = true) { true }, StaticCapability(
@@ -984,7 +984,7 @@ class AgentRuntime(
             })
             val decisions = investigationApprover(task, taskRuntime().tasks, approver)
             val backend = agent.backend(decisions).reviewFirstQuestion().guardModelRequests(::live)
-            val scoped = router.withCoordinatedContext(task.conversationId, backend, 2, ::source)
+            val scoped = router.withRequiredResults(task.dependencies(), backend, ::source)
             emitAll(scoped.stream(listOf(history.last())))
             check(live())
             return@flow

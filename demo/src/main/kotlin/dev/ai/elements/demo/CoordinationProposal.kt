@@ -24,6 +24,7 @@ internal data class GoalDraft(
     val staged: Boolean = false,
     val review: Boolean = false,
     val tomorrow: Boolean = false,
+    val investigate: Boolean = false,
 ) {
     val repairCount get() = if (repairOf == null) null else repairInputs.size - selected.size
 

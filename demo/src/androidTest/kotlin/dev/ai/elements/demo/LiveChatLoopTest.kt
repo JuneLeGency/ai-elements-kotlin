@@ -1,0 +1,208 @@
+package dev.ai.elements.demo
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.demo.data.ResearchSettings
+import dev.ai.elements.harness.runtime.AgentTask
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalTestApi::class)
+class LiveChatLoopTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun comparePublicSourcesFromChat() {
+        val args = InstrumentationRegistry.getArguments()
+        val port = args.getString("chatPort")?.toIntOrNull()
+        assumeTrue(port != null && port in 1024..65535)
+        val inst = InstrumentationRegistry.getInstrumentation()
+        check(inst.targetContext.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        val page = "https://raw.githubusercontent.com/androidx/androidx/androidx-main/work/work-runtime/src/main/java/androidx/work/PeriodicWorkRequest.kt"
+        val model = requireNotNull(args.getString("modelId"))
+        val profile = ProviderProfile("live-chat-loop", "Qwen4", ProviderKind.OPENAI, "http://127.0.0.1:$port/v1", model, useTools = true)
+        val app = resetDemoApp(profile)
+        app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
+        app.leanAgent()
+        app.agents.update { it.copy(research = ResearchSettings(
+            web = true, guides = true, tasks = true, hosts = setOf("raw.githubusercontent.com"))) }
+        app.settings.selectChatMode(true)
+        fun node(tag: String): SemanticsNodeInteraction {
+            compose.waitUntil(18000) { compose.onAllNodesWithTag(tag, true).fetchSemanticsNodes().size == 1 }
+            return compose.onNodeWithTag(tag, true)
+        }
+        fun tap(tag: String) { node(tag).performScrollTo().assertIsDisplayed().performClick() }
+        fun shot(name: String, dialog: Boolean = false) {
+            compose.onNodeWithTag("task-center-panel").assertDoesNotExist()
+            val root = if (dialog) compose.onNode(isDialog()) else compose.onRoot()
+            app.filesDir.resolve("loop-$name.png").outputStream().use {
+                check(root.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        val previous = java.net.ProxySelector.getDefault()
+        val tunnel = args.getString("sourceRelay") == "yes"
+        val tomorrow = args.getString("tomorrow") == "yes"
+        val zone = java.time.ZoneId.of("Asia/Shanghai")
+        val start = java.time.Instant.parse("2026-12-31T15:59:00Z")
+        if (tomorrow) app.dependentGoals.useFixtureClock(java.time.Clock.fixed(start, zone))
+        if (tunnel) java.net.ProxySelector.setDefault(object : java.net.ProxySelector() {
+            override fun select(uri: java.net.URI): List<java.net.Proxy> =
+                if (uri.scheme == "https" && uri.host == "raw.githubusercontent.com")
+                    listOf(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress("127.0.0.1", port!!)))
+                else previous?.select(uri) ?: listOf(java.net.Proxy.NO_PROXY)
+            override fun connectFailed(uri: java.net.URI, sa: java.net.SocketAddress, ioe: java.io.IOException) = Unit
+        })
+        try {
+            runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow)
+        } finally {
+            if (tomorrow) app.dependentGoals.useFixtureClock(null)
+            if (tunnel) java.net.ProxySelector.setDefault(previous)
+        }
+    }
+
+    private fun runChatActivity(
+        app: DemoApplication, page: String, node: (String) -> SemanticsNodeInteraction,
+        tap: (String) -> Unit, capture: (String, Boolean) -> Unit, tomorrow: Boolean,
+    ) {
+        fun shot(name: String, dialog: Boolean = false) = capture(name, dialog)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: ChatViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+            val owner = vm.conversationId.value
+            fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+            fun row(id: String) = rows().single { it.id == id }
+            fun submit(text: String): String {
+                val count = rows().size
+                compose.submitTaskText(text)
+                scenario.hideKeyboard()
+                compose.waitUntil(15000) { rows().size > count }
+                return rows().last().id
+            }
+            fun report(id: String): TaskReport {
+                compose.waitUntil(90000) {
+                    row(id).needsAttention || app.personalAutomation.reports.value.any { it.taskId == id }
+                }
+                check(row(id).status == AgentTaskStatus.COMPLETED) { "Task status: ${row(id).status}, ${row(id).error}" }
+                return app.personalAutomation.reports.value.single { it.taskId == id }
+            }
+            fun calls(task: AgentTask) = task.messages.last().parts.filterIsInstance<ToolPart>()
+            fun verifySource(id: String, tool: String): TaskReport {
+                val result = report(id)
+                val read = calls(row(id)).single { it.name == tool }
+                check(read.state == ToolState.OUTPUT_AVAILABLE) { "$tool: ${read.errorText}" }
+                check("15" in read.output.orEmpty()) { "No interval in $tool result" }
+                assertTrue("15" in result.summary && result.sources.isNotEmpty())
+                return result
+            }
+            try {
+                node("prompt-input")
+                val guide = submit("在知识库搜索「重复计划的最短间隔」，用一句话告诉我结果。")
+                val first = verifySource(guide, "search_knowledge")
+                val online = submit("请阅读 AndroidX 公开源码 $page ，用一句话回答周期任务的最短间隔。")
+                compose.waitUntil(45000) { row(online).needsAttention || !row(online).isActive }
+                node("approve")
+                compose.onNodeWithText(page, useUnmergedTree = true).assertIsDisplayed()
+                val pending = row(online)
+                val call = calls(pending).single { it.id == pending.approvalId }
+                assertEquals("web_fetch", call.name)
+                assertEquals(page, Json.parseToJsonElement(call.input).jsonObject.getValue("url").jsonPrimitive.content)
+                shot("approval")
+                tap("approve")
+                compose.waitUntil(10000) { !row(online).needsAttention }
+                val second = verifySource(online, "web_fetch")
+                assertTrue(second.sources.any { it.url == page })
+                val compare = "chat-compare-${second.runId}"
+                node(compare).performScrollTo()
+                shot("sources")
+                tap(compare)
+                node("goal-investigate").assertIsOn()
+                node("goal-source-$guide").assertIsOn()
+                node("goal-source-$online").assertIsOn()
+                node("goal-instruction").performTextReplacement("核对两份资料，用一句中文说明 WorkManager 重复任务的最短间隔，写出数字。")
+                scenario.hideKeyboard()
+                tap("goal-loop")
+                if (tomorrow) tap("stage-tomorrow")
+                shot("goal", true)
+                node("goal-commit").assertIsEnabled().assertIsDisplayed().performClick()
+                compose.waitUntil(15000) { rows().size == 4 }
+                val investigation = rows().single { it.investigates }
+                val final = rows().single { it.isFinalStage }
+                assertTrue(final.autoReview)
+                assertEquals(setOf(first.runId, second.runId), investigation.dependencies().required.map { it.runId }.toSet())
+                val check = report(investigation.id)
+                check(calls(row(investigation.id)).count { it.name == "read_task_result" && it.state == ToolState.OUTPUT_AVAILABLE } == 2)
+
+                assertTrue("15" in check.summary)
+                if (tomorrow) {
+                    val goals = app.dependentGoals
+                    val zone = goals.clock().zone
+                    val due = java.time.Instant.parse("2027-01-01T01:00:00Z")
+                    assertEquals(due.toEpochMilli(), final.stageDeadline)
+                    fun wake(at: java.time.Instant): dev.ai.elements.harness.runtime.ReadRecoveryResult {
+                        goals.useFixtureClock(java.time.Clock.fixed(at, zone))
+                        return kotlinx.coroutines.runBlocking { goals.recoverDeadline(final.id, final.runId) }
+                    }
+                    assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.WAIT_FOR_NETWORK, wake(due.minusMillis(1)))
+                    assertEquals(AgentTaskStatus.QUEUED, row(final.id).status)
+                    val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
+                        java.text.DateFormat.SHORT).format(java.util.Date(final.stageDeadline))
+                    node("chat-run-${final.runId}").performScrollTo()
+                    compose.onNodeWithText(app.getString(R.string.stage_time, time), useUnmergedTree = true).assertIsDisplayed()
+                    shot("waiting")
+                    assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.COMPLETED, wake(due))
+                    assertEquals(dev.ai.elements.harness.runtime.ReadRecoveryResult.STALE, wake(due.plusMillis(1)))
+                }
+                val result = report(final.id)
+                assertTrue(result.sources.any { it.url == page })
+                assertTrue(result.sources.any { it.url == first.sources.first().url })
+                assertNotNull(row(final.id).nextSuggestion())
+                assertTrue("15" in result.summary)
+                assertTrue(rows().all { it.attempts.size == 1 })
+                assertNull(vm.taskPanel.value)
+                val next = "chat-next-${final.runId}"
+                node(next).performScrollTo()
+                shot("result")
+                tap(next)
+                node("goal-source-${final.id}").assertIsOn()
+                assertEquals(4, rows().size)
+                shot("proposal", true)
+                compose.onNodeWithText(app.getString(R.string.cancel)).performClick()
+                compose.waitUntilDoesNotExist(hasTestTag("goal-selection"), 10000)
+                assertEquals(4, rows().size)
+                val choice = submit("用单选表单让我选提醒时段，标题为时段，选项为上午、下午。选完后只回复所选时段，先不设提醒。")
+                compose.waitUntil(40000) { row(choice).needsAttention || !row(choice).isActive }
+                assertEquals(AgentTaskStatus.WAITING_INPUT, row(choice).status)
+                tap("input-option-时段-下午")
+                node("input-option-时段-下午").assertIsSelected()
+                shot("question")
+                tap("input-submit")
+                compose.waitUntil(15000) { !row(choice).needsAttention }
+                val ack = report(choice)
+                assertTrue("下午" in ack.summary)
+                assertEquals("INPUT_ACCEPTED", row(choice).attempts.single().decisions.single().outcome)
+                node("chat-report-${ack.runId}").performScrollTo()
+                shot("answered")
+                assertNull(vm.taskPanel.value)
+            } catch (e: Throwable) {
+                runCatching { shot("failure") }
+                throw e
+            } finally {
+                scenario.onActivity { vm.dismissGoal() }
+                app.settings.setPersonalMode(false)
+            }
+        }
+    }
+}

@@ -288,6 +288,17 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         // Persist the delivered turn's evidence in the same record as its summary. A later
         // follow-up may replace the active turn before this report is opened again.
         val sources = task.reportSources()
+        // Carry the selected references in the same commit as the final report. A link is
+        // provenance, not a claim that the reviewer independently fetched the page.
+        val upstream = if (task.isFinalStage && task.autoReview && task.status == AgentTaskStatus.COMPLETED)
+            task.dependencies().required.mapNotNull { ref ->
+                history.value.singleOrNull {
+                    it.taskId == ref.taskId && it.runId == ref.runId &&
+                        it.conversationId == task.conversationId && it.status == AgentTaskStatus.COMPLETED
+                }
+            } else emptyList()
+        val links = (sources + upstream.flatMap { it.sources }).distinctBy { it.url }.take(6)
+        val metadata = (task.reportSourceDetails() + upstream.flatMap { it.sourceDetails }).associateBy { it.url }
         val title = when {
             task.isDraftStage -> app.getString(R.string.stage_draft) + " · " + task.goal
             task.isFinalStage -> app.getString(R.string.stage_verify) + " · " + task.goal
@@ -296,7 +307,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         val recovery = app.reconcilePublication(task)
         val record = TaskReport(
             task.id, task.runId, task.conversationId, task.status, maskText(title), summary,
-            task.finishedAt ?: System.currentTimeMillis(), sources, task.reportSourceDetails(), recovery,
+            task.finishedAt ?: System.currentTimeMillis(), links, links.mapNotNull { metadata[it.url] }, recovery,
             summaryTruncated = summary.length < text.length,
         )
         saveHistory(history.value + record) {

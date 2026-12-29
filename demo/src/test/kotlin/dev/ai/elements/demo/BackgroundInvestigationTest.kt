@@ -18,6 +18,8 @@ import dev.ai.elements.demo.data.CapabilitySettings
 import dev.ai.elements.demo.data.ResearchSettings
 import dev.ai.elements.demo.data.SearchSettings
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import dev.ai.elements.harness.runtime.TaskDependency
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -39,6 +41,30 @@ class BackgroundInvestigationTest {
         assertNotEquals(full, investigationReads(profile, configured.copy(research = configured.research.copy(revision = "new")), true))
         assertFalse("web_search" in investigationReads(profile, configured.copy(search = configured.search.copy(tasks = false)), true).names)
         assertThrows(IllegalArgumentException::class.java) { investigationReads(profile.copy(useTools = false), configured, true) }
+    }
+
+    @Test fun selectedReportCannotBeReboundByTheModelOrByListMutation() = runBlocking {
+        val refs = mutableListOf(TaskDependency("a", "first"), TaskDependency("b", "second"))
+        val observed = mutableListOf<JsonObject>()
+        val reader = pinnedReportReader(object : AgentTool {
+            override val name = "read_task_result"
+            override val description = name
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject): String {
+                observed += arguments
+                return "receipt"
+            }
+        }, refs)
+        refs.reverse()
+        val first = mapOf("source" to JsonPrimitive(1))
+        reader.execute(JsonObject(first))
+        reader.execute(JsonObject(mapOf("source" to JsonPrimitive(2))))
+        for (bad in listOf(first + ("runId" to JsonPrimitive("other")), mapOf("source" to JsonPrimitive(3)),
+            mapOf("source" to JsonPrimitive("1")))) {
+            assertTrue(runCatching { reader.execute(JsonObject(bad)) }.isFailure)
+        }
+        assertEquals(listOf("first", "second").map(::JsonPrimitive), observed.map { it["runId"] })
+        assertEquals(listOf("a", "b").map(::JsonPrimitive), observed.map { it["taskId"] })
     }
 
     @Test fun approvalRequiresTheSameLiveInvocationWithArguments() = runBlocking {

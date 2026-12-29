@@ -1,5 +1,7 @@
 # Roadmap
 
+✅ **[Chat comparison](../develop/testing.md#chat-loop-eval)** · Xiaomi Mi 9 with both Qwen4 variants on RTX 5090 exercised chat controls for local knowledge, approved AndroidX source retrieval, pinned lookups, independent review, next-step drafts and clarification. The year boundary was simulated in the app. Source retrieval used a test-only HTTPS tunnel.
+
 ✅ **[Scheduled investigation](../guides/personal-agent.md#background-investigation)** · Qwen4 original and SC117 each passed 5/5 simulated next-day trials on Mi 9. Workers compared two synthetic reports without a follow-up and answered directly, requested a decision or obtained file approval. Responses used the parent API. No overnight or live search claim.
 
 ✅ **[Unattended recovery and clarification](../develop/testing.md#task-read-eval)** · With background execution allowed on Xiaomi Mi 9, Qwen4 original and SC117 each passed two cases. All four syntheses delivered before reopening, with recovery requests after 17.34–17.42 seconds. On follow-up the parent checked two synthetic reports and either answered directly or requested a simulated choice.

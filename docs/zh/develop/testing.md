@@ -61,6 +61,18 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 使用 `--background resolve`、`--background ask` 或 `--background file` 直接验证后台核验。测试时钟从 23:59 推进到次日 09:00，调用正式到期处理入口，不改系统时间。每轮仅提交一次核验目标。分别检查证据充分、需要补充信息和需要批准读取工作区合成文件三条路径。回传通过原会话接口模拟，不点击界面。本组不测试系统实际隔夜唤醒。
 
+### 主聊天实机链路 { #chat-loop-eval }
+
+在同样的隔离包上使用下列命令。会重置隔离包的会话和设置，需解锁并保持亮屏。输出目录必须尚不存在。测试点击聊天输入框、网页审批、双报告核对、独立复核、下一步建议和澄清表单。检查内置知识库和 AndroidX 源码的工具输出、原始链接、任务轮次及真实模型请求阶段。测试会读取公开网页，输出目录包含测试截图和日志。
+
+```sh
+python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL" --chat-ui "$OUTPUT"
+```
+
+手机无法直连源码站时可加 `--source-relay`。只有测试进程通过本机透传一条到 `raw.githubusercontent.com:443` 的连接，HTTPS 证书仍由手机验证。
+
+加 `--tomorrow` 可在界面勾选次日复核，使用应用测试时钟模拟跨年。验证提前一毫秒仍在排队、到期执行、重复唤醒失效。不会改动手机时钟，也不测试真实隔夜唤醒。
+
 ## 本地只读修复评测 { #adaptive-eval }
 
 在已授权的本地模型会话中设置 `LIVE_OPENAI_BASE_URL=http://127.0.0.1:PORT/v1` 和 `LIVE_OPENAI_MODEL`。使用实际回环端口和该服务的模型 ID。共享 GPU 需要由调用方持有租约，直到整个评测完成。不同模型按顺序运行，避免并发写入同一份 JUnit 报告。

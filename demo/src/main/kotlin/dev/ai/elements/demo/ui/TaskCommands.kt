@@ -56,7 +56,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
     var review by remember(draft.nonce) { mutableStateOf(draft.review) }
     var staged by remember(draft.nonce) { mutableStateOf(draft.staged) }
     var loop by remember(draft.nonce) { mutableStateOf(false) }
-    var investigate by remember(draft.nonce) { mutableStateOf(false) }
+    var investigate by remember(draft.nonce) { mutableStateOf(draft.investigate) }
     var extra by remember(draft.nonce) { mutableStateOf(false) }
     var recover by remember(draft.nonce) { mutableStateOf(false) }
     var useNote by remember(draft.nonce) { mutableStateOf(false) }
@@ -74,7 +74,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                     Text(stringResource(R.string.stage_repair_detail, draft.selected.size, it),
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("stage-repair-info"))
                 }
-                if (!repairing) Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
+                if (!repairing && !investigate) Text(stringResource(R.string.goal_after_help), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(text, { text = it }, label = { Text(stringResource(R.string.goal_after_prompt)) },
                     modifier = Modifier.fillMaxWidth().testTag("goal-instruction"))
                 Row(Modifier.fillMaxWidth().testTag("goal-review").toggleable(review) { review = it },
@@ -85,6 +85,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                 if (!repairing && !staged && !useNote && !recover && (investigate || vm.runtime.canInvestigate(false))) {
                     Row(Modifier.fillMaxWidth().testTag("goal-investigate").toggleable(investigate) {
                         investigate = it
+                        loop = false
                         tomorrow = false
                         extra = false
                     }, verticalAlignment = Alignment.CenterVertically) {
@@ -107,12 +108,12 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
                 if (staged || (investigate && !review)) Row(Modifier.fillMaxWidth().testTag("stage-tomorrow").toggleable(tomorrow) { tomorrow = it },
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(tomorrow, null)
-                    Text(stringResource(R.string.stage_tomorrow))
+                    Text(stringResource(if (investigate && !loop) R.string.compare_tomorrow else R.string.stage_tomorrow))
                 }
-                if (staged) Row(Modifier.fillMaxWidth().testTag("goal-loop").toggleable(loop) { loop = it },
+                if (staged || investigate) Row(Modifier.fillMaxWidth().testTag("goal-loop").toggleable(loop) { loop = it },
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(loop, null)
-                    Text(stringResource(R.string.goal_verify_loop))
+                    Text(stringResource(if (investigate) R.string.compare_loop else R.string.goal_verify_loop))
                 }
                 if (!investigate && vm.runtime.canUseGoalNote()) Row(Modifier.fillMaxWidth().testTag("goal-note")
                     .toggleable(useNote) { useNote = it }, verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +165,7 @@ private fun GoalSelection(vm: ChatViewModel, draft: GoalDraft, current: List<Age
             }
         },
         confirmButton = { TextButton(onClick = { vm.confirmGoal(draft, selected, text, review, staged,
-                if ((staged || (investigate && !review)) && tomorrow) vm.nextReviewTime() else 0L, staged && loop, useNote,
+                if ((staged || (investigate && !review)) && tomorrow) vm.nextReviewTime() else 0L, (staged || investigate) && loop, useNote,
                 recover && !repairing && !review && !staged && !useNote, investigate, investigate && extra) },
             enabled = text.trim().length in 1..2000 && selected.isNotEmpty() &&
                 (!investigate || (selected.size == 2 && vm.runtime.canInvestigate(extra))) &&
@@ -212,6 +213,23 @@ private fun GoalProgress(vm: ChatViewModel, task: AgentTask, tasks: List<AgentTa
 }
 
 private fun problem(t: AgentTask) = t.status == AgentTaskStatus.FAILED || t.status == AgentTaskStatus.INTERRUPTED
+
+/** Offer the last two independent deliveries only while both exact runs remain current. */
+internal fun comparisonPair(
+    owner: String, tasks: List<AgentTask>, reports: List<TaskReport>, eligible: (AgentTask) -> Boolean,
+): List<AgentTask> {
+    val current = tasks.filter { it.conversationId == owner }.associateBy { it.id }
+    val latest = reports.asReversed().asSequence().filter { it.conversationId == owner }
+        .mapNotNull { report ->
+            current[report.taskId]?.takeIf {
+                it.runId == report.runId && report.status == AgentTaskStatus.COMPLETED &&
+                    it.status == report.status && report.summary.isNotBlank() && eligible(it)
+            }
+        }.distinctBy { it.id }.take(2).toList()
+    if (latest.size != 2 || latest.any { it.isDependentGoal }) return emptyList()
+    if (current.values.any { it.isActive && it.isDependentGoal }) return emptyList()
+    return latest.reversed()
+}
 
 internal data class CoordinationState(
     val delivered: Map<Pair<String, String>, TaskReport>,

@@ -29,7 +29,14 @@ def main():
     parser.add_argument("--conflict", action="store_true", help="Stop the fixture mid-synthesis, resume and compare two reports")
     parser.add_argument("--unattended", choices=("ask", "resolve"), help="Kill the isolated process and wait for OS recovery")
     parser.add_argument("--background", choices=("ask", "resolve", "file"), help="Simulate next-day investigation without another prompt")
+    parser.add_argument("--chat-ui", type=Path, help="Drive the real chat on a disposable fixture and save evidence here")
+    parser.add_argument("--source-relay", action="store_true", help="Allow one TLS tunnel to raw.githubusercontent.com for this test process")
+    parser.add_argument("--tomorrow", action="store_true", help="Advance only the chat fixture clock across midnight")
     args = parser.parse_args()
+    if (args.tomorrow or args.source_relay) and not args.chat_ui:
+        parser.error("--tomorrow and --source-relay require --chat-ui")
+    if args.chat_ui and (args.unattended or args.background or args.conflict):
+        parser.error("--chat-ui runs a separate journey")
     if args.background and (args.unattended or args.conflict):
         parser.error("--background is a separate scenario")
     decision = args.background or args.unattended
@@ -54,6 +61,9 @@ def main():
     app = fixture("debug")
     test = fixture("androidTest/debug")
     require(test == app + ".test", "Mismatched test package")
+    if args.chat_ui:
+        from chat_loop import run_chat
+        return run_chat(args, device, app, test)
     session = secrets.token_hex(12)
     count = 2 if args.conflict else 1
     codes = ["BC-" + secrets.token_hex(4).upper() for _ in range(count)]
@@ -133,7 +143,8 @@ def main():
                     woke.set()
                 stages.append("resume")
             elif "excerpt" not in stages:
-                require(not any(c in str(body) for c in codes) and joint not in str(body) and "resultTruncated" in str(messages), "Invalid excerpt")
+                require(not any(c in str(body) for c in codes) and joint not in str(body) and (
+                    "Lookup required" if args.background else "resultTruncated") in str(messages), "Invalid excerpt")
                 stages.append("excerpt")
             else:
                 tools = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}

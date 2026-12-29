@@ -97,6 +97,12 @@ Within one process, overlapping `FileBackgroundToolResults.bind` streams cannot 
 
 ### Scheduled comparison of two reports { #background-investigation }
 
+When the latest two independent tasks have reported back in personal mode, select **Compare these reports** on the newest reply. Review the preselected runs, goal and permissions before starting.
+
+Independent review queues both stages atomically. Investigation reads the original reports. Review uses their selected summaries and the investigation result. A separate model context accepts, requests revision or stops. One revision is allowed, with up to four model requests for review. Scheduling for tomorrow delays review until 9 a.m. local time. Without review it delays the investigation itself.
+
+On success the chat shows one final reply with upstream references. The next action opens an editable suggestion. Dismissing it starts no work.
+
 Select two source tasks in the personal assistant's follow-on goal and enable original report verification. Optionally hold for manual release or schedule for 9 a.m. the next day. After both reports arrive and the gate opens, the worker can investigate without a follow-up prompt. A missing decision goes to the original chat and is scoped to that run.
 
 Only report lookup and questions are enabled by default. Opt in separately to configured task research and the app workspace. File and network reads require individual approval. Shared mounts are excluded. The host rechecks the recipient, source runs and grants. The limit is eight tool calls and 30 minutes including user wait time. A scheduled start applies to queued work only. Automatic restart of interrupted tool runs is disabled.
@@ -412,6 +418,8 @@ Keep the router instance. Call `detach(conversationId)` when the user sends a ne
 `withTaskContext` wraps the entire parent turn. It adds up to eight task records and one recent result summary to a copy of the latest user message. In apps that switch providers, use the `include` predicate to filter by permitted provider and delivery policy before adding any context.
 
 ### Look up an incomplete result { #read-task-result }
+
+For mandatory checks, register `resultReader` and use `withRequiredResults(dependencies, backend, permitted)` on the same `TaskRouter`. The initial context indexes one or two exact runs without including their results. The host supplies recipient and delivery checks. Missing runs, revoked access or incomplete reads prevent successful delivery. Text and files produced before all reads are dropped. Tool and usage events still flow. A lookup proves access to the receipt, not the correctness of a conclusion.
 
 Register `router.resultReader(conversationId, mayRead)` on the parent agent and wrap its entire turn with `withCoordinatedContext` on the same router. The Demo opts in for automatic personal routing with eligible tasks.
 

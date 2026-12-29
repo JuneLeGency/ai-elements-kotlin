@@ -371,14 +371,19 @@ private fun ChatPane(
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
         }
         val visibleTasks = timelineTasks(currentTasks)
+        val pair = if (personal && viewModel.runtime.canInvestigate(false)) {
+            comparisonPair(conversationId, visibleTasks, deliveries, viewModel.runtime::coordinates)
+        } else emptyList()
         val running = policy.backgroundRuns(conversationId, visibleTasks)
         val visible = running.map { it.runId } + deliveries.filter { it.conversationId == conversationId }.map { it.runId }
         submittedRows(currentTasks, visible.toSet()) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
-            currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(), respond = { taskId, runId ->
+            currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(),
+            queuedDeadlines(visibleTasks), respond = { taskId, runId ->
             if (runId in directRuns) selectedRun = runId else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
-            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect) { task ->
+            reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect,
+                compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) }) { task ->
                 // The prominent recovery prompt goes away when the receipt is read.
                 // Keep recovery on the original chat row, never on an obsolete attempt.
                 if (interrupted?.id != task.id && viewModel.runtime.ownsChatTask(task) &&

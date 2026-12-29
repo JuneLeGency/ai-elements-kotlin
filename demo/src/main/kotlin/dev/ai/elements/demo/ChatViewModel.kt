@@ -145,6 +145,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         pendingGoal.value = GoalDraft(owner, runtime.routeOwner(providers.selected), instruction, choices)
     }
 
+    internal fun compareReports(pair: List<AgentTask>) {
+        val owner = conversationId.value
+        val choices = candidates(owner)
+        if (!settings.personalMode.value || !runtime.canInvestigate(false) ||
+            pair.size != 2 || pair.distinctBy { it.id }.size != 2 || pair.any { ref ->
+                ref.conversationId != owner || choices.none {
+                    it.id == ref.id && it.runId == ref.runId && it.status == AgentTaskStatus.COMPLETED
+                }
+            }) return
+        pendingGoal.value = GoalDraft(owner, runtime.routeOwner(providers.selected),
+            demo.getString(R.string.compare_prompt), choices,
+            selected = pair.mapTo(linkedSetOf()) { it.id }, investigate = true)
+    }
+
     internal fun startReadyGoal(expected: AgentTask) {
         viewModelScope.launch {
             taskAction {
@@ -196,7 +210,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (conversationId.value != draft.conversation || !settings.personalMode.value ||
                     runtime.routeOwner(providers.selected) != draft.owner || text.trim().length !in 1..2000 ||
                     ids.size !in 1..4) return@taskAction false
-                if (investigate && (staged || draft.repairOf != null || recover || loop || useNote || ids.size != 2))
+                if (investigate && (staged || draft.repairOf != null || recover || useNote || ids.size != 2))
                     return@taskAction false
                 val note = if (useNote) runtime.pinGoalNote() else ""
                 if (conversationId.value != draft.conversation || runtime.routeOwner(providers.selected) != draft.owner)
@@ -208,10 +222,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             it.conversationId == draft.conversation && runtime.coordinates(it) }
                     }) return@taskAction false
                 val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources)
-                if (staged || draft.repairOf != null) {
+                val chain = staged || (investigate && loop)
+                if (chain || draft.repairOf != null) {
                     require(finalAt >= 0)
                     taskRuntime.submitStagesOnce(draft.conversation, "review-" + draft.nonce,
-                        if (staged) 2 else 1, draft.repairOf) { index, earlier ->
+                        if (chain) 2 else 1, draft.repairOf) { index, earlier ->
                         check(runtime.routeOwner(providers.selected) == draft.owner)
                         // Recheck while the runtime owns the queue lock. A dialog can outlive a source.
                         draft.repairOf?.let { target ->
@@ -222,7 +237,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                                     demo.dependentGoals.repairable(failed, source, allowWaiting = source.id !in draft.selected)
                                 })
                         }
-                        val key = if (index == 0) runtime.goalRoute(plan, review, draft = staged, note = note) else {
+                        val key = if (index == 0) runtime.goalRoute(
+                            plan, review, draft = staged, note = note,
+                            investigateAt = if (investigate) 0L else null, extra = extra,
+                        ) else {
                             val links = dev.ai.elements.harness.runtime.TaskDependencies.capture(draft.conversation, sources + earlier)
                             runtime.goalRoute(links, false, finalAt = finalAt, loop = loop, note = note)
                         }
