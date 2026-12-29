@@ -1,0 +1,17 @@
+<resources>
+    <string name="start_connect">モデルを接続</string>
+    <string name="start_offline">オフラインのサンプルです。自分の依頼にはモデルを接続してください</string>
+    <string name="start_needs_key">先に API キーを設定してください</string>
+    <string name="start_emulator">エミュレータ</string>
+    <string name="start_calculate">割り勘の計算</string>
+    <string name="start_calculate_prompt">4 人で食事代を分けます。(128 + 52) / 4 を計算してください。</string>
+    <string name="start_plan">週末の計画</string>
+    <string name="start_plan_prompt">屋内と屋外の両方を楽しめる週末のプランを考えてください。</string>
+    <string name="start_write">招待状を書く</string>
+    <string name="start_write_prompt">近所のピクニックに誘う短い招待状を書いてください。</string>
+    <string name="start_file">持ち物リスト</string>
+    <string name="start_file_prompt">1 泊 2 日の旅行の持ち物リストを Markdown ファイルで作成してください。</string>
+    <string name="start_outline">スピーチの構成</string>
+    <string name="start_outline_prompt">よい習慣の作り方をテーマに、5 分間のスピーチの構成を考えてください。</string>
+    <string name="start_check_failed">接続できません。アドレス、認証情報、ネットワークを確認してください。</string>
+</resources>

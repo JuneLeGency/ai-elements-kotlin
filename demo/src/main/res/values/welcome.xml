@@ -1,0 +1,17 @@
+<resources>
+    <string name="start_connect">Connect a model</string>
+    <string name="start_offline">Scripted examples · Connect a model for your own tasks</string>
+    <string name="start_needs_key">Add your API key before sending</string>
+    <string name="start_emulator">Emulator</string>
+    <string name="start_calculate">Split a bill</string>
+    <string name="start_calculate_prompt">Calculate (128 + 52) / 4 to split a meal among four friends.</string>
+    <string name="start_plan">Plan a weekend</string>
+    <string name="start_plan_prompt">Plan an easy weekend with indoor and outdoor options.</string>
+    <string name="start_write">Draft an invitation</string>
+    <string name="start_write_prompt">Write a short, friendly invitation to a neighborhood picnic.</string>
+    <string name="start_file">Create a checklist</string>
+    <string name="start_file_prompt">Create a packing checklist for a two-day trip as a Markdown file.</string>
+    <string name="start_outline">Outline a talk</string>
+    <string name="start_outline_prompt">Outline a five-minute talk about building better habits.</string>
+    <string name="start_check_failed">Connection failed. Check the address, credentials and network.</string>
+</resources>

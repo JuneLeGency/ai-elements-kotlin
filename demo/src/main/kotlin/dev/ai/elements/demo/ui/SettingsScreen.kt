@@ -738,6 +738,14 @@ private fun EditorDialog(onDismiss: () -> Unit, content: @Composable () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+internal fun ChatProviderSetup(viewModel: ChatViewModel, profile: ProviderProfile, onDismiss: () -> Unit) {
+    EditorDialog(onDismiss) {
+        ProviderEditor(viewModel, profile, showBack = true, onClose = onDismiss, inDialog = true, fromChat = true)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun ProviderEditor(
     viewModel: ChatViewModel,
     profile: ProviderProfile,
@@ -745,6 +753,7 @@ private fun ProviderEditor(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     inDialog: Boolean = false,
+    fromChat: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val store = viewModel.providers
@@ -752,9 +761,14 @@ private fun ProviderEditor(
     var apiKey by remember(profile.id) { mutableStateOf(store.apiKey(profile.id)) }
     var showKey by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
-    var testResult by remember(profile.id) { mutableStateOf<Result<List<String>>?>(null) }
-    var modelMenu by remember { mutableStateOf(false) }
+    val credentialVersion by store.tokenVersion.collectAsStateWithLifecycle()
+    var testResult by remember(profile.id, draft.baseUrl, apiKey, credentialVersion) {
+        mutableStateOf<Result<List<String>>?>(null)
+    }
+    var modelMenu by remember(testResult) { mutableStateOf(false) }
     val dirty = draft != profile || apiKey != store.apiKey(profile.id)
+    val ready = !fromChat || (draft.name.isNotBlank() && draft.model.isNotBlank() &&
+        draft.baseUrl.isNotBlank() && (!draft.stockKeyRequired() || apiKey.isNotBlank()))
 
     fun save() {
         store.upsert(draft)
@@ -766,13 +780,13 @@ private fun ProviderEditor(
         topBar = {
             TopAppBar(
                 colors = transparentAppBarColors(),
-                title = { Text(draft.name.ifBlank { stringResource(R.string.provider) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(draft.chatTitle().ifBlank { stringResource(R.string.provider) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     if (inDialog) IconButton(onClick = onClose, modifier = Modifier.testTag("provider-close")) { Icon(DemoIcons.Close, stringResource(R.string.close)) }
                     else if (showBack) IconButton(onClick = onClose) { Icon(DemoIcons.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
-                    TextButton(onClick = ::save, enabled = dirty, modifier = Modifier.testTag("provider-save")) { Text(stringResource(R.string.save)) }
+                    if (!fromChat) TextButton(onClick = ::save, enabled = dirty, modifier = Modifier.testTag("provider-save")) { Text(stringResource(R.string.save)) }
                 },
             )
         },
@@ -870,18 +884,25 @@ private fun ProviderEditor(
                     onClick = {
                         scope.launch {
                             testing = true
-                            testResult = runCatching { if (draft.oauth != null) viewModel.listModels(draft) else draft.listModels(apiKey) }
-                            testing = false
+                            try {
+                                testResult = runCatching {
+                                    if (draft.oauth != null) viewModel.listModels(draft) else draft.listModels(apiKey)
+                                }
+                            } finally { testing = false }
                         }
                     },
-                    enabled = !testing,
+                    enabled = !testing && ready,
                     modifier = Modifier.testTag("provider-test"),
                 ) { Text(stringResource(R.string.test_connection)) }
                 Button(
                     onClick = {
+                        val previous = store.selected
                         save()
+                        if (fromChat && previous.id != draft.id) viewModel.runtime.selectEffort(previous, null)
                         store.select(draft.id)
+                        if (fromChat) onClose()
                     },
+                    enabled = ready,
                     modifier = Modifier.testTag("provider-use"),
                 ) { Text(stringResource(R.string.save_use)) }
                 if (testing) LoadingIndicator(Modifier.size(32.dp))
@@ -897,7 +918,7 @@ private fun ProviderEditor(
                         Icon(if (ok) DemoIcons.CheckCircle else DemoIcons.ErrorOutline, null)
                         Text(
                             if (ok) pluralStringResource(R.plurals.connected_models, result.getOrThrow().size, result.getOrThrow().size)
-                            else result.exceptionOrNull()?.message ?: stringResource(R.string.failed),
+                            else stringResource(R.string.start_check_failed),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

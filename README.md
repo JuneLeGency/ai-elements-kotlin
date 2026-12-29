@@ -73,6 +73,8 @@ Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to 
 
 [Recover a missed local lookup](docs/guides/personal-agent.md) with a host-approved read alternative and the original evidence requirements.
 
+[Start with the Demo](docs/develop/demo-app.md#first-chat) using a scripted example or connect a model directly from chat.
+
 [Repair a goal](docs/guides/personal-agent.md#coordination) by replacing unavailable inputs while keeping valid results in their original order.
 
 **Development build** · [Recover a saved file](docs/guides/personal-agent.md#workspace-recovery) after an interruption. The Demo checks the receipt or reconciles a missing response against the original write intent and file bytes. Reuse requires explicit selection. New background requests recheck the selected file version and access at dispatch.

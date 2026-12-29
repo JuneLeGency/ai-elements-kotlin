@@ -132,18 +132,15 @@ import dev.ai.elements.ui.voice.SpeechInput
 import dev.ai.elements.ui.voice.VoiceMode
 import kotlinx.coroutines.launch
 
-/** Starter prompts, in the UI language (the model answers in kind). */
-@Composable
-private fun demoSuggestions(): List<Suggestion> {
-    val resources = LocalResources.current
-    return remember(resources) {
-        listOf(
-            R.string.sugg_browse_prompt to R.string.sugg_browse,
-            R.string.sugg_jsx_prompt to R.string.sugg_jsx,
-            R.string.sugg_agent_loop_prompt to R.string.sugg_agent_loop,
-            R.string.sugg_clipboard_prompt to R.string.sugg_clipboard,
-        ).map { (prompt, label) -> Suggestion(resources.getString(prompt), resources.getString(label)) }
-    }
+private fun Starter.icon() = when (this) {
+    Starter.CONNECT -> DemoIcons.CloudQueue
+    Starter.CALCULATE -> AiIcons.Function
+    Starter.DIAGRAM -> AiIcons.AccountTree
+    Starter.FORM, Starter.WRITE -> AiIcons.Edit
+    Starter.PLAN -> AiIcons.Route
+    Starter.BROWSE -> AiIcons.Language
+    Starter.FILE -> AiIcons.Description
+    Starter.OUTLINE -> AiIcons.Checklist
 }
 
 /**
@@ -404,6 +401,12 @@ private fun ChatPane(
     val canTalk = remember { SpeechRecognizer.isRecognitionAvailable(appContext) }
     var attachments by files
     var providerSheet by remember { mutableStateOf(false) }
+    var setupId by remember { mutableStateOf<String?>(null) }
+    val missingKeys = remember(profiles, tokenVersion, providerSheet, setupId, selectedId) {
+        profiles.filter { (providerSheet || it.id == provider.id) && it.stockKeyRequired() &&
+            viewModel.providers.apiKey(it.id).isBlank() }.mapTo(mutableSetOf()) { it.id }
+    }
+    fun needsSetup(profile: ProviderProfile) = profile.id in missingKeys
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(4)) { uris ->
@@ -438,6 +441,10 @@ private fun ChatPane(
     val selectedReferences = references.selected
     fun submit(text: String, target: SendTarget = routing.primary) {
         if (submittingTask == text || references.busy) return
+        if (needsSetup(provider) && selectedDevice == null) {
+            setupId = provider.id
+            return
+        }
         if (selectedReferences.isNotEmpty()) {
             if (!canReference || text.isBlank() || submittingTask != null) {
                 android.widget.Toast.makeText(context, R.string.ref_direct, android.widget.Toast.LENGTH_LONG).show()
@@ -560,16 +567,33 @@ private fun ChatPane(
             ) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (state.messages.isEmpty() && !state.isBusy && reports.isEmpty()) {
-                        val suggestions = demoSuggestions()
-                        val icons = remember(suggestions) {
-                            suggestions.zip(listOf(AiIcons.Language, AiIcons.Edit, AiIcons.AccountTree, AiIcons.ContentCopy)).toMap()
+                        val resources = LocalResources.current
+                        val choices = welcomeChoices(provider, options, background, selectedDevice != null)
+                        val entries = choices.associateBy { choice ->
+                            val label = resources.getString(choice.label)
+                            Suggestion(choice.prompt?.let { resources.getString(it) } ?: label, label)
                         }
+                        val suggestions = entries.keys.toList()
+                        val icons = entries.mapValues { it.value.icon() }
                         val styled = LocalAiElementStyle.current[AiElementSlot.Suggestion] != null
                         CompositionLocalProvider(LocalSuggestionIcon provides if (styled) icons::get else null) {
                             ChatEmptyState(
                                 title = stringResource(R.string.empty_title),
+                                subtitle = when {
+                                    Starter.CONNECT in choices -> stringResource(R.string.start_offline)
+                                    needsSetup(provider) && selectedDevice == null -> stringResource(R.string.start_needs_key)
+                                    else -> null
+                                },
                                 suggestions = suggestions,
-                                onSelect = { submit(it.text) },
+                                onSelect = { suggestion ->
+                                    when {
+                                        entries[suggestion] == Starter.CONNECT -> providerSheet = true
+                                        needsSetup(provider) && selectedDevice == null -> setupId = provider.id
+                                        input.isNotBlank() || attachments.isNotEmpty() || selectedReferences.isNotEmpty() ->
+                                            input = listOf(input, suggestion.text).filter { it.isNotBlank() }.joinToString("\n")
+                                        else -> submit(suggestion.text)
+                                    }
+                                },
                                 showHero = !compactHeight,
                                 modifier = Modifier.verticalScroll(rememberScrollState()),
                             )
@@ -658,7 +682,7 @@ private fun ChatPane(
                         onSubmit = { routing.alternative?.let { submit(input, it) } },
                     )
                 }
-                ReferenceControls(references, provider.name)
+                ReferenceControls(references, provider.chatTitle())
                 PromptInput(
                     allowQueue = selectedReferences.isEmpty(),
                     value = input,
@@ -667,7 +691,7 @@ private fun ChatPane(
                     onStop = viewModel::stop,
                     busy = state.isBusy && (!background || input.isBlank()),
                     placeholder = if (background) stringResource(R.string.personal_task_prompt)
-                        else stringResource(R.string.message_placeholder, provider.name),
+                        else stringResource(R.string.message_placeholder, provider.chatTitle()),
                     attachments = attachments,
                     onAddAttachment = {
                         pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -699,13 +723,20 @@ private fun ChatPane(
         }
     }
 
+    profiles.singleOrNull { it.id == setupId }?.let { profile ->
+        ChatProviderSetup(viewModel, profile, onDismiss = { setupId = null })
+    }
     if (providerSheet) {
         ProviderSheet(
-            profiles = profiles,
+            profiles = profiles.sortedBy { it.emulatorAddress() },
             selectedId = provider.id,
+            needsSetup = ::needsSetup,
             onSelect = { id ->
-                if (id != provider.id) viewModel.runtime.selectEffort(provider, null)
-                viewModel.providers.select(id)
+                val choice = profiles.single { it.id == id }
+                if (needsSetup(choice)) setupId = id else {
+                    if (id != provider.id) viewModel.runtime.selectEffort(provider, null)
+                    viewModel.providers.select(id)
+                }
                 providerSheet = false
             },
             onManage = { providerSheet = false; onOpenSettings() },
@@ -726,7 +757,7 @@ private fun ProviderButton(provider: ProviderProfile, onClick: () -> Unit) {
             .padding(start = 8.dp, end = 4.dp)
             .testTag("provider-button"),
     ) {
-        Text(provider.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(provider.chatTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(DemoIcons.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -736,6 +767,7 @@ private fun ProviderButton(provider: ProviderProfile, onClick: () -> Unit) {
 private fun ProviderSheet(
     profiles: List<ProviderProfile>,
     selectedId: String,
+    needsSetup: (ProviderProfile) -> Boolean,
     onSelect: (String) -> Unit,
     onManage: () -> Unit,
     onDismiss: () -> Unit,
@@ -751,7 +783,7 @@ private fun ProviderSheet(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
-        LazyColumn(Modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxWidth().testTag("chat-providers")) {
             items(profiles, key = { it.id }) { profile ->
                 ListItem(
                     selected = profile.id == selectedId,
@@ -760,9 +792,14 @@ private fun ProviderSheet(
                         // Protocol and model; an agent server picks its own model, so none is shown.
                         Text(listOfNotNull(profile.kind.label.takeIf { it != profile.name }, profile.model.ifBlank { null }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
+                    trailingContent = when {
+                        needsSetup(profile) -> ({ Icon(DemoIcons.Key, stringResource(R.string.no_key)) })
+                        profile.emulatorAddress() -> ({ Text(stringResource(R.string.start_emulator)) })
+                        else -> null
+                    },
                     leadingContent = { RadioButton(selected = profile.id == selectedId, onClick = null) },
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("provider-${profile.id}"),
-                ) { Text(profile.name) }
+                ) { Text(profile.chatTitle()) }
             }
             item {
                 TextButton(onClick = onManage, modifier = Modifier.padding(16.dp)) {

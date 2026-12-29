@@ -1,0 +1,17 @@
+<resources>
+    <string name="start_connect">連接模型</string>
+    <string name="start_offline">目前是離線範例，連接模型後即可處理自己的任務</string>
+    <string name="start_needs_key">請先設定此模型的金鑰</string>
+    <string name="start_emulator">模擬器</string>
+    <string name="start_calculate">計算聚餐費用</string>
+    <string name="start_calculate_prompt">餐費 128 元，飲料 52 元，四人平分。請計算 (128 + 52) / 4。</string>
+    <string name="start_plan">安排週末</string>
+    <string name="start_plan_prompt">幫我安排一個輕鬆的週末，提供室內和戶外選項。</string>
+    <string name="start_write">寫邀請函</string>
+    <string name="start_write_prompt">寫一份簡短自然的鄰里野餐邀請函。</string>
+    <string name="start_file">建立行李清單</string>
+    <string name="start_file_prompt">為兩天一夜的旅行建立 Markdown 行李清單檔案。</string>
+    <string name="start_outline">整理演講大綱</string>
+    <string name="start_outline_prompt">為五分鐘的演講整理大綱，主題是如何養成好習慣。</string>
+    <string name="start_check_failed">連線失敗，請檢查位址、憑證和網路。</string>
+</resources>

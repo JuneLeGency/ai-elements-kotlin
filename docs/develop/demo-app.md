@@ -6,6 +6,12 @@ Use the Demo to try a complete Android assistant with real Compose controls, loc
 ./gradlew :demo:installDebug
 ```
 
+## First chat { #first-chat }
+
+The development Demo starts with scripted examples. Choose **Connect a model** for your own requests. Stock cloud endpoints with no key open the connection editor. Closing the editor keeps the old connection and your draft. Changing the address or credential clears the previous test result. A model list alone does not verify chat or tool support.
+
+For a self-hosted model, check its address and model ID. Custom keyless endpoints are supported. Presets marked **Emulator** point to the emulator host alias. Check the actual destination before sending a prompt. This local Demo allows HTTP and uses a debug signing key even for release builds. Use trusted test endpoints and synthetic data.
+
 ## Try background work
 
 1. Open **Settings → Background checks**. Start the 30-second test and return Home. Reopen this screen to see the actual delay and whether the app process restarted. The probe needs no model, and works without notification access.

@@ -77,6 +77,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 [只读补查](docs/zh/guides/personal-agent.md)可在宿主明确允许的范围内替换失败的读取，保留原验收条件。
 
+[首次使用 Demo](docs/zh/develop/demo-app.md#first-chat) 时可体验离线示例，或直接从聊天连接模型。
+
 [修复依赖](docs/zh/guides/personal-agent.md#coordination)时只需替换失效项，已确认的结果保留原顺序。
 
 开发版支持[中断后继续使用已保存的文件](docs/zh/guides/personal-agent.md#workspace-recovery)。若文件已提交但回执尚未保存，Demo 自动核对写前指纹、原工具调用和文件内容，再由用户选择引用。新入队的后台文件请求会保留原版本，派发前复核授权和文件。

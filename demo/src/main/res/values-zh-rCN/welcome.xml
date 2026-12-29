@@ -1,0 +1,17 @@
+<resources>
+    <string name="start_connect">连接模型</string>
+    <string name="start_offline">当前是离线示例，连接模型后可处理自己的任务</string>
+    <string name="start_needs_key">请先配置此模型的密钥</string>
+    <string name="start_emulator">模拟器</string>
+    <string name="start_calculate">算一笔聚餐费</string>
+    <string name="start_calculate_prompt">聚餐费用 128 元，饮料 52 元，四个人平分。请计算 (128 + 52) / 4。</string>
+    <string name="start_plan">安排周末</string>
+    <string name="start_plan_prompt">帮我安排一个轻松的周末，包含室内与户外备选方案。</string>
+    <string name="start_write">写一份邀请函</string>
+    <string name="start_write_prompt">帮我写一份简短自然的邻里野餐邀请函。</string>
+    <string name="start_file">生成行李清单</string>
+    <string name="start_file_prompt">为两天一夜的旅行生成一份 Markdown 格式的行李清单文件。</string>
+    <string name="start_outline">整理演讲提纲</string>
+    <string name="start_outline_prompt">为五分钟的演讲整理提纲，主题是如何养成好习惯。</string>
+    <string name="start_check_failed">连接失败，请检查地址、凭证和网络。</string>
+</resources>
