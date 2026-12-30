@@ -112,6 +112,13 @@ class ModelRouterTest {
         return ex as ChatBackendException
     }
 
+    @Test fun explicitOutputLimitNeverFallsBackOrLosesItsType() = runBlocking<Unit> {
+        replies.add(Reply(200, """{"message":{"content":"partial"},"done":true,"done_reason":"length"}""" + "\n"))
+        val failure = router.model(profile, { true }).failure()
+        assertTrue(failure.isOutputTruncated)
+        assertEquals(listOf("first"), models)
+    }
+
     @Test fun aLaterTurnDoesNotInheritThePreviousTurnsIdleSocket() = runBlocking<Unit> {
         val binding = router.model(profile, { true })
         replies.addAll(listOf(Reply(200, finish), Reply(200, finish)))

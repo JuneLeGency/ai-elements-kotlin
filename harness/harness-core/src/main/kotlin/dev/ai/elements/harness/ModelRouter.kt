@@ -192,6 +192,7 @@ class ModelRouter(candidates: List<ModelCandidate>, fallbackOn: Set<Int> = empty
                         throw ChatBackendException(REVOKED)
                     }
                     failure is CancellationException -> throw failure
+                    failure is ChatBackendException && failure.isOutputTruncated -> throw failure
                     transportError is HttpRejection -> {
                         outcome = ModelAttemptOutcome.REJECTED
                         rejected = transportError

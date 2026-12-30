@@ -15,6 +15,7 @@ import dev.ai.elements.harness.runtime.TaskAgent
 import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.conversationBackend
+import dev.ai.elements.harness.runtime.outputTruncated
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -26,6 +27,22 @@ import org.junit.rules.TemporaryFolder
 
 class ConversationRoutingConsumerTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test fun truncationIsAReadableFailureAcrossStorage() = runBlocking<Unit> {
+        val file = directory.root.resolve("truncated.json")
+        fun create() = TaskRuntime(this, FileTaskStore(file)) { _, _ -> ChatBackend {
+            flow {
+                emit(ChatEvent.TextDelta("a", "partial"))
+                throw dev.ai.elements.core.chat.ChatBackendException.outputTruncated()
+            }
+        } }
+        val engine = create()
+        val id = engine.submit("chat", "worker", "check")
+        engine.await(id, engine.tasks.value.single().runId)
+        val restored = create()
+        restored.restore()
+        assertTrue(restored.tasks.value.single().attempts.single().outputTruncated)
+    }
 
     @Test fun singleHarnessSwitchesCleanlyAcrossInlineBackgroundAndAutoModes() = runBlocking<Unit> {
         val model = ModelBinding { tools, _, _ ->

@@ -36,6 +36,7 @@ internal class ReadFailure(kind: ProviderErrorKind, val delayMs: Long? = null) :
 
 internal fun Throwable.classifyReadFailure(): ReadFailure? {
     val http = this as? ChatBackendException
+    if (http?.isOutputTruncated == true) return null
     http?.statusCode?.let { return ReadFailure(ProviderEndpoint.classifyHttp(it), http.retryAfterMillis) }
     val cause = http?.cause ?: this
     if (cause is ProviderCallFailure) return ReadFailure(cause.kind, cause.retryAfterMs)
@@ -50,3 +51,8 @@ internal fun Throwable.classifyReadFailure(): ReadFailure? {
     }
     return ReadFailure(kind)
 }
+
+internal const val OUTPUT_TRUNCATED = "OUTPUT_TRUNCATED"
+
+/** True only for a model-declared output limit. Not a transport retry signal. */
+val TaskAttempt.outputTruncated: Boolean get() = failure == OUTPUT_TRUNCATED

@@ -52,6 +52,38 @@ class TaskRuntimeTest {
 
     private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
 
+    @Test fun truncatedOutputSurvivesReopenWithoutRunningQueuedWork() = runTest {
+        val store = MemoryStore()
+        val gate = CompletableDeferred<Unit>()
+        var count = 0
+        fun create() = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow {
+                count++
+                emit(ChatEvent.TextDelta("t", "partial"))
+                gate.await()
+                emit(ChatEvent.Usage(8, 2))
+                throw dev.ai.elements.core.chat.ChatBackendException.outputTruncated()
+            } }
+        }
+        val runtime = create()
+        val id = runtime.submit("chat", "worker", "ask")
+        val run = runtime.tasks.value.single().runId
+        runCurrent()
+        assertTrue(runtime.followUp(id, run, "next"))
+        gate.complete(Unit)
+        runtime.await(id, run)
+        val restored = create()
+        restored.restore()
+        val row = restored.tasks.value.single()
+        assertEquals(AgentTaskStatus.FAILED, row.status)
+        assertTrue(row.attempts.single().outputTruncated)
+        assertEquals(10L, row.attempts.single().tokens)
+        assertEquals("partial", row.runSnapshot(run)!!.messages.single().text)
+        assertFalse(reviewBeforeDelivery(row, { true }).mayDeliver)
+        assertEquals(listOf("next"), row.followUps)
+        assertEquals(1, count)
+    }
+
     @Test fun toolErrorWithOnlyAPreambleCannotFinishAnAnswerTask() = runTest {
         val runtime = TaskRuntime(backgroundScope, MemoryStore(), policy = finalTextTaskPolicy({ TaskPolicy() })) { _, _ ->
             ChatBackend { flowOf(

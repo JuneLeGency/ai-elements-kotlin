@@ -137,6 +137,27 @@ class ReadOnlyTaskRunnerTest {
         assertEquals(2, runner.runtime.tasks.value.single().attempts.size)
     }
 
+    @Test fun truncationCannotBeRetriedAsATransientNetworkFailureAfterReopen() = runTest {
+        val store = Store()
+        var requests = 0
+        fun owner() = ReadOnlyTaskRunner(this, store, { policy }, { ReadRecoverySignal.TRANSIENT_FAILURE }) { _, _ ->
+            ChatBackend { flow {
+                requests++
+                emit(ChatEvent.TextDelta("t", "partial"))
+                throw ChatBackendException.outputTruncated()
+            } }
+        }
+        val first = owner()
+        val id = first.runtime.submit("chat", "worker", "read")
+        runCurrent()
+        val row = store.rows.single()
+        assertTrue(row.attempts.single().outputTruncated)
+        val restored = owner()
+        restored.runtime.restore()
+        assertEquals(ReadRecoveryResult.POLICY_BLOCKED, restored.recover(id, row.runId))
+        assertEquals(1, requests)
+    }
+
     @Test fun transientFailuresBackOffAndLimitSurvivesReopen() = runTest {
         val store = Store()
         val times = mutableListOf<Long>()
