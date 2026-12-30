@@ -25,4 +25,7 @@
     <string name="group_once">今回のみ許可</string>
     <string name="group_given">一括承認済み</string>
     <string name="auto_chat_pages">通常のチャットでもリストを使用</string>
+    <string name="audit_more_sources">資料が不足しています。情報源を追加するか、質問を絞り込んでください。</string>
+    <string name="audit_bad_format">回答の形式または引用を確認できず、結論は公開されませんでした。</string>
+    <string name="audit_incomplete">確認が中断され、結論は出ていません。</string>
 </resources>

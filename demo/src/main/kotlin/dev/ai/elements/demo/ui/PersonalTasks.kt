@@ -1215,7 +1215,30 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         }
     }
     if (inspectCall != null && snapshot != null && task != null) {
-        dev.ai.elements.ui.chat.AgentToolInspection(snapshot, inspectCall, Modifier.weight(1f))
+        val parts = snapshot.messages.singleOrNull()?.parts.orEmpty().filterIsInstance<ToolPart>()
+        val selected = parts.singleOrNull { it.id == inspectCall }
+        val malformed = selected?.name == "ask_user_question" && selected.state == ToolState.OUTPUT_ERROR &&
+            selected.errorText?.let { "No question was shown." in it || it == "`header` is required" } == true
+        var raw by rememberSaveable(runId, inspectCall) { mutableStateOf(false) }
+        if (malformed && !raw) {
+            val later = parts.dropWhile { it.id != inspectCall }.drop(1).any {
+                it.name == "ask_user_question" && it.state == ToolState.OUTPUT_AVAILABLE && !it.preliminary
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(20.dp).testTag("question-not-shown"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(snapshot.goal, style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(AiIcons.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.question_not_shown), style = MaterialTheme.typography.titleSmall)
+                }
+                Text(stringResource(R.string.question_invalid), style = MaterialTheme.typography.bodyLarge)
+                if (later) Text(stringResource(R.string.question_retried),
+                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            }
+            ChatAction(AiIcons.Code, stringResource(R.string.question_raw), "question-raw") { raw = true }
+        } else {
+            dev.ai.elements.ui.chat.AgentToolInspection(snapshot, inspectCall, Modifier.weight(1f))
+        }
         val draft = LocalChatComposer.current?.value
         val reports by viewModel.automation.reports.collectAsStateWithLifecycle()
         val item = remember(draft, task, runId, inspectCall, reports) {
@@ -1237,7 +1260,7 @@ private fun ColumnScope.RunDetails(viewModel: ChatViewModel, task: AgentTask?, r
         return
     }
     if (snapshot != null && attempt != null) {
-        val labels = chatToolLabels()
+        val labels = chatToolLabels() + ("ask_user_question" to stringResource(R.string.step_question))
         val transcript = remember(snapshot, labels) {
             snapshot.copy(messages = snapshot.messages.map { message ->
                 message.copy(parts = message.parts.map { part ->

@@ -1,7 +1,5 @@
 package dev.ai.elements.demo.ui
 
-import dev.ai.elements.demo.fromComposer
-
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -381,7 +379,7 @@ private fun ChatPane(
         val running = policy.backgroundRuns(conversationId, visibleTasks)
         submittedRows(currentTasks) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
-            currentTasks.filter { it.fromComposer }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(),
+            currentTasks.flatMap { it.submittedPrompts().keys }.toSet(),
             queuedDeadlines(visibleTasks), respond = { taskId, runId ->
             if (runId in directRuns) {
                     replyFocus.clearFocus()

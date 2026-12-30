@@ -25,4 +25,7 @@
     <string name="group_once">Allow once</string>
     <string name="group_given">Approved together</string>
     <string name="auto_chat_pages">Use the list in direct chat</string>
+    <string name="audit_more_sources">The reports do not support a conclusion. Add another source or narrow the question.</string>
+    <string name="audit_bad_format">The response format or quoted evidence could not be verified. No conclusion was published.</string>
+    <string name="audit_incomplete">The check stopped before a verdict. No conclusion was published.</string>
 </resources>

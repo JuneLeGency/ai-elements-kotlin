@@ -1,5 +1,6 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.autoReview
 import dev.ai.elements.demo.fromComposer
 
 import dev.ai.elements.ui.icons.AiIcons
@@ -108,18 +109,32 @@ internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
     }
 }
 
-/** User bubbles are created only for explicit composer sends, never for an autonomous action. */
-internal fun submittedRows(tasks: List<AgentTask>): List<ConversationReport> =
-    tasks.mapNotNull { task ->
-        val initial = task.attempts.firstOrNull() ?: return@mapNotNull null
-        if (!task.fromComposer) return@mapNotNull null
-        val prompt = task.messages.firstOrNull()?.takeIf { it.role == Role.USER }?.text
-            ?: task.goal.takeIf { task.runId == initial.runId } ?: return@mapNotNull null
-        ConversationReport("asked-${initial.runId}", initial.queuedAt) {
-            UserMessage(Message("request-${initial.runId}", Role.USER, listOf(TextPart("text", maskText(prompt)))),
-                modifier = Modifier.testTag("submitted-${initial.runId}").padding(bottom = 8.dp))
+/** A retry replays an existing prompt. Ambiguous imported histories expose only the original. */
+internal fun AgentTask.submittedPrompts(): Map<String, String> {
+    if (!fromComposer) return emptyMap()
+    val initial = attempts.firstOrNull() ?: return emptyMap()
+    val users = messages.filter { it.role == Role.USER }
+    val first = users.firstOrNull()?.text ?: goal.takeIf { runId == initial.runId } ?: return emptyMap()
+    if (users.size != attempts.size) return mapOf(initial.runId to first)
+    return buildMap {
+        for ((index, attempt) in attempts.withIndex()) {
+            if (attempt.restartedFrom != null) continue
+            val text = users[index].text
+            if (text.isNotBlank()) put(attempt.runId, if (index > 0 && text.isRevisionRequest()) text.substringAfter('\n') else text)
         }
     }
+}
+
+internal fun submittedRows(tasks: List<AgentTask>): List<ConversationReport> = tasks.flatMap { task ->
+    val prompts = task.submittedPrompts()
+    task.attempts.mapNotNull { turn ->
+        val prompt = prompts[turn.runId] ?: return@mapNotNull null
+        ConversationReport("asked-${turn.runId}", turn.queuedAt) {
+            UserMessage(Message("request-${turn.runId}", Role.USER, listOf(TextPart("text", maskText(prompt)))),
+                modifier = Modifier.testTag("submitted-${turn.runId}").padding(bottom = 8.dp))
+        }
+    }
+}
 
 @Composable
 internal fun List<StepSummary>.timelineRows(): List<AgentTimelineStep> {
@@ -161,6 +176,7 @@ internal fun progressRows(
         val projected = activity[run.id to run.runId]
         val tool = projected?.label
         val label = when {
+            run.status == AgentTaskStatus.WAITING_INPUT && directRuns.singleOrNull() == run.runId -> R.string.reply_question
             run.needsAttention && directRuns.singleOrNull() == run.runId -> R.string.route_open_run
             run.status == AgentTaskStatus.WAITING_APPROVAL -> R.string.reply_approval
             run.status == AgentTaskStatus.WAITING_INPUT -> R.string.reply_question
@@ -224,12 +240,16 @@ internal fun reportsFor(
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
     val questions = java.util.TreeSet(promptTimes)
-    owned.values.filter { it.fromComposer }.forEach { questions.add(it.createdAt) }
+    val prompts = owned.values.associate { it.id to it.submittedPrompts() }
+    val submittedAt = owned.values.flatMap { task ->
+        task.attempts.filter { it.runId in prompts.getValue(task.id) }
+    }.associate { it.runId to it.queuedAt }
+    questions.addAll(submittedAt.values)
     return deliveries.mapNotNull { report ->
         val task = owned[report.taskId] ?: return@mapNotNull null
         if (report.conversationId != conversationId) return@mapNotNull null
-        val composed = task.fromComposer && task.attempts.firstOrNull()?.runId == report.runId
-        val interleaved = questions.higher(task.createdAt)?.let { it <= report.finishedAt } == true
+        val submitted = prompts.getValue(task.id)[report.runId]
+        val interleaved = questions.higher(submittedAt[report.runId] ?: task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {
                 AgentTaskStatus.FAILED -> stringResource(R.string.reply_failed) + " " +
@@ -255,7 +275,7 @@ internal fun reportsFor(
             val steps = remember(reply) { reply.stepSummaries() }
             Column(Modifier.testTag("chat-report-${report.runId}")) {
                 val change = task.runSnapshot(report.runId)?.goal?.takeIf { it.isRevisionRequest() }
-                if (change != null) UserMessage(Message("change-${report.runId}", Role.USER,
+                if (change != null && submitted == null) UserMessage(Message("change-${report.runId}", Role.USER,
                     listOf(TextPart("text", maskText(change.substringAfter('\n'))))),
                     modifier = Modifier.padding(vertical = 8.dp))
                 val older = published && !task.isActive && task.runId != report.runId &&
@@ -282,8 +302,23 @@ internal fun reportsFor(
                         extendedReply(report.summary, reply?.text) else null
                 }
                 val expanded = rememberSaveable(task.id, report.runId) { androidx.compose.runtime.mutableStateOf(false) }
-                if (review != null) ReviewReceipt(task, report.runId, review, open)
+                val references = LocalReferenceDraft.current
+                val showQuote = !published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
+                    references != null && reply.text.isNotBlank()
+                val quote: @Composable () -> Unit = {
+                    if (showQuote) ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-task-${report.runId}") {
+                        references.pick(dev.ai.elements.demo.ReferenceKey(dev.ai.elements.demo.ReferenceKind.TASK,
+                            reply.id, task.id, report.runId))
+                    }
+                }
+                if (review != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ReviewReceipt(task, report.runId, review, open) }
+                    quote()
+                }
                 AsyncReply(when {
+                    review == ReviewPhase.UNSUPPORTED -> stringResource(R.string.audit_more_sources)
+                    review == ReviewPhase.INVALID -> stringResource(R.string.audit_bad_format)
+                    review == ReviewPhase.INTERRUPTED -> stringResource(R.string.audit_incomplete)
                     suggestion != null -> reply?.parts?.filterIsInstance<TextPart>()
                         ?.singleOrNull { it.id == "checked" }?.text?.let { reportProse(maskText(it)) } ?: answer
                     report.recoveredPublication != null -> ""
@@ -295,19 +330,16 @@ internal fun reportsFor(
                     "", open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
-                        change != null || task.isFinalStage || composed && !interleaved -> null
-                        composed -> "↳ " + maskText(report.goal).take(64)
+                        change != null || task.isFinalStage || submitted != null && !interleaved -> null
+                        submitted != null -> "↳ " + maskText(submitted).take(64)
                         else -> maskText(report.goal).take(90)
                     },
                     sources = if (report.status == AgentTaskStatus.COMPLETED) report.sources else emptyList()) {
-                    val references = LocalReferenceDraft.current
                     val calls = steps.timelineRows()
                     val details = stringResource(R.string.route_open_run)
                     val showMore = (fold || full != null) && source == null
                     val showCompare = onCompare != null && report.runId == compareRun && task.runId == report.runId
                     val showNext = suggestion == null && onNext != null && task.runId == report.runId && task.nextSuggestion() != null
-                    val showQuote = !published && reply != null && report.status == AgentTaskStatus.COMPLETED &&
-                        references != null && reply.text.isNotBlank()
                     val actions: @Composable () -> Unit = {
                         FlowRow {
                             if (showMore) {
@@ -318,12 +350,7 @@ internal fun reportsFor(
                                         else -> R.string.art_full
                                     }), "instructions-${report.runId}") { expanded.value = !expanded.value }
                             }
-                            if (showQuote) {
-                                ChatAction(AiIcons.Link, stringResource(R.string.ref_quote), "quote-task-${report.runId}") {
-                                    references.pick(dev.ai.elements.demo.ReferenceKey(dev.ai.elements.demo.ReferenceKind.TASK,
-                                        reply.id, task.id, report.runId))
-                                }
-                            }
+                            if (showQuote && review == null) quote()
                             if (showCompare) {
                                 ChatAction(AiIcons.AccountTree, stringResource(R.string.compare_reports),
                                     "chat-compare-${report.runId}") { onCompare() }
@@ -346,7 +373,7 @@ internal fun reportsFor(
                             else stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
                             open, steps = calls,
                             onInspect = inspect?.let { show -> { id -> show(task.id, report.runId, id) } },
-                            action = actions.takeIf { showMore || showQuote || showNext || showCompare },
+                            action = actions.takeIf { showMore || (showQuote && review == null) || showNext || showCompare },
                         )
                     }
                 }
@@ -356,7 +383,7 @@ internal fun reportsFor(
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
                 if (suggestion != null && onNext != null) NextStep(suggestion, report.runId) { onNext(task) }
-                if (canOfferRetry(task, report)) recover?.invoke(task)
+                if (review != ReviewPhase.UNSUPPORTED && canOfferRetry(task, report)) recover?.invoke(task)
             }
         }
     }
@@ -603,7 +630,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask, inChat: 
     val retryLabel = if (task.isParallelGoal) R.string.parallel_retry else R.string.route_restart
     var prompt by remember(task.id, task.runId) { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Text(
+        if (!inChat || !task.autoReview || guidance.isWarning) Text(
             stringResource(if (task.isParallelGoal) R.string.parallel_recovery else guidance.hintRes),
             style = MaterialTheme.typography.bodySmall,
             color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,

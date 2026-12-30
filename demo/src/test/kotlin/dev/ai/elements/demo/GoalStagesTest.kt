@@ -27,6 +27,19 @@ class GoalStagesTest {
         assertTrue(checkStage(valid.replace("Check weather", ""), inputs, false).next.isEmpty())
     }
 
+    @Test fun unsupportedSourceFilenameCannotBecomeAnActionEvenWithAnAcceptedAnswer() = runBlocking {
+        val reports = listOf("RIVER73 PeriodicWorkRequest.kt", "PINE42")
+        for (name in listOf("PeriodicWorkRequest.java", "PeriodicWorkRequest.kt", "WorkRequest.kt")) {
+            val candidate = valid.replace("Check weather", "Open $name")
+            val events = reviewedStage("compare", reports, emptyList(), "Next", { true }) { rules, _ ->
+                flowOf(ChatEvent.TextDelta("x", if ("INDEPENDENT_CHECK" in rules) """{"verdict":"accept"}""" else candidate))
+            }.toList().filterIsInstance<ChatEvent.TextDelta>()
+            assertTrue(events.any { it.id == "checked" })
+            assertEquals(name == "PeriodicWorkRequest.kt", events.any { it.id == "next-action" })
+            assertEquals(name == "PeriodicWorkRequest.kt", events.any { it.id == "next-label" })
+        }
+    }
+
     @Test fun rejectionDoesNotStreamTheDraftOrLoseUsage() = runBlocking<Unit> {
         val usage = ChatEvent.Usage(17, 10)
         val seen = mutableListOf<ChatEvent>()
@@ -65,6 +78,43 @@ class GoalStagesTest {
         assertTrue("RIVER73" in result && "Check weather" in result)
         assertTrue(runCatching { verdict("""{"verdict":"accept","tool":"write"}""") }.isFailure)
         assertTrue(runCatching { verdict("""{"verdict":"maybe"}""") }.isFailure)
+    }
+
+    @Test fun brokenQuotationUsesOneRepairAndStillRequiresIndependentVerification() = runBlocking {
+        val calls = mutableListOf<String>()
+        val events = reviewedStage("compare", inputs, emptyList(), "Next", { true }) { rules, _ ->
+            calls += rules
+            val text = when (calls.size) {
+                1 -> valid.replace("PINE42", "fabricated")
+                2 -> valid
+                else -> """{"verdict":"accept"}"""
+            }
+            flowOf(ChatEvent.TextDelta("x", text), ChatEvent.Usage(3, 1))
+        }.toList()
+        assertEquals(listOf(true, true, false), calls.map { it.contains("FINAL_REVIEW") })
+        assertTrue(calls.last().contains("INDEPENDENT_CHECK"))
+        assertEquals(3, events.filterIsInstance<ChatEvent.Usage>().size)
+        assertFalse(events.toString().contains("fabricated"))
+        assertTrue(events.toString().contains("REVISED"))
+    }
+
+    @Test fun refusalAndRepeatedBadEvidenceNeverDeliverOrUseMoreThanTwoDrafts() = runBlocking {
+        for ((bad, count, marker) in listOf(
+            Triple(valid.replace("true","false"), 1, "UNSUPPORTED"),
+            Triple(valid.replace("PINE42", "invented"), 2, "INVALID")
+        )) {
+            var calls = 0
+            val events = mutableListOf<ChatEvent>()
+            assertTrue(runCatching {
+                reviewedStage("compare", inputs, emptyList(), "Next", { true }) { _, _ ->
+                    calls++
+                    flowOf(ChatEvent.TextDelta("x", bad))
+                }.toList(events)
+            }.isFailure)
+            assertEquals(count, calls)
+            assertTrue(events.none { it is ChatEvent.TextDelta })
+            assertEquals(marker, (events.last() as ChatEvent.Data).data.toString().trim('"'))
+        }
     }
 
     @Test fun malformedVerdictLeavesOnlyAFailureMarkerAndNeverTheCandidate() = runBlocking<Unit> {

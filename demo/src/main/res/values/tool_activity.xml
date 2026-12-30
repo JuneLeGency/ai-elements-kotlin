@@ -21,4 +21,8 @@
     <string name="step_read_file">Read file</string>
     <string name="step_fragments">Guide fragment search</string>
     <string name="step_no_match">No matching passage</string>
+    <string name="question_not_shown">Question not shown</string>
+    <string name="question_invalid">The question was incomplete. The assistant needs to provide a short title, a question and at least two options.</string>
+    <string name="question_retried">A later question returned a result.</string>
+    <string name="question_raw">View original call</string>
 </resources>

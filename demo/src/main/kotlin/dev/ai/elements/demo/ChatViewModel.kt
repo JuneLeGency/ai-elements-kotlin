@@ -90,9 +90,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         tasks.map { task ->
             if (task.isActive) {
                 val prompt = task.messages.lastOrNull { it.role == Role.USER }?.text
-                val origin = task.messages.firstOrNull()?.takeIf { task.fromComposer && it.role == Role.USER }
+                val origins = if (task.fromComposer) task.messages.filter { it.role == Role.USER }
+                    .map { it.copy(parts = it.parts.filterIsInstance<TextPart>()) } else emptyList()
                 task.copy(goal = prompt?.takeIf { it.isNotBlank() } ?: task.goal,
-                    messages = listOfNotNull(origin), followUps = emptyList())
+                    messages = origins, followUps = emptyList())
             } else task
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

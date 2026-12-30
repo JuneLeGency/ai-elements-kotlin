@@ -21,4 +21,8 @@
     <string name="step_read_file">讀取檔案</string>
     <string name="step_fragments">指南片段補查</string>
     <string name="step_no_match">沒有符合的內容</string>
+    <string name="question_not_shown">這次提問未顯示</string>
+    <string name="question_invalid">助理產生的問題不完整。提問需要標題、問題內容和至少兩個選項。</string>
+    <string name="question_retried">助理已重新提問，並收到結果。</string>
+    <string name="question_raw">檢視原始呼叫</string>
 </resources>

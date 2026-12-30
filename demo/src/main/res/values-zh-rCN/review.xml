@@ -25,4 +25,7 @@
     <string name="group_once">仅允许这次</string>
     <string name="group_given">已合并确认</string>
     <string name="auto_chat_pages">主聊天也使用免确认清单</string>
+    <string name="audit_more_sources">现有资料不足以支持结论。请补充来源或缩小问题范围。</string>
+    <string name="audit_bad_format">回复格式或引文未通过校验，未发布结论。</string>
+    <string name="audit_incomplete">核对中断，尚未得出结论。</string>
 </resources>

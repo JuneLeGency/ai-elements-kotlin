@@ -62,6 +62,18 @@ class HistoryDisplayTest {
         assertTrue(job.messages.isEmpty())
     }
 
+    @Test fun eachUserTurnHasOneBubbleEvenWhenTheSameTextIsRetried() {
+        val turns = listOf("first", "follow", "retry", "revision")
+        val task = AgentTask("job", "chat", "revision", "worker", "new", 1,
+            attempts = turns.mapIndexed { i, id -> TaskAttempt(id, AgentTaskStatus.COMPLETED,
+                i.toLong() + 1, restartedFrom = if (id == "retry") "follow" else null) },
+            messages = turns.mapIndexed { i, id -> Message(if (i == 0) "composer:1" else id, Role.USER,
+                listOf(TextPart("t", if (id == "revision") "new" else "same"))) })
+        assertEquals(listOf("asked-first", "asked-follow", "asked-revision"),
+            dev.ai.elements.demo.ui.submittedRows(listOf(task)).map { it.id })
+        assertTrue(dev.ai.elements.demo.ui.submittedRows(listOf(task.copy(agent = "scheduled:task"))).isEmpty())
+    }
+
     @Test fun chatRecoveryFollowsOnlyTheCurrentDeliveredAttemptEvenAfterReading() {
         val task = AgentTask("task", "chat", "run", "local", "goal", 1, AgentTaskStatus.INTERRUPTED,
             restartable = true, unread = false)

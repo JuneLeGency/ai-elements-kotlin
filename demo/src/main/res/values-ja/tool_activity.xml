@@ -21,4 +21,8 @@
     <string name="step_read_file">ファイルの読み込み</string>
     <string name="step_fragments">ガイドの部分一致検索</string>
     <string name="step_no_match">一致する箇所なし</string>
+    <string name="question_not_shown">質問は表示されませんでした</string>
+    <string name="question_invalid">質問に必要な項目がありません。見出し、質問文、選択肢が 2 つ以上必要です。</string>
+    <string name="question_retried">再質問の結果を受け取りました。</string>
+    <string name="question_raw">元の呼び出しを表示</string>
 </resources>

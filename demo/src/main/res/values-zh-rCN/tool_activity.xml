@@ -21,4 +21,8 @@
     <string name="step_read_file">读取文件</string>
     <string name="step_fragments">指南片段补查</string>
     <string name="step_no_match">未匹配到内容</string>
+    <string name="question_not_shown">这次提问未展示</string>
+    <string name="question_invalid">助手生成的问题不完整。提问需要标题、问题正文和至少两个选项。</string>
+    <string name="question_retried">助手已重新提问，并收到结果。</string>
+    <string name="question_raw">查看原始调用</string>
 </resources>

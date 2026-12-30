@@ -25,4 +25,7 @@
     <string name="group_once">僅允許這次</string>
     <string name="group_given">已合併確認</string>
     <string name="auto_chat_pages">主聊天也使用免確認清單</string>
+    <string name="audit_more_sources">現有資料不足以支持結論。請補充來源或縮小問題範圍。</string>
+    <string name="audit_bad_format">回覆格式或引文未通過驗證，未發布結論。</string>
+    <string name="audit_incomplete">核對中斷，尚未得出結論。</string>
 </resources>
