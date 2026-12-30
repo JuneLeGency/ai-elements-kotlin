@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Show the latest line of tool progress. Keep queued follow-ups visible across recovery and present merged requests as individual messages without changing the model transcript.
+
 - Keep user follow-ups in the chat timeline and surface failed, denied or unfinished steps even after completion. Reuse the bounded review cycle for invalid draft evidence before independent verification.
 
 - Keep submitted chat prompts visible independently of background progress and delivery. Preserve the first message ID on task admission. Inline question and option schemas for adapters without JSON reference support.

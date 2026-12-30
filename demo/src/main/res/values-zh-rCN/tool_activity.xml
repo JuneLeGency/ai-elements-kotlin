@@ -25,4 +25,6 @@
     <string name="question_invalid">助手生成的问题不完整。提问需要标题、问题正文和至少两个选项。</string>
     <string name="question_retried">助手已重新提问，并收到结果。</string>
     <string name="question_raw">查看原始调用</string>
+    <string name="follow_waiting">已排队，等待本轮结束</string>
+    <string name="follow_paused">已暂停，尚未发送</string>
 </resources>

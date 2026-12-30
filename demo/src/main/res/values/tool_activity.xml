@@ -25,4 +25,6 @@
     <string name="question_invalid">The question was incomplete. The assistant needs to provide a short title, a question and at least two options.</string>
     <string name="question_retried">A later question returned a result.</string>
     <string name="question_raw">View original call</string>
+    <string name="follow_waiting">Queued for the next turn</string>
+    <string name="follow_paused">Paused · not sent</string>
 </resources>

@@ -74,6 +74,7 @@ import dev.ai.elements.harness.runtime.DeliveryFailure
 import dev.ai.elements.harness.runtime.QueueBlockReason
 import dev.ai.elements.harness.runtime.QueuedTaskInfo
 import dev.ai.elements.harness.runtime.runSnapshot
+import dev.ai.elements.demo.detailView
 import dev.ai.elements.demo.forHistoryDisplay
 import dev.ai.elements.ui.chat.AgentRunTranscript
 import dev.ai.elements.demo.forTranscriptDisplay
@@ -1187,7 +1188,7 @@ internal fun TaskScopedDetail(
     } else LocalToolSummary.current
     CompositionLocalProvider(LocalAiElementsRenderers provides taskRenderers, LocalToolSummary provides summary) {
         AgentTaskDetail(
-            task = task.asView(),
+            task = remember(task) { task.detailView() },
             onToolDecision = { id, decision -> onToolDecision(taskId, taskRunId, id, decision) },
             onInputResponse = { id, response -> onInputResponse(taskId, taskRunId, id, response) },
             modifier = modifier,

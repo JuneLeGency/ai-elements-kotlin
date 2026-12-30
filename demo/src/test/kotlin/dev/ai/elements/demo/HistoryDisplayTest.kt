@@ -74,6 +74,28 @@ class HistoryDisplayTest {
         assertTrue(dev.ai.elements.demo.ui.submittedRows(listOf(task.copy(agent = "scheduled:task"))).isEmpty())
     }
 
+    @Test fun pendingAndMergedFollowUpsKeepIndividualBubblesAcrossRepeatedAdmissionFailures() {
+        val prompt = Message("composer:1", Role.USER, listOf(TextPart("t", "compare")))
+        val queue = listOf("a < b & c", "second")
+        val first = TaskAttempt("a", AgentTaskStatus.COMPLETED, 1, startedAt = 1)
+        val job = AgentTask("job", "chat", "a", "worker", "compare", 1, AgentTaskStatus.RUNNING,
+            messages = listOf(prompt), attempts = listOf(first), followUps = queue)
+        fun ids(row: AgentTask) = dev.ai.elements.demo.ui.submittedRows(listOf(row)).map { it.id }
+        assertEquals(listOf("asked-a", "waiting-a-0", "waiting-a-1"), ids(job))
+        val merged = dev.ai.elements.harness.runtime.formatCoalescedFollowUps(queue)
+        val queued = Message("queued", Role.USER, listOf(TextPart("t", merged)))
+        val failed = TaskAttempt("b", AgentTaskStatus.FAILED, 2, failure = "POLICY")
+        val waiting = job.copy(runId = "b", status = AgentTaskStatus.FAILED,
+            attempts = listOf(first, failed), messages = listOf(prompt, queued), followUps = listOf(merged))
+        assertEquals(listOf("asked-a", "waiting-b-0", "waiting-b-1"), ids(waiting))
+        val recovered = waiting.copy(runId = "d", status = AgentTaskStatus.COMPLETED,
+            attempts = listOf(first, failed, failed.copy(runId = "c"), first.copy(runId = "d")), followUps = emptyList())
+        assertEquals(listOf("asked-a", "asked-d", "asked-d-1"), ids(recovered))
+        assertEquals(queue.joinToString("\n"), recovered.detailView().messages.last().text)
+        assertEquals(merged, recovered.messages.last().text)
+        assertTrue(ids(job.copy(agent = "scheduled:worker")).isEmpty())
+    }
+
     @Test fun chatRecoveryFollowsOnlyTheCurrentDeliveredAttemptEvenAfterReading() {
         val task = AgentTask("task", "chat", "run", "local", "goal", 1, AgentTaskStatus.INTERRUPTED,
             restartable = true, unread = false)

@@ -25,4 +25,6 @@
     <string name="question_invalid">助理產生的問題不完整。提問需要標題、問題內容和至少兩個選項。</string>
     <string name="question_retried">助理已重新提問，並收到結果。</string>
     <string name="question_raw">檢視原始呼叫</string>
+    <string name="follow_waiting">已排隊，等待本輪結束</string>
+    <string name="follow_paused">已暫停，尚未傳送</string>
 </resources>

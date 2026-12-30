@@ -75,6 +75,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 ### 验收过程和最终画面
 
+运行 `TaskAuditFlowTest.queuedMessagesRemainSeparateWhenOneMergedTurnRuns`。首轮等待期间从任务输入框追加两条要求，确认主聊天分别显示它们。释放首轮后，核对模型只收到一次合并请求，重开会话和任务详情都没有内部模板。
+
 在隔离包运行 `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace`。手机本机的 Ollama 协议回放依次注入空问题、合法选项、用户选择和同任务追问。断言只提交一次答案，第一步错误保留并可打开，重开会话仍有两个用户气泡。检查 `audit-question`、`audit-completed`、`audit-expanded`、`audit-error` 和 `audit-reopened` 五张截图。此回放不证明真实模型会自行修复。
 
 `LiveChatLoopTest` 对正常流程递归检查工具状态。未预期的错误、拒绝或未完成调用会使测试失败。仅在明确注入故障的用例中声明预期状态。跨日验收最多生成两轮，格式或引文无效会占用一次修订机会。明确拒绝不重试，发布前仍须独立验收。失败时保留首轮记录，检查 `requests.json` 和截图，不用成功重跑覆盖原记录。

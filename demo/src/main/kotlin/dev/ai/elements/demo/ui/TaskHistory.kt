@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.splitCoalescedFollowUps
 import dev.ai.elements.harness.runtime.InterruptedTailKind
 import dev.ai.elements.harness.runtime.InterruptedTailReport
 import dev.ai.elements.harness.runtime.TaskAttempt
@@ -109,29 +110,59 @@ internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
     }
 }
 
-/** A retry replays an existing prompt. Ambiguous imported histories expose only the original. */
-internal fun AgentTask.submittedPrompts(): Map<String, String> {
+private fun TaskAttempt.failedBeforeDispatch() = status == AgentTaskStatus.FAILED &&
+    startedAt == null && restartedFrom == null && reportMessageId == null
+
+/** Failed admission reuses the existing user message on resume. A replay copies it instead. */
+internal fun AgentTask.submittedPrompts(): Map<String, List<String>> {
     if (!fromComposer) return emptyMap()
     val initial = attempts.firstOrNull() ?: return emptyMap()
     val users = messages.filter { it.role == Role.USER }
     val first = users.firstOrNull()?.text ?: goal.takeIf { runId == initial.runId } ?: return emptyMap()
-    if (users.size != attempts.size) return mapOf(initial.runId to first)
+    val turns = if (users.size == attempts.size) attempts else attempts.filterIndexed { index, attempt ->
+        index == 0 || index == attempts.lastIndex || !attempt.failedBeforeDispatch()
+    }
+    if (users.size != turns.size) return mapOf(initial.runId to listOf(first))
     return buildMap {
-        for ((index, attempt) in attempts.withIndex()) {
+        for ((index, attempt) in turns.withIndex()) {
             if (attempt.restartedFrom != null) continue
             val text = users[index].text
-            if (text.isNotBlank()) put(attempt.runId, if (index > 0 && text.isRevisionRequest()) text.substringAfter('\n') else text)
+            if (text.isBlank()) continue
+            // A rejected admission puts the unconsumed prompt back at the front of the queue.
+            if (index > 0 && index == turns.lastIndex && attempt.failedBeforeDispatch() &&
+                followUps.firstOrNull() == text) continue
+            val prompts = when {
+                index == 0 -> listOf(text)
+                text.isRevisionRequest() -> listOf(text.substringAfter('\n'))
+                else -> splitCoalescedFollowUps(text) ?: listOf(text)
+            }
+            put(attempt.runId, prompts)
         }
     }
 }
 
 internal fun submittedRows(tasks: List<AgentTask>): List<ConversationReport> = tasks.flatMap { task ->
+    if (!task.fromComposer) return@flatMap emptyList()
     val prompts = task.submittedPrompts()
-    task.attempts.mapNotNull { turn ->
-        val prompt = prompts[turn.runId] ?: return@mapNotNull null
-        ConversationReport("asked-${turn.runId}", turn.queuedAt) {
-            UserMessage(Message("request-${turn.runId}", Role.USER, listOf(TextPart("text", maskText(prompt)))),
-                modifier = Modifier.testTag("submitted-${turn.runId}").padding(bottom = 8.dp))
+    val sent = task.attempts.flatMap { turn ->
+        prompts[turn.runId].orEmpty().mapIndexed { index, prompt ->
+            val key = turn.runId + if (index == 0) "" else "-$index"
+            ConversationReport("asked-$key", turn.queuedAt) {
+                UserMessage(Message("request-$key", Role.USER, listOf(TextPart("text", maskText(prompt)))),
+                    modifier = Modifier.testTag("submitted-$key").padding(bottom = 8.dp))
+            }
+        }
+    }
+    val queued = task.followUps.flatMap { splitCoalescedFollowUps(it) ?: listOf(it) }
+    sent + queued.mapIndexed { index, text ->
+        val key = "waiting-${task.runId}-$index"
+        ConversationReport(key, task.attempts.lastOrNull()?.queuedAt ?: task.createdAt) {
+            Column(Modifier.fillMaxWidth().testTag(key), horizontalAlignment = Alignment.End) {
+                UserMessage(Message(key, Role.USER, listOf(TextPart("text", maskText(text)))))
+                if (index == queued.lastIndex) Text(stringResource(if (task.isActive) R.string.follow_waiting else R.string.follow_paused),
+                    Modifier.padding(end = 8.dp, top = 4.dp), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -248,7 +279,7 @@ internal fun reportsFor(
     return deliveries.mapNotNull { report ->
         val task = owned[report.taskId] ?: return@mapNotNull null
         if (report.conversationId != conversationId) return@mapNotNull null
-        val submitted = prompts.getValue(task.id)[report.runId]
+        val submitted = prompts.getValue(task.id)[report.runId]?.joinToString(" · ")
         val interleaved = questions.higher(submittedAt[report.runId] ?: task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {

@@ -105,11 +105,30 @@ internal val AgentTask.fromComposer: Boolean
     get() = !agent.startsWith("scheduled:") && ("/composed" in agent ||
         messages.firstOrNull()?.let { it.role == Role.USER && it.id.startsWith("composer:") } == true)
 
+internal fun String.followUpDisplayText(): String =
+    dev.ai.elements.harness.runtime.splitCoalescedFollowUps(this)?.joinToString("\n") ?: this
+
+/** Only transform local user text. Preserve live approval handles and assistant part identity. */
+internal fun AgentTask.detailView(): AgentTaskView {
+    val view = asView()
+    if (!fromComposer) return view
+    return view.copy(
+        messages = messages.mapIndexed { index, message ->
+            if (index == 0 || message.role != Role.USER) return@mapIndexed message
+            val part = message.parts.singleOrNull() as? TextPart ?: return@mapIndexed message
+            val visible = part.text.followUpDisplayText()
+            if (visible == part.text) message else message.copy(parts = listOf(part.copy(text = visible)))
+        },
+        followUps = followUps.flatMap { dev.ai.elements.harness.runtime.splitCoalescedFollowUps(it) ?: listOf(it) },
+    )
+}
+
 // Presentation only. Never use this projection for replay, authorization or model context.
 internal fun AgentTaskView.forHistoryDisplay() = displayView(includeSummary = false)
 
 private fun AgentTaskView.displayView(includeSummary: Boolean) = copy(
-    goal = maskText(goal), messages = messages.map { it.forHistoryDisplay(includeSummary) },
+    goal = maskText(goal.followUpDisplayText()),
+    messages = messages.map { it.forHistoryDisplay(includeSummary) },
     followUps = emptyList(), error = null, approvalId = null, input = null, unread = false,
 )
 

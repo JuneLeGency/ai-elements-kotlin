@@ -493,6 +493,8 @@ In Personal assistant mode type `/summary` to inspect the current chat's deliver
 
 ### Reduce repeated prompts within one run { #run-consent }
 
+Queued follow-ups stay visible as individual messages. Pass a known merged follow-up to `splitCoalescedFollowUps` for display only. This projection neither changes the model history nor resubmits work and cannot establish identity or consent.
+
 Use `TaskRuntime.submitFromMessage` to persist a host-generated message ID in the initial task write. This ID correlates UI rows only and grants no permissions or deduplication.
 
 Reading settings accept up to eight public HTTPS URLs for automatic reads. The list starts empty. Use exact URLs on allowed hosts without queries or fragments. Sites receive paths and models receive page content. Clear and save to revoke. Review two to four simultaneous page requests in the original chat to approve just the listed reads together.

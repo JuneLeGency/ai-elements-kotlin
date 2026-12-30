@@ -25,4 +25,6 @@
     <string name="question_invalid">質問に必要な項目がありません。見出し、質問文、選択肢が 2 つ以上必要です。</string>
     <string name="question_retried">再質問の結果を受け取りました。</string>
     <string name="question_raw">元の呼び出しを表示</string>
+    <string name="follow_waiting">次のターンを待機中</string>
+    <string name="follow_paused">一時停止中・未送信</string>
 </resources>

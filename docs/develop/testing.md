@@ -79,6 +79,8 @@ With `--tomorrow`, the test selects next-day review and advances the app fixture
 
 ### Trace and screen checks
 
+Run `TaskAuditFlowTest.queuedMessagesRemainSeparateWhenOneMergedTurnRuns`. Add two requirements through the task composer during the first turn. Verify separate chat bubbles, one merged model request and no internal template in the reopened chat or task detail.
+
 Run `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace` on the isolated fixture. An on-device Ollama protocol replay supplies a malformed question, valid choices, an answer and a follow-up. Check for one accepted input, an inspectable failed step and both user bubbles on reopen. Review the five screenshots named `audit-question`, `audit-completed`, `audit-expanded`, `audit-error` and `audit-reopened`. This replay does not measure model self-repair.
 
 `LiveChatLoopTest` recursively checks for unexpected tool failures, denials and unfinished calls. Declare expected exceptions only in fault scenarios. Invalid draft formats or quotes consume the existing second round. Explicit refusals stop the run and delivery still requires an independent verdict. Keep first failures and inspect `requests.json` and screenshots separately from reruns.

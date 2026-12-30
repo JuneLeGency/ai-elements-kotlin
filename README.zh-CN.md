@@ -53,7 +53,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版任务中心加入[来源核验](docs/zh/guides/personal-agent.md#evidence-task)。搜索定位候选链接，经确认读取网页，与内置指南比对，进程重开后复用已完成的检索。 核验时标出疑似转载和引文日期差异。证据不足时可申请再读一页。
 
-开发版 [`TaskRuntime.submitFromMessage`](docs/zh/guides/personal-agent.md#run-consent) 将原始消息 ID 与任务一起保存。后台任务完成或重新打开会话后，Demo 仍保留用户气泡。
+开发版 [`TaskRuntime.submitFromMessage`](docs/zh/guides/personal-agent.md#run-consent) 将原始消息 ID 与任务一起保存。后台任务完成或重新打开会话后，Demo 仍保留用户气泡。排队追问会单独显示。
 
 开发版 `harness-planning` 提供[可恢复工作流](docs/zh/guides/personal-agent.md#goal-workflow)，不依赖 UI 或任务运行时。
 

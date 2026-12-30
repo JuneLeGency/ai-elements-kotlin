@@ -40,6 +40,101 @@ internal fun List<Message>.assertToolTrace(expectedProblems: List<ToolState> = e
 class TaskAuditFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun queuedMessagesRemainSeparateWhenOneMergedTurnRuns() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 60000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val additions = listOf("只看一年期", "按城市分组")
+            fun answer(text: String) = """{"message":{"role":"assistant","content":"$text"},"done":true}"""
+            val replay = async(Dispatchers.IO) {
+                server.ollamaReply(200, answer("收到，正在整理。")) {
+                    check(release.await(45, java.util.concurrent.TimeUnit.SECONDS))
+                }
+                server.ollamaReply(200, answer("已按城市分组，只保留一年期。"))
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun current() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+                    fun node(tag: String) = compose.onNodeWithTag(tag, true)
+                    fun visible(tag: String, text: String) {
+                        node("conversation").performScrollToNode(hasTestTag(tag))
+                        compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)), true).assertIsDisplayed()
+                    }
+                    fun shot(name: String) {
+                        if (!app.packageName.startsWith("dev.ai.elements.demo.recovery.start")) return
+                        compose.waitForIdle()
+                        Thread.sleep(400)
+                        app.filesDir.resolve("audit-$name.png").outputStream().use {
+                            check(compose.onRoot().captureToImage().asAndroidBitmap()
+                                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    }
+                    try {
+                        val prompt = "帮我整理存款利率"
+                        compose.submitTaskText(prompt)
+                        scenario.hideKeyboard()
+                        compose.waitUntil(15000) { current()?.status == AgentTaskStatus.RUNNING }
+                        val initial = requireNotNull(current())
+                        scenario.onActivity { vm.openTasks(initial.id) }
+                        compose.waitUntilAtLeastOneExists(hasTestTag("task-followup"), 10000)
+                        additions.forEachIndexed { index, item ->
+                            compose.submitTaskText(item, action = "task-followup-send", field = "task-followup")
+                            compose.waitUntil(8000) { current()?.followUps?.size == index + 1 }
+                        }
+                        node("close-tasks").performClick()
+                        compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                        scenario.hideKeyboard()
+                        additions.forEachIndexed { i, text -> visible("waiting-${initial.runId}-$i", text) }
+                        shot("queued")
+                        release.countDown()
+                        compose.waitUntil(20000) { current()?.status == AgentTaskStatus.COMPLETED &&
+                            current()?.runId != initial.runId }
+                        val done = requireNotNull(current())
+                        assertEquals(2, done.attempts.size)
+                        assertTrue(done.followUps.isEmpty())
+                        done.messages.assertToolTrace()
+                        val merged = dev.ai.elements.harness.runtime.formatCoalescedFollowUps(additions)
+                        assertEquals(merged, done.messages.last { it.role == dev.ai.elements.core.model.Role.USER }.text)
+                        assertTrue("follow_up_constraints" in replay.await().toString())
+                        compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.runId == done.runId } }
+                        scenario.onActivity { vm.newChat() }
+                        compose.waitUntil(5000) { vm.conversationId.value != owner }
+                        scenario.onActivity { vm.open(owner) }
+                        compose.waitUntil(5000) { vm.conversationId.value == owner }
+                        visible("submitted-${initial.runId}", prompt)
+                        visible("submitted-${done.runId}", additions.first())
+                        visible("submitted-${done.runId}-1", additions.last())
+                        compose.onNodeWithText("follow_up_constraints", substring = true, useUnmergedTree = true).assertDoesNotExist()
+                        compose.onNodeWithTag("waiting-${initial.runId}-0", true).assertDoesNotExist()
+                        shot("merged")
+                        scenario.onActivity { vm.openTasks(done.id) }
+                        compose.waitUntilAtLeastOneExists(hasTestTag("task-center-panel"), 10000)
+                        compose.onNodeWithText("follow_up_constraints", substring = true, useUnmergedTree = true).assertDoesNotExist()
+                        compose.onNodeWithText(additions.joinToString("\n"), useUnmergedTree = true).assertExists()
+                        node("close-tasks").performClick()
+                    } finally {
+                        release.countDown()
+                        current()?.takeIf { it.isActive }?.let { app.tasks.cancel(it.id, it.runId) }
+                        current()?.let { app.personalAutomation.forget(it.id) }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                release.countDown()
+                replay.cancel()
+                server.close()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun repairedQuestionAndFollowUpRetainTheOriginalTrace() = runBlocking<Unit> {
         ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 60000
