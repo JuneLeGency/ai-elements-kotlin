@@ -1,5 +1,7 @@
 # Roadmap
 
+Classified delivery preserves attempts across process exit. Demo chat retries can wake independently during notification quiet hours. See [recovery tests](../develop/testing.md#lost-acknowledgement).
+
 Optional direct stream completion checks block tool dispatch on missing end signals.
 
 Direct models now retain partial text and usage while blocking pending local tools on explicit output limits.

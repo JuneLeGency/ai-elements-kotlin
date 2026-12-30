@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Persist classified delivery attempts before sending. Preserve backoff across cancellation, process exit and quiet-hour edits. Ignore acknowledgements after deletion and keep Demo chat retries independent of silent notifications.
+
 - Add opt-in stream completion checks for direct providers and preserve missing-end failures across task reloads. Demo chat and task execution opt in.
 
 - Recognize explicit output limits in the five direct model adapters. Retain partial text and usage, stop before local tool dispatch and preserve the classification on task reload.

@@ -6,6 +6,14 @@ Run these commands from the repository root. Start with local API, unit, recorde
 ./gradlew apiCheck testDebugUnitTest lintDebug
 ```
 
+## Lost acknowledgement
+
+`EffectProcessTest` starts a loopback HTTP receiver and a disposable sender JVM. After the receiver records a write, the test terminates the sender before it receives the acknowledgement. Two competing wake-ups must produce one status lookup after backoff and no second write. No credentials or Android device are needed.
+
+```bash
+./gradlew :harness:harness-runtime:testDebugUnitTest --tests '*EffectProcessTest*' --tests '*TaskReliabilityTest*'
+```
+
 ## Recorded fixtures
 
 Protocol behaviour is tested against responses recorded from real implementations (see

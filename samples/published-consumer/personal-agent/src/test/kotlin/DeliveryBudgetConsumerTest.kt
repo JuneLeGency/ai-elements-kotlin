@@ -187,6 +187,34 @@ class DeliveryBudgetConsumerTest {
         assertEquals(1, journal.compact(Long.MAX_VALUE) { it.key == done.key })
     }
 
+    @Test fun cancelledFinalSendNeedsAuthorizedProofBeforeClosure() = runBlocking<Unit> {
+        val queue = temp.root.resolve("cancelled-queue.json")
+        val ledger = temp.root.resolve("cancelled-journal.json")
+        val task = AgentTask("job", "room", "run", "worker", "report", 1, AgentTaskStatus.COMPLETED)
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        val stopped = runCatching {
+            box.flushClassified(maxAttempts = 1) {
+                it.deliverReconciled(EffectJournal(ledger), { true }, {
+                    throw kotlinx.coroutines.CancellationException("lost acknowledgement")
+                }, { error("unexpected lookup") })
+            }
+        }
+        assertTrue(stopped.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        val reopened = TaskOutbox(queue)
+        val failure = reopened.failures().single()
+        assertEquals(DeliveryOutcome.TRANSIENT_FAILURE, failure.reason)
+        assertEquals(1, failure.attempts)
+        val journal = EffectJournal(ledger)
+        assertFalse(reopened.confirmLateDelivery(failure, journal) { true })
+        journal.reconcile(journal.pending().single(), { true }) { EffectStatus.APPLIED }
+        assertFalse(reopened.confirmLateDelivery(failure, journal) { false })
+        assertTrue(reopened.confirmLateDelivery(failure, journal) { true })
+        reopened.enqueue(task, setOf(DeliveryChannel.CHAT))
+        assertTrue(reopened.flushClassified { error("duplicate") }.isEmpty())
+        assertTrue(reopened.failures().isEmpty())
+    }
+
     @Test fun lateAcknowledgementClearsExhaustedDeliveryAcrossReopens() = runBlocking<Unit> {
         val queue = temp.root.resolve("late-queue.json")
         val ledger = temp.root.resolve("late-journal.json")

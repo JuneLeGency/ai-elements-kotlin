@@ -6,6 +6,14 @@
 ./gradlew apiCheck testDebugUnitTest lintDebug
 ```
 
+## 写入后丢失确认
+
+`EffectProcessTest` 启动本机 HTTP 接收端和一次性 JVM 发送进程。接收端记录写入后、确认返回前，测试结束发送进程。两次并发唤醒只能在退避到期后查单一次，不能再次写入。无需密钥或 Android 设备。
+
+```bash
+./gradlew :harness:harness-runtime:testDebugUnitTest --tests '*EffectProcessTest*' --tests '*TaskReliabilityTest*'
+```
+
 ## 录制 fixture
 
 协议行为使用真实实现录制的响应验证，见 [录制 fixture](reference-server.md#recording-fixtures)：Pydantic AI adapter 的 AI SDK / AG-UI 流、官方 `mcp` SDK 的 elicitation、经官方 `a2ui-core` processor 校验的 A2UI surface，以及重放给官方 ACP Kotlin SDK 的 session。
