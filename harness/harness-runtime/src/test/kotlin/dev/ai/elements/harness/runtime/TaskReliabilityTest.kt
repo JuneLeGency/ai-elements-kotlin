@@ -161,6 +161,43 @@ class TaskReliabilityTest {
         }
     }
 
+    @Test fun localReceiptRequiresTheOriginalDeliveryAndLiveGrantAtCommit() = runBlocking<Unit> {
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        lateinit var original: TaskDelivery
+        box.flushClassified(maxAttempts = 1) {
+            original = it
+            DeliveryOutcome.TRANSIENT_FAILURE
+        }
+        val failure = box.failures().single()
+        for (other in listOf(original.copy(conversationId = "another-room"), original.copy(runId = "other"),
+            original.copy(attachmentId = "file"), original.copy(channel = DeliveryChannel.NOTIFY))) {
+            assertFalse(box.confirmLocalDelivery(failure, other, { true }) { error("mismatch") })
+        }
+        assertFalse(box.confirmLocalDelivery(failure.copy(attempts = 9), original, { true }) { error("stale") })
+        assertFalse(box.confirmLocalDelivery(failure, original, { false }) { error("revoked") })
+        assertFalse(box.confirmLocalDelivery(failure, original, { true }) { false })
+        var allowed = true
+        assertFalse(box.confirmLocalDelivery(failure, original, { allowed }) { allowed = false; true })
+        assertEquals(failure, box.failures().single())
+        assertTrue(TaskOutbox(queue).confirmLocalDelivery(failure, original, { true }) { it == original })
+        assertFalse(box.confirmLocalDelivery(failure, original, { true }) { error("already closed") })
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        assertTrue(box.flushClassified { error("duplicate") }.isEmpty())
+    }
+
+    @Test fun localProofCannotClearPermanentOrAuthorizationFailures() = runBlocking<Unit> {
+        for (reason in listOf(DeliveryOutcome.PERMANENT_FAILURE, DeliveryOutcome.AUTHORIZATION_REVOKED)) {
+            val box = TaskOutbox(queue)
+            box.enqueue(task, setOf(DeliveryChannel.CHAT))
+            lateinit var item: TaskDelivery
+            box.flushClassified { item = it; reason }
+            assertFalse(box.confirmLocalDelivery(box.failures().single(), item, { true }) { error("unsafe") })
+            assertEquals(reason, box.failures().single().reason)
+            box.forget(task.id)
+        }
+    }
+
     @Test fun lateReceiptOnlyClosesTheMatchingAuthorizedFailure() = runBlocking<Unit> {
         val box = TaskOutbox(queue)
         box.enqueue(task, setOf(DeliveryChannel.CHAT))

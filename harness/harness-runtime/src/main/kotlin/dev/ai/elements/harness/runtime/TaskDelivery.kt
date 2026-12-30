@@ -316,9 +316,33 @@ class TaskOutbox(private val file: File) {
     ): Boolean {
         if (failure.reason != DeliveryOutcome.TRANSIENT_FAILURE || !authorized()) return false
         if (!journal.applied(failure)) return false
+        return closeFailure(failure, authorized)
+    }
+
+    /**
+     * Close an exhausted transient send to an app-owned **local** destination, e.g. chat history.
+     * Supply the exact [delivery] reconstructed from the committed record. [committed] must check
+     * a durable receipt for this account and delivery, never a task status, preview or pending write.
+     * Both callbacks must be fast local checks and must not re-enter this queue. The grant is checked
+     * again after reading the receipt. Remote effects require [confirmLateDelivery] and a journal.
+     */
+    suspend fun confirmLocalDelivery(
+        failure: DeliveryFailure,
+        delivery: TaskDelivery,
+        authorized: () -> Boolean,
+        committed: (TaskDelivery) -> Boolean,
+    ): Boolean {
+        if (failure.reason != DeliveryOutcome.TRANSIENT_FAILURE ||
+            failure.key != delivery.key || failure.taskId != delivery.taskId ||
+            failure.runId != delivery.runId || failure.channel != delivery.channel
+        ) return false
+        return closeFailure(failure) { authorized() && committed(delivery) && authorized() }
+    }
+
+    private suspend fun closeFailure(failure: DeliveryFailure, verified: () -> Boolean): Boolean {
         return file.recordTransaction {
             val state = read()
-            if (state.failed[failure.key] != failure || !authorized()) return@recordTransaction false
+            if (state.failed[failure.key] != failure || !verified()) return@recordTransaction false
             save(state.copy(
                 failed = state.failed - failure.key,
                 delivered = state.delivered + (failure.key to failure.taskId),

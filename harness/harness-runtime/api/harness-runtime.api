@@ -1053,6 +1053,7 @@ public final class dev/ai/elements/harness/runtime/TaskInteraction {
 public final class dev/ai/elements/harness/runtime/TaskOutbox {
 	public fun <init> (Ljava/io/File;)V
 	public final fun confirmLateDelivery (Ldev/ai/elements/harness/runtime/DeliveryFailure;Ldev/ai/elements/harness/runtime/EffectJournal;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirmLocalDelivery (Ldev/ai/elements/harness/runtime/DeliveryFailure;Ldev/ai/elements/harness/runtime/TaskDelivery;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun enqueue (Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun enqueue$default (Ldev/ai/elements/harness/runtime/TaskOutbox;Ldev/ai/elements/harness/runtime/AgentTask;Ljava/util/Set;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun failures (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

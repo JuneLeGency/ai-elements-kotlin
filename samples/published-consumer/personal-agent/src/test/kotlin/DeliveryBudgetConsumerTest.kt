@@ -187,6 +187,26 @@ class DeliveryBudgetConsumerTest {
         assertEquals(1, journal.compact(Long.MAX_VALUE) { it.key == done.key })
     }
 
+    @Test fun appOwnedHistoryCanReconcileACommittedLocalResultAcrossReopens() = runBlocking<Unit> {
+        val path = temp.root.resolve("local.json")
+        val task = AgentTask("job", "room", "run", "worker", "report", 1, AgentTaskStatus.COMPLETED)
+        val queue = TaskOutbox(path)
+        val receipt = temp.root.resolve("committed.txt")
+        lateinit var delivery: dev.ai.elements.harness.runtime.TaskDelivery
+        queue.enqueue(task, setOf(DeliveryChannel.CHAT))
+        queue.flushClassified(maxAttempts = 1) {
+            delivery = it
+            receipt.writeText(it.key)
+            DeliveryOutcome.TRANSIENT_FAILURE
+        }
+        val failure = TaskOutbox(path).failures().single()
+        val saved = receipt.readText()
+        assertTrue(TaskOutbox(path).confirmLocalDelivery(failure, delivery, { true }) { it.key == saved })
+        queue.enqueue(task, setOf(DeliveryChannel.CHAT))
+        assertTrue(queue.flushClassified { error("repeated write") }.isEmpty())
+        assertTrue(queue.failures().isEmpty())
+    }
+
     @Test fun cancelledFinalSendNeedsAuthorizedProofBeforeClosure() = runBlocking<Unit> {
         val queue = temp.root.resolve("cancelled-queue.json")
         val ledger = temp.root.resolve("cancelled-journal.json")
