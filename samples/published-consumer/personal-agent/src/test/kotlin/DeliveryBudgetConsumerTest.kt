@@ -198,6 +198,8 @@ class DeliveryBudgetConsumerTest {
         withTimeout(5000) {
             val pending = TaskRouter(runtime).dispatch("parent", "worker", "start", 2000)
             assertTrue(pending.interactionFor("unrelated") == null)
+            val old = pending.copy(input = requireNotNull(pending.input).copy(message = "old question"))
+            assertFalse(runtime.answerFromParent(requireNotNull(old.interactionFor("parent")), InputResponse.Accept()) { true })
             val question = requireNotNull(pending.interactionFor("parent"))
             assertTrue(runtime.answerFromParent(question, InputResponse.Decline) { true })
             val next = runtime.tasks.first { it.single().approvalId == "call" }.single()

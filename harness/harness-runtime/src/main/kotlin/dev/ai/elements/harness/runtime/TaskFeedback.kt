@@ -4,6 +4,9 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.core.chat.InputRequest
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -11,7 +14,8 @@ import kotlinx.serialization.json.put
 
 /**
  * Live handle for trusted host UI only. Never send it to a model or store it as consent.
- * The originating conversation, run, kind and request must still match at resolution time.
+ * The originating conversation, run, kind and displayed request must still match at resolution.
+ * This short-lived handle privately references the pending form or tool. Discard it on refresh.
  */
 class TaskInteraction internal constructor(
     val conversationId: String,
@@ -20,11 +24,28 @@ class TaskInteraction internal constructor(
     val status: AgentTaskStatus,
     val requestId: String,
     val revision: Int,
+    private val form: InputRequest?,
+    private val calls: List<ToolPart>,
 ) {
     internal fun matches(task: AgentTask): Boolean =
         conversationId == task.conversationId && taskId == task.id && runId == task.runId &&
             status == task.status && revision == task.currentAttempt().decisions.size &&
-            requestId == task.liveRequestId()
+            requestId == task.liveRequestId() && form == task.input && calls == task.pendingApprovalParts()
+}
+
+// Match the pending invocation only. Progress from a sibling tool must not expire this handle.
+internal fun AgentTask.pendingApprovalParts(): List<ToolPart> {
+    val request = approvalId ?: return emptyList()
+    val reply = messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT } ?: return emptyList()
+    val matches = mutableListOf<ToolPart>()
+    fun visit(message: Message) {
+        for (part in message.parts) if (part is ToolPart) {
+            if (part.id == request && part.state == ToolState.APPROVAL_REQUESTED) matches += part
+            part.subagent?.let(::visit)
+        }
+    }
+    visit(reply)
+    return matches
 }
 
 private fun AgentTask.liveRequestId(): String? = when (status) {
@@ -37,7 +58,8 @@ private fun AgentTask.liveRequestId(): String? = when (status) {
 fun AgentTask.interactionFor(conversationId: String): TaskInteraction? {
     if (this.conversationId != conversationId) return null
     val request = liveRequestId() ?: return null
-    return TaskInteraction(conversationId, id, runId, status, request, currentAttempt().decisions.size)
+    return TaskInteraction(conversationId, id, runId, status, request, currentAttempt().decisions.size,
+        input, pendingApprovalParts())
 }
 
 /**

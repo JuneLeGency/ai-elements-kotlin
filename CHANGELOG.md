@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Bind parent interaction handles to the displayed tool or input form. Reject stale single, scoped and grouped approvals even when the request ID is unchanged.
+
 - Check local tool prerequisites before approval and again at dispatch with `ChatBackend.withToolPrerequisite`. The Demo no longer asks the model to repeat a valid decision request. Investigation reports keep only the final answer while the execution trace retains intermediate text.
 
 - Allow a shared page budget for pinned results. Preserve the limit reason across task reloads and show guidance in Demo chat before retrying an oversized comparison.

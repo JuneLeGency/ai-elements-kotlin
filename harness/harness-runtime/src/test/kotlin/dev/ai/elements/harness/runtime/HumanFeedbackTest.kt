@@ -111,6 +111,29 @@ class HumanFeedbackTest {
         assertEquals(1, requests)
     }
 
+    @Test fun parentFormBindsTheDisplayedQuestionAndSchemaIncludingWhenTheIdIsReused() = runTest {
+        val input = InputRequest("same", "Choose a source", buildJsonObject { put("type", "object") }, source = "owner")
+        var replies = 0
+        val runtime = TaskRuntime(this, Store()) { _, approver ->
+            ChatBackend { flow {
+                approver.input(input)
+                replies++
+                emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val task = TaskRouter(runtime).dispatch("parent", "worker", "compare", 1000)
+        for (old in listOf(input.copy(message = "Choose another source"), input.copy(schema = null),
+            input.copy(source = "another"), input.copy(url = "https://example.org/other"))) {
+            val stale = requireNotNull(task.copy(input = old).interactionFor("parent"))
+            assertFalse(runtime.answerFromParent(stale, InputResponse.Accept()) { true })
+            assertEquals(0, replies)
+        }
+        val current = requireNotNull(task.interactionFor("parent"))
+        assertTrue(runtime.answerFromParent(current, InputResponse.Decline) { true })
+        runtime.await(task.id, task.runId)
+        assertEquals(1, replies)
+    }
+
     @Test fun sameIdInTwoChildrenAndAcrossRequestKindsNeverCrosses() = runTest {
         val store = Store()
         val runtime = TaskRuntime(this, store, maxConcurrent = 2) { _, approver ->

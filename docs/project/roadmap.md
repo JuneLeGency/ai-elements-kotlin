@@ -1,5 +1,7 @@
 # Roadmap
 
+Parent decisions now bind to the displayed tool or form. A stale card cannot approve changed arguments or submit a response to a changed question.
+
 Background investigations share four pages across two reports, with at most three pages each. [Read configuration](../guides/personal-agent.md#read-task-result).
 
 Pinned background investigations now check both authorized source reads before showing a decision form.

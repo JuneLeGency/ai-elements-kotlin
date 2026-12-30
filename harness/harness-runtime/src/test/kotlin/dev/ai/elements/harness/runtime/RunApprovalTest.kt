@@ -13,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -128,6 +129,43 @@ class RunApprovalTest {
         assertNull(call.output)
     }
 
+    @Test fun parentCannotApproveIfAnAdapterChangedTheLocalInvocationOnDisplay() = runTest {
+        val local = backend(listOf("site/a"))
+        val runtime = TaskRuntime(this, store) { task, approver ->
+            ChatBackend { messages ->
+                local(task, approver).stream(messages).map { event ->
+                    if (event is ChatEvent.ToolInputAvailable) event.copy(input = """{"url":"site/b"}""") else event
+                }
+            }
+        }
+        val id = runtime.submit("parent", "worker", "read")
+        val handle = runtime.waiting("call0")
+        assertFalse(runtime.decideFromParent(handle, true) { true })
+        assertTrue(runtime.decideFromParent(handle, false) { true })
+        runtime.await(id, handle.runId)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test fun staleCardCannotApproveChangedArgumentsEvenWithMatchingCallAndRunIds() = runTest {
+        val runtime = TaskRuntime(this, store, backend = backend(listOf("site/a")))
+        val id = runtime.submit("parent", "worker", "read")
+        val live = runtime.waiting("call0")
+        val task = runtime.tasks.value.single()
+        val message = task.messages.last()
+        val part = message.parts.filterIsInstance<ToolPart>().single()
+        for (stale in listOf(part.copy(input = """{"url":"site/b"}"""), part.copy(location = "site/b"),
+            part.copy(name = "another"), part.copy(source = "other"))) {
+            val old = task.copy(messages = task.messages.dropLast(1) + message.copy(parts = listOf(stale)))
+            val handle = requireNotNull(old.interactionFor("parent"))
+            assertFalse(runtime.decideFromParent(handle, true) { true })
+            assertFalse(runtime.approveForRun(handle, "site", 1, ::scope))
+            assertTrue(effects.isEmpty())
+        }
+        assertTrue(runtime.decideFromParent(live, true) { true })
+        runtime.await(id, live.runId)
+        assertEquals(listOf("site/a"), effects)
+    }
+
     @Test fun automaticPolicyCannotGrantWrites() = runTest {
         val runtime = TaskRuntime(this, store, policy = reviewedTaskPolicy({ TaskPolicy() }) { _, _ -> ReadReview.AUTOMATIC },
             backend = backend(listOf("site/a"), category = ToolCategory.EDIT))
@@ -148,6 +186,11 @@ class RunApprovalTest {
                 .any { it.state == ToolState.APPROVAL_REQUESTED }
         } }
         val group = rows.map { requireNotNull(it.interactionFor(it.conversationId)) }
+        val message = rows.first().messages.last()
+        val modified = message.parts.filterIsInstance<ToolPart>().single().copy(location = "site/old")
+        val stale = rows.first().copy(messages = rows.first().messages.dropLast(1) + message.copy(parts = listOf(modified)))
+        assertFalse(runtime.approveGroup(listOf(requireNotNull(stale.interactionFor("parent")), group[1])) { true })
+        assertTrue(effects.isEmpty())
         assertFalse(runtime.approveGroup(listOf(group[0], group[2])) { true })
         assertTrue(runtime.decideFromParent(group[1], false) { true })
         assertFalse(runtime.approveGroup(group.take(2)) { true })

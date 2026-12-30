@@ -768,8 +768,21 @@ class TaskRuntime(
     suspend fun decideFromParent(
         request: TaskInteraction, approved: Boolean, allowed: (AgentTask) -> Boolean,
     ): Boolean = decideChecked(request.taskId, request.runId, request.requestId, ToolDecision(approved)) {
-        request.matches(it) && allowed(it)
+        request.matches(it) && allowed(it) && (!approved || matchesPendingCall(it))
     }
+
+    private fun matchesPendingCall(task: AgentTask): Boolean {
+        val displayed = task.pendingApprovalParts()
+        if (displayed.size > 1) return false
+        // Custom backends can request a decision without using the local tool loop.
+        val proposed = active[task.id]?.approvalCall ?: return true
+        return displayed.singleOrNull()?.matchesProposal(proposed) == true
+    }
+
+    private fun ToolPart.matchesProposal(call: ToolPart): Boolean =
+        id == call.id && name == call.name && input == call.input && location == call.location &&
+            category == call.category && kind == call.kind && source == call.source && title == call.title &&
+            state == ToolState.APPROVAL_REQUESTED
 
     private fun reviewRead(task: AgentTask, call: ToolPart): ReadReview? {
         if (call.category !in setOf(ToolCategory.READ, ToolCategory.FETCH, ToolCategory.SEARCH) ||
@@ -782,9 +795,7 @@ class TaskRuntime(
     private fun displayed(task: AgentTask, call: ToolPart): Boolean {
         val shown = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.parts
             ?.filterIsInstance<ToolPart>()?.singleOrNull { it.id == call.id } ?: return false
-        return shown.name == call.name && shown.input == call.input && shown.location == call.location &&
-            shown.category == call.category && shown.source == call.source && shown.subagent == call.subagent &&
-            shown.state == ToolState.APPROVAL_REQUESTED
+        return shown.matchesProposal(call) && shown.subagent == call.subagent
     }
 
     /**

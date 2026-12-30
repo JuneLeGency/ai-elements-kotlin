@@ -79,6 +79,11 @@ class ToolBillingFlowTest {
                 val id = runtime.submit("room", "worker", "check")
                 val pending = runtime.tasks.first { rows -> rows.any { it.id == id && it.needsAttention } }.single { it.id == id }
                 val request = requireNotNull(pending.interactionFor("room"))
+                val message = pending.messages.last()
+                val displayed = message.parts.filterIsInstance<ToolPart>().single()
+                val stale = pending.copy(messages = pending.messages.dropLast(1) +
+                    message.copy(parts = listOf(displayed.copy(input = """{"source":"prior"}"""))))
+                assertFalse(runtime.decideFromParent(requireNotNull(stale.interactionFor("room")), true) { true })
                 assertFalse(runtime.decideFromParent(request, true) { it.conversationId == "other" })
                 if (replace) sourceVersion++
                 assertTrue(runtime.decideFromParent(request, true) { it.conversationId == "room" })
