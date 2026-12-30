@@ -24,6 +24,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KoogBackendTest {
+    @Test fun questionsHaveRequiredFieldsInTheActualDescriptor() {
+        val schema = dev.ai.elements.core.agent.AskUser.tool.koogDescriptor()
+        val questions = schema.requiredParameters.single().type as ToolParameterType.List
+        val question = questions.itemsType as ToolParameterType.Object
+        assertEquals(listOf("header", "question", "options"), question.requiredProperties)
+        val options = question.properties.single { it.name == "options" }.type as ToolParameterType.List
+        assertEquals(listOf("label"), (options.itemsType as ToolParameterType.Object).requiredProperties)
+    }
+
     private val model = LLModel(MetaLLMProvider, "mock", listOf(LLMCapability.Tools, LLMCapability.Completion))
     private val calls = mutableListOf<String>()
 

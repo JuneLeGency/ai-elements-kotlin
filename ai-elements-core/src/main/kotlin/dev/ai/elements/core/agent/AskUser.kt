@@ -64,6 +64,11 @@ data class AskUserQuestion(val header: String, val question: String, val options
     data class Option(val label: String, val description: String? = null)
 }
 
+private const val QUESTION_FORMAT =
+    "No question was shown. Retry with questions containing a unique header, question text and 2-6 options, " +
+        "each with a label. Example: " +
+        """{"questions":[{"header":"Scope","question":"Which scope?","options":[{"label":"Local"},{"label":"Global"}]}]}"""
+
 private object AskUserQuestionTool : AgentTool {
     override val name = AskUser.TOOL_NAME
     override val title = "Ask the user"
@@ -74,9 +79,38 @@ private object AskUserQuestionTool : AgentTool {
             "each question's `header` to picked labels or a one-item list containing the custom\n" +
             "answer, or explains that the user declined."
 
-    // Pydantic AI Harness `AskUserToolset` parameters, as its model sees them.
+    // Keep nested objects inline. Some adapters only traverse properties and items,
+    // so a reference-only item would advertise a question with zero fields.
     override val parameters: JsonObject = BackendJson.parseToJsonElement(
-        """{"${'$'}defs":{"Question":{"additionalProperties":false,"description":"One multiple-choice question.","properties":{"header":{"description":"Short label naming the question, unique within the call; the answer is keyed by it.","maxLength":25,"minLength":1,"type":"string"},"question":{"description":"The full question text.","maxLength":500,"minLength":1,"type":"string"},"options":{"description":"The choices to offer.","items":{"${'$'}ref":"#/${'$'}defs/QuestionOption"},"maxItems":6,"minItems":2,"type":"array"},"multi_select":{"default":false,"description":"Whether the user may pick more than one option.","type":"boolean"}},"required":["header","question","options"],"title":"Question","type":"object"},"QuestionOption":{"additionalProperties":false,"description":"One choice the user can pick.","properties":{"label":{"description":"Short option name, one to five words.","maxLength":50,"minLength":1,"type":"string"},"description":{"anyOf":[{"maxLength":200,"type":"string"},{"type":"null"}],"default":null,"description":"What choosing this option means."}},"required":["label"],"title":"QuestionOption","type":"object"}},"additionalProperties":false,"properties":{"questions":{"description":"One to ten questions, each with a unique `header`, two to six options,\nand `multi_select` when several answers are allowed.","items":{"${'$'}ref":"#/${'$'}defs/Question"},"maxItems":10,"minItems":1,"type":"array"}},"required":["questions"],"type":"object"}""",
+        """
+        {
+          "type":"object","additionalProperties":false,"required":["questions"],
+          "properties":{"questions":{
+            "type":"array","minItems":1,"maxItems":10,
+            "description":"One to ten questions. Use a unique header for each.",
+            "items":{
+              "type":"object","title":"Question","additionalProperties":false,
+              "required":["header","question","options"],
+              "properties":{
+                "header":{"type":"string","minLength":1,"maxLength":25,"description":"Short unique label used as the answer key."},
+                "question":{"type":"string","minLength":1,"maxLength":500,"description":"Full question text."},
+                "multi_select":{"type":"boolean","default":false,"description":"Allow several answers."},
+                "options":{
+                  "type":"array","minItems":2,"maxItems":6,"description":"Two to six distinct choices.",
+                  "items":{
+                    "type":"object","title":"QuestionOption","additionalProperties":false,"required":["label"],
+                    "properties":{
+                      "label":{"type":"string","minLength":1,"maxLength":50,"description":"Short option name."},
+                      "description":{"anyOf":[{"type":"string","maxLength":200},{"type":"null"}],"default":null,
+                        "description":"What choosing this option means."}
+                    }
+                  }
+                }
+              }
+            }
+          }}
+        }
+        """.trimIndent(),
     ).jsonObject
 
     override suspend fun execute(arguments: JsonObject): String {
@@ -95,10 +129,13 @@ private object AskUserQuestionTool : AgentTool {
 
     /** Validates like Harness; a call outside the limits goes back to the model as a tool error. */
     fun parse(arguments: JsonObject): List<AskUserQuestion> {
-        val items = arguments["questions"] as? JsonArray ?: throw IllegalArgumentException("`questions` is required")
+        val items = arguments["questions"] as? JsonArray ?: throw IllegalArgumentException(QUESTION_FORMAT)
         require(items.size in 1..AskUser.MAX_QUESTIONS) { "Ask 1 to ${AskUser.MAX_QUESTIONS} questions" }
-        val questions = items.map { item ->
-            val q = item.jsonObject
+        val questions = items.mapIndexed { index, item ->
+            val q = item as? JsonObject
+            require(q != null && q.keys.containsAll(listOf("header", "question", "options"))) {
+                "Invalid questions[$index]. $QUESTION_FORMAT"
+            }
             val header = q.text("header").trim()
             val question = q.text("question").trim()
             require(header.isNotEmpty() && header.length <= AskUser.MAX_HEADER_LENGTH && '\n' !in header) { "Invalid header: $header" }

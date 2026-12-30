@@ -89,6 +89,15 @@ class AskUserTest {
         assertEquals(AskUser.DECLINED, ask { InputResponse.Cancel }.second)
     }
 
+    @Test fun emptyQuestionReturnsRepairInstructionsWithoutAskingTheUser() = runBlocking {
+        val events = flow<ChatEvent> {
+            val feedback = runTool(AskUser().tools(), ToolApprover.AlwaysApprove, "bad",
+                AskUser.TOOL_NAME, """{"questions":[{}]}""")
+            assertTrue(listOf("header", "question", "options", "label").all { it in feedback })
+        }.toList()
+        assertEquals(1, events.filterIsInstance<ChatEvent.ToolError>().size)
+    }
+
     @Test fun invalidCalls_goBackToTheModel() {
         fun invalid(json: String) = runCatching { askUserQuestions(BackendJson.parseToJsonElement(json).jsonObject) }.isFailure
         assertTrue(invalid("""{"questions":[]}"""))
