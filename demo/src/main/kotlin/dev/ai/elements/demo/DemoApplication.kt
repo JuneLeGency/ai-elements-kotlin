@@ -14,6 +14,7 @@ import dev.ai.elements.demo.data.DemoPresets
 import dev.ai.elements.demo.data.SkillsRepository
 import dev.ai.elements.demo.tools.ClipboardTool
 import dev.ai.elements.harness.runtime.FileTaskStore
+import dev.ai.elements.harness.runtime.finalTextTaskPolicy
 import dev.ai.elements.harness.runtime.guardedTaskPolicy
 import dev.ai.elements.harness.runtime.reviewedTaskPolicy
 import dev.ai.elements.harness.runtime.ReadReview
@@ -71,9 +72,12 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
     internal val dependentGoals by lazy { DependentGoals(this) }
     internal val connectedText by lazy { ConnectedTextQueue(this) }
     val tasks: TaskRuntime by lazy {
+        val completion = finalTextTaskPolicy(runtime::taskPolicy) { task, reply ->
+            runtime.requiresChatAnswer(task, reply)
+        }
         TaskRuntime(
             taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
-            policy = guardedTaskPolicy(gatedTaskPolicy(reviewedTaskPolicy(runtime::taskPolicy) { task, call ->
+            policy = guardedTaskPolicy(gatedTaskPolicy(reviewedTaskPolicy(completion) { task, call ->
                 val reading = agents.settings.value.research
                 when {
                     !settings.personalMode.value || runtime.webScope(task, call, reading) == null -> ReadReview.INDIVIDUAL

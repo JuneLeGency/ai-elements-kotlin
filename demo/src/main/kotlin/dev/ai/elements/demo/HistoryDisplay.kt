@@ -105,6 +105,11 @@ internal val AgentTask.fromComposer: Boolean
     get() = !agent.startsWith("scheduled:") && ("/composed" in agent ||
         messages.firstOrNull()?.let { it.role == Role.USER && it.id.startsWith("composer:") } == true)
 
+internal fun AgentTask.missingAnswer(run: String = runId): Boolean =
+    attempts.singleOrNull { it.runId == run }?.let {
+        it.status == AgentTaskStatus.FAILED && it.failure == dev.ai.elements.harness.runtime.RunFailure.EMPTY_REPLY.name
+    } == true
+
 internal fun String.followUpDisplayText(): String =
     dev.ai.elements.harness.runtime.splitCoalescedFollowUps(this)?.joinToString("\n") ?: this
 

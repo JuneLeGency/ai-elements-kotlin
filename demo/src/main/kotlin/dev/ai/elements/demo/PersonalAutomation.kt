@@ -283,7 +283,10 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         loadHistory()
         if (history.value.any { it.runId == task.runId }) return@withLock
         val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
-        val text = maskText(reply?.text.orEmpty())
+        // Keep the incomplete transcript for inspection only. Never put preliminary prose
+        // into a delivered summary or conversation preview when the final answer was missing.
+        val missing = task.missingAnswer()
+        val text = if (missing) "" else maskText(reply?.text.orEmpty())
         val summary = text.take(600).dropLastWhile { it.isHighSurrogate() }
         // Persist the delivered turn's evidence in the same record as its summary. A later
         // follow-up may replace the active turn before this report is opened again.

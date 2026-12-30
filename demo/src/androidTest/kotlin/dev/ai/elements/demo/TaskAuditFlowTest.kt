@@ -40,6 +40,66 @@ internal fun List<Message>.assertToolTrace(expectedProblems: List<ToolState> = e
 class TaskAuditFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun toolSuccessWithoutFinalTextIsNotAChatAnswer() = runBlocking<Unit> {
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 60000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            val replay = async(Dispatchers.IO) {
+                server.ollamaReply(200, """{"message":{"role":"assistant","content":"我先算一下。","tool_calls":[{"id":"cost","function":{"name":"calculate","arguments":{"expression":"12+8"}}}]},"done":true}""")
+                server.ollamaReply(200, """{"message":{"role":"assistant","content":""},"done":true}""")
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun task() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+                    try {
+                        compose.submitTaskText("车费 12 元，餐费 8 元，合计多少？")
+                        scenario.hideKeyboard()
+                        compose.waitUntil(25000) { task()?.isActive == false }
+                        val done = requireNotNull(task())
+                        val attempt = done.attempts.single()
+                        assertEquals(AgentTaskStatus.FAILED, done.status)
+                        assertEquals("EMPTY_REPLY", attempt.failure)
+                        assertEquals("20", done.messages.last().parts.filterIsInstance<ToolPart>().single().output)
+                        assertTrue("我先算一下" in done.messages.last().text)
+                        compose.waitUntil(12000) { app.personalAutomation.reports.value.any { it.runId == done.runId } }
+                        val report = app.personalAutomation.reports.value.single { it.runId == done.runId }
+                        assertTrue(report.summary.isEmpty())
+                        compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${done.runId}"), 12000)
+                        compose.onNodeWithText(app.getString(R.string.reply_missing_answer), useUnmergedTree = true).assertIsDisplayed()
+                        compose.onNodeWithText("我先算一下。", useUnmergedTree = true).assertDoesNotExist()
+                        compose.onNodeWithTag("coord-summary").assertDoesNotExist()
+                        compose.onNodeWithTag("chat-task-focus").assertDoesNotExist()
+                        compose.onNodeWithTag("timeline-toggle-${done.runId}").performClick()
+                        compose.onNodeWithTag("timeline-step-${done.runId}-0").performScrollTo().assertIsDisplayed()
+                        if (app.packageName.startsWith("dev.ai.elements.demo.recovery.start")) {
+                            compose.waitForIdle()
+                            app.filesDir.resolve("audit-unanswered.png").outputStream().use {
+                                check(compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                            }
+                        }
+                        replay.await()
+                    } finally {
+                        task()?.let {
+                            if (it.isActive) app.tasks.cancel(it.id, it.runId)
+                            app.personalAutomation.forget(it.id)
+                        }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                replay.cancel()
+                server.close()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun queuedMessagesRemainSeparateWhenOneMergedTurnRuns() = runBlocking<Unit> {
         ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 60000

@@ -1105,6 +1105,19 @@ class AgentRuntime(
         "a2a:" + routeKey(kotlinx.serialization.json.Json.encodeToString(RemoteAgentDef.serializer(), this)),
     )
 
+    /** A plain chat worker owes the parent an answer, even if a tool has already emitted progress. */
+    internal fun requiresChatAnswer(task: AgentTask, reply: dev.ai.elements.core.model.Message): Boolean {
+        if ((!task.fromComposer && task.parentKey().isBlank()) || task.agent.startsWith("scheduled:") ||
+            task.isDependentGoal || task.isEvidenceTask || task.isParallelGoal || task.isInterpreted ||
+            remoteEndpoint(task.agent) != null) return false
+        return reply.parts.none { part ->
+            part is dev.ai.elements.core.model.FilePart && part.url.isNotBlank() ||
+                part is ToolPart && part.name == "publish_artifact" && part.source == null &&
+                    part.state == dev.ai.elements.core.model.ToolState.OUTPUT_AVAILABLE && !part.preliminary &&
+                    part.errorText == null && !part.output.isNullOrBlank()
+        }
+    }
+
     private fun remoteEndpoint(key: String): String? = when {
         key.startsWith("a2a:") -> agents.settings.value.remoteAgents.firstOrNull { it.enabled && it.route().key == key }?.url
         else -> providers.profiles.value.firstOrNull { it.kind == ProviderKind.A2A && it.taskKey() == key }?.baseUrl

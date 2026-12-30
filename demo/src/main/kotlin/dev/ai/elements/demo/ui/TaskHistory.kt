@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.missingAnswer
+
 import dev.ai.elements.demo.autoReview
 import dev.ai.elements.demo.fromComposer
 
@@ -295,7 +297,9 @@ internal fun reportsFor(
         val interleaved = questions.higher(submittedAt[report.runId] ?: task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {
-                AgentTaskStatus.FAILED -> stringResource(R.string.reply_failed) + " " +
+                AgentTaskStatus.FAILED -> if (task.missingAnswer(report.runId))
+                    stringResource(R.string.reply_missing_answer)
+                else stringResource(R.string.reply_failed) + " " +
                     httpStatus(task.error.takeIf { task.runId == report.runId }).orEmpty().removeSuffix(" · ")
                 AgentTaskStatus.INTERRUPTED -> stringResource(R.string.reply_interrupted)
                 else -> maskText(report.summary).ifBlank { stringResource(R.string.reply_empty) }
@@ -410,7 +414,8 @@ internal fun reportsFor(
                     } else {
                         AgentTimeline(
                             report.runId, report.status,
-                            if (steps.isNotEmpty() && count <= steps.size && steps.first().label != R.string.step_other &&
+                            if (task.missingAnswer(report.runId)) details
+                            else if (steps.isNotEmpty() && count <= steps.size && steps.first().label != R.string.step_other &&
                                 steps.all { it.label == steps.first().label })
                                 stringResource(steps.first().label) + if (steps.size > 1) " · ${steps.size}" else ""
                             else stringResource(R.string.art_calls, count.takeIf { it > 0 } ?: calls.size),
@@ -673,7 +678,7 @@ internal fun RecoveryActions(viewModel: ChatViewModel, task: AgentTask, inChat: 
     val retryLabel = if (task.isParallelGoal) R.string.parallel_retry else R.string.route_restart
     var prompt by remember(task.id, task.runId) { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        if (!inChat || !task.autoReview || guidance.isWarning) Text(
+        if (!inChat || (!task.autoReview && !task.missingAnswer()) || guidance.isWarning) Text(
             stringResource(if (task.isParallelGoal) R.string.parallel_recovery else guidance.hintRes),
             style = MaterialTheme.typography.bodySmall,
             color = if (guidance.isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,

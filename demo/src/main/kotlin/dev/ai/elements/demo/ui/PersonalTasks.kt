@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.missingAnswer
+
 import dev.ai.elements.ui.icons.AiIcons
 
 import androidx.compose.foundation.layout.Arrangement
@@ -511,7 +513,7 @@ internal fun PersonalTaskActions(
         // A single reply already has a tappable progress entry or result in the latest turn.
         // Keep the shortcut for concurrent work or after an intervening foreground send.
         if (background && !canSubmit && !canDetach && focus != null &&
-            (focus.isActive || focus.status == AgentTaskStatus.COMPLETED) &&
+            (focus.isActive || focus.status == AgentTaskStatus.COMPLETED || focus.missingAnswer()) &&
             currentTasks.none { it.isActive && it.id != focus.id } &&
             (latestPromptAt == null || latestPromptAt <= (focus.attempts.lastOrNull()?.queuedAt ?: focus.createdAt)) &&
             (!focus.needsAttention || viewModel.runtime.canRespondInChat(focus)) &&

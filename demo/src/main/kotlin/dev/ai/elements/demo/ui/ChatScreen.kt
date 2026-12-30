@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.missingAnswer
+
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -535,8 +537,11 @@ private fun ChatPane(
 
     // Short windows (phone landscape) with the keyboard up: give every pixel to the conversation.
     val hideTopBar = compactHeight && WindowInsets.isImeVisible
-    val coordination = if (personal) remember(conversationId, currentTasks, deliveries, profiles, selectedId, tokenVersion, policy) {
-        coordinationState(viewModel, conversationId, currentTasks, deliveries)
+    val coordination = if (personal) remember(conversationId, currentTasks, deliveries, profiles, selectedId, tokenVersion, policy, promptTimes, reports) {
+        val panel = coordinationState(viewModel, conversationId, currentTasks, deliveries)
+        val single = panel.rows.singleOrNull()
+        if (single != null && single.missingAnswer() && reports.any { it.id == single.runId } &&
+            promptTimes.none { it > (single.finishedAt ?: single.createdAt) }) panel.copy(offer = false) else panel
     } else null
     Scaffold(containerColor = Color.Transparent, 
         modifier = modifier.noAutoFocusInTouchMode(),

@@ -110,4 +110,5 @@
     <string name="reply_composing">正在回复</string>
     <string name="reply_taking_time">还需要一点时间，你可以继续聊。</string>
     <string name="handoff_accepted">我已接下这项任务，你可以继续聊。</string>
+    <string name="reply_missing_answer">没有收到最终答复。请先查看执行记录，再决定是否重试。</string>
 </resources>
