@@ -8,6 +8,8 @@ Version 0.6.0 exposes up to six distinct web sources for the completed run throu
 
 ## Developer preview · Conversational handoff { #conversational-handoff }
 
+To link acknowledgements without parsing assistant prose, construct `TaskRouter(runtime, scopedReceiptIds = true)`. For each authorized conversation, rebuild `taskReceiptIndex(conversationId, visibleTasks)` after restore and look up the receipt text part ID. For delegation, inspect the nested reply. The value identifies the exact initial attempt. Do not retarget a later run, hide unmatched receipts or use this as authorization. Existing constructors keep task IDs as text IDs. Old messages stay unchanged.
+
 Use `finalTextTaskPolicy(base)` when a task owes a textual answer after its last tool event. Missing output or unsettled tools cause `EMPTY_REPLY` and never trigger automatic replay. The optional predicate receives the admitted task and collected reply. Return false for a separate trusted output contract such as a verified file. Reinstall on restore. This check cannot prove factual correctness or detect every provider truncation.
 
 In the Demo choose **Personal assistant**, then **Let the agent choose** in the mode menu. This is opt-in. Classic chat and explicit background mode keep their original routing. A direct model can answer ordinary questions without a worker. A recognized text command such as `background: compare the reports` takes the host path. The app returns a local acknowledgement only after durable dispatch. In other cases the front desk chooses whether to delegate and writes its reply from the receipt. A receipt never proves completion.

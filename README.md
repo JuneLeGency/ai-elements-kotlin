@@ -59,6 +59,8 @@ Added opt-in final-text validation so a completed tool alone cannot stand in for
 
 The development build lets hosts choose a wait per delegation and use [PendingReply independently](docs/guides/personal-agent.md#conversational-handoff).
 
+Opt in to scoped receipt IDs to link a handoff to its original run across changes in language or message order.
+
 Development builds of `harness-planning` support [recoverable workflows](docs/guides/personal-agent.md#goal-workflow) without a UI or a task runtime dependency.
 
 [Read-only goals](docs/guides/personal-agent.md#interpreted-goal) use a host-approved tool catalog, verified receipts and a separate model assessment.

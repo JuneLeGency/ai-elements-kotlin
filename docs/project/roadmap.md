@@ -1,5 +1,7 @@
 # Roadmap
 
+Opt in to scoped receipt IDs to link a handoff to its original run across changes in language or message order.
+
 Added opt-in final-text validation so a completed tool alone cannot stand in for a chat answer.
 
 The development build lets hosts choose a wait per delegation and use [PendingReply independently](../guides/personal-agent.md#conversational-handoff).

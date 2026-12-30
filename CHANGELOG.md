@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Correlate local handoffs with their original run using optional scoped receipt IDs. The Demo no longer matches receipt prose.
+
 - Add optional final-text checks for background chat workers. Keep partial transcripts available for inspection without presenting a tool receipt as a finished answer.
 
 - Public `PendingReply` supports UI-only hosts. `TaskRouter.capability` can select a wait or decline per dispatch. Personal AUTO mode distinguishes explicit background commands from model-selected delegation.
