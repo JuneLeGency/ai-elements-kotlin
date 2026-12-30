@@ -81,6 +81,8 @@ class TaskDeliveryTest {
         val alert = setOf(DeliveryChannel.REQUIRE_ATTENTION)
         outbox.enqueue(request, alert, 50)
         val pending = outbox.flush(40) { error("Not due") }.single()
+        assertEquals(request.deliveryFor(DeliveryChannel.REQUIRE_ATTENTION, 50), pending)
+        assertEquals(pending.key, request.deliveryFor(DeliveryChannel.REQUIRE_ATTENTION).key)
         assertTrue(pending.matches(request))
         assertFalse(pending.matches(request.copy(runId = "other")))
         assertFalse(pending.matches(request.copy(conversationId = "other")))

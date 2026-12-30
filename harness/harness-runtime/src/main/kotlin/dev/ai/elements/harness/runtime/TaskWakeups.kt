@@ -63,13 +63,8 @@ class TaskWakeups(
 
     private fun AgentTask.event(): TaskDelivery? {
         if (inlinePending || reportedInline || status == AgentTaskStatus.CANCELLED) return null
-        val request = when (status) {
-            AgentTaskStatus.WAITING_APPROVAL -> approvalId ?: return null
-            AgentTaskStatus.WAITING_INPUT -> input?.id ?: return null
-            AgentTaskStatus.FAILED, AgentTaskStatus.INTERRUPTED, AgentTaskStatus.COMPLETED -> null
-            else -> return null
-        }
-        return TaskDelivery(id, runId, conversationId, DeliveryChannel.CHAT, status, request, null, 0)
+        val event = deliveryFor(DeliveryChannel.CHAT)
+        return event.takeIf { !isActive || needsAttention && event.requestId != null }
     }
 
     private fun pending(records: List<WakeRecord>): List<AgentTask> {

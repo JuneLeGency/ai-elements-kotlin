@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -190,6 +191,31 @@ class HumanFeedbackTest {
         assertEquals(0, writes)
         assertEquals("EXPIRED", runtime.tasks.value.single().attempts.last().decisions.single().outcome)
         assertFalse("APPROVED" in context(router))
+    }
+
+    @Test fun successiveApprovalsHaveIndependentNotificationsAndRecycledIdsAreRejected() = runTest {
+        val runtime = TaskRuntime(this, Store()) { _, approver ->
+            ChatBackend { flow {
+                assertFalse(approver.approve("shared"))
+                assertFalse(approver.approve("shared")) // Rejected without asking the user again.
+                assertFalse(approver.approve("next"))
+                emit(ChatEvent.TextDelta("a", "done"))
+            } }
+        }
+        val first = TaskRouter(runtime).dispatch("parent", "local", "two requests", 2000)
+        val handle = requireNotNull(first.interactionFor("parent"))
+        val notice = first.deliveryFor(DeliveryChannel.REQUIRE_ATTENTION)
+        assertTrue(runtime.decideFromParent(handle, false) { true })
+        val second = runtime.tasks.first { rows ->
+            rows.single().interactionFor("parent")?.revision == 1
+        }.single()
+        assertEquals(first.runId, second.runId)
+        assertEquals("next", second.approvalId)
+        assertFalse(notice.matches(second))
+        assertTrue(notice.key != second.deliveryFor(DeliveryChannel.REQUIRE_ATTENTION).key)
+        assertFalse(runtime.decideFromParent(handle, true) { true })
+        assertTrue(runtime.decideFromParent(requireNotNull(second.interactionFor("parent")), false) { true })
+        assertEquals(AgentTaskStatus.COMPLETED, runtime.await(second.id, second.runId)?.status)
     }
 
     @Test fun restoringAnInterruptedWorkerDoesNotRecoverLiveConsent() = runTest {

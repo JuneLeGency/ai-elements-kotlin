@@ -80,6 +80,14 @@ data class TaskDelivery(
             task.status == status && task.requestId() == requestId
 }
 
+/**
+ * Capture a stable main delivery reference for a host link or local receipt.
+ * Check host policy before sending. This identity does not authorize a decision.
+ * Capture the live [interactionFor] handle separately when rendering a question.
+ */
+fun AgentTask.deliveryFor(channel: DeliveryChannel, notBeforeMs: Long = 0L): TaskDelivery =
+    TaskDelivery(id, runId, conversationId, channel, status, requestId(), null, notBeforeMs)
+
 private fun AgentTask.requestId(): String? = when (status) {
     AgentTaskStatus.WAITING_INPUT -> input?.id
     AgentTaskStatus.WAITING_APPROVAL -> approvalId
@@ -157,10 +165,7 @@ class TaskOutbox(private val file: File) {
             for (channel in channels) {
                 if (channel == DeliveryChannel.REQUIRE_ATTENTION && !task.needsAttention) continue
                 val alert = channel == DeliveryChannel.NOTIFY || channel == DeliveryChannel.REQUIRE_ATTENTION
-                val main = TaskDelivery(
-                    task.id, task.runId, task.conversationId, channel, task.status,
-                    task.requestId(), null, if (alert) quietUntilMs else 0L,
-                )
+                val main = task.deliveryFor(channel, if (alert) quietUntilMs else 0L)
                 add(main)
                 if (channel == DeliveryChannel.CHAT && !task.isActive) {
                     val reply = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }

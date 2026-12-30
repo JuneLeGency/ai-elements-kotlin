@@ -20,6 +20,7 @@ import dev.ai.elements.harness.runtime.BudgetLedgerState
 import dev.ai.elements.harness.runtime.BudgetResource
 import dev.ai.elements.harness.runtime.BudgetWatch
 import dev.ai.elements.harness.runtime.DeliveryBlockReason
+import dev.ai.elements.harness.runtime.deliveryFor
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.InterruptedTailKind
@@ -239,6 +240,7 @@ class DeliveryBudgetConsumerTest {
             DeliveryOutcome.TRANSIENT_FAILURE
         }
         val failure = TaskOutbox(path).failures().single()
+        assertEquals(task.deliveryFor(DeliveryChannel.CHAT).key, delivery.key)
         val saved = receipt.readText()
         assertTrue(TaskOutbox(path).confirmLocalDelivery(failure, delivery, { true }) { it.key == saved })
         queue.enqueue(task, setOf(DeliveryChannel.CHAT))

@@ -39,6 +39,21 @@ class TaskWakeupsTest {
         }
     }
 
+    @Test fun nextApprovalExpiresOldBriefAndWakesOnceForTheNewQuestion() = runTest {
+        tasks = listOf(waiting)
+        assertTrue(owner().runNext(6000) { true })
+        assertEquals(1, owner().reports().size)
+        val second = waiting.decision("secret", "DENIED", false)
+            .copy(status = waiting.status, approvalId = "second")
+        tasks = listOf(second)
+        assertTrue(owner().reports().isEmpty())
+        assertTrue(owner().runNext(7000) { true })
+        assertFalse(owner().runNext(8000) { true })
+        assertEquals(2, calls.size)
+        assertEquals(1, owner().reports().size)
+        assertFalse(file.readText().contains("secret"))
+    }
+
     @Test fun overlappingOwnersCanOnlyClaimThePaidBriefOnce() = runTest {
         val attempts = List(8) { async { owner().runNext(6000) { true } } }.awaitAll()
         assertEquals(1, attempts.count { it })
