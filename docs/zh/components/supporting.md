@@ -63,6 +63,7 @@
 | [AgentRunDialog](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
 | [ReasoningEffortSelector](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
+| [PendingReply](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-pending-reply.html) | `ai-elements-ui` |
 | [PersonalAgentChat](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [PromptReferences](/ai-elements-kotlin/api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-references.html) | `ai-elements-ui` |

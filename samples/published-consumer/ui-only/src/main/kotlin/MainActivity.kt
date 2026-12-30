@@ -70,7 +70,9 @@ class MainActivity : ComponentActivity() {
                     if (!expanded) dev.ai.elements.ui.chat.InputDraftCard(draft, onRespond = { expanded = true })
                     // Apply one visual role locally. The chat below still uses its original theme.
                     val card = AiElementStyles.mist()[AiElementSlot.Task]
-                    if (!expanded) AsyncReply("The note is available offline.", "View steps", onOpen = {
+                    if (task.isActive) dev.ai.elements.ui.chat.PendingReply(
+                        task.runId, acknowledgement = "I’ll post the result here.", onOpen = { expanded = true },
+                    ) else if (!expanded) AsyncReply("The note is available offline.", "View steps", onOpen = {
                         task = task.copy(unread = false)
                         expanded = true
                     }) else ProvideAiElementStyle(AiElementStyles.Plain.withSurface(AiElementSlot.Task, card)) {

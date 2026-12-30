@@ -496,6 +496,10 @@ public final class dev/ai/elements/ui/chat/OpenInTarget {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/ui/chat/PendingReplyKt {
+	public static final fun PendingReply (Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/String;JLjava/lang/Long;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class dev/ai/elements/ui/chat/PersonalAgentChatKt {
 	public static final fun PersonalAgentChat (Ldev/ai/elements/core/chat/ChatController;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }

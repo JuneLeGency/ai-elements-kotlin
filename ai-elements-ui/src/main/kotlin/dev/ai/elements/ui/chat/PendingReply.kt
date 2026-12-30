@@ -1,4 +1,4 @@
-package dev.ai.elements.demo.ui
+package dev.ai.elements.ui.chat
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -30,44 +30,55 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.ai.elements.demo.R
+import dev.ai.elements.ui.R
 import dev.ai.elements.ui.icons.AiIcons
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 
-private const val ACK_DELAY = 4000L
-
-/** Ephemeral feedback only. Never persist it as an assistant turn or stream unverified output. */
+/**
+ * Transient, host-owned feedback for a pending turn. Remove it on output, attention or failure.
+ * Use a stable [runId] and optional wall-clock [startedAtMillis] to preserve the deadline after
+ * recomposition. A null or blank [acknowledgement] keeps the dots. No messages are generated.
+ */
 @Composable
-internal fun PendingReply(run: String, createdAt: Long, open: () -> Unit) {
-    var acknowledge by remember(run) { mutableStateOf(false) }
-    LaunchedEffect(run, createdAt) {
-        val elapsed = (System.currentTimeMillis() - createdAt).coerceIn(0L, ACK_DELAY)
-        delay(ACK_DELAY - elapsed)
+fun PendingReply(
+    runId: String,
+    modifier: Modifier = Modifier,
+    acknowledgement: String? = null,
+    delayMillis: Long = 4_000L,
+    startedAtMillis: Long? = null,
+    statusLabel: String = stringResource(R.string.ai_thinking),
+    openLabel: String = stringResource(R.string.ai_task_details),
+    onOpen: (() -> Unit)? = null,
+) {
+    require(runId.isNotBlank() && delayMillis >= 0)
+    val start = remember(runId, startedAtMillis) { startedAtMillis ?: System.currentTimeMillis() }
+    var acknowledge by remember(runId, start, delayMillis) { mutableStateOf(false) }
+    LaunchedEffect(runId, start, delayMillis) {
+        val elapsed = (System.currentTimeMillis() - start).coerceIn(0L, delayMillis)
+        delay(delayMillis - elapsed)
         acknowledge = true
     }
-    val action = stringResource(R.string.art_progress)
-    val status = stringResource(R.string.reply_composing)
     val accent = MaterialTheme.colorScheme.primary
-    Box(Modifier.testTag("progress-$run")) {
+    val interaction = if (onOpen == null) Modifier else
+        Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
+    Box(modifier.testTag("progress-$runId")) {
         Row(
-            Modifier.testTag("chat-run-$run")
-                .clickable(role = Role.Button, onClickLabel = action, onClick = open)
-                .heightIn(min = 48.dp),
+            Modifier.testTag("chat-run-$runId").then(interaction).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(AiIcons.AutoAwesome, null, Modifier.size(20.dp), tint = accent)
-            if (acknowledge) {
-                Text(stringResource(R.string.reply_taking_time), Modifier.weight(1f, fill = false).testTag("ack-$run"),
+            if (acknowledge && !acknowledgement.isNullOrBlank()) {
+                Text(acknowledgement, Modifier.weight(1f, fill = false).testTag("ack-$runId"),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val phase = rememberInfiniteTransition(label = "reply").animateFloat(
                     initialValue = 0f, targetValue = 1f,
                     animationSpec = infiniteRepeatable(tween(1150, easing = LinearEasing)), label = "dots",
                 )
-                Canvas(Modifier.size(32.dp, 20.dp).semantics { contentDescription = status }) {
+                Canvas(Modifier.size(32.dp, 20.dp).semantics { contentDescription = statusLabel }) {
                     repeat(3) { i ->
                         val pulse = (1f - cos((phase.value - i * .16f) * (2 * PI).toFloat())) / 2f
                         drawCircle(accent, 3.dp.toPx(),
@@ -76,7 +87,7 @@ internal fun PendingReply(run: String, createdAt: Long, open: () -> Unit) {
                     }
                 }
             }
-            Icon(AiIcons.ChevronRight, null, Modifier.size(16.dp),
+            if (onOpen != null) Icon(AiIcons.ChevronRight, null, Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

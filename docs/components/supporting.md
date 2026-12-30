@@ -65,6 +65,7 @@ or platform media APIs; requesting the file is the app's responsibility.
 | [AgentRunDialog](../api/ai-elements-ui/dev.ai.elements.ui.chat/-agent-run-dialog.html) | `ai-elements-ui` |
 | [ModelSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-model-selector.html) | `ai-elements-ui` |
 | [ReasoningEffortSelector](../api/ai-elements-ui/dev.ai.elements.ui.chat/-reasoning-effort-selector.html) | `ai-elements-ui` |
+| [PendingReply](../api/ai-elements-ui/dev.ai.elements.ui.chat/-pending-reply.html) | `ai-elements-ui` |
 | [PersonalAgentChat](../api/ai-elements-ui/dev.ai.elements.ui.chat/-personal-agent-chat.html) | `ai-elements-ui` |
 | [PromptInput](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-input.html) | `ai-elements-ui` |
 | [PromptReferences](../api/ai-elements-ui/dev.ai.elements.ui.chat/-prompt-references.html) | `ai-elements-ui` |
