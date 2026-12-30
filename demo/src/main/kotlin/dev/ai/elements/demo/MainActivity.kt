@@ -191,7 +191,12 @@ class MainActivity : ComponentActivity() {
                 // Legacy notifications still carry both IDs. Never resolve them by title or latest run.
                 if (conversationId != null && conversationId != owner.conversationId) return@launch
                 if (owner.runId != runId && owner.attempts.none { it.runId == runId }) return@launch
-                viewModel.openRun(owner.conversationId, taskId, runId, allowLive = true)
+                val attention = owner.attentionAction().takeIf { owner.runId == runId }
+                if (owner.runId == runId && owner.isActive &&
+                    (attention != null || intent.action?.startsWith(ATTENTION_PREFIX) == true) &&
+                    intent.action != attention) return@launch
+                viewModel.openRun(owner.conversationId, taskId, runId, allowLive = true,
+                    attentionAction = attention)
             }
         }
     }

@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Expose `AgentTask.deliveryFor` in harness-runtime. Scope Demo attention notifications to individual questions so an older link cannot open a later approval.
+
 - Add optional `LocalApprovalTextArgument` for a single quoted edit argument. Show a stopped approval as unfinished in the Demo timeline and retain its original trace. Verify approval recovery with a two-process Android fixture.
 
 - Recheck queued notifications and chat receipts against the original run on restore. Missing or malformed channel records suppress new deliveries.

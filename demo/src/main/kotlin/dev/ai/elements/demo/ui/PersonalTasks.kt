@@ -1,6 +1,7 @@
 package dev.ai.elements.demo.ui
 
 import dev.ai.elements.demo.missingAnswer
+import dev.ai.elements.demo.attentionAction
 
 import dev.ai.elements.ui.icons.AiIcons
 
@@ -600,6 +601,13 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
     val storageError by runtime.storageError.collectAsStateWithLifecycle()
     val ordered = remember(tasks) { taskFocusOrder(tasks) }
     val task = target.resolve(tasks)
+    // A sheet reached through a notification belongs to that question alone.
+    if (target.attentionAction != null && target.attentionAction != task?.attentionAction()) {
+        LaunchedEffect(target) {
+            if (viewModel.taskPanel.value == target) viewModel.closeTasks()
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     val runId = target.runId
     var showFiles by rememberSaveable(target.taskId, target.runId) { mutableStateOf(false) }

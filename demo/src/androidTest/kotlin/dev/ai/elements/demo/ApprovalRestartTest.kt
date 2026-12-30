@@ -113,7 +113,8 @@ class ApprovalRestartTest {
                 }
                 requireNotNull(notice.contentIntent).send()
                 compose.waitUntil(15_000) {
-                    vm.taskPanel.value == TaskPanel(task.id, task.conversationId, task.runId, allowLive = true)
+                    vm.taskPanel.value == TaskPanel(task.id, task.conversationId, task.runId, allowLive = true,
+                        attentionAction = task.attentionAction())
                 }
                 tap("close-tasks")
                 compose.waitUntil(5_000) { vm.taskPanel.value == null }

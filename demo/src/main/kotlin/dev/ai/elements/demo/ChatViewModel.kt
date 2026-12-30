@@ -71,6 +71,7 @@ internal data class TaskPanel(
     val fromTask: Boolean = false,
     val allowLive: Boolean = false,
     val inspectCall: String? = null,
+    val attentionAction: String? = null,
 ) {
     fun resolve(tasks: List<AgentTask>): AgentTask? = tasks.singleOrNull {
         it.id == taskId && (conversationId == null || it.conversationId == conversationId)
@@ -139,8 +140,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     internal fun openRun(
         conversationId: String, taskId: String, runId: String,
         fromTask: Boolean = false, allowLive: Boolean = false, inspectCall: String? = null,
+        attentionAction: String? = null,
     ) {
-        _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive && inspectCall == null, inspectCall)
+        _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive && inspectCall == null, inspectCall, attentionAction)
     }
 
     internal fun openCenterRun(owner: String, taskId: String, runId: String) {

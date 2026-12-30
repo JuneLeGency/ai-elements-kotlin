@@ -19,6 +19,7 @@ import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.DeliveryVerdict
 import dev.ai.elements.harness.runtime.TaskOutbox
 import dev.ai.elements.harness.runtime.TaskDelivery
+import dev.ai.elements.harness.runtime.deliveryFor
 import dev.ai.elements.harness.runtime.reviewBeforeDelivery
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.verifyPostWriteObservation
@@ -90,10 +91,17 @@ private fun Context.taskStopIntent(task: AgentTask): PendingIntent =
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+// Android compares PendingIntents by their action, ignoring extras. Never update a held
+// attention intent in place when another question arrives in the same run.
+internal const val ATTENTION_PREFIX = "dev.ai.elements.demo.ATTENTION."
+internal fun AgentTask.attentionAction(): String? = if (needsAttention) {
+    ATTENTION_PREFIX + deliveryFor(DeliveryChannel.REQUIRE_ATTENTION).key
+} else null
+
 internal fun Context.taskNotificationIntent(task: AgentTask): Intent =
     Intent(this, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-        .setAction("dev.ai.elements.demo.OPEN_TASK.${task.id}.${task.runId}")
+        .setAction(task.attentionAction() ?: "dev.ai.elements.demo.OPEN_TASK.${task.id}.${task.runId}")
         .putExtra(EXTRA_PERSONAL_CONVERSATION, task.conversationId)
         .putExtra(EXTRA_PERSONAL_TASK, task.id)
         .putExtra(EXTRA_PERSONAL_RUN, task.runId)

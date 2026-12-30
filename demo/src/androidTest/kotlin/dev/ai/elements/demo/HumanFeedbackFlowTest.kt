@@ -1,5 +1,8 @@
 package dev.ai.elements.demo
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -37,6 +40,141 @@ class HumanFeedbackFlowTest {
     private fun tap(tag: String) {
         compose.waitUntilAtLeastOneExists(hasTestTag(tag), 15000)
         compose.onNodeWithTag(tag).performClick()
+    }
+
+    /** Requires an isolated, notification-enabled fixture. No real clipboard action is allowed. */
+    @Test fun lateNotificationCannotOpenTheNextApprovalInTheSameRun() = withApprovals(false) { app, manager, scenario, vm, owner, calls ->
+        fun task() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+        fun notice() = manager.activeNotifications.singleOrNull {
+            it.tag == task()?.id && it.id == 0
+        }?.notification?.contentIntent
+        compose.submitTaskText("Ask before copying each draft")
+        scenario.hideKeyboard()
+        compose.waitUntil(15_000) { task()?.approvalId == "first" && notice() != null }
+        val first = requireNotNull(task())
+        val old = requireNotNull(notice())
+        tap("respond-run-${first.runId}")
+        tap("deny")
+        compose.waitUntil(15_000) { task()?.approvalId == "second" && notice() != null }
+        val second = requireNotNull(task())
+        assertEquals(first.runId, second.runId)
+        compose.waitUntil(10_000) { notice()?.let { it != old } == true }
+        val fresh = requireNotNull(notice())
+        assertFalse(app.taskNotificationIntent(first).filterEquals(app.taskNotificationIntent(second)))
+        old.send()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        compose.waitForIdle()
+        assertNull(vm.taskPanel.value)
+        assertEquals("second", task()?.approvalId)
+        fresh.send()
+        compose.waitUntil(10_000) { vm.taskPanel.value?.attentionAction == second.attentionAction() }
+        tap("close-tasks")
+        tap("respond-run-${second.runId}")
+        tap("deny")
+        compose.waitUntil(15_000) { task()?.status == AgentTaskStatus.COMPLETED }
+        val done = requireNotNull(task())
+        done.messages.assertToolTrace(listOf(dev.ai.elements.core.model.ToolState.OUTPUT_DENIED,
+            dev.ai.elements.core.model.ToolState.OUTPUT_DENIED))
+        assertEquals(listOf("DENIED", "DENIED"), done.attempts.single().decisions.map { it.outcome })
+        assertTrue(calls.await().drop(1).all { "denied" in it.lowercase() })
+    }
+
+    @Test fun parallelTasksWithTheSameCallIdKeepDistinctCardsAndAlerts() = withApprovals(true) { app, manager, scenario, vm, owner, calls ->
+        fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+        fun notice(id: String) = manager.activeNotifications.singleOrNull {
+            it.tag == id && it.id == 0
+        }?.notification?.contentIntent
+        fun submit(draft: String): String {
+            val goal = "Copy $draft to the clipboard"
+            compose.submitTaskText(goal)
+            scenario.hideKeyboard()
+            compose.waitUntil(15_000) {
+                rows().any { it.goal == goal && it.approvalId == "shared" && notice(it.id) != null }
+            }
+            return rows().single { it.goal == goal }.id
+        }
+        fun visible(draft: String) {
+            compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasText("\"$draft\""), 10_000)
+        }
+        val north = submit("north")
+        val south = submit("south")
+        val first = requireNotNull(notice(north))
+        val second = requireNotNull(notice(south))
+        assertNotEquals(first, second)
+        visible("north")
+        tap("parent-next")
+        visible("south")
+        app.filesDir.resolve("parallel-approval.png").outputStream().use {
+            check(compose.onRoot().captureToImage().asAndroidBitmap()
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+        }
+        first.send()
+        compose.waitUntil(10_000) { vm.taskPanel.value?.taskId == north }
+        tap("close-tasks")
+        visible("south")
+        tap("deny")
+        compose.waitUntil(15_000) {
+            rows().single { it.id == south }.status == AgentTaskStatus.COMPLETED
+        }
+        assertEquals("shared", rows().single { it.id == north }.approvalId)
+        visible("north")
+        tap("deny")
+        compose.waitUntil(15_000) { rows().all { it.status == AgentTaskStatus.COMPLETED } }
+        assertEquals(2, rows().size)
+        for (row in rows()) {
+            row.messages.assertToolTrace(listOf(dev.ai.elements.core.model.ToolState.OUTPUT_DENIED))
+            assertEquals("DENIED", row.attempts.single().decisions.single().outcome)
+        }
+        val requests = calls.await()
+        assertTrue("south" in requests[2] && "north" !in requests[2])
+        assertTrue("north" in requests[3] && "south" !in requests[3])
+    }
+
+    private fun withApprovals(
+        parallel: Boolean,
+        exercise: suspend (DemoApplication, android.app.NotificationManager, ActivityScenario<MainActivity>,
+            ChatViewModel, String, kotlinx.coroutines.Deferred<List<String>>) -> Unit,
+    ) = runBlocking<Unit> {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<DemoApplication>()
+        org.junit.Assume.assumeTrue(app.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        val manager = app.getSystemService(android.app.NotificationManager::class.java)
+        check(manager.areNotificationsEnabled())
+        ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 45_000
+            val profile = ProviderProfile(UUID.randomUUID().toString(), "Fixture", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary")
+            resetDemoApp(profile)
+            app.leanAgent()
+            app.settings.setExecutionMode(ExecutionMode.BACKGROUND)
+            val calls = async(Dispatchers.IO) {
+                val drafts = if (parallel) listOf("north", "south") else listOf("first", "second")
+                val writes = drafts.map { draft ->
+                    val id = if (parallel) "shared" else draft
+                    """{"message":{"role":"assistant","tool_calls":[{"id":"$id","function":{"name":"copy_to_clipboard","arguments":{"text":"$draft"}}}]},"done":true}"""
+                }
+                val answer = """{"message":{"role":"assistant","content":"Declined."},"done":true}"""
+                (writes + List(if (parallel) 2 else 1) { answer }).map { server.ollamaReply(200, it).toString() }
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    try {
+                        exercise(app, manager, scenario, vm, owner, calls)
+                    } finally {
+                        val created = app.tasks.tasks.value.filter { it.conversationId == owner }
+                        created.filter { it.isActive }.forEach { app.tasks.cancel(it.id, it.runId) }
+                        app.tasks.forgetConversation(owner) { app.runtime.clearTaskData(listOf(it)) }
+                        created.forEach { app.personalAutomation.forget(it.id) }
+                    }
+                }
+            } finally {
+                app.settings.setExecutionMode(ExecutionMode.INLINE)
+                app.providers.remove(profile.id)
+                server.close()
+            }
+        }
     }
 
     @Test fun manualTaskReportsBackToTheSameChatWithoutSendingHumanDataOrStartingExtraInference() = runBlocking<Unit> {

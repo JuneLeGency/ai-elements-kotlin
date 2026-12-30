@@ -107,7 +107,15 @@ class RunHistoryFlowTest {
         }
     }
 
-    @Test fun notificationAfterFollowUpReopensTheOriginalRunWithoutReadingTheNewOne() {
+    @Test fun notificationAfterFollowUpReopensTheOriginalRunWithoutReadingTheNewOne() =
+        launchHistoricalNotification(wrongOwner = false)
+
+    @Test fun notificationForWrongConversationCannotReadEitherRun() =
+        launchHistoricalNotification(wrongOwner = true)
+
+    // Each cold Activity launch starts with a fresh fixture. A second launch immediately
+    // after closing the first can be blocked as a background start by Android.
+    private fun launchHistoricalNotification(wrongOwner: Boolean) {
         val app = resetDemoApp(mock)
         app.leanAgent()
         val original = app.personalAutomation.policy.value
@@ -124,15 +132,19 @@ class RunHistoryFlowTest {
             val latest = task()
             assertTrue(latest.unread)
             assertNotEquals(first.runId, latest.runId)
-            ActivityScenario.launch<MainActivity>(intent).use {
-                checkFirstResult(first.runId)
+            if (wrongOwner) intent.putExtra(EXTRA_PERSONAL_CONVERSATION, "not-the-owner")
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                if (wrongOwner) {
+                    compose.waitForIdle()
+                    compose.onNodeWithTag("agent-run-history").assertDoesNotExist()
+                    scenario.onActivity {
+                        assertNull(ViewModelProvider(it)[ChatViewModel::class.java].taskPanel.value)
+                    }
+                } else {
+                    checkFirstResult(first.runId)
+                    tap("close-tasks")
+                }
                 assertEquals(latest, task())
-                tap("close-tasks")
-            }
-            val wrong = app.taskNotificationIntent(first).putExtra(EXTRA_PERSONAL_CONVERSATION, "not-the-owner")
-            ActivityScenario.launch<MainActivity>(wrong).use {
-                compose.waitForIdle()
-                compose.onNodeWithTag("agent-run-history").assertDoesNotExist()
                 assertTrue(task().unread)
             }
         } finally {
