@@ -32,7 +32,7 @@ internal const val CHECK_REPORTS = "Evidence check required. No question was sho
 
 internal const val CHECK_REQUIRED_REPORTS = "Evidence check required. No question was shown. " +
     "Read the missing original with read_task_result now. Both source 1 and source 2 must succeed. " +
-    "Do not repeat a successful read. If a required result is unavailable, stop without guessing."
+    "Repeat a source only when hasNextPage is true. If a required result is unavailable, stop without guessing."
 
 internal const val CHECK_DECISION = "Decision check. No question was shown. Compare the two original results " +
     "against the user's decision rule now. If both support a common final determination, return it directly " +

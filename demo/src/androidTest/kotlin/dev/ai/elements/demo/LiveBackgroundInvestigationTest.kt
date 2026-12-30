@@ -109,10 +109,19 @@ class LiveBackgroundInvestigationTest {
                 assertEquals(3, rows().size)
                 assertTrue(rows().all { it.attempts.size == 1 })
                 assertEquals(AgentTaskStatus.COMPLETED, report.status)
+                rows().forEach { it.messages.assertToolTrace() }
                 val attempts = task.messages.last().parts.filterIsInstance<ToolPart>()
+                val paged = args.getString("longReports") == "yes"
+                val reads = attempts.filter { it.name == "read_task_result" }
+                assertTrue(reads.all { it.output == "Task result consulted for this turn." })
+                if (paged) {
+                    val order = reads.map { kotlinx.serialization.json.Json.parseToJsonElement(it.input).jsonObject["source"].toString() }
+                    assertEquals(listOf("1", "1", "2", "2"), order.sorted())
+                    assertTrue(sources.all { it.messages.last().text.length > 6000 })
+                }
                 assertTrue(attempts.count { it.output == CHECK_DECISION } <= 1)
                 val calls = attempts.filterNot { it.output == CHECK_REQUIRED_REPORTS || it.output == CHECK_DECISION }
-                assertEquals(listOf("read_task_result", "read_task_result") +
+                assertEquals(List(if (paged) 4 else 2) { "read_task_result" } +
                     (if (ask) listOf("ask_user_question") else if (file) listOf("read_file") else emptyList()), calls.map { it.name })
                 val expected = if (ask) selected else args.getString("joint")!!
                 assertEquals(expected, Regex("[0-9]+").findAll(report.summary).lastOrNull()?.value)

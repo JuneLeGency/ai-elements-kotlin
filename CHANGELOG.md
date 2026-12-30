@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Opt in to bounded full-text reads with `TaskRouter.withRequiredResultPages`. Background investigations in the Demo require all pages before asking for a decision or returning an answer.
+
 - Expose `TaskRouter.hasReadResults` for turn-scoped read checks. Demo background investigations defer user questions until both authorized source runs have been read.
 
 - Add `TaskOutbox.confirmLocalDelivery` for durable local receipts. Demo reconciles matching transient chat failures before releasing queued dependencies.

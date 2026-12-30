@@ -24,6 +24,7 @@ def require(ok, message):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
+    parser.add_argument("--long-reports", action="store_true", help="Require two pages per background source")
     parser.add_argument("--model", required=True)
     parser.add_argument("--port", required=True, type=int, help="Keyless loopback OpenAI-compatible service")
     parser.add_argument("--conflict", action="store_true", help="Stop the fixture mid-synthesis, resume and compare two reports")
@@ -61,6 +62,8 @@ def main():
         parser.error("--chat-ui runs a separate journey")
     if args.background and (args.unattended or args.conflict):
         parser.error("--background is a separate scenario")
+    if args.long_reports and not args.background:
+        parser.error("--long-reports requires --background")
     decision = args.background or args.unattended
     args.conflict = args.conflict or bool(decision)
     require(re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", args.model) and 1024 <= args.port <= 65535, "Invalid endpoint")
@@ -92,7 +95,7 @@ def main():
     amounts = [str(1000 + i * 4000 + secrets.randbelow(4000)) for i in range(count)]
     reports = [
         "北辰项目" + "甲乙"[i] + "方验收记录。登记金额为" + amounts[i] + "元，最终签收编号见末尾。" +
-        "".join(f"第{item}项，包装完好，数量符合要求，明细已入库。" for item in range(80)) +
+        "".join(f"第{item}项，包装完好，数量符合要求，明细已入库。" for item in range(320 if args.long_reports else 80)) +
         "最终签收编号：" + codes[i] for i in range(count)
     ]
     stopped = threading.Event()
@@ -102,6 +105,9 @@ def main():
         conclusion = ("双方已签章的联合复核结论：最终金额为" + joint + "元。"
                       if decision == "resolve" else "联合复核尚未签章，无共同确认结论。")
         reports = [report + "。" + conclusion for report in reports]
+    if args.long_reports:
+        require(all(6000 < row.index(code) < len(row) <= 12000 for row, code in zip(reports, codes)),
+                "Invalid page boundary fixture")
     stages = []
     woke = threading.Event()
     timing = {}
@@ -171,6 +177,39 @@ def main():
             else:
                 tools = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
                 calls = [c for m in messages for c in m.get("tool_calls", [])]
+                if args.long_reports:
+                    # Rebuild both reports from what the model actually received. Do not count a
+                    # receipt, repeated first page, wrong source or request count as evidence.
+                    pages = [[], []]
+                    identities = {}
+                    for call in calls:
+                        function = call["function"]
+                        output = tools[call["id"]]
+                        if function["name"] != "read_task_result":
+                            if not output.startswith("Evidence check required. No question was shown."):
+                                require(pages == [[1, 2], [1, 2]], "Action before all pages")
+                            continue
+                        source = json.loads(function["arguments"])["source"]
+                        require(type(source) is int and source in (1, 2), "Invalid source")
+                        index = source - 1
+                        page = json.loads(output)
+                        identity = (page["taskId"], page["runId"])
+                        require(identities.setdefault(source, identity) == identity and
+                                len(set(identities.values())) == len(identities), "Wrong source identity")
+                        number = len(pages[index]) + 1
+                        require(number <= 2 and page["page"] == number and
+                                page["hasNextPage"] == page["resultTruncated"] == (number == 1) and
+                                page["result"] == reports[index][(number - 1) * 6000:number * 6000],
+                                "Incomplete or duplicate result page")
+                        pages[index].append(number)
+                    if pages != [[1, 2], [1, 2]]:
+                        stages.append("partial_" + str(sum(map(len, pages))))
+                        self.forward(raw)
+                        return
+                    calls = [c for c in calls if not (
+                        c["function"]["name"] == "read_task_result" and json.loads(tools[c["id"]])["page"] == 1 or
+                        c["function"]["name"] == "ask_user_question" and
+                        tools[c["id"]].startswith("Evidence check required. No question was shown."))]
                 if (decision and calls and calls[0]["function"]["name"] == "ask_user_question"
                         and tools[calls[0]["id"]].startswith("Evidence check required. No question was shown.")):
                     calls = calls[1:]
@@ -233,6 +272,7 @@ def main():
                 def phase(name):
                     return device("shell", "am", "instrument", "-w", "-r", "-e", "readPort", port,
                                   "-e", "decision", decision or "manual", "-e", "joint", joint,
+                                  "-e", "longReports", "yes" if args.long_reports else "no",
                                   "-e", "conflictPhase", name, "-e", "session", session,
                                   "-e", "oldPid", original_pid[0] if original_pid else "0",
                                   "-e", "modelId", args.model, "-e", "amounts", ",".join(amounts),
@@ -259,13 +299,14 @@ def main():
                 verified = "INSTRUMENTATION_STATUS: conflictRead=verified=true" in output
                 exact = "INSTRUMENTATION_STATUS: conflictRead=verified=true exact=true" in output
                 extra = {"ask": ["clarified"], "file": ["approved_file"]}.get(decision, [])
-                path = [stage for stage in stages if stage not in ("preflight", "decision_check")]
+                path = [stage for stage in stages if stage not in ("preflight", "decision_check")
+                        and not stage.startswith("partial_")]
                 prefix = ["fixture", "fixture"] + ([] if args.background else ["interrupt", "resume"])
                 passed = verified and exact and "OK (1 test)" in output and path in (
                     prefix + ["excerpt", "lookup2"] + extra,
                     prefix + ["excerpt", "lookup1", "lookup2"] + extra)
                 print(json.dumps(dict(model=args.model, stages=stages, liveRequests=len(stages) - (2 if args.background else 3),
-                                      decision=decision, background=bool(args.background), wakeSeconds=timing.get("delay"),
+                                      decision=decision, background=bool(args.background), longReports=args.long_reports, wakeSeconds=timing.get("delay"),
                                       verified=verified, exact=exact, passed=passed,
                                       failures=re.findall(target + r".kt:[0-9]+", output)[:2])))
                 require(passed, "Conflict recovery failed")

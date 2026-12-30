@@ -1,5 +1,7 @@
 # Roadmap
 
+Background investigations now require complete text within a two-page budget per source. [Read configuration](../guides/personal-agent.md#read-task-result).
+
 Pinned background investigations now check both authorized source reads before showing a decision form.
 
 The Demo can resume waiting dependencies after verifying a late local report. Permanent failures and revoked permissions still block the join.

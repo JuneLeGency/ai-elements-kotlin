@@ -1009,7 +1009,7 @@ class AgentRuntime(
             })
             val decisions = investigationApprover(task, taskRuntime().tasks, approver)
             val backend = agent.backend(decisions).reviewFirstQuestion().guardModelRequests(::live)
-            val scoped = router.withRequiredResults(plan, backend, ::source)
+            val scoped = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 2, permitted = ::source)
             emitAll(scoped.stream(listOf(history.last())))
             check(live())
             return@flow
