@@ -771,7 +771,21 @@ class ElementsTest {
         compose.onNodeWithTag("model-selector").performClick()
         compose.onNode(hasText(s(R.string.ai_search_models))).performTextInput("gam")
         compose.onNodeWithTag("model-option-b").assertDoesNotExist()
-        compose.onNodeWithTag("model-option-g").performClick()
+        // Filtering shrinks the sheet while the IME moves it. Click only after the
+        // target has settled in window coordinates, retaining the real touch path.
+        val gamma = compose.onNodeWithTag("model-option-g")
+        var lastBounds: androidx.compose.ui.geometry.Rect? = null
+        var stationarySince = android.os.SystemClock.uptimeMillis()
+        compose.waitUntil(5000) {
+            val bounds = gamma.fetchSemanticsNode().boundsInWindow
+            val now = android.os.SystemClock.uptimeMillis()
+            if (bounds != lastBounds) {
+                lastBounds = bounds
+                stationarySince = now
+            }
+            !bounds.isEmpty && now - stationarySince >= 300
+        }
+        gamma.assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitForIdle()
         assertEquals("g", selected)
         compose.onNodeWithTag("model-selector").assertExists()
