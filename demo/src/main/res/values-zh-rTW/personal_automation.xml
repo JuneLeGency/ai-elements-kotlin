@@ -82,4 +82,6 @@
     <string name="queue_priority_normal">一般</string>
     <string name="queue_priority_high">優先</string>
     <string name="automation_post_write">寫入後須先複核再傳送到對話</string>
+    <string name="chat_result_unverified">結果尚未核實，查看執行紀錄</string>
+    <string name="chat_result_undelivered">我還沒確認回覆是否送達，查看紀錄</string>
 </resources>

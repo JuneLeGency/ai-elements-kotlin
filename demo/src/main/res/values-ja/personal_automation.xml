@@ -82,4 +82,6 @@
     <string name="queue_priority_normal">通常</string>
     <string name="queue_priority_high">優先</string>
     <string name="automation_post_write">書き込み後は再確認してから会話に送信</string>
+    <string name="chat_result_unverified">結果を確認できませんでした。実行履歴を見る</string>
+    <string name="chat_result_undelivered">返信の送信を確認できませんでした。実行履歴を見る</string>
 </resources>

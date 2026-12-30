@@ -108,6 +108,7 @@ import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
 import dev.ai.elements.demo.backgroundRuns
+import dev.ai.elements.demo.undeliveredChatRuns
 import dev.ai.elements.demo.ChatRouting
 import dev.ai.elements.demo.data.ExecutionMode
 import dev.ai.elements.demo.SendTarget
@@ -343,6 +344,7 @@ private fun ChatPane(
     val policy by viewModel.automation.policy.collectAsStateWithLifecycle()
     val tasks = remember(taskSummaries, policy) { policy.forDisplay(taskSummaries) }
     val deliveries by viewModel.automation.reports.collectAsStateWithLifecycle()
+    val deliveryFailures by viewModel.automation.alerts.failures.collectAsStateWithLifecycle()
     val conversationId by viewModel.conversationId.collectAsStateWithLifecycle()
     val currentTasks = tasks.filter { it.conversationId == conversationId }
     val feedback by remember(viewModel, conversationId) {
@@ -376,7 +378,7 @@ private fun ChatPane(
         acknowledgedHandoffs(state.messages, receiptIndex)
     }
     val acknowledged = remember(handoffs) { handoffs.values.map { it.runId }.toSet() }
-    val reports = remember(acknowledged, replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
+    val reports = remember(deliveryFailures, acknowledged, replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         val inspect = { taskId: String, runId: String, callId: String ->
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
@@ -386,7 +388,12 @@ private fun ChatPane(
             comparisonPair(conversationId, visibleTasks, deliveries, viewModel.runtime::coordinates)
         } else emptyList()
         val running = policy.backgroundRuns(conversationId, visibleTasks)
+        val undelivered = policy.undeliveredChatRuns(conversationId, visibleTasks, deliveries, deliveryFailures) {
+            (it.runId in acknowledged || it.runId in it.submittedPrompts()) &&
+                viewModel.automation.permitsChat(it) && viewModel.runtime.matchesSelectedParent(it)
+        }
         submittedRows(currentTasks) +
+        undeliveredRows(undelivered, open) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
             currentTasks.flatMap { it.submittedPrompts().keys }.toSet() + acknowledged,
             queuedDeadlines(visibleTasks), acknowledged = acknowledged, respond = { taskId, runId ->

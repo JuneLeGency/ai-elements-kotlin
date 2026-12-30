@@ -40,6 +40,85 @@ internal fun List<Message>.assertToolTrace(expectedProblems: List<ToolState> = e
 class TaskAuditFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun unconfirmedChatDeliveryLinksToOriginalRunWithoutExposingAnswer() = runBlocking<Unit> {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 30000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            val queue = dev.ai.elements.harness.runtime.TaskOutbox(app.filesDir.resolve("personal-alerts.json"))
+            val replay = async(Dispatchers.IO) {
+                server.ollamaReply(200, """{"message":{"role":"assistant","content":"UNCONFIRMED_BODY"},"done":true}""")
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun task() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+                    try {
+                        compose.submitTaskText("帮我整理一下今天的行程")
+                        scenario.hideKeyboard()
+                        compose.waitUntil(25000) { task()?.isActive == false }
+                        replay.await()
+                        val done = requireNotNull(task())
+                        assertEquals(AgentTaskStatus.COMPLETED, done.status)
+                        assertTrue(done.messages.last().text.contains("UNCONFIRMED_BODY"))
+                        // Reconstruct the exhausted queue only after the app has finished its own flush.
+                        // A pending terminal receipt for a still-running task would be discarded as stale.
+                        val automation = app.personalAutomation
+                        automation.alerts.reconcile()
+                        check(automation.reports.value.any { it.runId == done.runId })
+                        automation.forget(done.id)
+                        queue.forget(done.id)
+                        automation.bindResult(done, setOf(dev.ai.elements.harness.runtime.DeliveryChannel.CHAT))
+                        queue.enqueue(done, setOf(dev.ai.elements.harness.runtime.DeliveryChannel.CHAT))
+                        queue.flushClassified(maxAttempts = 1) {
+                            check(it.runId == done.runId)
+                            dev.ai.elements.harness.runtime.DeliveryOutcome.TRANSIENT_FAILURE
+                        }
+                        automation.alerts.reconcile()
+                        check(automation.alerts.failures.value.any { it.runId == done.runId && it.attempts == 1 })
+                        val tag = "chat-undelivered-${done.runId}"
+                        compose.waitUntilAtLeastOneExists(hasTestTag(tag), 12000)
+                        compose.onAllNodesWithTag(tag).assertCountEquals(1)
+                        compose.onNodeWithTag("submitted-${done.runId}").assertIsDisplayed()
+                        compose.onNodeWithText("UNCONFIRMED_BODY", substring = true, useUnmergedTree = true).assertDoesNotExist()
+                        assertTrue(app.personalAutomation.reports.value.none { it.runId == done.runId })
+                        app.filesDir.resolve("audit-undelivered.png").outputStream().use {
+                            check(compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                        compose.onNodeWithTag(tag).performClick()
+                        compose.waitUntilAtLeastOneExists(hasTestTag("run-detail-${done.runId}"), 15000)
+                        scenario.onActivity { vm.closeTasks() }
+                        // Simulate a late accepted report while the exhausted receipt is still on disk.
+                        assertFalse(app.runtime.ownsChatTask(done))
+                        check(app.runtime.matchesSelectedParent(done) && app.personalAutomation.permitsChat(done))
+                        app.personalAutomation.report(done)
+                        compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${done.runId}"), 12000)
+                        compose.onNodeWithTag(tag).assertDoesNotExist()
+                        compose.onAllNodesWithTag("chat-report-${done.runId}").assertCountEquals(1)
+                        compose.onNodeWithTag("submitted-${done.runId}").assertIsDisplayed()
+                        assertTrue(vm.chatState.value.messages.isEmpty())
+                    } finally {
+                        task()?.let {
+                            queue.forget(it.id)
+                            app.personalAutomation.forget(it.id)
+                        }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                replay.cancel()
+                server.close()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun toolSuccessWithoutFinalTextIsNotAChatAnswer() = runBlocking<Unit> {
         ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 60000

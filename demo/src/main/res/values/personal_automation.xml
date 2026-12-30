@@ -82,4 +82,6 @@
     <string name="queue_priority_normal">Normal</string>
     <string name="queue_priority_high">Priority</string>
     <string name="automation_post_write">Require read-back after writes before chat delivery</string>
+    <string name="chat_result_unverified">I couldn’t verify the result. View the run</string>
+    <string name="chat_result_undelivered">I couldn’t confirm delivery. View the run</string>
 </resources>

@@ -83,6 +83,8 @@ import dev.ai.elements.demo.isRevisionRequest
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import dev.ai.elements.ui.chat.ConversationReport
+import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.DeliveryOutcome
 import java.text.DateFormat
 import java.util.Date
 import dev.ai.elements.harness.runtime.runSnapshot
@@ -141,6 +143,29 @@ internal fun AgentTask.submittedPrompts(): Map<String, List<String>> {
                 else -> splitCoalescedFollowUps(text) ?: listOf(text)
             }
             put(attempt.runId, prompts)
+        }
+    }
+}
+
+internal fun undeliveredRows(
+    failures: List<DeliveryFailure>,
+    open: (String, String) -> Unit,
+): List<ConversationReport> = failures.map { failure ->
+    ConversationReport(failure.runId, failure.atMs) {
+        val label = when (failure.reason) {
+            DeliveryOutcome.PERMANENT_FAILURE -> R.string.chat_result_unverified
+            else -> R.string.chat_result_undelivered
+        }
+        Row(
+            Modifier.testTag("chat-undelivered-${failure.runId}")
+                .clickable(onClickLabel = stringResource(R.string.route_open_run)) { open(failure.taskId, failure.runId) }
+                .heightIn(min = 48.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(label), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(AiIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

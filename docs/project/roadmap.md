@@ -2,6 +2,8 @@
 
 Classified delivery preserves attempts across process exit. Demo chat retries can wake independently during notification quiet hours. See [recovery tests](../develop/testing.md#lost-acknowledgement).
 
+The Demo links exhausted chat delivery to the original run. A later report replaces this local notice. Android recovery tests now include revocation and a second interruption after proof is saved.
+
 Optional direct stream completion checks block tool dispatch on missing end signals.
 
 Direct models now retain partial text and usage while blocking pending local tools on explicit output limits.

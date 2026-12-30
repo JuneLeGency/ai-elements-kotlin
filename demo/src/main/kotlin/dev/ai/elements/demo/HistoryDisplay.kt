@@ -8,6 +8,8 @@ import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.outputTruncated
 import dev.ai.elements.harness.runtime.streamIncomplete
 import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
@@ -86,6 +88,26 @@ internal fun AgentTask.activityLabel(owner: String): Int? {
         ToolState.OUTPUT_ERROR -> R.string.live_error
         ToolState.OUTPUT_DENIED -> R.string.live_denied
     }
+}
+
+/** Only show a local status for a known handoff. Never synthesize a delivered task report. */
+internal fun DeliveryPreferences.undeliveredChatRuns(
+    conversationId: String,
+    tasks: List<AgentTask>,
+    reports: List<TaskReport>,
+    failures: List<DeliveryFailure>,
+    eligible: (AgentTask) -> Boolean,
+): List<DeliveryFailure> {
+    if (DeliveryChannel.CHAT !in channels || failures.isEmpty()) return emptyList()
+    val delivered = reports.filter { it.conversationId == conversationId }.mapTo(hashSetOf()) { it.taskId to it.runId }
+    val current = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
+    return failures.filter { failure ->
+        val task = current[failure.taskId] ?: return@filter false
+        failure.channel == DeliveryChannel.CHAT && task.runId == failure.runId &&
+            failure.reason != DeliveryOutcome.AUTHORIZATION_REVOKED && failure.reason != DeliveryOutcome.ACCEPTED &&
+            !task.isActive && task.status != AgentTaskStatus.CANCELLED && !task.inlinePending && !task.reportedInline &&
+            (task.id to task.runId) !in delivered && eligible(task)
+    }.distinctBy { it.taskId to it.runId }
 }
 
 /** Task shortcuts belong to the originating timeline only. Keep streamed payloads out of list rows. */

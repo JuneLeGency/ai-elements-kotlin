@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Link an unconfirmed Demo chat delivery to the original run when the bound recipient still has access. A late report replaces the local notice.
+
 - Persist classified delivery attempts before sending. Preserve backoff across cancellation, process exit and quiet-hour edits. Ignore acknowledgements after deletion and keep Demo chat retries independent of silent notifications.
 
 - Add opt-in stream completion checks for direct providers and preserve missing-end failures across task reloads. Demo chat and task execution opt in.

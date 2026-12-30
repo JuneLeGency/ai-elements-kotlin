@@ -29,6 +29,31 @@ import org.junit.rules.TemporaryFolder
 class TaskDeliveryAndRecoveryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun onlyCurrentAuthorizedMissingChatReportsGetOneNotice() {
+        val task = AgentTask("job", "chat", "run", "worker", "private", 1L, AgentTaskStatus.COMPLETED)
+        val failure = dev.ai.elements.harness.runtime.DeliveryFailure("key", "job", "run", DeliveryChannel.CHAT,
+            DeliveryOutcome.TRANSIENT_FAILURE, 5, 100L)
+        val policy = DeliveryPreferences()
+        fun visible(
+            item: dev.ai.elements.harness.runtime.DeliveryFailure = failure,
+            current: AgentTask = task,
+            reports: List<TaskReport> = emptyList(),
+            config: DeliveryPreferences = policy,
+            eligible: Boolean = true,
+        ) = config.undeliveredChatRuns("chat", listOf(current), reports, listOf(item, item.copy(key = "attachment"))) { eligible }
+        assertEquals(listOf(failure), visible())
+        assertTrue(visible(failure.copy(reason = DeliveryOutcome.AUTHORIZATION_REVOKED)).isEmpty())
+        assertTrue(visible(failure.copy(channel = DeliveryChannel.NOTIFY)).isEmpty())
+        assertTrue(visible(failure.copy(runId = "old")).isEmpty())
+        assertTrue(visible(current = task.copy(conversationId = "another")).isEmpty())
+        assertTrue(visible(current = task.copy(status = AgentTaskStatus.RUNNING)).isEmpty())
+        assertTrue(visible(eligible = false).isEmpty())
+        assertTrue(visible(config = DeliveryPreferences(emptySet())).isEmpty())
+        val report = TaskReport("job", "run", "chat", task.status, task.goal, "done", 101L)
+        assertTrue(visible(reports = listOf(report)).isEmpty())
+        assertEquals(listOf(failure), visible(reports = listOf(report.copy(runId = "old"))))
+    }
+
     @Test fun crossingQuietHoursDoesNotPostponeChatRetryUntilMorning() = runBlocking<Unit> {
         val file = temp.root.resolve("alerts.json")
         val task = AgentTask("task", "chat", "run", "worker", "goal", 1L, AgentTaskStatus.COMPLETED, unread = true,

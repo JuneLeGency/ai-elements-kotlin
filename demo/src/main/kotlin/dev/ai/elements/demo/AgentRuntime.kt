@@ -870,6 +870,10 @@ class AgentRuntime(
 
     internal fun canRespondInChat(task: AgentTask): Boolean = task.needsAttention && ownsChatTask(task)
 
+    /** Match the original recipient for local status only. This never grants access to a result. */
+    internal fun matchesSelectedParent(task: AgentTask): Boolean =
+        task.parentKey().let { it.isNotEmpty() && it == routeOwner(providers.selected) } && hasParentGrant(task)
+
     internal fun ownsChatTask(task: AgentTask): Boolean = sharesWithRecipient(task, routeOwner(providers.selected))
 
     internal fun sharesWithRecipient(task: AgentTask, recipient: String): Boolean =
