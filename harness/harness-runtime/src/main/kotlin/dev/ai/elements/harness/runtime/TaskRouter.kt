@@ -117,7 +117,13 @@ private class InlineReplies(val owner: TaskRouter, val conversationId: String, v
  * A wait belongs to one parent conversation. Detaching a waiter never stops the task.
  * Use [capability] on the front desk only, leaving worker tools to the host's backend factory.
  */
-class TaskRouter(private val runtime: TaskRuntime) {
+class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds: Boolean) {
+    /** The original constructor keeps task IDs as receipt text IDs for existing hosts. */
+    constructor(runtime: TaskRuntime) : this(runtime, false)
+
+    internal fun receiptPartId(task: AgentTask): String =
+        if (scopedReceiptIds) taskReceiptPartId(task.conversationId, task.id, task.runId) else task.id
+
     private val waits = mutableMapOf<String, MutableSet<CompletableDeferred<Unit>>>()
     private val waiting = MutableStateFlow<Set<String>>(emptySet())
     val waitingConversations: StateFlow<Set<String>> = waiting.asStateFlow()
@@ -416,8 +422,9 @@ class TaskRouter(private val runtime: TaskRuntime) {
                         val goal = history.last { it.role == Role.USER }.text
                         val waitMillis = checkNotNull(waitFor(agent, goal)) { "Delegation unavailable" }
                         val task = dispatch(conversationId, agent.key, goal, waitMillis)
-                        emit(ChatEvent.TextDelta(task.id, receipt(task)))
-                        emit(ChatEvent.TextEnd(task.id))
+                        val partId = receiptPartId(task)
+                        emit(ChatEvent.TextDelta(partId, receipt(task)))
+                        emit(ChatEvent.TextEnd(partId))
                         for (source in task.reportSources()) {
                             emit(ChatEvent.SourceUrl(source.id, source.url, source.title))
                         }

@@ -24,6 +24,45 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationRoutingTest {
+    @Test fun localizedReceiptUsesOneStableScopedIdAndNeverFollowsAReplacement() = runTest {
+        val store = object : TaskStore {
+            var saved = emptyList<AgentTask>()
+            override suspend fun load() = saved
+            override suspend fun save(tasks: List<AgentTask>) { saved = tasks }
+        }
+        fun runtime() = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("answer", "done")) } }
+        }
+        val engine = runtime()
+        val router = TaskRouter(engine, scopedReceiptIds = true)
+        val backend = router.conversationBackend(
+            "owner", { ExecutionMode.BACKGROUND }, { error("inline") }, { error("auto") }, "worker",
+            formatReceipt = { _, _ -> "已接单" },
+        )
+        val history = listOf(Message("m", Role.USER, listOf(TextPart("text", "compare"))))
+        val events = backend.stream(history).toList()
+        val part = events.filterIsInstance<ChatEvent.TextDelta>().single()
+        assertEquals("已接单", part.delta)
+        assertEquals(part.id, events.filterIsInstance<ChatEvent.TextEnd>().single().id)
+        val initial = engine.tasks.value.single()
+        val identity = TaskDependency(initial.id, initial.runId)
+        assertEquals(identity, taskReceiptIndex("owner", listOf(initial))[part.id])
+        assertFalse(part.id == initial.id)
+        engine.await(initial.id, initial.runId)
+        assertTrue(engine.followUp(initial.id, initial.runId, "more"))
+        val next = engine.tasks.value.single()
+        engine.await(next.id, next.runId)
+        val restored = runtime()
+        restored.restore()
+        val row = restored.tasks.value.single()
+        assertEquals(identity, taskReceiptIndex("owner", listOf(row))[part.id])
+        assertTrue(taskReceiptIndex("other", listOf(row)).isEmpty())
+        assertNull(taskReceiptIndex("other", listOf(row.copy(conversationId = "other")))[part.id])
+        assertNull(taskReceiptIndex("owner", listOf(row.copy(attempts = row.attempts.drop(1))))[part.id])
+        assertTrue(taskReceiptIndex("owner", listOf(row, row)).isEmpty())
+        assertTrue(taskReceiptIndex("owner", listOf(row, row.copy(id = "copy"))).isEmpty())
+    }
+
     @Test fun routingRulesKeepAttachmentsInlineAndSeparateLayoutFromExecution() {
         assertEquals(SendTarget.CHAT, ExecutionMode.INLINE.resolveSendTarget(canDelegate = true, textOnly = true))
         assertEquals(SendTarget.TASK, ExecutionMode.BACKGROUND.resolveSendTarget(canDelegate = true, textOnly = true))
@@ -104,6 +143,7 @@ class ConversationRoutingTest {
         mode = ExecutionMode.BACKGROUND
         val bgEvents = backend.stream(listOf(Message("u2", Role.USER, listOf(TextPart("p2", "Research report"))))).toList()
         val receipt = bgEvents.filterIsInstance<ChatEvent.TextDelta>().single().delta
+        assertEquals(runtime.tasks.value.single().id, bgEvents.filterIsInstance<ChatEvent.TextDelta>().single().id)
         assertTrue(receipt.startsWith("DISPATCHED:"))
         assertEquals(1, runtime.tasks.value.size)
 

@@ -42,7 +42,7 @@ class ConversationRoutingConsumerTest {
             AgentHarness(model).backend { false }
         }
         runtime.setConversationLimit("c1", 1)
-        val router = TaskRouter(runtime)
+        val router = TaskRouter(runtime, scopedReceiptIds = true)
         val inlineHarness = AgentHarness(model)
         val frontDeskHarness = AgentHarness(
             model = model,
@@ -62,7 +62,11 @@ class ConversationRoutingConsumerTest {
         assertEquals("tools=[] ctx=false", backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta)
 
         mode = ExecutionMode.BACKGROUND
-        val bg = backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta
+        val receipt = backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single()
+        val bg = receipt.delta
+        val admitted = runtime.tasks.value.single()
+        val links = dev.ai.elements.harness.runtime.taskReceiptIndex(admitted.conversationId, listOf(admitted))
+        assertEquals(admitted.runId, links.getValue(receipt.id).runId)
         assertTrue(bg.startsWith("Queued task "))
         val withAttachment = listOf(Message("u2", Role.USER, listOf(TextPart("p2", "See"), FilePart("f1", "file:///a.png", "image/png"))))
         assertEquals("tools=[] ctx=false", backend.stream(withAttachment).toList().filterIsInstance<ChatEvent.TextDelta>().single().delta)

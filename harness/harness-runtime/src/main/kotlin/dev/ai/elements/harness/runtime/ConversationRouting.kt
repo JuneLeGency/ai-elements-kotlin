@@ -123,8 +123,9 @@ fun TaskRouter.conversationBackend(
                         goal = checkNotNull(last).text,
                         waitMillis = 0L,
                     )
-                    emit(ChatEvent.TextDelta(task.id, formatReceipt(task.id, task.runId)))
-                    emit(ChatEvent.TextEnd(task.id))
+                    val partId = receiptPartId(task)
+                    emit(ChatEvent.TextDelta(partId, formatReceipt(task.id, task.runId)))
+                    emit(ChatEvent.TextEnd(partId))
                     emit(ChatEvent.Finish)
                 }
                 SendTarget.ROUTER -> {

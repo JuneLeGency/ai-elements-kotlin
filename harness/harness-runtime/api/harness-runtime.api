@@ -1102,6 +1102,10 @@ public final class dev/ai/elements/harness/runtime/TaskPolicyKt {
 	public static final fun settleProviderToolCalls (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class dev/ai/elements/harness/runtime/TaskReceiptsKt {
+	public static final fun taskReceiptIndex (Ljava/lang/String;Ljava/util/List;)Ljava/util/Map;
+}
+
 public final class dev/ai/elements/harness/runtime/TaskRoute {
 	public final fun getAction ()Ldev/ai/elements/harness/runtime/TaskAction;
 	public final fun getChoices ()Ljava/util/List;
@@ -1111,6 +1115,7 @@ public final class dev/ai/elements/harness/runtime/TaskRoute {
 
 public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;)V
+	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;Z)V
 	public final fun cancel (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun capability (Ljava/lang/String;Ljava/util/List;J)Ldev/ai/elements/core/agent/Capability;
 	public final fun capability (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function2;)Ldev/ai/elements/core/agent/Capability;
