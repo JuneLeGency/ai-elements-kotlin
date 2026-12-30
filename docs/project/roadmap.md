@@ -1,5 +1,7 @@
 # Roadmap
 
+Classic chat now isolates approval and form requests per turn. [Bind a callback to its rendered request](../guides/human-in-the-loop.md).
+
 Parent decisions now bind to the displayed tool or form. A stale card cannot approve changed arguments or submit a response to a changed question.
 
 Background investigations share four pages across two reports, with at most three pages each. [Read configuration](../guides/personal-agent.md#read-task-result).

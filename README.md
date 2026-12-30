@@ -101,6 +101,8 @@ Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to 
 
 **Development build** · [Align short chats](docs/guides/customizing.md#short-conversations) at the top, center or bottom using `LocalConversationAlignment`.
 
+**Development build** · [Bind tool decisions and forms to their displayed requests](docs/guides/human-in-the-loop.md) with `decideFromSnapshot` and `answerFromSnapshot`.
+
 **Development build** · [Follow a run, inspect a tool call and add a result action](docs/guides/elements.md#agent-timeline) from a UI-only host.
 
 **Development build** · [Keep unsent form answers in memory](docs/guides/human-in-the-loop.md) while switching between concurrent requests with the UI-only `InputDraftCard`.

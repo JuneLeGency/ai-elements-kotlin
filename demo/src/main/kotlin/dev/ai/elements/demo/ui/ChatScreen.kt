@@ -337,6 +337,7 @@ private fun ChatPane(
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.chatState.collectAsStateWithLifecycle()
+    val displayed = state
     val personal by viewModel.settings.personalMode.collectAsStateWithLifecycle()
     val execution by viewModel.settings.executionMode.collectAsStateWithLifecycle()
     val pinned by viewModel.settings.singleChat.collectAsStateWithLifecycle()
@@ -669,9 +670,9 @@ private fun ChatPane(
                                 state = remember(state, labels, visibleReceipts) { state.forInlineDisplay(labels["web_fetch"], visibleReceipts) },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,
-                                onToolApproval = viewModel::respondToApproval,
-                                onToolDecision = viewModel::respondToDecision,
-                                onInputResponse = viewModel::respondToInput,
+                                onToolApproval = { id, value -> viewModel.controller.decideFromSnapshot(displayed, id, dev.ai.elements.core.chat.ToolDecision(value)) },
+                                onToolDecision = { id, value -> viewModel.controller.decideFromSnapshot(displayed, id, value) },
+                                onInputResponse = { id, value -> viewModel.controller.answerFromSnapshot(displayed, id, value) },
                                 onSelectVersion = viewModel::selectVersion,
                                 onRestoreCheckpoint = viewModel::restoreCheckpoint,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),

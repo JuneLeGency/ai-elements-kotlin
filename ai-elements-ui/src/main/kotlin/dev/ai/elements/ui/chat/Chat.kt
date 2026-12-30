@@ -64,6 +64,7 @@ fun Chat(
     replay: RunReplay? = null,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val displayed = state
     var input by rememberSaveable { mutableStateOf("") }
     var talking by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -80,11 +81,11 @@ fun Chat(
             state = state,
             modifier = Modifier.weight(1f),
             onRegenerate = controller::regenerate,
-            onToolApproval = controller::respondToApproval,
+            onToolApproval = { id, value -> controller.decideFromSnapshot(displayed, id, dev.ai.elements.core.chat.ToolDecision(value)) },
             onSelectVersion = controller::selectVersion,
             onRestoreCheckpoint = controller::restoreCheckpoint,
-            onToolDecision = controller::respondToApproval,
-            onInputResponse = controller::respondToInput,
+            onToolDecision = { id, value -> controller.decideFromSnapshot(displayed, id, value) },
+            onInputResponse = { id, value -> controller.answerFromSnapshot(displayed, id, value) },
         )
         val submit = { if (controller.send(input)) input = "" }
         val onChange = { text: String -> input = text }

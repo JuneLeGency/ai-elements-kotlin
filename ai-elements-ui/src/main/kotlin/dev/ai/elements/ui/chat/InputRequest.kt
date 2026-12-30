@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -72,14 +71,7 @@ import kotlinx.serialization.json.put
  */
 @Composable
 fun InputRequestCard(request: InputRequest, onRespond: (InputResponse) -> Unit, modifier: Modifier = Modifier) {
-    var responded by rememberSaveable(request.id) { mutableStateOf(false) }
-    val draft = remember(request) { InputDraft(request) }
-    InputCard(draft, responded, modifier) {
-        if (!responded) {
-            responded = true
-            onRespond(it)
-        }
-    }
+    InputDraftCard(remember(request) { InputDraft(request) }, onRespond, modifier)
 }
 
 /**

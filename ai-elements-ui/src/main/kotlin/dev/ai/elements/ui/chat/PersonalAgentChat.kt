@@ -58,6 +58,7 @@ fun PersonalAgentChat(
 ) {
     key(controller) {
         val state by controller.state.collectAsStateWithLifecycle()
+        val displayed = state
         val scope = rememberCoroutineScope()
         var input by rememberSaveable { mutableStateOf("") }
         var editRevision by remember { mutableIntStateOf(0) }
@@ -98,8 +99,8 @@ fun PersonalAgentChat(
                     modifier = Modifier.weight(1f),
                     onRegenerate = controller::regenerate,
                     onDismissError = controller::dismissError,
-                    onToolDecision = controller::respondToApproval,
-                    onInputResponse = controller::respondToInput,
+                    onToolDecision = { id, value -> controller.decideFromSnapshot(displayed, id, value) },
+                    onInputResponse = { id, value -> controller.answerFromSnapshot(displayed, id, value) },
                     onSelectVersion = controller::selectVersion,
                     onRestoreCheckpoint = controller::restoreCheckpoint,
                 )

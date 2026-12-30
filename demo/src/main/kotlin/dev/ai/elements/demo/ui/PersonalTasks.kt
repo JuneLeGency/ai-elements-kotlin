@@ -791,6 +791,7 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                             }
                             return@Column
                         }
+                        val displayed = task.interactionFor(task.conversationId)
                         TaskScopedDetail(
                             task = task,
                             onFollowUp = { targetTaskId, targetRunId, text ->
@@ -806,10 +807,24 @@ internal fun PersonalTaskPanel(viewModel: ChatViewModel) {
                                 }
                             },
                             onToolDecision = { targetTaskId, targetRunId, id, decision ->
-                                scope.launch { viewModel.taskAction { runtime.decide(targetTaskId, targetRunId, id, decision) } }
+                                scope.launch {
+                                    viewModel.taskAction {
+                                        displayed != null && displayed.taskId == targetTaskId && displayed.runId == targetRunId &&
+                                            displayed.requestId == id && runtime.decideFromParent(displayed, decision.approved) {
+                                                viewModel.taskPanel.value == target
+                                            }
+                                    }
+                                }
                             },
                             onInputResponse = { targetTaskId, targetRunId, id, response ->
-                                scope.launch { viewModel.taskAction { runtime.answer(targetTaskId, targetRunId, id, response) } }
+                                scope.launch {
+                                    viewModel.taskAction {
+                                        displayed != null && displayed.taskId == targetTaskId && displayed.runId == targetRunId &&
+                                            displayed.requestId == id && runtime.answerFromParent(displayed, response) {
+                                                viewModel.taskPanel.value == target
+                                            }
+                                    }
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         )

@@ -143,6 +143,19 @@ import java.io.File
 // The code shown on the documentation site (docs/, `--8<--` sections) and in the README, compiled
 // with the demo so it cannot rot. Keep each section self-explanatory: it is read out of context.
 
+// --8<-- [start:live-decisions]
+@Composable
+fun ConversationWithDecisions(chat: ChatController) {
+    val displayed = chat.state.collectAsStateWithLifecycle().value
+    Conversation(
+        state = displayed,
+        onToolApproval = { id, yes -> chat.decideFromSnapshot(displayed, id, ToolDecision(yes)) },
+        onToolDecision = { id, decision -> chat.decideFromSnapshot(displayed, id, decision) },
+        onInputResponse = { id, answer -> chat.answerFromSnapshot(displayed, id, answer) },
+    )
+}
+// --8<-- [end:live-decisions]
+
 // --8<-- [start:chat-alignment]
 @Composable
 fun TopAlignedChat(controller: ChatController) {

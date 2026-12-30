@@ -53,18 +53,13 @@ Scope each instance to the owner, conversation, task, run, request ID and revisi
   formats, numbers with bounds, booleans, single and multiple choices with descriptions and the
   user's own answer), or a link for URL elicitation.
 
-With your own screen, pass the callbacks to `Conversation`:
+**Development build.** `Chat` and `PersonalAgentChat` bind decisions to the request on screen. For a custom screen, capture the controller’s original `ChatState` while rendering. Keep this snapshot in the callback. Reading `chat.state.value` when the user clicks can target a newer request with the same ID. A false result means the old action was rejected. Refresh the card without replaying the action.
 
 ```kotlin
-Conversation(
-    state = state,
-    onToolApproval = chat::respondToApproval,   // yes / no
-    onToolDecision = chat::respondToApproval,   // with a reason or edited arguments
-    onInputResponse = chat::respondToInput,     // forms
-)
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:live-decisions"
 ```
 
-Or answer from code:
+The ID-only methods remain available for immediately answering a known live request. They cannot distinguish a stale callback when a later turn reuses the same ID. An idle call cannot register future consent.
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:hitl"

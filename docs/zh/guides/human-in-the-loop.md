@@ -32,18 +32,13 @@ Agent 在执行工具前请求 **审批**，也会向用户请求只有用户才
 - 审批显示在工具调用内，有 **Deny** 和 **Allow**。其“⋯”菜单按协议支持程度提供 **附理由拒绝**、**修改并批准**，以及 **始终允许**。后者通过 `ToolDecision.remember` 由 `ChatController` 保存，当前会话内不再询问；ACP Agent 收到自己的 `allow_always` 选项。Backend 用 `ApprovalAnswers` 声明支持的回答，UI 不会提供无法传回 Agent 的选项。
 - 提问显示为 `InputRequestCard`：按 JSON Schema 构建文本、格式、带边界的数字、布尔、带描述的单选/多选与自填答案表单，或 URL elicitation 链接。
 
-自定义页面时，将回调传给 `Conversation`：
+**开发版。** `Chat` 和 `PersonalAgentChat` 已将决定绑定到展示时的请求。自定义页面请在渲染时取得控制器原始的 `ChatState`，让回调捕获该快照。点击时才读取 `chat.state.value` 可能命中复用同一个 ID 的新请求。返回 false 时刷新卡片，不自动重放旧操作。
 
 ```kotlin
-Conversation(
-    state = state,
-    onToolApproval = chat::respondToApproval,   // yes / no
-    onToolDecision = chat::respondToApproval,   // with a reason or edited arguments
-    onInputResponse = chat::respondToInput,     // forms
-)
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:live-decisions"
 ```
 
-也可以从代码回答：
+仅按 ID 提交的接口仍可用于即时处理已知的待答请求。它们无法区分后续轮次复用 ID 时的旧回调。空闲时提交不会预先授权未来的请求。
 
 ```kotlin
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:hitl"
