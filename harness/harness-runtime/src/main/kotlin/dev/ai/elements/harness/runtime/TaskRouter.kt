@@ -393,13 +393,29 @@ class TaskRouter(private val runtime: TaskRuntime) {
      * A caller can use a different ModelBinding on this front desk from the worker models.
      */
     fun capability(conversationId: String, agents: List<TaskAgent>, waitMillis: Long = 0): Capability {
-        require(conversationId.isNotBlank() && agents.isNotEmpty() && waitMillis >= 0)
+        require(waitMillis >= 0)
+        return capability(conversationId, agents) { _, _ -> waitMillis }
+    }
+
+    /**
+     * Choose a foreground wait per delegation after resolving a registered agent. The callback
+     * receives the host route and untrusted goal. Return null to reject before admission, zero
+     * to acknowledge without waiting, or a positive wait in milliseconds. This never changes
+     * worker permissions or timeouts. Keep revocable grants in [guardedTaskPolicy].
+     */
+    fun capability(
+        conversationId: String, agents: List<TaskAgent>,
+        waitFor: (agent: TaskAgent, goal: String) -> Long?,
+    ): Capability {
+        require(conversationId.isNotBlank() && agents.isNotEmpty())
         val delegates = SubAgents(agents.map { agent ->
             require(agent.key.isNotBlank())
             SubAgent(agent.name, agent.description) {
                 ChatBackend { history ->
                     flow {
-                        val task = dispatch(conversationId, agent.key, history.last { it.role == Role.USER }.text, waitMillis)
+                        val goal = history.last { it.role == Role.USER }.text
+                        val waitMillis = checkNotNull(waitFor(agent, goal)) { "Delegation unavailable" }
+                        val task = dispatch(conversationId, agent.key, goal, waitMillis)
                         emit(ChatEvent.TextDelta(task.id, receipt(task)))
                         emit(ChatEvent.TextEnd(task.id))
                         for (source in task.reportSources()) {

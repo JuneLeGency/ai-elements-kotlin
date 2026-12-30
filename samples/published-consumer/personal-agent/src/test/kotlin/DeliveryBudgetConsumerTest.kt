@@ -121,6 +121,11 @@ class DeliveryBudgetConsumerTest {
             ChatBackend { history -> flow { emit(ChatEvent.TextDelta("text", history.single().text)) } }
         }
         val router = TaskRouter(runtime)
+        val research = dev.ai.elements.harness.runtime.TaskAgent("research", "Compare sources")
+        val handoff = router.capability("room", listOf(research)) { route, _ ->
+            if (route == research) 0L else null
+        }
+        assertEquals("delegate_task", handoff.tools().single().name)
         val first = router.dispatch("room", "local", "old", 5000)
         assertTrue(runtime.reviseGoal(first, "fresh") { it.conversationId == "room" })
         val updated = withTimeout(5000) { runtime.tasks.first { !it.single().isActive }.single() }

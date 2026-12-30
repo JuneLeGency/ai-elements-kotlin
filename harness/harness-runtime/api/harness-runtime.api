@@ -1113,6 +1113,7 @@ public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public fun <init> (Ldev/ai/elements/harness/runtime/TaskRuntime;)V
 	public final fun cancel (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun capability (Ljava/lang/String;Ljava/util/List;J)Ldev/ai/elements/core/agent/Capability;
+	public final fun capability (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function2;)Ldev/ai/elements/core/agent/Capability;
 	public static synthetic fun capability$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Ldev/ai/elements/core/agent/Capability;
 	public final fun detach (Ljava/lang/String;)Z
 	public final fun dispatch (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;

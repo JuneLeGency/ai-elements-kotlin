@@ -61,6 +61,38 @@ class TaskRouterTest {
         assertTrue(router.waitingConversations.value.isEmpty())
     }
 
+    @Test fun perRequestWaitKeepsTheRoutePinnedAndRejectsBeforeAdmission() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("t", "worker reply")) } }
+        }
+        val router = TaskRouter(runtime)
+        val worker = TaskAgent("research", "facts", "private-route")
+        val capability = router.capability("owner", listOf(worker)) { agent, goal ->
+            assertEquals(worker, agent)
+            when (goal) {
+                "quick" -> 500L
+                "later" -> 0L
+                "invalid" -> -1L
+                else -> null
+            }
+        }
+        val tool = capability.tools().single()
+        suspend fun delegate(goal: String) = tool.execute(buildJsonObject {
+            put("agent_name", worker.name)
+            put("task", goal)
+        })
+        assertTrue(runCatching { delegate("revoked") }.isFailure)
+        assertTrue(runCatching { delegate("invalid") }.isFailure)
+        assertTrue(runtime.tasks.value.isEmpty())
+        assertFalse("worker reply" in delegate("later"))
+        assertTrue("worker reply" in delegate("quick"))
+        assertEquals(listOf("later", "quick"), runtime.tasks.value.map { it.goal })
+        assertTrue(runtime.tasks.value.all { it.agent == worker.key && it.conversationId == "owner" })
+        assertFalse(runtime.tasks.value.first().reportedInline)
+        assertTrue(runtime.tasks.value.last().reportedInline)
+        assertFalse("private-route" in capability.instructions.orEmpty())
+    }
+
     @Test fun delegateUsesHostRouteAndBoundsContextToTheOrigin() = runTest {
         val runtime = TaskRuntime(backgroundScope, store) { _, _ ->
             ChatBackend { flow { emit(ChatEvent.TextDelta("t", "answer")) } }
