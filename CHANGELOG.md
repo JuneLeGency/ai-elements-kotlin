@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Opt in to `TaskRouter` background message deduplication. Retried explicit Demo handoffs reuse the initial run and show a single delivered answer.
+
 - Isolate classic chat approvals and forms by turn. Add `ChatController.decideFromSnapshot` and `answerFromSnapshot` to reject stale UI actions. Demo task details also use the original request handle.
 
 - Bind parent interaction handles to the displayed tool or input form. Reject stale single, scoped and grouped approvals even when the request ID is unchanged.

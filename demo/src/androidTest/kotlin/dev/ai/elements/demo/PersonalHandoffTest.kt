@@ -26,6 +26,89 @@ import org.junit.Test
 class PersonalHandoffTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun regeneratingAnExplicitHandoffNeverDispatchesTheSameUserMessageTwice() = runBlocking<Unit> {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 30000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            app.settings.setExecutionMode(ExecutionMode.AUTO)
+            val gate = CountDownLatch(1)
+            val prompt = "后台：整理这两笔费用"
+            val answer = "已核对两笔费用。"
+            val worker = async(Dispatchers.IO) {
+                server.serveOllamaRequest(200) { request ->
+                    check(prompt in request.toString())
+                    check(gate.await(30, TimeUnit.SECONDS))
+                    """{"message":{"role":"assistant","content":"$answer"},"done":true}"""
+                }
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+                    try {
+                        compose.submitTaskText(prompt)
+                        scenario.hideKeyboard()
+                        val ack = app.getString(R.string.handoff_accepted)
+                        compose.waitUntil(15000) { vm.chatState.value.messages.lastOrNull()?.text == ack && !vm.chatState.value.isBusy }
+                        val first = rows().single()
+                        val original = vm.chatState.value.messages.first().id
+                        fun regenerate() {
+                            val previous = vm.chatState.value.messages.last().id
+                            scenario.onActivity { vm.regenerate() }
+                            compose.waitUntil(10000) {
+                                val state = vm.chatState.value
+                                !state.isBusy && state.messages.last().id != previous && state.messages.last().text == ack
+                            }
+                            assertEquals(original, vm.chatState.value.messages.first().id)
+                            assertEquals(first.runId, rows().single().runId)
+                            val index = dev.ai.elements.harness.runtime.taskReceiptIndex(owner, rows())
+                            val linked = dev.ai.elements.demo.ui.acknowledgedHandoffs(vm.chatState.value.messages, index)
+                            assertEquals(first.runId, linked.values.single().runId)
+                        }
+                        regenerate()
+                        compose.onNode(hasText(ack) and hasAnyAncestor(hasTestTag("conversation")), true).assertIsDisplayed()
+                        gate.countDown()
+                        worker.await()
+                        compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.runId == first.runId } }
+                        regenerate()
+                        assertEquals(1, rows().single().attempts.size)
+                        assertEquals(1, app.personalAutomation.reports.value.count { it.runId == first.runId })
+                        compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${first.runId}"), 10000)
+                        compose.onAllNodesWithTag("chat-report-${first.runId}").assertCountEquals(1)
+                        compose.onNodeWithText(answer, useUnmergedTree = true).assertIsDisplayed()
+                        compose.waitForIdle()
+                        app.filesDir.resolve("audit-regenerated.png").outputStream().use {
+                            check(compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                        compose.onNode(hasText(ack) and hasAnyAncestor(hasTestTag("conversation")), true).assertDoesNotExist()
+                        val userMessage = hasText(prompt) and hasAnyAncestor(hasTestTag("conversation"))
+                        compose.onAllNodes(userMessage, useUnmergedTree = true).assertCountEquals(1)
+                        compose.onNode(userMessage, useUnmergedTree = true).assertIsDisplayed()
+                    } finally {
+                        gate.countDown()
+                        rows().forEach {
+                            if (it.isActive) app.tasks.cancel(it.id, it.runId)
+                            app.personalAutomation.forget(it.id)
+                        }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                gate.countDown()
+                server.close()
+                worker.cancel()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun directAnswerThenAcknowledgementBeforeWorkerDelivery() = runBlocking<Unit> {
         ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 45000

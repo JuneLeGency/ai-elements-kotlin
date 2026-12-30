@@ -420,6 +420,11 @@ private fun ChatPane(
         val ids = reports.mapTo(mutableSetOf()) { it.id }
         handoffs.filterValues { it.runId in ids }.keys
     }
+    val deliveredReceipts = remember(handoffs, deliveries, conversationId) {
+        val delivered = deliveries.filter { it.conversationId == conversationId }
+            .mapTo(mutableSetOf()) { it.taskId to it.runId }
+        handoffs.filterValues { it.taskId to it.runId in delivered }.keys
+    }
     val combinedReports = remember(reports, conversationId, state.messages, state.status, state.inputRequests) {
         reports + inlineTimelines(conversationId, state)
     }
@@ -667,7 +672,9 @@ private fun ChatPane(
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
                             Conversation(
-                                state = remember(state, labels, visibleReceipts) { state.forInlineDisplay(labels["web_fetch"], visibleReceipts) },
+                                state = remember(state, labels, visibleReceipts, deliveredReceipts) {
+                                    state.forInlineDisplay(labels["web_fetch"], visibleReceipts, deliveredReceipts)
+                                },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,
                                 onToolApproval = { id, value -> viewModel.controller.decideFromSnapshot(displayed, id, dev.ai.elements.core.chat.ToolDecision(value)) },

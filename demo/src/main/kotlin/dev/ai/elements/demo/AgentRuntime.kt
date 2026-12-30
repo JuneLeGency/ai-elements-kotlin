@@ -1208,7 +1208,7 @@ class AgentRuntime(
         return android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)
     }
 
-    internal val router by lazy { TaskRouter(taskRuntime(), scopedReceiptIds = true) }
+    internal val router by lazy { TaskRouter(taskRuntime(), scopedReceiptIds = true, deduplicateBackgroundMessages = true) }
     val waitingConversations get() = router.waitingConversations
     fun detach(conversationId: String) = router.detach(conversationId)
 

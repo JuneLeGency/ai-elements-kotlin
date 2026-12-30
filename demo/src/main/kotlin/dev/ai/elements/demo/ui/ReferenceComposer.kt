@@ -211,9 +211,27 @@ internal fun acknowledgedHandoffs(
 }
 
 /** Render one reasoning block and one timeline without changing the controller or its model history. */
-internal fun ChatState.forInlineDisplay(webTitle: String? = null, visibleReceipts: Set<String> = emptySet()): ChatState {
+internal fun ChatState.forInlineDisplay(
+    webTitle: String? = null,
+    visibleReceipts: Set<String> = emptySet(),
+    deliveredReceipts: Set<String> = emptySet(),
+): ChatState {
     var changed = false
-    val display = messages.mapIndexed { index, original ->
+    val display = messages.mapIndexedNotNull { index, original ->
+        // Regeneration timestamps the acknowledgement after the result. Remove only a
+        // pure local receipt when the same run already has a visible delivery.
+        val receipt = original.parts.singleOrNull() as? TextPart
+        if (receipt != null && receipt.id in deliveredReceipts && receipt.id in visibleReceipts &&
+            original.role == Role.ASSISTANT && !receipt.isStreaming && original.metadata == null &&
+            original.alternatives.all { version ->
+                val previous = version.parts.singleOrNull() as? TextPart
+                version.role == Role.ASSISTANT && version.metadata == null &&
+                    previous != null && previous.id == receipt.id && !previous.isStreaming
+            }
+        ) {
+            changed = true
+            return@mapIndexedNotNull null
+        }
         val reply = if (original.role == Role.ASSISTANT && original.text.isNotBlank() && visibleReceipts.isNotEmpty()) {
             val parts = original.parts.filterNot { part ->
                 part is ToolPart && part.handoffId() in visibleReceipts
@@ -224,15 +242,15 @@ internal fun ChatState.forInlineDisplay(webTitle: String? = null, visibleReceipt
             }
         } else original
         if (reply !== original || !reply.indexedTools() || index == messages.lastIndex && isBusy) {
-            if (webTitle == null || reply.role != Role.ASSISTANT || index != messages.lastIndex) return@mapIndexed reply
+            if (webTitle == null || reply.role != Role.ASSISTANT || index != messages.lastIndex) return@mapIndexedNotNull reply
             val localized = reply.parts.map { part ->
                 if (part is ToolPart && part.name == "web_fetch" && part.source == null &&
                     part.category == dev.ai.elements.core.model.ToolCategory.FETCH && part.title == "Read web page" &&
                     part.state == ToolState.APPROVAL_REQUESTED) part.copy(title = webTitle) else part
             }
-            if (localized == reply.parts) return@mapIndexed reply
+            if (localized == reply.parts) return@mapIndexedNotNull reply
             changed = true
-            return@mapIndexed reply.copy(parts = localized)
+            return@mapIndexedNotNull reply.copy(parts = localized)
         }
         changed = true
         val thoughts = reply.parts.filterIsInstance<ReasoningPart>()

@@ -1,5 +1,7 @@
 # Roadmap
 
+Explicit background messages can reuse a durable receipt on retry. The Demo replaces a plain acknowledgement with the delivered answer.
+
 Classic chat now isolates approval and form requests per turn. [Bind a callback to its rendered request](../guides/human-in-the-loop.md).
 
 Parent decisions now bind to the displayed tool or form. A stale card cannot approve changed arguments or submit a response to a changed question.

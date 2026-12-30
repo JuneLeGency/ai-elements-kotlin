@@ -23,6 +23,25 @@ class ReferenceCatalogTest {
     private val index = taskReceiptIndex("owner", listOf(admitted))
     private val receiptId = index.keys.single()
 
+    @Test fun completedReceiptNeverAppearsAfterTheAnswerOrErasesARealBranch() {
+        val prompt = Message("origin", Role.USER, listOf(TextPart("text", "check")))
+        val ack = Message("ack", Role.ASSISTANT, listOf(TextPart(receiptId, "queued")))
+        val retry = ack.copy(id = "retry", alternatives = listOf(ack))
+        val visible = setOf(receiptId)
+        fun display(reply: Message) = ChatState(listOf(prompt, reply))
+            .forInlineDisplay(visibleReceipts = visible, deliveredReceipts = visible).messages
+        val state = ChatState(listOf(prompt, retry))
+        assertEquals(listOf(prompt), display(retry))
+        assertSame(state, state.forInlineDisplay(visibleReceipts = visible))
+        assertSame(state, state.forInlineDisplay(deliveredReceipts = visible))
+        assertEquals(2, state.messages.size)
+        val real = ack.copy(parts = listOf(TextPart("real", "queued")))
+        for (keep in listOf(real, retry.copy(alternatives = listOf(real)), ack.copy(parts = ack.parts + tool),
+            ack.copy(parts = listOf(TextPart(receiptId, "working", isStreaming = true))))) {
+            assertEquals(listOf(prompt, keep), display(keep))
+        }
+    }
+
     @Test fun onlyACorrelatedSuccessfulHandoffWithAVisibleReplyCanCollapse() {
         val receipt = "已经受理，完成后回到此处。"
         val accepted = ToolPart("delegate", "delegate_task", ToolState.OUTPUT_AVAILABLE, "{}", receipt,
