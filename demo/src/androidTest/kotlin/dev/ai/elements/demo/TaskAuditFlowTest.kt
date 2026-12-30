@@ -1,0 +1,152 @@
+package dev.ai.elements.demo
+
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.core.config.ProviderKind
+import dev.ai.elements.core.config.ProviderProfile
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+/** Validate the entire trace, including subagents. Never print arguments, outputs or credentials. */
+internal fun List<Message>.assertToolTrace(expectedProblems: List<ToolState> = emptyList()) {
+    val problems = mutableListOf<ToolState>()
+    fun visit(message: Message) {
+        for (part in message.parts.filterIsInstance<ToolPart>()) {
+            if (part.state != ToolState.OUTPUT_AVAILABLE || part.preliminary || part.errorText != null) {
+                problems += part.state
+            }
+            part.subagent?.let(::visit)
+        }
+    }
+    forEach(::visit)
+    assertEquals("Unexpected tool states, even if the final answer looks correct", expectedProblems, problems)
+}
+
+@OptIn(ExperimentalTestApi::class)
+class TaskAuditFlowTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun repairedQuestionAndFollowUpRetainTheOriginalTrace() = runBlocking<Unit> {
+        ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 60000
+            val profile = ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true)
+            val app = resetDemoApp(profile)
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            val old = app.personalAutomation.policy.value
+            app.personalAutomation.configure(DeliveryPreferences())
+            fun call(id: String, item: String) =
+                """{"message":{"role":"assistant","tool_calls":[{"id":"$id","function":{"name":"ask_user_question","arguments":{"questions":[$item]}}}]},"done":true}"""
+            fun answer(text: String) = """{"message":{"role":"assistant","content":"$text"},"done":true}"""
+            val replay = async(Dispatchers.IO) {
+                server.ollamaReply(200, call("empty", "{}"))
+                val repair = server.ollamaReply(200, call("valid",
+                    """{"header":"利率类型","question":"你想比较哪种利率？","options":[{"label":"存款"},{"label":"贷款"}]}"""))
+                val answered = server.ollamaReply(200, answer("我会按存款利率比较。"))
+                val follow = server.ollamaReply(200, answer("范围已更新为一年期定期存款。"))
+                assertTrue("No question was shown" in repair.toString())
+                assertTrue("存款" in answered.toString())
+                assertTrue("只看一年期" in follow.toString())
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun current() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+                    fun node(tag: String): SemanticsNodeInteraction {
+                        compose.waitUntil(12000) { compose.onAllNodesWithTag(tag, true).fetchSemanticsNodes().size == 1 }
+                        return compose.onNodeWithTag(tag, true)
+                    }
+                    fun shot(name: String, dialog: Boolean = false) {
+                        if (!app.packageName.startsWith("dev.ai.elements.demo.recovery.start")) return
+                        compose.waitForIdle()
+                        Thread.sleep(400)
+                        val root = if (dialog) node("task-center-panel") else compose.onRoot()
+                        app.filesDir.resolve("audit-$name.png").outputStream().use {
+                            check(root.captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    }
+                    fun bubble(id: String, prompt: String) {
+                        val tag = "submitted-$id"
+                        node("conversation").performScrollToNode(hasTestTag(tag))
+                        compose.onNode(hasText(prompt) and hasAnyAncestor(hasTestTag(tag)), true).assertIsDisplayed()
+                    }
+                    try {
+                        val prompt = "帮我探索一下，看看各大银行的利率情况"
+                        compose.submitTaskText(prompt)
+                        scenario.hideKeyboard()
+                        compose.waitUntil(20000) { current()?.needsAttention == true }
+                        val first = requireNotNull(current())
+                        assertEquals(AgentTaskStatus.WAITING_INPUT, first.status)
+                        bubble(first.runId, prompt)
+                        node("input-option-利率类型-存款").performScrollTo().performClick()
+                        shot("question")
+                        node("input-submit").performScrollTo().performClick()
+                        compose.waitUntil(20000) { app.personalAutomation.reports.value.any { it.runId == first.runId } }
+                        val done = requireNotNull(current())
+                        assertEquals(AgentTaskStatus.COMPLETED, done.status)
+                        done.messages.assertToolTrace(listOf(ToolState.OUTPUT_ERROR))
+                        val calls = done.messages.last().parts.filterIsInstance<ToolPart>()
+                        assertEquals(listOf(ToolState.OUTPUT_ERROR, ToolState.OUTPUT_AVAILABLE), calls.map { it.state })
+                        assertEquals(listOf("INPUT_ACCEPTED"), done.attempts.single().decisions.map { it.outcome })
+                        node("timeline-issues-${first.runId}").assertIsDisplayed()
+                        shot("completed")
+                        node("timeline-toggle-${first.runId}").performClick()
+                        node("timeline-step-${first.runId}-0").performScrollTo().assertIsDisplayed()
+                        shot("expanded")
+                        node("timeline-step-${first.runId}-0").performClick()
+                        node("question-not-shown").assertIsDisplayed()
+                        shot("error", true)
+                        node("question-raw").performClick()
+                        node("agent-tool-inspection").assertIsDisplayed()
+                        node("close-tasks").performClick()
+                        compose.waitUntilDoesNotExist(hasTestTag("task-center-panel"), 10000)
+                        val more = "只看一年期"
+                        assertTrue(app.tasks.followUp(first.id, first.runId, more))
+                        compose.waitUntil(20000) { app.personalAutomation.reports.value.any {
+                            it.taskId == first.id && it.runId != first.runId
+                        } }
+                        val second = requireNotNull(current())
+                        assertEquals(AgentTaskStatus.COMPLETED, second.status)
+                        second.messages.assertToolTrace(listOf(ToolState.OUTPUT_ERROR))
+                        scenario.onActivity { vm.newChat() }
+                        compose.waitUntil(5000) { vm.conversationId.value != owner }
+                        scenario.onActivity { vm.open(owner) }
+                        compose.waitUntil(5000) { vm.conversationId.value == owner }
+                        bubble(first.runId, prompt)
+                        bubble(second.runId, more)
+                        shot("reopened")
+                        replay.await()
+                    } catch (failure: Throwable) {
+                        runCatching { shot("failure", vm.taskPanel.value != null) }
+                        throw failure
+                    } finally {
+                        current()?.takeIf { it.isActive }?.let { app.tasks.cancel(it.id, it.runId) }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                replay.cancel()
+                server.close()
+                app.personalAutomation.configure(old)
+                app.settings.setPersonalMode(false)
+            }
+        }
+    }
+}

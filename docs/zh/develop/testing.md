@@ -73,6 +73,12 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 加 `--tomorrow` 可在界面勾选次日复核，使用应用测试时钟模拟跨年。验证提前一毫秒仍在排队、到期执行、重复唤醒失效。不会改动手机时钟，也不测试真实隔夜唤醒。
 
+### 验收过程和最终画面
+
+在隔离包运行 `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace`。手机本机的 Ollama 协议回放依次注入空问题、合法选项、用户选择和同任务追问。断言只提交一次答案，第一步错误保留并可打开，重开会话仍有两个用户气泡。检查 `audit-question`、`audit-completed`、`audit-expanded`、`audit-error` 和 `audit-reopened` 五张截图。此回放不证明真实模型会自行修复。
+
+`LiveChatLoopTest` 对正常流程递归检查工具状态。未预期的错误、拒绝或未完成调用会使测试失败。仅在明确注入故障的用例中声明预期状态。跨日验收最多生成两轮，格式或引文无效会占用一次修订机会。明确拒绝不重试，发布前仍须独立验收。失败时保留首轮记录，检查 `requests.json` 和截图，不用成功重跑覆盖原记录。
+
 单独加 `--direct` 可验证前台聊天读取一个免确认页面，再手动批准同站另一页面。
 
 加 `--scoped --automatic` 检查两次免确认读取。单独用 `--grouped` 检查两个后台任务各读取一页，在主聊天一次确认。

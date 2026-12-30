@@ -105,6 +105,7 @@ class LiveChatLoopTest {
                     row(id).needsAttention || app.personalAutomation.reports.value.any { it.taskId == id }
                 }
                 check(row(id).status == AgentTaskStatus.COMPLETED) { "Task status: ${row(id).status}, ${row(id).error}" }
+                row(id).messages.assertToolTrace()
                 return app.personalAutomation.reports.value.single { it.taskId == id }
             }
             fun calls(task: AgentTask) = task.messages.last().parts.filterIsInstance<ToolPart>()
@@ -155,6 +156,7 @@ class LiveChatLoopTest {
                     compose.waitUntil(60000) { !vm.chatState.value.isBusy }
                     assertEquals(2, reads().size)
                     assertTrue(reads().all { it.state == ToolState.OUTPUT_AVAILABLE })
+                    vm.chatState.value.messages.assertToolTrace()
                     assertTrue(rows().isEmpty())
                     return
                 }
@@ -266,7 +268,12 @@ class LiveChatLoopTest {
                 assertTrue(rows().all { it.attempts.size == 1 })
                 assertNull(vm.taskPanel.value)
                 val receipt = "review-${final.runId}"
-                node(receipt).performScrollTo().performClick()
+                val bounds = node(receipt).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val quote = node("quote-task-${final.runId}").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                check(quote.center.y in bounds.top..bounds.bottom && !quote.overlaps(bounds)) {
+                    "Review and quote must share a row without overlapping"
+                }
+                node(receipt).performClick()
                 node("review-detail-${final.runId}").performScrollTo().assertIsDisplayed()
                 compose.waitForIdle()
                 Thread.sleep(450)
@@ -282,6 +289,7 @@ class LiveChatLoopTest {
                 tap(next)
                 node("goal-source-${final.id}").assertIsOn()
                 assertEquals(4, rows().size)
+                rows().forEach { it.messages.assertToolTrace() }
                 shot("proposal", true)
                 tap("goal-advanced")
                 node("goal-recover").assertIsOff()

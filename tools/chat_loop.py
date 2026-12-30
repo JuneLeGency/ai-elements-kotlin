@@ -94,9 +94,12 @@ def run_chat(args, device, app, test):
                                        capture_output=True, timeout=15).stdout
                 if image.startswith(b"\x89PNG"):
                     (out / (name + ".png")).write_bytes(image)
+            # A rejected draft can use the second round before reaching verification.
+            review_path = [stage for stage in calls if stage in ("review", "verify")]
             passed = ("OK (1 test)" in (out / "device.log").read_text() and
                       (calls.count("source") >= 4 if args.grouped or args.direct else
-                       1 <= calls.count("verify") == calls.count("review") <= 2))
+                       review_path in (["review", "verify"], ["review", "review", "verify"],
+                                       ["review", "verify", "review", "verify"])))
             print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")

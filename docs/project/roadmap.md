@@ -1,5 +1,7 @@
 # Roadmap
 
+Chat keeps follow-up bubbles and collapsed timelines show tool issues. Device coverage now includes a failed question, correction, follow-up and reopen.
+
 Composer prompts survive task delivery without requiring parent grants. Question schemas now inline required question and option fields for adapters without reference support.
 
 Optional read review supports exact-page preauthorization and grouped confirmation in one conversation.

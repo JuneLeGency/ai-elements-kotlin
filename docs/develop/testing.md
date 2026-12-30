@@ -77,6 +77,12 @@ If the device cannot reach the source host directly, `--source-relay` allows one
 
 With `--tomorrow`, the test selects next-day review and advances the app fixture clock across New Year. It checks that an early wake leaves work queued, the deadline releases it and a duplicate wake is stale. This does not change system time or test overnight OS scheduling.
 
+### Trace and screen checks
+
+Run `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace` on the isolated fixture. An on-device Ollama protocol replay supplies a malformed question, valid choices, an answer and a follow-up. Check for one accepted input, an inspectable failed step and both user bubbles on reopen. Review the five screenshots named `audit-question`, `audit-completed`, `audit-expanded`, `audit-error` and `audit-reopened`. This replay does not measure model self-repair.
+
+`LiveChatLoopTest` recursively checks for unexpected tool failures, denials and unfinished calls. Declare expected exceptions only in fault scenarios. Invalid draft formats or quotes consume the existing second round. Explicit refusals stop the run and delivery still requires an independent verdict. Keep first failures and inspect `requests.json` and screenshots separately from reruns.
+
 Run `--direct` separately to read one preauthorized page in chat and confirm a second page on the same host.
 
 Use `--scoped --automatic` for two preauthorized reads. Separately run `--grouped` for two background tasks sharing one confirmation in chat.
