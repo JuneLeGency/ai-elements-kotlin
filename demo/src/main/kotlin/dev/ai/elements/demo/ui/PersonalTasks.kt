@@ -89,6 +89,7 @@ import dev.ai.elements.demo.isEvidenceTask
 import dev.ai.elements.demo.isInterpreted
 import dev.ai.elements.demo.GUIDE_FRAGMENTS
 import dev.ai.elements.ui.chat.LocalToolSummary
+import dev.ai.elements.ui.chat.LocalApprovalTextArgument
 import dev.ai.elements.ui.chat.ToolSummary
 import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
@@ -439,12 +440,18 @@ internal fun ParentInteraction(
             } else key(revision) {
                 val original = task.asView()
                 val webTitle = stringResource(R.string.step_read)
-                val presented = remember(original, webTitle) {
+                val clipboardTitle = stringResource(R.string.sugg_clipboard)
+                val presented = remember(original, webTitle, clipboardTitle) {
                     original.copy(messages = original.messages.map { reply ->
                         reply.copy(parts = reply.parts.map { part ->
-                            if (part is dev.ai.elements.core.model.ToolPart && part.id == request.requestId &&
+                            when {
+                                part !is ToolPart || part.id != request.requestId -> part
                                 part.name == "web_fetch" && part.category == dev.ai.elements.core.model.ToolCategory.FETCH &&
-                                part.title == "Read web page") part.copy(title = webTitle) else part
+                                    part.title == "Read web page" -> part.copy(title = webTitle)
+                                part.name == "copy_to_clipboard" && part.category == dev.ai.elements.core.model.ToolCategory.EDIT &&
+                                    part.location == "clipboard" && part.source == null -> part.copy(title = clipboardTitle)
+                                else -> part
+                            }
                         })
                     })
                 }
@@ -454,15 +461,19 @@ internal fun ParentInteraction(
                 if (host != null && requests.size > 1) {
                     GroupReadReview(viewModel, conversation, requests, task.id) { revision++ }
                 }
-                AgentAttentionCard(presented,
-                    onToolDecision = { id, decision ->
-                        if (id == request.requestId) {
-                            viewModel.respondInChat(request, decision.approved, null) { revision++ }
-                        }
-                    },
-                    onInputResponse = { id, response ->
-                        if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
-                    })
+                CompositionLocalProvider(LocalApprovalTextArgument provides { part ->
+                    "text".takeIf { part.name == "copy_to_clipboard" && part.location == "clipboard" }
+                }) {
+                    AgentAttentionCard(presented,
+                        onToolDecision = { id, decision ->
+                            if (id == request.requestId) {
+                                viewModel.respondInChat(request, decision.approved, null) { revision++ }
+                            }
+                        },
+                        onInputResponse = { id, response ->
+                            if (id == request.requestId) viewModel.respondInChat(request, null, response) { revision++ }
+                        })
+                }
                 if (host != null) {
                     Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,

@@ -42,14 +42,21 @@ internal fun readableExcerpt(text: String): String {
 internal data class StepSummary(val id: String, val label: Int, val state: ToolState, val preliminary: Boolean)
 internal data class RunActivity(val label: Int?, val steps: List<StepSummary>)
 
-internal fun Message?.stepSummaries(): List<StepSummary> {
+internal fun Message?.stepSummaries(interruptedAtApproval: Boolean = false): List<StepSummary> {
     if (this?.role != Role.ASSISTANT) return emptyList()
-    return parts.filterIsInstance<ToolPart>().map { part ->
+    val tools = parts.filterIsInstance<ToolPart>()
+    // finishStreaming seals open calls as errors. Recover the display state only for an
+    // unambiguous approval interruption, without rewriting the trace or reopening a decision.
+    val interrupted = if (interruptedAtApproval) tools.singleOrNull {
+        it.state == ToolState.OUTPUT_ERROR && it.errorText == "Interrupted"
+    } else null
+    return tools.map { part ->
         val title = when (part.name) {
             "web_search" -> R.string.step_search
             "web_fetch" -> R.string.step_read
             "search_knowledge" -> R.string.step_knowledge
             GUIDE_FRAGMENTS -> R.string.step_fragments
+            "copy_to_clipboard" -> R.string.sugg_clipboard
             "calculate" -> R.string.step_calculate
             "ask_user_question" -> R.string.step_question
             "publish_artifact" -> R.string.step_file
@@ -57,7 +64,8 @@ internal fun Message?.stepSummaries(): List<StepSummary> {
             "read_task_result" -> R.string.step_report
             else -> R.string.step_other
         }
-        StepSummary(part.id, title, part.state, part.preliminary)
+        val state = if (part === interrupted) ToolState.APPROVAL_REQUESTED else part.state
+        StepSummary(part.id, title, state, part.preliminary)
     }
 }
 

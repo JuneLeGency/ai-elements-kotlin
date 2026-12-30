@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add optional `LocalApprovalTextArgument` for a single quoted edit argument. Show a stopped approval as unfinished in the Demo timeline and retain its original trace. Verify approval recovery with a two-process Android fixture.
+
 - Recheck queued notifications and chat receipts against the original run on restore. Missing or malformed channel records suppress new deliveries.
 - Bind Demo delivery channels before each task admission. Keep a local link to a silent handoff without posting its progress or result when chat delivery is enabled later.
 

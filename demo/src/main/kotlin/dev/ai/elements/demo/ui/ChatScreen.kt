@@ -412,7 +412,8 @@ private fun ChatPane(
                 } else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
             reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect,
-                acknowledged = acknowledged, compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) }) { task ->
+                acknowledged = acknowledged, compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) },
+                priorSteps = viewModel::priorSteps) { task ->
                 // The prominent recovery prompt goes away when the receipt is read.
                 // Keep recovery on the original chat row, never on an obsolete attempt.
                 if (interrupted?.id != task.id && viewModel.runtime.ownsChatTask(task) &&

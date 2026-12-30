@@ -343,6 +343,7 @@ internal fun reportsFor(
     acknowledged: Set<String> = emptySet(),
     compareRun: String? = null,
     onCompare: (() -> Unit)? = null,
+    priorSteps: (AgentTask, TaskReport) -> List<StepSummary> = { _, _ -> emptyList() },
     recover: (@Composable (AgentTask) -> Unit)? = null,
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
@@ -355,8 +356,9 @@ internal fun reportsFor(
     return deliveries.mapNotNull { report ->
         val task = owned[report.taskId] ?: return@mapNotNull null
         if (report.conversationId != conversationId) return@mapNotNull null
-        val submitted = prompts.getValue(task.id)[report.runId]?.joinToString(" · ")
-        val interleaved = questions.higher(submittedAt[report.runId] ?: task.createdAt)?.let { it <= report.finishedAt } == true
+        val origin = task.attempts.singleOrNull { it.runId == report.runId }?.restartedFrom ?: report.runId
+        val submitted = prompts.getValue(task.id)[origin]?.joinToString(" · ")
+        val interleaved = questions.higher(submittedAt[origin] ?: task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {
                 AgentTaskStatus.FAILED -> when {
@@ -388,7 +390,12 @@ internal fun reportsFor(
             val count = task.attempts.singleOrNull { it.runId == report.runId }?.toolCalls ?: 0
             val autoCount = task.attempts.singleOrNull { it.runId == report.runId }
                 ?.decisions?.count { it.outcome == "AUTO_APPROVED" } ?: 0
-            val steps = remember(reply) { reply.stepSummaries() }
+            val stoppedAtApproval = report.status == AgentTaskStatus.INTERRUPTED &&
+                task.attempts.singleOrNull { it.runId == report.runId }?.failure == "INTERRUPTED_AT_APPROVAL"
+            val steps = remember(task, report, reply) {
+                if (reply == null && task.isActive) priorSteps(task, report)
+                else reply.stepSummaries(stoppedAtApproval)
+            }
             Column(Modifier.testTag("chat-report-${report.runId}")) {
                 val change = task.runSnapshot(report.runId)?.goal?.takeIf { it.isRevisionRequest() }
                 if (change != null && submitted == null) UserMessage(Message("change-${report.runId}", Role.USER,

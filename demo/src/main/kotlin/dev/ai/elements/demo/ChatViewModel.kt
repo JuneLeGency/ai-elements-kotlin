@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import dev.ai.elements.harness.runtime.runSnapshot
 import java.util.UUID
 
 /**
@@ -83,6 +84,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ConversationRepository(app)
     internal val taskRuntime = demo.tasks
     internal val automation get() = demo.personalAutomation
+    /** Resolve only the original terminal steps while the active turn's transcript is elided. */
+    internal fun priorSteps(task: AgentTask, report: TaskReport): List<StepSummary> {
+        if (!task.isActive || task.runId == report.runId || task.id != report.taskId ||
+            task.conversationId != report.conversationId || task.conversationId != conversationId.value) return emptyList()
+        val source = taskRuntime.tasks.value.singleOrNull {
+            it.id == task.id && it.runId == task.runId && it.conversationId == task.conversationId
+        } ?: return emptyList()
+        val attempt = source.attempts.singleOrNull { it.runId == report.runId && it.status == report.status }
+            ?: return emptyList()
+        val reply = source.runSnapshot(report.runId)?.messages?.singleOrNull() ?: return emptyList()
+        return reply.stepSummaries(report.status == dev.ai.elements.core.chat.AgentTaskStatus.INTERRUPTED &&
+            attempt.failure == "INTERRUPTED_AT_APPROVAL")
+    }
+
     internal fun toolActivity(owner: String) = taskRuntime.tasks.map { tasks ->
         buildMap {
             for (task in tasks) task.runActivity(owner)?.let { put(task.id to task.runId, it) }

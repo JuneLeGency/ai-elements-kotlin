@@ -16,6 +16,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryDisplayTest {
+    @Test fun onlyOneSealedApprovalCanBeShownAsUnfinishedWithoutHidingFailures() {
+        val stopped = ToolPart("old", "copy_to_clipboard", ToolState.OUTPUT_ERROR, errorText = "Interrupted")
+        val failed = stopped.copy(id = "failed", errorText = "disk full")
+        val reply = Message("reply", Role.ASSISTANT, listOf(stopped, failed))
+        assertTrue(reply.stepSummaries().all { it.state == ToolState.OUTPUT_ERROR })
+        val steps = reply.stepSummaries(interruptedAtApproval = true)
+        assertEquals(listOf(ToolState.APPROVAL_REQUESTED, ToolState.OUTPUT_ERROR), steps.map { it.state })
+        assertEquals(R.string.sugg_clipboard, steps.first().label)
+        assertEquals(ToolState.OUTPUT_ERROR, stopped.state)
+        val ambiguous = reply.copy(parts = listOf(stopped, stopped.copy(id = "other")))
+        assertTrue(ambiguous.stepSummaries(true).all { it.state == ToolState.OUTPUT_ERROR })
+    }
+
     @Test fun toolLabelsKeepDistinctCallIdsWithoutCopyingPayloads() {
         val names = listOf("read_file", "read_task_result", "read_task_result", "unregistered")
         val steps = Message("reply", Role.ASSISTANT, names.mapIndexed { index, name ->

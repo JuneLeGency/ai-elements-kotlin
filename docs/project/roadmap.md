@@ -1,5 +1,7 @@
 # Roadmap
 
+The Demo distinguishes an interrupted approval from a failed tool. The restarted run requests a fresh decision in chat. [Opt in to quoted text for simple edits](../guides/customizing.md).
+
 The Demo keeps a local task-center link for silent user handoffs. Enabling chat later cannot backfill earlier silent runs. Restored runs with missing or invalid channel records stay in the task center. Pending notifications also respect the original channels.
 
 
