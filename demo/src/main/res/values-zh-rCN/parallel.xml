@@ -109,4 +109,5 @@
     <string name="goal_read_tools">计算器 · 内置指南（可补查）</string>
     <string name="reply_composing">正在回复</string>
     <string name="reply_taking_time">还需要一点时间，你可以继续聊。</string>
+    <string name="handoff_accepted">我已接下这项任务，你可以继续聊。</string>
 </resources>

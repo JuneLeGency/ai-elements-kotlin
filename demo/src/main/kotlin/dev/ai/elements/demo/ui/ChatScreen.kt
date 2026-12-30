@@ -367,7 +367,10 @@ private fun ChatPane(
     }
     val promptTimes = state.messages.filter { it.role == dev.ai.elements.core.model.Role.USER }.map { it.createdAt }
     val replyFocus = LocalFocusManager.current
-    val reports = remember(replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
+    val handoffs = remember(state.messages, currentTasks) {
+        acknowledgedHandoffs(state.messages, currentTasks)
+    }
+    val reports = remember(handoffs, replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         val inspect = { taskId: String, runId: String, callId: String ->
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
@@ -379,15 +382,15 @@ private fun ChatPane(
         val running = policy.backgroundRuns(conversationId, visibleTasks)
         submittedRows(currentTasks) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
-            currentTasks.flatMap { it.submittedPrompts().keys }.toSet(),
-            queuedDeadlines(visibleTasks), respond = { taskId, runId ->
+            currentTasks.flatMap { it.submittedPrompts().keys }.toSet() + handoffs.values,
+            queuedDeadlines(visibleTasks), acknowledged = handoffs.values.toSet(), respond = { taskId, runId ->
             if (runId in directRuns) {
                     replyFocus.clearFocus()
                     selectedRun = runId
                 } else viewModel.openRun(conversationId, taskId, runId, allowLive = true)
         }) +
             reportsFor(conversationId, visibleTasks, deliveries, open, if (personal) viewModel::suggestPlan else null, promptTimes, inspect,
-                compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) }) { task ->
+                acknowledged = handoffs.values.toSet(), compareRun = pair.lastOrNull()?.runId, onCompare = { viewModel.compareReports(pair) }) { task ->
                 // The prominent recovery prompt goes away when the receipt is read.
                 // Keep recovery on the original chat row, never on an obsolete attempt.
                 if (interrupted?.id != task.id && viewModel.runtime.ownsChatTask(task) &&
@@ -397,6 +400,10 @@ private fun ChatPane(
             } +
             briefRows(briefs.filter { note -> note.conversationId == conversationId &&
                 currentTasks.any { it.id == note.taskId && it.runId == note.runId } }, open)
+    }
+    val visibleReceipts = remember(reports, handoffs) {
+        val ids = reports.mapTo(mutableSetOf()) { it.id }
+        handoffs.filterValues { it in ids }
     }
     val combinedReports = remember(reports, conversationId, state.messages, state.status, state.inputRequests) {
         reports + inlineTimelines(conversationId, state)
@@ -641,7 +648,7 @@ private fun ChatPane(
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
                             Conversation(
-                                state = remember(state, labels) { state.forInlineDisplay(labels["web_fetch"]) },
+                                state = remember(state, labels, visibleReceipts) { state.forInlineDisplay(labels["web_fetch"], visibleReceipts) },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,
                                 onToolApproval = viewModel::respondToApproval,

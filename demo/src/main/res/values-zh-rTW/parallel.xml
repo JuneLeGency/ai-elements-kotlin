@@ -109,4 +109,5 @@
     <string name="goal_read_tools">計算機 · 內建指南（可補查）</string>
     <string name="reply_composing">正在回覆</string>
     <string name="reply_taking_time">還需要一點時間，你可以繼續聊。</string>
+    <string name="handoff_accepted">我已接下這項任務，你可以繼續聊。</string>
 </resources>

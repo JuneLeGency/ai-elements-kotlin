@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatRoutingTest {
+    @Test fun onlyExplicitBackgroundCommandsBypassAutoClassification() {
+        for (text in listOf("请在后台帮我整理费用", "后台：计算合计", "Background: compare")) {
+            assertTrue(requestsBackground(text))
+        }
+        for (text in listOf("你可以做什么啊", "怎么在后台执行？", "请解释“请在后台帮我”", "不要在后台执行", "后台：")) {
+            assertFalse(requestsBackground(text))
+        }
+    }
+
     @Test fun layoutNeverSelectsTheExecutorAndAttachmentsStayInChat() {
         for (personal in listOf(false, true)) {
             for ((mode, expected) in mapOf(

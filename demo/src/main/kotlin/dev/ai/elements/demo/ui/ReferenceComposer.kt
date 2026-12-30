@@ -182,11 +182,49 @@ internal fun Message.indexedTools(): Boolean {
     }
 }
 
+/** Presentation only. Neither model prose nor receipt IDs grant access to a task. */
+private fun ToolPart.handoffId(runs: Map<String, String>): String? {
+    if (name != "delegate_task" || source != null || state != ToolState.OUTPUT_AVAILABLE ||
+        preliminary || errorText != null) return null
+    val receipt = subagent?.parts?.singleOrNull() as? TextPart ?: return null
+    val run = runs[receipt.id] ?: return null
+    return receipt.id.takeIf { output == receipt.text && receipt.text.startsWith("Task $it · Run $run · ") }
+}
+
+internal fun acknowledgedHandoffs(
+    messages: List<Message>, tasks: List<dev.ai.elements.harness.runtime.AgentTask>,
+): Map<String, String> {
+    if (tasks.isEmpty()) return emptyMap()
+    val runs = tasks.mapNotNull { task -> task.attempts.firstOrNull()?.let { task.id to it.runId } }.toMap()
+    return buildMap {
+        for (message in messages) {
+            if (message.role != Role.ASSISTANT || message.text.isBlank()) continue
+            for (part in message.parts) {
+                val id = when (part) {
+                    is TextPart -> part.id
+                    is ToolPart -> part.handoffId(runs)
+                    else -> null
+                } ?: continue
+                runs[id]?.let { put(id, it) }
+            }
+        }
+    }
+}
+
 /** Render one reasoning block and one timeline without changing the controller or its model history. */
-internal fun ChatState.forInlineDisplay(webTitle: String? = null): ChatState {
+internal fun ChatState.forInlineDisplay(webTitle: String? = null, visibleReceipts: Map<String, String> = emptyMap()): ChatState {
     var changed = false
-    val display = messages.mapIndexed { index, reply ->
-        if (!reply.indexedTools() || index == messages.lastIndex && isBusy) {
+    val display = messages.mapIndexed { index, original ->
+        val reply = if (original.role == Role.ASSISTANT && original.text.isNotBlank() && visibleReceipts.isNotEmpty()) {
+            val parts = original.parts.filterNot { part ->
+                part is ToolPart && part.handoffId(visibleReceipts) != null
+            }
+            if (parts.size == original.parts.size) original else {
+                changed = true
+                original.copy(parts = parts)
+            }
+        } else original
+        if (reply !== original || !reply.indexedTools() || index == messages.lastIndex && isBusy) {
             if (webTitle == null || reply.role != Role.ASSISTANT || index != messages.lastIndex) return@mapIndexed reply
             val localized = reply.parts.map { part ->
                 if (part is ToolPart && part.name == "web_fetch" && part.source == null &&

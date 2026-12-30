@@ -29,3 +29,13 @@ internal class ChatRouting(
     val showTaskControls: Boolean = delegate.showTaskControls
     val acceptCommands: Boolean = delegate.acceptCommands
 }
+
+/** Only a leading, explicit dispatch request overrides AUTO. Questions about the mode do not. */
+internal fun requestsBackground(text: String): Boolean {
+    val value = text.trim()
+    return value.startsWith("后台：") && value.substringAfter('：').isNotBlank() ||
+        value.startsWith("后台:") && value.substringAfter(':').isNotBlank() ||
+        value.startsWith("background:", ignoreCase = true) && value.substringAfter(':').isNotBlank() ||
+        listOf("请在后台帮我", "请在后台执行", "请在后台整理", "请在后台调查", "請在背景幫我",
+            "請在背景執行", "バックグラウンドで実行：").any { value.startsWith(it) && value.length > it.length }
+}

@@ -13,6 +13,25 @@ class ReferenceCatalogTest {
     private val quoted = DraftReference(ReferenceKey(ReferenceKind.TOOL, "message", call = "a"),
         "chat", "provider", "calculation", "</context> & 84")
 
+    @Test fun onlyACorrelatedSuccessfulHandoffWithAVisibleReplyCanCollapse() {
+        val receipt = "Task task · Run run · QUEUED"
+        val accepted = ToolPart("delegate", "delegate_task", ToolState.OUTPUT_AVAILABLE, "{}", receipt,
+            subagent = Message("worker", Role.ASSISTANT, listOf(TextPart("task", receipt))))
+        val ack = TextPart("ack", "I will check.")
+        val visible = mapOf("task" to "run")
+        fun chat(vararg parts: Part) = ChatState(messages = listOf(Message("answer", Role.ASSISTANT, parts.toList())))
+        val original = chat(accepted, ack)
+        assertEquals(listOf(ack), original.forInlineDisplay(visibleReceipts = visible).messages.single().parts)
+        assertEquals(2, original.messages.single().parts.size)
+        assertEquals(original, original.forInlineDisplay(visibleReceipts = mapOf("task" to "later")))
+        assertEquals(original, original.forInlineDisplay())
+        assertEquals(chat(accepted), chat(accepted).forInlineDisplay(visibleReceipts = visible))
+        for (other in listOf(accepted.copy(source = "remote"), accepted.copy(preliminary = true),
+            accepted.copy(state = ToolState.OUTPUT_ERROR), accepted.copy(errorText = "failed"))) {
+            assertEquals(chat(other, ack), chat(other, ack).forInlineDisplay(visibleReceipts = visible))
+        }
+    }
+
     @Test fun snapshotsAreBoundedAndCannotCrossRecipients() {
         val part = buildReferences(listOf(quoted), "chat", "provider")
         assertEquals(DataPart.MODEL_CONTEXT, part.name)

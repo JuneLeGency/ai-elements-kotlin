@@ -200,6 +200,7 @@ internal fun progressRows(
     inspect: (String, String, String) -> Unit,
     withBubble: Set<String>,
     deadlines: Map<Pair<String, String>, Long>,
+    acknowledged: Set<String>,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
@@ -219,7 +220,12 @@ internal fun progressRows(
         val open = { onOpen(run.id, run.runId) }
         if (runs.size == 1 && run.runId in withBubble && run.status == AgentTaskStatus.RUNNING &&
             projected?.steps.isNullOrEmpty() && label == R.string.reply_working && run.id to run.runId !in deadlines) {
-            PendingReply(run.runId, run.createdAt, open)
+            dev.ai.elements.ui.chat.PendingReply(
+                runId = run.runId, startedAtMillis = run.createdAt,
+                acknowledgement = if (run.runId in acknowledged) null else stringResource(R.string.reply_taking_time),
+                statusLabel = stringResource(R.string.reply_composing),
+                openLabel = stringResource(R.string.art_progress), onOpen = open,
+            )
             return@content
         }
         AgentTimeline(
@@ -270,6 +276,7 @@ internal fun reportsFor(
     onNext: ((AgentTask) -> Unit)? = null,
     promptTimes: List<Long> = emptyList(),
     inspect: ((String, String, String) -> Unit)? = null,
+    acknowledged: Set<String> = emptySet(),
     compareRun: String? = null,
     onCompare: (() -> Unit)? = null,
     recover: (@Composable (AgentTask) -> Unit)? = null,
@@ -366,7 +373,7 @@ internal fun reportsFor(
                     "", open,
                     modifier = Modifier.testTag("agent-task-${task.id}").clickable(onClick = open),
                     context = when {
-                        change != null || task.isFinalStage || submitted != null && !interleaved -> null
+                        change != null || task.isFinalStage || (submitted != null || report.runId in acknowledged) && !interleaved -> null
                         submitted != null -> "↳ " + maskText(submitted).take(64)
                         else -> maskText(report.goal).take(90)
                     },

@@ -109,6 +109,8 @@ import kotlinx.coroutines.launch
 internal fun TaskModeMenu(viewModel: ChatViewModel) {
     val settings = viewModel.settings
     val personal by settings.personalMode.collectAsStateWithLifecycle()
+    val targetDevice by viewModel.runtime.selectedDevice.collectAsStateWithLifecycle()
+    val autoAvailable = personal && viewModel.runtime.canScheduleLocally && targetDevice == null
     val single by settings.singleChat.collectAsStateWithLifecycle()
     val execution by settings.executionMode.collectAsStateWithLifecycle()
     val rawTasks by viewModel.taskRuntime.tasks.collectAsStateWithLifecycle()
@@ -199,9 +201,15 @@ internal fun TaskModeMenu(viewModel: ChatViewModel) {
                     settings.selectChatMode(false)
                     expanded = false
                 }
-                ModeItem(R.string.personal_mode, "mode-personal", personal, DemoIcons.Person) {
+                ModeItem(R.string.personal_mode, "mode-personal", personal && !(autoAvailable && execution == ExecutionMode.AUTO), DemoIcons.Person) {
                     settings.selectChatMode(true)
                     expanded = false
+                }
+                if (autoAvailable) {
+                    ModeItem(R.string.personal_auto, "personal-auto", execution == ExecutionMode.AUTO, AiIcons.AutoAwesome) {
+                        settings.setExecutionMode(ExecutionMode.AUTO)
+                        expanded = false
+                    }
                 }
                 HorizontalDivider()
                 DropdownMenuItem(
@@ -508,6 +516,10 @@ internal fun PersonalTaskActions(
             (latestPromptAt == null || latestPromptAt <= (focus.attempts.lastOrNull()?.queuedAt ?: focus.createdAt)) &&
             (!focus.needsAttention || viewModel.runtime.canRespondInChat(focus)) &&
             inlineRows.any { it.id == focus.runId }) return@Column
+        val automatic = viewModel.settings.executionMode.collectAsStateWithLifecycle().value == ExecutionMode.AUTO
+        if (automatic && !canSubmit && !canDetach && (focus == null ||
+                (inlineRows.any { it.id == focus.runId } && !focus.needsAttention &&
+                    currentTasks.none { it.isActive && it.id != focus.id }))) return@Column
         if (!background) Text(routeLabel, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("send-destination"))
         val report = focus?.takeIf { it.needsAttention }

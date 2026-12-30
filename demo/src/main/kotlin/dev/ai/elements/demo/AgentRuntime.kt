@@ -587,8 +587,8 @@ class AgentRuntime(
     val taskAgent: String get() = chosenDevice.value ?: providers.selected.let { it.taskKey().withTaskGrants("assistant", it) }
 
     /** Bind only actual chat dispatches. Scheduled and standalone tasks never acquire a parent implicitly. */
-    internal fun chatTaskAgent(): String = chosenDevice.value ?: providers.selected.let {
-        it.taskKey().withTaskGrants("assistant", it, parent = it, composed = true)
+    internal fun chatTaskAgent(composed: Boolean = true): String = chosenDevice.value ?: providers.selected.let {
+        it.taskKey().withTaskGrants("assistant", it, parent = it, composed = composed)
     }
 
     private fun AgentTask.parentKey() = agent.substringAfter("/parent:", "").substringBefore('/')
@@ -1210,7 +1210,10 @@ class AgentRuntime(
     }.distinctBy { it.route.name }
 
     /** Automatic routing is opt-in. The local model can dispatch only the configured workers. */
-    fun frontDesk(conversationId: String, approver: ToolApprover, proposal: AgentTool? = null): ChatBackend {
+    fun frontDesk(
+        conversationId: String, approver: ToolApprover, proposal: AgentTool? = null,
+        personalHandoff: (() -> Boolean)? = null,
+    ): ChatBackend {
         val profile = providers.selected
         if (profile.kind.serverSideAgent) return backend(approver)
         val origin = profile.taskKey()
@@ -1255,9 +1258,25 @@ class AgentRuntime(
                     "The selected task endpoint is unavailable."
                 }.route())
             }
-            val dispatch = router.capability(conversationId, routes.distinctBy { it.name }, waitMillis = 2_000)
+            val roster = routes.distinctBy { it.name }
+            val immediate = personalHandoff != null && pinned == null
+            val dispatch = if (!immediate) router.capability(conversationId, roster, waitMillis = 2_000)
+            else router.capability(conversationId, roster) { _, _ ->
+                // A worker keeps its own admission, recipient and execution checks.
+                if (personalHandoff() && chosenDevice.value == null) 0L else null
+            }
             buildList {
                 add(dispatch)
+                if (immediate) add(StaticCapability(instructions = """
+                    In personal assistant mode answer greetings, capability questions and simple conversation
+                    directly in the user's language. Give concrete examples using only available capabilities.
+                    Delegate independent work with delegate_task. If the user explicitly asks for a worker,
+                    delegate once even if the work is simple. Do not announce a handoff before a receipt.
+                    For a QUEUED or RUNNING receipt, acknowledge the accepted goal in one short sentence
+                    with the next concrete step. The result will arrive separately. Do not poll or repeat it.
+                    If waiting for input or approval, direct the user to the pending choice. Never infer consent.
+                    Never print internal task IDs, raw receipts or a claim of success based on dispatch.
+                """.trimIndent()))
                 if (proposal != null && pinned == null) {
                     add(taskInvestigation(router.resultReader(conversationId, ::permitted), hasComparison = ::hasComparison))
                 } else add(AskUser())

@@ -23,6 +23,7 @@ import dev.ai.elements.harness.HistoryScope
 import kotlinx.coroutines.flow.flow
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.harness.runtime.conversationBackend
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.chat.ToolDecision
 import dev.ai.elements.core.config.ProviderProfile
@@ -575,7 +576,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val grant = runtime.historyGrant(profile, task = false)
         val memoryGrant = runtime.notebooks.binding(profile, agents.settings.value)
         when {
-            target == SendTarget.ROUTER -> runtime.frontDesk(owner, approver, proposal(owner)).stream(history)
+            target == SendTarget.ROUTER -> {
+                val handoff = if (personal && runtime.selectedDevice.value == null) {
+                    { current() && settings.executionMode.value == dev.ai.elements.demo.data.ExecutionMode.AUTO }
+                } else null
+                val last = history.lastOrNull()
+                if (handoff != null && runtime.canScheduleLocally && last?.role == Role.USER &&
+                    last.parts.all { it is TextPart } && requestsBackground(last.text)) {
+                    val worker = runtime.chatTaskAgent(composed = false)
+                    runtime.router.conversationBackend(
+                        conversationId = owner, mode = { dev.ai.elements.harness.runtime.ExecutionMode.BACKGROUND },
+                        inlineBackend = { runtime.backend(approver) },
+                        routerBackend = { runtime.frontDesk(owner, approver, proposal(owner), handoff) },
+                        backgroundAgent = worker,
+                        stillAuthorized = { handoff() && worker == runtime.chatTaskAgent(composed = false) },
+                        formatReceipt = { _, _ -> demo.getString(R.string.handoff_accepted) },
+                    ).stream(history)
+                } else runtime.frontDesk(owner, approver, proposal(owner), handoff).stream(history)
+            }
             grant == null -> flow {
                 var failed = false
                 val bound = runtime.withBackgroundToolResults(
