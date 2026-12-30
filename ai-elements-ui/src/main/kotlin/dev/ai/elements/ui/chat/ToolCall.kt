@@ -285,16 +285,23 @@ private fun ToolTitle(part: ToolPart) {
 private fun subtitle(part: ToolPart): String {
     if (part.state == ToolState.INPUT_STREAMING) return "…"
     val value = if (part.preliminary) part.output.orEmpty() else part.input
-    return shortToolText(value)
+    return shortToolText(value, progress = part.preliminary)
 }
 
 /** No raw objects in a collapsed row. Full input stays available in details and approvals. */
-internal fun shortToolText(value: String): String {
-    if (value.isBlank() || value.length > 4096) return ""
+internal fun shortToolText(value: String, progress: Boolean = true): String {
+    if (value.length > 4096 || value.isBlank()) return ""
     val raw = value.trim()
-    if (!raw.startsWith("{") && !raw.startsWith("[") && !raw.startsWith('"')) return raw.take(120)
-    val json = raw.parseJsonOrNull()
-    return (json as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(120).orEmpty()
+    // Classify the whole payload before selecting a line. A field inside pretty-printed
+    // JSON must never become a progress label.
+    val text = when (raw.first()) {
+        '{', '[' -> return ""
+        '"' -> (raw.parseJsonOrNull() as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return ""
+        else -> raw
+    }
+    if (!progress) return text.take(120)
+    val line = text.trimEnd().lineSequence().last().trimStart()
+    return if (line.startsWith('{') || line.startsWith('[') || line.startsWith('"')) "" else line.take(120)
 }
 
 

@@ -6,6 +6,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentTimelineTest {
+    @Test fun collapsedProgressUsesTheLastNonBlankLineWithoutExposingStructuredFields() {
+        assertEquals("halfway", shortToolText("reading file\nhalfway"))
+        assertEquals("reading file\nhalfway", shortToolText("reading file\nhalfway", progress = false))
+        assertEquals("done", shortToolText("\"loading\\ndone\""))
+        assertEquals("", shortToolText("   "))
+        assertEquals("正在整理", shortToolText("启动\r\n  正在整理  \n  "))
+        assertEquals("", shortToolText("{\n  \"private\": \"value\"\n}"))
+        assertEquals("", shortToolText("[\n  \"private\"\n]"))
+        assertEquals("", shortToolText("start\n{\"private\":true}"))
+        assertEquals("", shortToolText("start\n[1,2]"))
+    }
+
     @Test fun lateSuccessCannotHideAnEarlierFailedStepOrRetargetItsId() {
         val steps = List(9) { AgentTimelineStep("call-$it", "read", ToolState.OUTPUT_AVAILABLE) }
         val completed = AgentTaskStatus.COMPLETED
