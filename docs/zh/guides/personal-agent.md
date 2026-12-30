@@ -435,6 +435,8 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 ### 摘要不够时补查原结果 { #read-task-result }
 
+**开发版。** 在工具执行期间，可先调用 `router.hasReadResults(dependencies)`，再决定是否请用户裁决冲突。接口校验当前回复轮次、路由器、会话、指定任务轮次和实时读取授权。离开本轮、读取授权失效或漏读任一来源均返回 false。重复读取同一个来源不能满足双来源要求。宿主决定继续调查还是提问，读取到的内容可能仍是节选，不能据此断言事实已经核实。
+
 当业务明确要求核对原报告时，使用同一个 `TaskRouter` 的 `resultReader` 和 `withRequiredResults(dependencies, backend, permitted)`。前者注册为工具，后者只提供一到两份已固定轮次的索引，不预填结果。宿主负责判断收件人和交付权限。缺少任一轮次、授权变化或未读齐会阻止正常交付；取证前的正文和文件不向下游传递，工具及用量事件继续传递。这个机制能证明读取了哪些回执，不能证明模型的结论正确。
 
 把 `router.resultReader(conversationId, mayRead)` 加入主 Agent 的工具集，在同一个路由器上用 `withCoordinatedContext` 包装整个回复。普通聊天和工作 Agent 无需注册。Demo 仅在个人助理自动路由且有可协调任务时启用。

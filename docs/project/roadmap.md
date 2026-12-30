@@ -1,5 +1,7 @@
 # Roadmap
 
+Pinned background investigations now check both authorized source reads before showing a decision form.
+
 The Demo can resume waiting dependencies after verifying a late local report. Permanent failures and revoked permissions still block the join.
 
 The Demo now starts short conversations at the top. [Configure alignment](../guides/customizing.md#short-conversations) independently of stream following.

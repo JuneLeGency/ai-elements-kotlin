@@ -990,13 +990,14 @@ class AgentRuntime(
             apiKey = { withContext(Dispatchers.IO) { providers.apiKey(profile.id) } },
         )
         if (task.investigates) {
-            val refs = task.dependencies().required
+            val plan = task.dependencies()
+            val refs = plan.required
             fun source(row: AgentTask) = refs.any { it.taskId == row.id && it.runId == row.runId } &&
                 sameGoalOwner(row, task) && sharedWithChat(row) && live()
             val reader = pinnedReportReader(router.resultReader(task.conversationId, ::source), refs)
             val tools = additionalReads(task, profile, ::live)
             val agent = AgentHarness(model, capabilities = {
-                listOf(taskInvestigation(reader, verifyDecision = true) { true }, StaticCapability(
+                listOf(taskInvestigation(reader, requiredResultsRead = { router.hasReadResults(plan) }) { true }, StaticCapability(
                     instructions = "This is an analysis-only assignment. Read both originals and apply the user's " +
                         "decision rule yourself. When both originals support the same qualifying evidence, use it " +
                         "immediately even if preliminary values disagree. Do NOT request confirmation of a resolved " +
@@ -1008,7 +1009,7 @@ class AgentRuntime(
             })
             val decisions = investigationApprover(task, taskRuntime().tasks, approver)
             val backend = agent.backend(decisions).reviewFirstQuestion().guardModelRequests(::live)
-            val scoped = router.withRequiredResults(task.dependencies(), backend, ::source)
+            val scoped = router.withRequiredResults(plan, backend, ::source)
             emitAll(scoped.stream(listOf(history.last())))
             check(live())
             return@flow

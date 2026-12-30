@@ -1,6 +1,18 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.agent.AskUser
+import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.harness.runtime.TaskRuntime
+import dev.ai.elements.harness.runtime.TaskStore
+import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.chat.InputRequest
+import dev.ai.elements.core.chat.InputResponse
+import dev.ai.elements.core.chat.ToolApprover
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -42,6 +54,65 @@ class TaskInvestigationTest {
             listOf(draft, ask.copy(name = "other"), reminder), listOf(draft, ChatEvent.Error("offline")))) {
             assertEquals(events, collect(events))
         }
+    }
+
+    @Test fun repeatedOrUnavailableReadsCannotPromptOrSpendTheDecisionCheck() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("a", "original-${task.goal}")) } }
+        }
+        val router = TaskRouter(runtime)
+        val tasks = listOf("a", "b").map { router.dispatch("room", "worker", it, 5000) }
+        val plan = TaskDependencies.capture("room", tasks)
+        var secondGranted = false
+        val source = pinnedReportReader(router.resultReader("room") {
+            it.id == tasks.first().id || secondGranted
+        }, plan.required)
+        val args = Json.parseToJsonElement(
+            """{"questions":[{"header":"Source","question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}""",
+        ).jsonObject
+        val tools = taskInvestigation(source, requiredResultsRead = { router.hasReadResults(plan) }) { true }.tools()
+        val read = tools.single { it.name == source.name }
+        var forms = 0
+        val approver = object : ToolApprover {
+            override suspend fun approve(toolCallId: String) = false
+            override suspend fun input(request: InputRequest): InputResponse {
+                forms++
+                return InputResponse.Decline
+            }
+        }
+        var call = 0
+        suspend fun attempt(): String {
+            var reply = ""
+            flow<ChatEvent> {
+                reply = runTool(tools, approver, "ask-${++call}", AskUser.TOOL_NAME, args.toString())
+            }.toList()
+            return reply
+        }
+        val backend = ChatBackend { flow {
+            suspend fun consult(index: Int) = read.execute(JsonObject(mapOf("source" to JsonPrimitive(index))))
+            assertTrue("original-a" in consult(1))
+            assertFalse("original-a" in consult(1))
+            assertEquals(CHECK_REQUIRED_REPORTS, attempt())
+            assertFalse("original-b" in consult(2))
+            assertEquals(CHECK_REQUIRED_REPORTS, attempt())
+            secondGranted = true
+            assertTrue("original-b" in consult(2))
+            assertEquals(CHECK_DECISION, attempt())
+            assertEquals(0, forms)
+            assertEquals(AskUser.DECLINED, attempt())
+            assertTrue(attempt().startsWith("No further question"))
+            assertEquals(1, forms)
+            emit(ChatEvent.Finish)
+        } }
+        router.withRequiredResults(plan, backend) { true }.stream(
+            listOf(Message("m", Role.USER, listOf(TextPart("p", "compare")))),
+        ).toList()
+        val ordinary = taskInvestigation(source) { false }.tools().single { it.name == AskUser.TOOL_NAME }
+        assertEquals(AskUser.DECLINED, ordinary.execute(args))
     }
 
     @Test fun comparisonRequiresBothOriginalPermittedRuns() {

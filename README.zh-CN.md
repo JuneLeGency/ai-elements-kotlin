@@ -99,6 +99,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版支持[引用消息、工具结果、任务和文件版本](docs/zh/guides/elements.md#prompt-references)，工具卡可按语义展示摘要。
 
+开发版可在向用户提问前使用 [`TaskRouter.hasReadResults`](docs/zh/guides/personal-agent.md) 检查本轮是否已获授权并读过指定任务的结果。
+
 开发版支持用 `TaskOutbox.confirmLocalDelivery` [核对已写入的本地回报](docs/zh/guides/personal-agent.md)，避免确认中断后重复投递。
 
 开发版可用 `LocalConversationAlignment` [设置短对话顶部、居中或底部对齐](docs/zh/guides/customizing.md)。

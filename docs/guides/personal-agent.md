@@ -451,6 +451,8 @@ Keep the router instance. Call `detach(conversationId)` when the user sends a ne
 
 ### Look up an incomplete result { #read-task-result }
 
+**Development build.** Within a tool call, use `router.hasReadResults(dependencies)` before asking the user to resolve conflicting reports. This checks the current turn, router, conversation, pinned run IDs and live read permissions. It returns false outside the turn, after a revoked read or if a distinct run is missing. Repeat calls to one source cannot satisfy a two-source requirement. The host decides whether to gather more evidence or ask a question. A read can return an excerpt and does not verify a claim.
+
 For mandatory checks, register `resultReader` and use `withRequiredResults(dependencies, backend, permitted)` on the same `TaskRouter`. The initial context indexes one or two exact runs without including their results. The host supplies recipient and delivery checks. Missing runs, revoked access or incomplete reads prevent successful delivery. Text and files produced before all reads are dropped. Tool and usage events still flow. A lookup proves access to the receipt, not the correctness of a conclusion.
 
 Register `router.resultReader(conversationId, mayRead)` on the parent agent and wrap its entire turn with `withCoordinatedContext` on the same router. The Demo opts in for automatic personal routing with eligible tasks.

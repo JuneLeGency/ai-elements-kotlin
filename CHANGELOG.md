@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Expose `TaskRouter.hasReadResults` for turn-scoped read checks. Demo background investigations defer user questions until both authorized source runs have been read.
+
 - Add `TaskOutbox.confirmLocalDelivery` for durable local receipts. Demo reconciles matching transient chat failures before releasing queued dependencies.
 
 - Configure short chat alignment through `LocalConversationAlignment`. The Demo starts at the top. Library callers retain bottom alignment by default.

@@ -30,6 +30,10 @@ internal const val CHECK_REPORTS = "Evidence check required. No question was sho
     "Their summaries are truncated. Only ask if the originals do not resolve it. " +
     "If unrelated, repeat the question directly. Send tool calls alone. Preserve the requested final format."
 
+internal const val CHECK_REQUIRED_REPORTS = "Evidence check required. No question was shown. " +
+    "Read the missing original with read_task_result now. Both source 1 and source 2 must succeed. " +
+    "Do not repeat a successful read. If a required result is unavailable, stop without guessing."
+
 internal const val CHECK_DECISION = "Decision check. No question was shown. Compare the two original results " +
     "against the user's decision rule now. If both support a common final determination, return it directly " +
     "in the requested format. Do not seek approval for analysis. If a material choice remains unresolved, " +
@@ -37,7 +41,7 @@ internal const val CHECK_DECISION = "Decision check. No question was shown. Comp
 
 /** Decision policy for the personal assistant. Ordinary chat keeps its own clarification policy. */
 internal fun taskInvestigation(
-    reader: AgentTool, verifyDecision: Boolean = false, hasComparison: () -> Boolean,
+    reader: AgentTool, requiredResultsRead: (suspend () -> Boolean)? = null, hasComparison: () -> Boolean,
 ): StaticCapability {
     val reviewOffered = AtomicBoolean()
     val decisionChecked = AtomicBoolean()
@@ -53,11 +57,13 @@ internal fun taskInvestigation(
         override val description = "Ask for a missing user decision. For conflicts, ONLY after reading both " +
             "original results with read_task_result. Never ask based on truncated summaries."
         override suspend fun execute(arguments: JsonObject): String {
-            if (hasComparison()) {
-                if (reviewOffered.compareAndSet(false, true)) return CHECK_REPORTS
+            if (requiredResultsRead != null || hasComparison()) {
+                if (requiredResultsRead != null) {
+                    if (!requiredResultsRead()) return CHECK_REQUIRED_REPORTS
+                } else if (reviewOffered.compareAndSet(false, true)) return CHECK_REPORTS
                 // Invalid arguments are not a user interaction. Let the model repair them.
                 dev.ai.elements.core.agent.askUserQuestions(arguments)
-                if (verifyDecision && decisionChecked.compareAndSet(false, true)) return CHECK_DECISION
+                if (requiredResultsRead != null && decisionChecked.compareAndSet(false, true)) return CHECK_DECISION
                 if (!prompted.compareAndSet(false, true)) return "No further question. Leave the decision unresolved."
             }
             return AskUser.tool.execute(arguments)
@@ -112,7 +118,7 @@ internal fun ChatBackend.reviewFirstQuestion() = ChatBackend { history ->
                     }
                     is ChatEvent.ToolInputDelta -> { size += event.delta.length; questionId == event.id }
                     is ChatEvent.ToolOutput -> {
-                        if (event.id == questionId && event.output == CHECK_REPORTS) {
+                        if (event.id == questionId && (event.output == CHECK_REPORTS || event.output == CHECK_REQUIRED_REPORTS)) {
                             release(discard = true)
                             return@collect
                         }

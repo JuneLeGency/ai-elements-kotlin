@@ -111,7 +111,7 @@ class LiveBackgroundInvestigationTest {
                 assertEquals(AgentTaskStatus.COMPLETED, report.status)
                 val attempts = task.messages.last().parts.filterIsInstance<ToolPart>()
                 assertTrue(attempts.count { it.output == CHECK_DECISION } <= 1)
-                val calls = attempts.filterNot { it.output == CHECK_REPORTS || it.output == CHECK_DECISION }
+                val calls = attempts.filterNot { it.output == CHECK_REQUIRED_REPORTS || it.output == CHECK_DECISION }
                 assertEquals(listOf("read_task_result", "read_task_result") +
                     (if (ask) listOf("ask_user_question") else if (file) listOf("read_file") else emptyList()), calls.map { it.name })
                 val expected = if (ask) selected else args.getString("joint")!!
