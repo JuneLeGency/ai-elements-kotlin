@@ -59,6 +59,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版允许宿主为每次委派选择等待方式，也可[独立使用等待组件](docs/zh/guides/personal-agent.md#conversational-handoff)。
 
+可选的直连流结束检查在派发工具前阻断缺失结束信号的请求。
+
 直连模型明确报告输出达到上限时，保留片段和用量，不执行该步待处理的本地工具。
 
 可选的回执 ID 关联原始任务轮次，回执换语言或乱序不影响对应关系。

@@ -79,6 +79,8 @@ With `--tomorrow`, the test selects next-day review and advances the app fixture
 
 ### Trace and screen checks
 
+Use `--chat-ui OUTPUT --disconnect` separately. The fixture relay closes the real response after ten visible deltas, withholding terminal frames. Check partial text, the error classification and no duplicate requests in both modes. The task summary must stay empty.
+
 Use `--chat-ui OUTPUT --truncate` on the isolated fixture. The relay sets a 16-token output limit for two synthetic number-list requests without rewriting responses. Verify the classic chat error, preserved task stop reason and partial transcript in details, and the absence of a partial report summary.
 
 Run `TaskAuditFlowTest.queuedMessagesRemainSeparateWhenOneMergedTurnRuns`. Add two requirements through the task composer during the first turn. Verify separate chat bubbles, one merged model request and no internal template in the reopened chat or task detail.

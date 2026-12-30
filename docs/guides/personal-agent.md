@@ -8,6 +8,10 @@ Version 0.6.0 exposes up to six distinct web sources for the completed run throu
 
 ## Developer preview · Conversational handoff { #conversational-handoff }
 
+Wrap a direct backend with `backend.withStreamCompletionCheck()` from `dev.ai.elements.core.provider`. Each model step must provide its own end signal before tool dispatch. The Demo enables this in classic and task mode. The SDK keeps the legacy default for gateways without terminal frames. Server-side agents and custom backends retain their own protocols.
+
+Inspect `ChatBackendException.isStreamIncomplete` for interrupted streams and `TaskAttempt.streamIncomplete` on stored tasks. A fragment is neither completion nor permission to repeat earlier work. Reconcile uncertain effects before retrying.
+
 Direct adapters expose `ChatBackendException.isOutputTruncated` when a provider explicitly reports an output limit. Already received text and reported usage flow before the exception. Treat partial text as inspection data only. The model router does not switch candidates for this stop. A failed task retains `TaskAttempt.outputTruncated` across reloads. The read-only recovery runner will not retry it as a transient network failure. Older attempts without the marker remain unclassified.
 
 Earlier calls and hosted operations might have side effects. Reconcile them before retrying. Legacy gateways that omit stop reasons are not classified by message length.

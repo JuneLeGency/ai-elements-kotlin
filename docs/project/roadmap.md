@@ -1,5 +1,7 @@
 # Roadmap
 
+Optional direct stream completion checks block tool dispatch on missing end signals.
+
 Direct models now retain partial text and usage while blocking pending local tools on explicit output limits.
 
 Opt in to scoped receipt IDs to link a handoff to its original run across changes in language or message order.

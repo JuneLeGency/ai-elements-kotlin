@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add opt-in stream completion checks for direct providers and preserve missing-end failures across task reloads. Demo chat and task execution opt in.
+
 - Recognize explicit output limits in the five direct model adapters. Retain partial text and usage, stop before local tool dispatch and preserve the classification on task reload.
 
 - Correlate local handoffs with their original run using optional scoped receipt IDs. The Demo no longer matches receipt prose.

@@ -75,6 +75,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 ### 验收过程和最终画面
 
+在隔离测试包中单独运行 `--chat-ui OUTPUT --disconnect`。中继转发真实模型的前十段正文后关闭响应，丢弃结束标记。传统聊天与后台任务各发一次，分别核对已显示的片段、错误类别、无重复请求和空交付摘要。
+
 在隔离包运行 `--chat-ui OUTPUT --truncate`。评测中继对两次请求设置 16 个输出 token 上限，不改写回复。验证传统聊天显示错误、个人任务保存截断原因、详情可查且聊天没有发布部分摘要。测试只使用生成数字的合成请求。
 
 运行 `TaskAuditFlowTest.queuedMessagesRemainSeparateWhenOneMergedTurnRuns`。首轮等待期间从任务输入框追加两条要求，确认主聊天分别显示它们。释放首轮后，核对模型只收到一次合并请求，重开会话和任务详情都没有内部模板。

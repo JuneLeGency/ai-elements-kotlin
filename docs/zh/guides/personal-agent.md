@@ -8,6 +8,10 @@
 
 ## 开发版 · 主聊天接单与分流 { #conversational-handoff }
 
+对五种直连后端可选用 `backend.withStreamCompletionCheck()`。该扩展位于 `dev.ai.elements.core.provider`，每次模型请求独立校验结束信号。Demo 在主聊天与独立任务入口都开启了检查。库的默认行为兼容未提供结束帧的旧网关，服务端 Agent 和自定义后端仍遵守各自协议。
+
+检查失败时 `ChatBackendException.isStreamIncomplete` 为真；任务记录用 `TaskAttempt.streamIncomplete` 区分断流和输出上限。部分结果可查，不得视为完成或据此授权。不要自动重放可能已经产生副作用的步骤。
+
 直连后端明确报告输出上限时，`ChatBackendException.isOutputTruncated` 为真。流先交付已收到的文本及已报告的用量，再抛出异常。不能将这些文本当作完整答案。模型路由不会因该异常换模型。任务记录保留 `TaskAttempt.outputTruncated`，未完成的回答仅供检查，不能作为成功结果投递。只读恢复器不会将其按网络瞬断重放。旧记录没有这一标记时不推测。
 
 这不保证之前已经发出的工具或托管操作没有副作用。重试前仍须核对执行记录。缺少终止标记的旧网关不按文本长度猜测截断。
