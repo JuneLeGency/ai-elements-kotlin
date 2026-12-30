@@ -1128,6 +1128,7 @@ public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public static synthetic fun dispatch$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun followUp (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getWaitingConversations ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun hasReadResults (Ldev/ai/elements/harness/runtime/TaskDependencies;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun humanFeedback (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
 	public final fun resolveTarget (Ljava/lang/String;Ljava/lang/String;)Ldev/ai/elements/harness/runtime/AgentTask;
 	public final fun resultReader (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/agent/AgentTool;

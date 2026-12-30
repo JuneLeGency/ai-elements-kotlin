@@ -133,6 +133,44 @@ class TaskRouterTest {
         assertTrue(router.waitingConversations.value.isEmpty())
     }
 
+    @Test fun readEvidenceIsTurnScopedAndRequiresDistinctLivePinnedRuns() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "answer")) } }
+        val router = TaskRouter(runtime)
+        val another = TaskRouter(runtime)
+        val tasks = listOf("first", "second").map { router.dispatch("room", "worker", it, 1000) }
+        val plan = TaskDependencies.capture("room", tasks)
+        val stale = TaskDependencies.capture("room", listOf(tasks.first().copy(runId = "old")))
+        var granted = true
+        val reader = router.resultReader("room") { granted }
+        suspend fun read(row: AgentTask) = reader.execute(buildJsonObject {
+            put("taskId", row.id)
+            put("runId", row.runId)
+        })
+        val backend = ChatBackend { flow {
+            assertFalse(router.hasReadResults(plan))
+            read(tasks.first())
+            read(tasks.first())
+            assertFalse(router.hasReadResults(plan))
+            granted = false
+            read(tasks.last())
+            granted = true
+            assertFalse(router.hasReadResults(plan))
+            read(tasks.last())
+            assertTrue(router.hasReadResults(plan))
+            assertFalse(another.hasReadResults(plan))
+            assertFalse(router.hasReadResults(stale))
+            granted = false
+            assertFalse(router.hasReadResults(plan))
+            granted = true
+            emit(ChatEvent.Finish)
+        } }
+        val scoped = router.withRequiredResults(plan, backend) { true }
+        repeat(2) {
+            assertEquals(listOf(ChatEvent.Finish), scoped.stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "check"))))).toList())
+            assertFalse(router.hasReadResults(plan))
+        }
+    }
+
     @Test fun requiredLookupsRejectStaleAndPartialReadsWithoutPublishingAGuess() = runTest {
         val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "private answer")) } }
         val router = TaskRouter(runtime)

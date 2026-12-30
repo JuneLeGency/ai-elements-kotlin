@@ -131,6 +131,7 @@ class DeliveryBudgetConsumerTest {
         val updated = withTimeout(5000) { runtime.tasks.first { !it.single().isActive }.single() }
         assertEquals("fresh", updated.messages.last().text)
         assertFalse(runtime.reviseGoal(first, "stale") { true })
+        val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(updated))
         val reader = router.resultReader("room") { it.runId == updated.runId }
         val backend = ChatBackend { history -> flow {
             assertTrue(history.last().parts.size > 1)
@@ -138,10 +139,12 @@ class DeliveryBudgetConsumerTest {
                 put("taskId", kotlinx.serialization.json.JsonPrimitive(updated.id))
                 put("runId", kotlinx.serialization.json.JsonPrimitive(updated.runId))
             }
+            assertFalse(router.hasReadResults(plan))
             assertTrue("fresh" in reader.execute(args))
+            assertTrue(router.hasReadResults(plan))
             emit(ChatEvent.Finish)
         } }
-        router.withRequiredResults(dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(updated)), backend) { true }
+        router.withRequiredResults(plan, backend) { true }
             .stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "status"))))).first()
     }
 

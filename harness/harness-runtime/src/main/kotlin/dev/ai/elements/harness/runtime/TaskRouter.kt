@@ -158,6 +158,20 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
         }
     }
 
+    /**
+     * Whether this router read every exact run in [dependencies] during the current parent turn
+     * and all read grants remain valid. For host policies that gate a follow-up tool or question.
+     * Returns false outside the turn. No task is read or dispatched by this check. It proves
+     * neither factual correctness nor that an excerpt contained the complete result.
+     */
+    suspend fun hasReadResults(dependencies: TaskDependencies): Boolean {
+        val turn = currentCoroutineContext()[InlineReplies] ?: return false
+        if (turn.owner !== this || turn.conversationId != dependencies.conversationId) return false
+        val refs = dependencies.required
+        return refs.all { ref -> turn.shown.any { it.id == ref.taskId && it.runId == ref.runId } } &&
+            turn.readAll(refs.mapTo(mutableSetOf()) { it.taskId }) && turn.validReads()
+    }
+
     /** Hand the conversation back to the user. Returns false when there was no pending wait. */
     fun detach(conversationId: String): Boolean = synchronized(waits) {
         val pending = waits.remove(conversationId) ?: return false
