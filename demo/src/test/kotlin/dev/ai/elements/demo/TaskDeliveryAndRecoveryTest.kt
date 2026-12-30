@@ -29,6 +29,41 @@ import org.junit.rules.TemporaryFolder
 class TaskDeliveryAndRecoveryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun crossingQuietHoursDoesNotPostponeChatRetryUntilMorning() = runBlocking<Unit> {
+        val file = temp.root.resolve("alerts.json")
+        val task = AgentTask("task", "chat", "run", "worker", "goal", 1L, AgentTaskStatus.COMPLETED, unread = true,
+            messages = listOf(Message("m", Role.ASSISTANT, listOf(TextPart("p", "done")))))
+        val start = ZonedDateTime.parse("2026-12-25T21:59:59+08:00[Asia/Shanghai]")
+        var now = start
+        var reports = 0
+        var alerts = 0
+        val wakes = mutableListOf<Long>()
+        fun owner() = TaskAlertDelivery(
+            MutableStateFlow(listOf(task)), TaskOutbox(file),
+            MutableStateFlow(DeliveryPreferences(linkedSetOf(DeliveryChannel.CHAT, DeliveryChannel.NOTIFY), quiet = true)),
+            cancel = {}, post = { _, _, _ -> alerts++; true },
+            report = {
+                if (++reports == 1) {
+                    now = start.plusSeconds(1)
+                    throw java.io.IOException("chat storage busy")
+                }
+            },
+            forget = {}, wake = { wakes += it }, clock = { now }, retryDelayMillis = 30_000,
+        )
+        val retry = start.plusSeconds(30)
+        val morning = start.plusDays(1).withHour(8).withMinute(0).withSecond(0)
+        assertEquals(retry.toInstant().toEpochMilli(), owner().reconcile())
+        assertEquals(listOf(retry.toInstant().toEpochMilli()), wakes)
+        now = retry
+        assertEquals(morning.toInstant().toEpochMilli(), owner().reconcile())
+        assertEquals(2, reports)
+        assertEquals(0, alerts)
+        now = morning
+        owner().reconcile()
+        assertEquals(2, reports)
+        assertEquals(1, alerts)
+    }
+
     @Test fun classifyChatDeliveryBlocksUnverifiedCompletedReportsAndPassesFailuresThrough() {
         val erroredWrite = ToolPart(
             id = "call-err",

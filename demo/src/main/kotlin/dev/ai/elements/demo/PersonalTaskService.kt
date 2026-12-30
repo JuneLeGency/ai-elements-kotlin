@@ -372,8 +372,13 @@ internal class TaskAlertDelivery(
         blocked.value = outbox.failures()
         if (crossedIntoQuietHours > 0) outbox.rescheduleAlerts(crossedIntoQuietHours)
         outstanding.value = left.size
-        val alertDeadline = crossedIntoQuietHours.takeIf { it > 0 }
-            ?: left.filter { it.notBeforeMs > millis }.minOfOrNull { it.notBeforeMs }
+        // Quiet hours only defer alerts. A chat retry may be due long before morning.
+        val alertDeadline = left.map { item ->
+            when (item.channel) {
+                DeliveryChannel.NOTIFY, DeliveryChannel.REQUIRE_ATTENTION -> maxOf(item.notBeforeMs, crossedIntoQuietHours)
+                else -> item.notBeforeMs
+            }
+        }.filter { it > millis }.minOrNull()
         // An unreadable optional model ledger must not strand a pending system alert.
         val brief = try {
             briefDeadline()
