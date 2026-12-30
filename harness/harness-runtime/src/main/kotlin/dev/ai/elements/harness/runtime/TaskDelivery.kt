@@ -87,11 +87,22 @@ private fun AgentTask.requestId(): String? = when (status) {
 }
 
 @Serializable
+private data class DeliveryClaim(
+    val key: String,
+    val startedAtMs: Long,
+    // Null for the legacy boolean flush, which has no attempt budget.
+    val maxAttempts: Int?,
+    val retryDelayMillis: Long,
+)
+
+@Serializable
 private data class Receipts(
     val pending: Map<String, TaskDelivery> = emptyMap(),
     val delivered: Map<String, String> = emptyMap(), // idempotency key to task ID, for retention
     val attempts: Map<String, Int> = emptyMap(),
     val failed: Map<String, DeliveryFailure> = emptyMap(),
+    val active: DeliveryClaim? = null,
+    val alertRetryAt: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -172,9 +183,9 @@ class TaskOutbox(private val file: File) {
     suspend fun rescheduleAlerts(notBeforeMs: Long) = file.recordTransaction {
         require(notBeforeMs >= 0)
         val current = read()
-        val revised = current.pending.mapValues { (_, item) ->
+        val revised = current.pending.mapValues { (key, item) ->
             when (item.channel) {
-                DeliveryChannel.NOTIFY, DeliveryChannel.REQUIRE_ATTENTION -> item.copy(notBeforeMs = notBeforeMs)
+                DeliveryChannel.NOTIFY, DeliveryChannel.REQUIRE_ATTENTION -> item.copy(notBeforeMs = maxOf(notBeforeMs, current.alertRetryAt[key] ?: 0L))
                 else -> item
             }
         }
@@ -188,44 +199,15 @@ class TaskOutbox(private val file: File) {
      * propagate. Concurrent flushes are serialized; [deliver] must not call [flush] recursively.
      */
     suspend fun flush(nowMs: Long = System.currentTimeMillis(), deliver: suspend (TaskDelivery) -> Boolean): List<TaskDelivery> =
-        withOwner {
-            val batch = file.recordTransaction { read().pending.keys }
-            for (key in batch) {
-                currentCoroutineContext().ensureActive()
-                // Another channel may have taken long enough for a quiet-hours edit or a
-                // deletion. Use the live receipt at the instant this item is admitted.
-                val item = file.recordTransaction { read().pending[key] } ?: continue
-                if (item.notBeforeMs > nowMs) continue
-                val accepted = try {
-                    deliver(item)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                if (accepted) withContext(NonCancellable) {
-                    // The destination already acted. Finish just this acknowledgement even
-                    // if the owner was stopped while a different writer held the lock.
-                    file.recordTransaction {
-                        val current = read()
-                        if (key in current.pending) {
-                            save(
-                                current.copy(
-                                    pending = current.pending - key,
-                                    delivered = current.delivered + (key to item.taskId),
-                                    attempts = current.attempts - key,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
-            file.recordTransaction { read().pending.values.toList() }
+        drain(nowMs, null, 0L, 0L) {
+            if (deliver(it)) DeliveryOutcome.ACCEPTED else DeliveryOutcome.TRANSIENT_FAILURE
         }
 
     /**
      * Attempt each due item once using classified outcomes so permanent or authorization failures
      * stop immediately, busy parents retry briefly, and transient errors back off within [maxAttempts].
+     * Admission consumes an attempt before I/O. Cancellation propagates. The next flush resolves a
+     * process-interrupted attempt as transient using the original budget and retry delay.
      * All non-accepted outcomes keep the original [TaskDelivery.key] for idempotency.
      */
     suspend fun flushClassified(
@@ -234,74 +216,89 @@ class TaskOutbox(private val file: File) {
         retryDelayMillis: Long = 30_000L,
         busyDelayMillis: Long = 5_000L,
         deliver: suspend (TaskDelivery) -> DeliveryOutcome,
-    ): List<TaskDelivery> = withOwner {
+    ): List<TaskDelivery> {
         require(maxAttempts >= 1 && retryDelayMillis >= 0L && busyDelayMillis >= 0L)
-        val batch = file.recordTransaction { read().pending.keys }
+        return drain(nowMs, maxAttempts, retryDelayMillis, busyDelayMillis, deliver)
+    }
+
+    private suspend fun drain(
+        nowMs: Long,
+        maxAttempts: Int?,
+        retryDelayMillis: Long,
+        busyDelayMillis: Long,
+        deliver: suspend (TaskDelivery) -> DeliveryOutcome,
+    ): List<TaskDelivery> = withOwner {
+        // Only a new flush owner knows the previous sender can no longer acknowledge.
+        val batch = file.recordTransaction {
+            val state = read()
+            if (state.active == null) state.pending.keys
+            else state.finish(DeliveryOutcome.TRANSIENT_FAILURE).also { save(it) }.pending.keys
+        }
         for (key in batch) {
             currentCoroutineContext().ensureActive()
-            val item = file.recordTransaction { read().pending[key] } ?: continue
-            if (item.notBeforeMs > nowMs) continue
-            val outcome = try {
-                deliver(item)
+            val claim = DeliveryClaim(key, nowMs, maxAttempts, retryDelayMillis)
+            val item = file.recordTransaction {
+                val state = read()
+                val live = state.pending[key] ?: return@recordTransaction null
+                if (live.notBeforeMs > nowMs) return@recordTransaction null
+                val count = state.attempts[key] ?: 0
+                if (maxAttempts != null && count >= maxAttempts) {
+                    // A host may lower the budget between wake-ups.
+                    save(state.copy(active = claim).finish(DeliveryOutcome.TRANSIENT_FAILURE))
+                    return@recordTransaction null
+                }
+                val attempts = if (maxAttempts == null) state.attempts else state.attempts + (key to count + 1)
+                save(state.copy(active = claim, attempts = attempts))
+                live
+            } ?: continue
+            var outcome = DeliveryOutcome.TRANSIENT_FAILURE
+            try {
+                currentCoroutineContext().ensureActive()
+                outcome = deliver(item)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                DeliveryOutcome.TRANSIENT_FAILURE
-            }
-            withContext(NonCancellable) {
-                file.recordTransaction {
-                    val current = read()
-                    val live = current.pending[key] ?: return@recordTransaction
-                    when (outcome) {
-                        DeliveryOutcome.ACCEPTED -> save(
-                            current.copy(
-                                pending = current.pending - key,
-                                delivered = current.delivered + (key to live.taskId),
-                                attempts = current.attempts - key,
-                            ),
-                        )
-                        DeliveryOutcome.AUTHORIZATION_REVOKED, DeliveryOutcome.PERMANENT_FAILURE -> {
-                            val count = (current.attempts[key] ?: 0) + 1
-                            save(
-                                current.copy(
-                                    pending = current.pending - key,
-                                    attempts = current.attempts - key,
-                                    failed = current.failed + (key to DeliveryFailure(key, live.taskId, live.runId, live.channel, outcome, count, nowMs)),
-                                ),
-                            )
-                        }
-                        DeliveryOutcome.PARENT_BUSY, DeliveryOutcome.TRANSIENT_FAILURE -> {
-                            val count = (current.attempts[key] ?: 0) + 1
-                            if (count >= maxAttempts) {
-                                save(
-                                    current.copy(
-                                        pending = current.pending - key,
-                                        attempts = current.attempts - key,
-                                        failed = current.failed + (key to DeliveryFailure(key, live.taskId, live.runId, live.channel, outcome, count, nowMs)),
-                                    ),
-                                )
-                            } else {
-                                val multiplier = 1L shl (count - 1).coerceAtMost(5)
-                                val delay = if (outcome == DeliveryOutcome.PARENT_BUSY) busyDelayMillis
-                                else if (retryDelayMillis > Long.MAX_VALUE / multiplier) Long.MAX_VALUE / 2
-                                else retryDelayMillis * multiplier
-                                val nextAt = maxOf(
-                                    live.notBeforeMs,
-                                    if (nowMs > Long.MAX_VALUE - delay) Long.MAX_VALUE else nowMs + delay,
-                                )
-                                save(
-                                    current.copy(
-                                        pending = current.pending + (key to live.copy(notBeforeMs = nextAt)),
-                                        attempts = current.attempts + (key to count),
-                                    ),
-                                )
-                            }
-                        }
+                // No acknowledgement. The destination may have acted.
+            } finally {
+                withContext(NonCancellable) {
+                    file.recordTransaction {
+                        val state = read()
+                        // forget invalidates this claim, even if the same key was enqueued again.
+                        if (state.active == claim) save(state.finish(outcome, busyDelayMillis))
                     }
                 }
             }
         }
         file.recordTransaction { read().pending.values.toList() }
+    }
+
+    private fun Receipts.finish(outcome: DeliveryOutcome, busyDelayMillis: Long = 0L): Receipts {
+        val claim = requireNotNull(active)
+        val key = claim.key
+        val item = pending.getValue(key)
+        val count = attempts[key] ?: 0
+        val remaining = copy(active = null)
+        if (outcome == DeliveryOutcome.ACCEPTED || outcome == DeliveryOutcome.AUTHORIZATION_REVOKED ||
+            outcome == DeliveryOutcome.PERMANENT_FAILURE || (claim.maxAttempts != null && count >= claim.maxAttempts)
+        ) {
+            val closed = remaining.copy(pending = pending - key, attempts = attempts - key, alertRetryAt = alertRetryAt - key)
+            if (outcome == DeliveryOutcome.ACCEPTED) return closed.copy(delivered = delivered + (key to item.taskId))
+            val failure = DeliveryFailure(key, item.taskId, item.runId, item.channel, outcome, count, claim.startedAtMs)
+            return closed.copy(failed = failed + (key to failure))
+        }
+        if (claim.maxAttempts == null) return remaining
+        val multiplier = 1L shl (count - 1).coerceAtMost(5)
+        val delay = when {
+            outcome == DeliveryOutcome.PARENT_BUSY -> busyDelayMillis
+            claim.retryDelayMillis > Long.MAX_VALUE / multiplier -> Long.MAX_VALUE
+            else -> claim.retryDelayMillis * multiplier
+        }
+        val next = claim.startedAtMs.coerceAtMost(Long.MAX_VALUE - delay) + delay
+        val alert = item.channel == DeliveryChannel.NOTIFY || item.channel == DeliveryChannel.REQUIRE_ATTENTION
+        return remaining.copy(
+            pending = pending + (key to item.copy(notBeforeMs = maxOf(item.notBeforeMs, next))),
+            alertRetryAt = if (alert) alertRetryAt + (key to next) else alertRetryAt,
+        )
     }
 
     /** Inspect deliveries that stopped retrying, together with their failure reason and attempt count. */
@@ -339,6 +336,8 @@ class TaskOutbox(private val file: File) {
             current.delivered.filterValues { it != taskId },
             current.attempts - removed,
             current.failed.filterValues { it.taskId != taskId },
+            current.active?.takeUnless { it.key in removed },
+            current.alertRetryAt - removed,
         )
         if (next != current) save(next)
     }
@@ -346,7 +345,12 @@ class TaskOutbox(private val file: File) {
     private fun read(): Receipts {
         if (!file.exists()) return Receipts()
         return Json.decodeFromString<Receipts>(file.readText()).also { state ->
-            require(state.pending.all { (key, item) -> key == item.key && key !in state.delivered && key !in state.failed } &&
+            state.active?.let { claim ->
+                require(claim.key in state.pending && claim.retryDelayMillis >= 0 &&
+                    (claim.maxAttempts == null || (state.attempts[claim.key] ?: 0) in 1..claim.maxAttempts))
+            }
+            require(state.alertRetryAt.all { (key, at) -> state.pending[key]?.let { at <= it.notBeforeMs } == true } &&
+                state.pending.all { (key, item) -> key == item.key && key !in state.delivered && key !in state.failed } &&
                 state.failed.all { (key, item) -> key == item.key && key !in state.delivered } &&
                 state.attempts.all { (key, count) -> key in state.pending && count >= 0 }) {
                 "Inconsistent task delivery snapshot"

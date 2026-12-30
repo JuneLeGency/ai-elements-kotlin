@@ -190,6 +190,84 @@ class TaskReliabilityTest {
         assertEquals("op", ledger().overdue(Long.MAX_VALUE).single().operationId)
     }
 
+    @Test fun classifiedCancellationConsumesItsAttemptAndCannotResetBackoff() = runBlocking<Unit> {
+        TaskOutbox(queue).enqueue(task, setOf(DeliveryChannel.CHAT))
+        var calls = 0
+        suspend fun stop(at: Long) {
+            val error = runCatching {
+                TaskOutbox(queue).flushClassified(at, maxAttempts = 2, retryDelayMillis = 10) {
+                    calls++
+                    throw kotlinx.coroutines.CancellationException("delivery interrupted")
+                }
+            }.exceptionOrNull()
+            assertTrue(error is kotlinx.coroutines.CancellationException)
+        }
+        stop(100)
+        val deferred = TaskOutbox(queue).flushClassified(109, maxAttempts = 2) {
+            fail("bypassed backoff")
+            DeliveryOutcome.ACCEPTED
+        }
+        assertEquals(110L, deferred.single().notBeforeMs)
+        stop(110)
+        val failure = TaskOutbox(queue).failures().single()
+        assertEquals(DeliveryOutcome.TRANSIENT_FAILURE, failure.reason)
+        assertEquals(2, failure.attempts)
+        assertTrue(TaskOutbox(queue).flushClassified(1000) { error("exhausted") }.isEmpty())
+        assertEquals(2, calls)
+    }
+
+    @Test fun forgettingAnInFlightItemCannotAcknowledgeItsReplacement() = runBlocking<Unit> {
+        val owner = TaskOutbox(queue)
+        owner.enqueue(task, setOf(DeliveryChannel.CHAT))
+        val replacement = TaskOutbox(queue)
+        val pending = owner.flushClassified(1) {
+            replacement.forget(task.id)
+            replacement.enqueue(task, setOf(DeliveryChannel.CHAT))
+            DeliveryOutcome.ACCEPTED
+        }
+        assertEquals(task.id, pending.single().taskId)
+        assertTrue(replacement.flushClassified(2) { DeliveryOutcome.ACCEPTED }.isEmpty())
+    }
+
+    @Test fun loweringTheBudgetCannotGrantAnotherAttempt() = runBlocking<Unit> {
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.CHAT))
+        box.flushClassified(100, maxAttempts = 3, retryDelayMillis = 10) { DeliveryOutcome.TRANSIENT_FAILURE }
+        TaskOutbox(queue).flushClassified(110, maxAttempts = 1) {
+            fail("budget was already spent")
+            DeliveryOutcome.ACCEPTED
+        }
+        assertEquals(1, box.failures().single().attempts)
+    }
+
+    @Test fun legacyBooleanFlushDoesNotAcknowledgeAReplacementOrLeaveAClaim() = runBlocking<Unit> {
+        val owner = TaskOutbox(queue)
+        owner.enqueue(task, setOf(DeliveryChannel.CHAT))
+        val replacement = TaskOutbox(queue)
+        val pending = owner.flush(1) {
+            replacement.forget(task.id)
+            replacement.enqueue(task, setOf(DeliveryChannel.CHAT))
+            true
+        }
+        assertEquals(task.id, pending.single().taskId)
+        assertFalse(queue.readText().contains("active"))
+        assertTrue(replacement.flush(2) { true }.isEmpty())
+    }
+
+    @Test fun quietHourChangesCannotEraseRetryDeadlines() = runBlocking<Unit> {
+        val box = TaskOutbox(queue)
+        box.enqueue(task, setOf(DeliveryChannel.NOTIFY))
+        box.flushClassified(100, retryDelayMillis = 20) { DeliveryOutcome.TRANSIENT_FAILURE }
+        box.rescheduleAlerts(500)
+        box.rescheduleAlerts(0)
+        val pending = TaskOutbox(queue).flushClassified(119) {
+            fail("quiet hours bypassed backoff")
+            DeliveryOutcome.ACCEPTED
+        }
+        assertEquals(120L, pending.single().notBeforeMs)
+        assertTrue(box.flushClassified(120) { DeliveryOutcome.ACCEPTED }.isEmpty())
+    }
+
     @Test fun lostAcknowledgementIsLookedUpWithoutPublishingAgain() = runBlocking<Unit> {
         val a = TaskOutbox(queue)
         val b = TaskOutbox(queue)
