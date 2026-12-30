@@ -45,6 +45,15 @@ internal fun AgentTimelineStep.displayStatus(run: AgentTaskStatus): AgentTaskSta
     }
 }
 
+/** Preserve the earliest failure when a long run would push it out of the preview. */
+internal fun List<AgentTimelineStep>.previewIndices(status: AgentTaskStatus): List<Int> {
+    if (size <= 6) return indices.toList()
+    val problem = indices.firstOrNull { this[it].state == ToolState.OUTPUT_ERROR }
+        ?: indices.firstOrNull { this[it].displayStatus(status) in setOf(AgentTaskStatus.INTERRUPTED, AgentTaskStatus.CANCELLED) }
+    return if (problem != null && problem < size - 6) listOf(problem) + (size - 5 until size)
+        else (size - 6 until size).toList()
+}
+
 /**
  * Compact activity for one turn, from admission through the final receipt. The host owns the
  * localized [headline], step order and allowed navigation. [onInspect] opens read-only details
@@ -68,9 +77,14 @@ fun AgentTimeline(
     val style = theme[AiElementSlot.Timeline] ?: theme[if (status.isActive) AiElementSlot.Task else AiElementSlot.Report]
     val scheme = MaterialTheme.colorScheme
     val ink = style?.supportingColor ?: scheme.onSurfaceVariant
+    val errors = steps.count { it.state == ToolState.OUTPUT_ERROR }
+    val denied = steps.count { it.state == ToolState.OUTPUT_DENIED }
+    val unfinished = steps.count { it.displayStatus(status) == AgentTaskStatus.INTERRUPTED }
+    val hasIssues = errors + denied + unfinished > 0
     val accent = when {
         status.needsAttention -> scheme.tertiary
-        status == AgentTaskStatus.FAILED -> scheme.error
+        status == AgentTaskStatus.FAILED || errors > 0 -> scheme.error
+        hasIssues -> scheme.tertiary
         else -> style?.accentColor ?: scheme.primary
     }
     val (titleRes, glyph) = timelineAppearance(status)
@@ -91,11 +105,22 @@ fun AgentTimeline(
                         .padding(horizontal = AiSpacing.m, vertical = AiSpacing.s),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(AiSpacing.s)) {
-                        Icon(glyph, stringResource(titleRes), Modifier.size(18.dp), tint = accent)
+                        val caution = hasIssues && status == AgentTaskStatus.COMPLETED
+                        Icon(if (caution) AiIcons.ErrorOutline else glyph,
+                            if (caution) null else stringResource(titleRes), Modifier.size(18.dp), tint = accent)
                         Column {
                             if (!context.isNullOrBlank()) Text(context, style = MaterialTheme.typography.labelSmall,
                                 color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(headline, style = MaterialTheme.typography.labelLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            if (hasIssues) {
+                                val notices = listOfNotNull(
+                                    if (errors > 0) stringResource(R.string.ai_steps_failed, errors) else null,
+                                    if (denied > 0) stringResource(R.string.ai_steps_denied, denied) else null,
+                                    if (unfinished > 0) stringResource(R.string.ai_steps_incomplete, unfinished) else null,
+                                )
+                                Text(notices.joinToString(" · "), Modifier.testTag("timeline-issues-$runId"),
+                                    style = MaterialTheme.typography.labelMedium, color = if (errors > 0) scheme.error else ink)
+                            }
                         }
                     }
                     if (!stack && action != null) Box(Modifier.widthIn(max = 120.dp)) { action() }
@@ -113,7 +138,8 @@ fun AgentTimeline(
                     val counts = steps.groupingBy { it.id }.eachCount()
                     HorizontalDivider(color = ink.copy(alpha = 0.2f))
                     if (steps.size > 6) TextButton(onClick = onOpen) { Text(stringResource(R.string.ai_task_details)) }
-                    steps.takeLast(6).forEachIndexed { index, step ->
+                    steps.previewIndices(status).forEach { index ->
+                        val step = steps[index]
                         val clickable = onInspect != null && step.id.isNotBlank() && counts[step.id] == 1
                         val navigate = if (clickable) Modifier.clickable(role = Role.Button) { onInspect(step.id) } else Modifier
                         val state = step.displayStatus(status)
@@ -124,7 +150,7 @@ fun AgentTimeline(
                             else -> ink
                         }
                         Row(Modifier.fillMaxWidth().then(navigate)
-                            .testTag("timeline-step-$runId-${(steps.size - 6).coerceAtLeast(0) + index}")
+                            .testTag("timeline-step-$runId-$index")
                             .heightIn(min = AiSize.touchTarget).padding(horizontal = AiSpacing.m, vertical = AiSpacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(AiSpacing.s)) {

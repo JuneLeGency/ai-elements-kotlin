@@ -6,6 +6,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentTimelineTest {
+    @Test fun lateSuccessCannotHideAnEarlierFailedStepOrRetargetItsId() {
+        val steps = List(9) { AgentTimelineStep("call-$it", "read", ToolState.OUTPUT_AVAILABLE) }
+        val completed = AgentTaskStatus.COMPLETED
+        assertEquals((3..8).toList(), steps.previewIndices(completed))
+        for (state in listOf(ToolState.OUTPUT_ERROR, ToolState.OUTPUT_DENIED, ToolState.INPUT_STREAMING)) {
+            val mixed = steps.toMutableList()
+            mixed[1] = mixed[1].copy(state = state)
+            assertEquals(listOf(1, 4, 5, 6, 7, 8), mixed.previewIndices(completed))
+        }
+    }
+
     @Test fun unfinishedToolsAndApprovalsNeverBecomeSuccessfulByEndingTheRun() {
         for (step in listOf(
             AgentTimelineStep("a", "A", ToolState.APPROVAL_REQUESTED),

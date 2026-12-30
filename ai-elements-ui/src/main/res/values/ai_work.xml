@@ -1,4 +1,7 @@
 <resources>
     <string name="ai_work_open">Open work (%1$d)</string>
     <string name="ai_work_finished">Finished (%1$d)</string>
+    <string name="ai_steps_failed">Failed steps · %1$d</string>
+    <string name="ai_steps_denied">Denied · %1$d</string>
+    <string name="ai_steps_incomplete">Unfinished · %1$d</string>
 </resources>

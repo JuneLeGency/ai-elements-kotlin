@@ -1,4 +1,7 @@
 <resources>
     <string name="ai_work_open">待處理和進行中 (%1$d)</string>
     <string name="ai_work_finished">已結束 (%1$d)</string>
+    <string name="ai_steps_failed">%1$d 步出錯</string>
+    <string name="ai_steps_denied">%1$d 步被拒絕</string>
+    <string name="ai_steps_incomplete">%1$d 步未完成</string>
 </resources>
