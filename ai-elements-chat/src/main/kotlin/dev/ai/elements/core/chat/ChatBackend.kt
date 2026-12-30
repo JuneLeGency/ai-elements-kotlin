@@ -159,6 +159,18 @@ class ChatBackendException(
     /** HTTP status when the provider answered with an error status. */
     val statusCode: Int? = null,
 ) : Exception(message, cause) {
+    /** Explicit provider output limit. Partial text is for inspection only. */
+    var isOutputTruncated: Boolean = false
+        private set
+
+    companion object {
+        /** Distinguish an output limit from a transport error or a host budget refusal. */
+        fun outputTruncated(): ChatBackendException =
+            ChatBackendException("The model reached its output limit. The reply is incomplete.").apply {
+                isOutputTruncated = true
+            }
+    }
+
     /** Minimum wait from HTTP Retry-After. Long.MAX_VALUE means the hint could not be parsed. */
     var retryAfterMillis: Long? = null
         private set

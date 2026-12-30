@@ -168,7 +168,14 @@ internal suspend fun <T> FlowCollector<ChatEvent>.modelStep(
         emit(event)
     }
     val collector = UsageCollector(events, direct)
-    val result = collector.request()
+    // A provider-declared output limit still completes a billable model step. Preserve
+    // the reported usage before propagating the failure, never admitting its tools.
+    val result = try {
+        Result.success(collector.request())
+    } catch (failure: dev.ai.elements.core.chat.ChatBackendException) {
+        if (!failure.isOutputTruncated || (!direct.usageReported && !fallback.usageReported)) throw failure
+        Result.failure(failure)
+    }
     val resolved = if (direct.usageReported) direct else fallback
     if (completeDetailed != null) {
         completeDetailed(resolved.snapshot())
@@ -176,5 +183,5 @@ internal suspend fun <T> FlowCollector<ChatEvent>.modelStep(
         val (input, output) = resolved.legacyPair()
         complete!!.invoke(input, output)
     }
-    return result
+    return result.getOrThrow()
 }

@@ -22,11 +22,10 @@ import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
 import dev.ai.elements.core.provider.recordUsage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -104,7 +103,7 @@ class AnthropicBackend(
                 }
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.providerStream()
 
     private suspend fun FlowCollector<ChatEvent>.streamStep(messages: JsonArray): List<Block> {
         val body = buildJsonObject {
@@ -125,9 +124,13 @@ class AnthropicBackend(
         }
         val headers = mapOf("x-api-key" to apiKey, "anthropic-version" to "2023-06-01")
         val blocks = sortedMapOf<Int, Block>()
+        var truncated = false
 
         client.sse(jsonPost(baseUrl.trimEnd('/') + "/v1/messages", body, headers)).collect { sse ->
             val data = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
+            // https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+            if (data.str("type") == "message_delta" && data.obj("delta")?.str("stop_reason") in
+                setOf("max_tokens", "model_context_window_exceeded")) truncated = true
             val index = data.int("index") ?: -1
             when (data.str("type")) {
                 "message_start" -> data.obj("message")?.obj("usage")?.let { usage ->
@@ -178,6 +181,7 @@ class AnthropicBackend(
                 "error" -> throw ChatBackendException(data["error"]?.errorMessage() ?: "Anthropic stream error")
             }
         }
+        if (truncated) throw ChatBackendException.outputTruncated()
         return blocks.values.toList()
     }
 

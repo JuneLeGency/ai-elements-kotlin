@@ -22,13 +22,12 @@ import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
 import dev.ai.elements.core.provider.recordUsage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -112,7 +111,7 @@ class OpenAiResponsesBackend(
                 if (content.isNotEmpty()) target += Message("tool-content", Role.USER, content).toInputItem()
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.providerStream()
 
     /** One model call; returns the completed output items. */
     private suspend fun FlowCollector<ChatEvent>.streamStep(
@@ -208,11 +207,13 @@ class OpenAiResponsesBackend(
                     }
                     if (item.str("type") == "reasoning" && openReasoning.remove(id)) emit(ChatEvent.ReasoningEnd(id))
                 }
-                "response.completed" -> if (!complete) {
-                    val response = event.obj("response") ?: if (native != null) {
+                // https://developers.openai.com/api/reference/resources/responses/streaming-events
+                "response.completed", "response.incomplete" -> if (!complete) {
+                    val response = event.obj("response") ?: if (native != null || event.str("type") == "response.incomplete") {
                         throw ChatBackendException("Missing completed response.")
                     } else return@collect
-                    if (native != null) {
+                    val incomplete = event.str("type") == "response.incomplete" || response.str("status") == "incomplete"
+                    if (!incomplete && native != null) {
                         (response["output"] as? JsonArray)?.filterIsInstance<JsonObject>()?.forEach { item ->
                             if (output.none { it.str("id") == item.str("id") }) output += item
                             native.done(item)
@@ -235,8 +236,12 @@ class OpenAiResponsesBackend(
                             emit(ChatEvent.Usage(input ?: 0, output ?: 0))
                         }
                     }
+                    if (incomplete) {
+                        if (response.obj("incomplete_details")?.str("reason") == "max_output_tokens")
+                            throw ChatBackendException.outputTruncated()
+                        throw ChatBackendException("Incomplete response.")
+                    }
                 }
-                "response.incomplete" -> if (native != null) throw ChatBackendException("Incomplete native response.")
                 "response.failed" -> throw ChatBackendException(
                     event.obj("response")?.obj("error")?.errorMessage() ?: "Response failed",
                 )

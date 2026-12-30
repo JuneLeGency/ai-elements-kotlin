@@ -22,11 +22,10 @@ import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
 import dev.ai.elements.core.provider.recordUsage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -91,7 +90,7 @@ class GeminiBackend(
                 }
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.providerStream()
 
     /** One model call; returns every model part it produced. */
     private suspend fun FlowCollector<ChatEvent>.streamStep(contents: JsonArray, step: Int): List<JsonObject> {
@@ -123,6 +122,7 @@ class GeminiBackend(
         var reasoningOpen = false
         var textOpen = false
         var usage: JsonObject? = null
+        var truncated = false
         val parts = mutableListOf<JsonObject>()
 
         client.sse(jsonPost(url, body, mapOf("x-goog-api-key" to apiKey))).collect { sse ->
@@ -130,6 +130,8 @@ class GeminiBackend(
             chunk.obj("error")?.let { throw ChatBackendException(it.errorMessage()) }
             chunk.obj("usageMetadata")?.let { usage = it }
             val candidate = (chunk["candidates"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@collect
+            // https://ai.google.dev/api/generate-content#FinishReason (terminal chunks may have no parts)
+            if (candidate.str("finishReason") == "MAX_TOKENS") truncated = true
             val chunkParts = candidate.obj("content")?.get("parts") as? JsonArray ?: return@collect
             chunkParts.forEach { element ->
                 val part = element.jsonObject
@@ -185,6 +187,7 @@ class GeminiBackend(
                 emit(ChatEvent.Usage(prompt ?: 0, eventOutput))
             }
         }
+        if (truncated) throw ChatBackendException.outputTruncated()
         return parts
     }
 

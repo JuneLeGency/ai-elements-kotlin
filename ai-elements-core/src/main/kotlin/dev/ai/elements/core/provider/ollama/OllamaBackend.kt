@@ -21,11 +21,10 @@ import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
 import dev.ai.elements.core.provider.recordUsage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -106,7 +105,7 @@ class OllamaBackend(
                 }
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.providerStream()
 
     private suspend fun FlowCollector<ChatEvent>.streamStep(messages: JsonArray, step: Int): List<Call> {
         val body = buildJsonObject {
@@ -121,6 +120,7 @@ class OllamaBackend(
         var reasoningOpen = false
         var textOpen = false
         val calls = mutableListOf<Call>()
+        var truncated = false
 
         client.ndjson(jsonPost(baseUrl.trimEnd('/') + "/api/chat", body, emptyMap())).collect { chunk ->
             chunk.str("error")?.let { throw ChatBackendException(it) }
@@ -146,6 +146,8 @@ class OllamaBackend(
                 emit(ChatEvent.ToolInputStart(call.id, call.name))
             }
             if (chunk["done"] == JsonPrimitive(true)) {
+                // https://docs.ollama.com/api/chat — done_reason is optional on older servers.
+                if (chunk.str("done_reason") == "length") truncated = true
                 val input = chunk.int("prompt_eval_count")
                 val output = chunk.int("eval_count")
                 if (input != null || output != null) {
@@ -156,6 +158,7 @@ class OllamaBackend(
         }
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))
         if (textOpen) emit(ChatEvent.TextEnd(textId))
+        if (truncated) throw ChatBackendException.outputTruncated()
         return calls
     }
 }

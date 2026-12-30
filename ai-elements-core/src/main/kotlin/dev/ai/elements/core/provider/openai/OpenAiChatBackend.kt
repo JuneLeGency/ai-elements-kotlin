@@ -22,11 +22,10 @@ import dev.ai.elements.core.provider.ToolInvocation
 import dev.ai.elements.core.provider.ToolSteps
 import dev.ai.elements.core.provider.ToolBatch
 import dev.ai.elements.core.provider.recordUsage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -132,7 +131,7 @@ class OpenAiChatBackend(
                 }
             }
         }
-    }.flowOn(Dispatchers.IO)
+    }.providerStream()
 
     /** One model call; returns emitted text and any requested tool calls (empty = final answer). */
     private suspend fun FlowCollector<ChatEvent>.streamStep(
@@ -154,7 +153,7 @@ class OpenAiChatBackend(
         val stepText = StringBuilder()
         var reasoningOpen = false
         var textOpen = false
-        var finishReason: String? = null
+        var truncated = false
         val calls = sortedMapOf<Int, PendingCall>()
 
         suspend fun startIfReady(call: PendingCall) {
@@ -188,7 +187,9 @@ class OpenAiChatBackend(
                 }
             }
             val choice = (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@collect
-            choice.str("finish_reason")?.takeIf { it.isNotEmpty() }?.let { finishReason = it }
+            // https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events
+            // A final empty choices chunk may still carry usage. Never clear an earlier limit.
+            if (choice.str("finish_reason") == "length") truncated = true
             val delta = choice.obj("delta") ?: return@collect
 
             val reasoning = delta.str("reasoning_content") ?: delta.str("reasoning")
@@ -231,14 +232,7 @@ class OpenAiChatBackend(
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))
         if (textOpen) emit(ChatEvent.TextEnd(textId))
         val validCalls = calls.values.filter { it.name.isNotEmpty() }
-        if (finishReason == "length") {
-            if (validCalls.isNotEmpty()) {
-                throw ChatBackendException("Model output reached the length limit before completing tool call arguments.")
-            }
-            if (stepText.isEmpty()) {
-                throw ChatBackendException("Model output reached the length limit before producing a reply.")
-            }
-        }
+        if (truncated) throw ChatBackendException.outputTruncated()
         return StepResult(stepText.toString(), validCalls)
     }
 }

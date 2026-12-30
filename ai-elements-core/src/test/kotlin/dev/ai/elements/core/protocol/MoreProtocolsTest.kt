@@ -11,6 +11,8 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.flowOn
+import dev.ai.elements.core.provider.ModelRequestObserver
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -388,6 +390,86 @@ class MoreProtocolsTest {
         assertEquals(listOf(ChatEvent.ToolInputStart("c1", "calculate")), events.filterIsInstance<ChatEvent.ToolInputStart>())
         assertEquals("5", events.filterIsInstance<ChatEvent.ToolOutput>().single().output)
         assertTrue(requests[1], requests[1].contains(""""role":"assistant","content":"Checking math.","tool_calls":"""))
+    }
+
+    // Terminal frames recorded on qwen4-35b-a3b-nvfp4 with max_tokens=1.
+    // Only the finish flag and usage are retained. The leading text is synthetic.
+    @Test fun lengthAfterVisibleTextNeverFinishesAndRetainsTrailingUsage() = runBlocking<Unit> {
+        val terminal = requireNotNull(javaClass.getResource("/fixtures/providers/qwen4-length.sse")).readText()
+        respond("""data: {"choices":[{"delta":{"content":"partial"}}]}""" + "\n\n" + terminal)
+        val events = mutableListOf<ChatEvent>()
+        val charges = mutableListOf<Pair<Long, Long>>()
+        val meter = ModelRequestObserver { _ -> { input, output -> charges.add(input to output); Unit } }
+        val failure = runCatching {
+            OpenAiChatBackend(base, "m").stream(history).flowOn(meter).toList(events)
+        }.exceptionOrNull()
+        assertEquals(listOf(36L to 1L), charges)
+        assertEquals("partial", events.text())
+        assertEquals(ChatEvent.Usage(36, 1), events.filterIsInstance<ChatEvent.Usage>().single())
+        assertTrue(failure is ChatBackendException && failure.isOutputTruncated)
+        assertTrue(ChatEvent.Finish !in events)
+    }
+
+    @Test fun slowCollectorsKeepPartialOutputAndUsageBeforeTheLimit() = runBlocking<Unit> {
+        val terminal = requireNotNull(javaClass.getResource("/fixtures/providers/qwen4-length.sse")).readText()
+        val chunk = """data: {"choices":[{"delta":{"content":"x"}}]}""" + "\n\n"
+        respond(chunk.repeat(16) + terminal)
+        val events = mutableListOf<ChatEvent>()
+        val failure = runCatching {
+            OpenAiChatBackend(base, "m").stream(history).collect {
+                events += it
+                if (events.size == 1) kotlinx.coroutines.delay(80)
+            }
+        }.exceptionOrNull()
+        assertTrue(failure is ChatBackendException && failure.isOutputTruncated)
+        assertEquals("x".repeat(16), events.text())
+        assertEquals(ChatEvent.Usage(36, 1), events.filterIsInstance<ChatEvent.Usage>().single())
+    }
+
+    @Test fun nonLengthIncompleteIsNeverAcceptedOrMisclassifiedAsLength() {
+        respond("""data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"content_filter"}}}""")
+        val failure = runCatching { OpenAiResponsesBackend(base, "m").events() }.exceptionOrNull()
+        assertTrue(failure is ChatBackendException && !failure.isOutputTruncated)
+    }
+
+    @Test fun explicitOutputLimitsBlockEvenSyntacticallyCompleteToolArguments() = runBlocking<Unit> {
+        var executions = 0
+        val tools = listOf(object : AgentTool {
+            override val name = "save_note"
+            override val description = name
+            override val parameters = buildJsonObject { put("type", "object") }
+            override suspend fun execute(arguments: JsonObject): String { executions++; return "saved" }
+        })
+        fun sse(vararg frames: String) = frames.joinToString("\n\n") { "data: $it" } + "\n\n"
+        val cases = listOf(
+            OpenAiChatBackend(base, "m", tools = tools, maxSteps = 1) to sse(
+                """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"save_note","arguments":"{}"}}]},"finish_reason":"length"}]}""",
+                """{"choices":[],"usage":{"completion_tokens":3}}"""),
+            OpenAiResponsesBackend(base, "m", tools = tools, maxSteps = 1) to sse(
+                """{"type":"response.output_item.done","item":{"type":"function_call","id":"f","call_id":"c","name":"save_note","arguments":"{}"}}""",
+                """{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"output_tokens":3}}}"""),
+            GeminiBackend(base, "m", "key", tools = tools, maxSteps = 1) to sse(
+                """{"candidates":[{"content":{"parts":[{"functionCall":{"name":"save_note","args":{}}}]}}]}""",
+                """{"candidates":[{"finishReason":"MAX_TOKENS"}],"usageMetadata":{"candidatesTokenCount":3}}"""),
+            AnthropicBackend(base, "m", "key", tools = tools, maxSteps = 1) to sse(
+                """{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"c","name":"save_note","input":{}}}""",
+                """{"type":"content_block_stop","index":0}""",
+                """{"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":3}}""",
+                """{"type":"message_stop"}"""),
+            OllamaBackend(base, "m", tools = tools, maxSteps = 1) to
+                """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"save_note","arguments":{}}}]},"done":true,"done_reason":"length","eval_count":3}"""
+        )
+        val blocked = mutableListOf<Boolean>()
+        for ((backend, body) in cases) {
+            respond(body, if (backend is OllamaBackend) "application/x-ndjson" else "text/event-stream")
+            val events = mutableListOf<ChatEvent>()
+            val failure = runCatching { backend.stream(history).toList(events) }.exceptionOrNull()
+            blocked += failure is ChatBackendException && failure.isOutputTruncated && ChatEvent.Finish !in events &&
+                events.none { it is ChatEvent.ToolInputAvailable } &&
+                events.filterIsInstance<ChatEvent.Usage>().sumOf { it.outputTokens } == 3
+        }
+        assertEquals(0, executions)
+        assertEquals(List(cases.size) { true }, blocked)
     }
 
     @Test

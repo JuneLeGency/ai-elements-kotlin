@@ -1,0 +1,5 @@
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "length"}]}
+
+data: {"choices": [], "usage": {"completion_tokens": 1, "prompt_tokens": 36, "total_tokens": 37}}
+
+data: [DONE]
