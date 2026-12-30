@@ -1,6 +1,6 @@
 # Roadmap
 
-The Demo keeps a local task-center link for silent user handoffs. Enabling chat later cannot backfill earlier silent runs.
+The Demo keeps a local task-center link for silent user handoffs. Enabling chat later cannot backfill earlier silent runs. Restored runs with missing or invalid channel records stay in the task center. Pending notifications also respect the original channels.
 
 
 The Demo describes capabilities using the current chat mode and a small set of enabled tools. The library default profile and custom system prompts remain unchanged.

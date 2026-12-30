@@ -2,6 +2,7 @@
 
 ## (unreleased)
 
+- Recheck queued notifications and chat receipts against the original run on restore. Missing or malformed channel records suppress new deliveries.
 - Bind Demo delivery channels before each task admission. Keep a local link to a silent handoff without posting its progress or result when chat delivery is enabled later.
 
 - Ground Demo introductions in the active chat mode, enabled tools and report destination. Add `--overview` to the Android handoff evaluation.

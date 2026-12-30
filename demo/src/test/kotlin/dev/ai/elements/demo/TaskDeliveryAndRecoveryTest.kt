@@ -32,6 +32,28 @@ import org.junit.rules.TemporaryFolder
 class TaskDeliveryAndRecoveryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun restoreCannotBorrowCurrentPreferencesForMissingAttempts() = runBlocking<Unit> {
+        val task = AgentTask("a", "chat", "current", "worker", "goal", 1L, attempts = listOf(
+            TaskAttempt("old", AgentTaskStatus.COMPLETED, 1L),
+            TaskAttempt("known", AgentTaskStatus.COMPLETED, 2L),
+        ))
+        val disk = object : dev.ai.elements.harness.runtime.TaskStore {
+            override suspend fun load() = listOf(task)
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val chat = setOf(DeliveryChannel.CHAT)
+        val routes = mutableMapOf("known" to chat)
+        val store = DeliveryBoundStore(disk, { chat }) { run, selected ->
+            if (run.runId !in routes) routes[run.runId] = selected
+        }
+        assertEquals(listOf(task), store.load())
+        assertEquals(emptySet<DeliveryChannel>(), routes["old"])
+        assertEquals(emptySet<DeliveryChannel>(), routes["current"])
+        assertEquals(chat, routes["known"])
+        store.save(listOf(task.copy(runId = "next")))
+        assertEquals(chat, routes["next"])
+    }
+
     @Test fun bindBeforeSavingEachRunAndNeverBroadenABatchWhileSaving() = runBlocking<Unit> {
         val first = AgentTask("a", "chat", "r1", "worker", "goal", 1L)
         val second = first.copy(id = "b", runId = "r2")
@@ -51,7 +73,6 @@ class TaskDeliveryAndRecoveryTest {
             if (fail) throw java.io.IOException("cannot bind")
             check(task.runId !in bound)
             bound[task.runId] = selected
-            selected
         }
         assertTrue(runCatching { store.save(listOf(first)) }.isFailure)
         assertEquals(0, writes)

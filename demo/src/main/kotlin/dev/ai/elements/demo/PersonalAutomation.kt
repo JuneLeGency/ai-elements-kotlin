@@ -151,11 +151,14 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     val watches = rules.asStateFlow()
     private val routeGate = Mutex()
     private val delivery = MutableStateFlow(
-        preferences.getString("delivery", null)?.let {
-            runCatching { json.decodeFromString<DeliveryPreferences>(it) }.getOrElse { DeliveryPreferences(emptySet()) }
-        }.let { saved ->
-            val routes = preferences.all
-            (saved ?: DeliveryPreferences()).copy(
+        preferences.all.let { routes ->
+            val saved = when (val raw = routes["delivery"]) {
+                null -> DeliveryPreferences()
+                is String -> runCatching { json.decodeFromString<DeliveryPreferences>(raw) }
+                    .getOrElse { DeliveryPreferences(emptySet()) }
+                else -> DeliveryPreferences(emptySet())
+            }
+            saved.copy(
                 excludedInbox = excludedRuns(routes, DeliveryChannel.INBOX),
                 excludedChat = excludedRuns(routes, DeliveryChannel.CHAT),
             )
@@ -173,7 +176,7 @@ internal class PersonalAutomation(private val app: DemoApplication) {
             app.filesDir.resolve("personal-briefs.json"), { app.tasks.tasks.value },
             allowed = { task ->
                 val config = policy.value
-                val bound = preferences.getStringSet("route:${task.id}:${task.runId}", null).orEmpty()
+                val bound = route("route:${task.id}:${task.runId}").orEmpty()
                 config.briefConsent != null && DeliveryChannel.CHAT.name in bound &&
                     (!task.needsAttention || DeliveryChannel.REQUIRE_ATTENTION in config.channels &&
                         DeliveryChannel.REQUIRE_ATTENTION.name in bound) && app.runtime.mayWake(task)
@@ -208,9 +211,20 @@ internal class PersonalAutomation(private val app: DemoApplication) {
     private val problem = MutableStateFlow(false)
     val failed = problem.asStateFlow()
 
+    // Only absence allows a new binding. Keep malformed or newer records intact but inert.
+    private fun validRoute(value: Any?): Set<*> =
+        if (value is Set<*> && value.all { name -> DeliveryChannel.entries.any { it.name == name } }) value
+        else emptySet<String>()
+
+    private fun route(key: String): Set<*>? = try {
+        preferences.getStringSet(key, null)?.let(::validRoute)
+    } catch (_: ClassCastException) {
+        emptySet<String>()
+    }
+
     private fun excludedRuns(routes: Map<String, *>, channel: DeliveryChannel): Set<String> =
         routes.mapNotNullTo(mutableSetOf()) { (key, value) ->
-            if (key.startsWith("route:") && value is Set<*> && channel.name !in value) {
+            if (key.startsWith("route:") && channel.name !in validRoute(value)) {
                 key.substringAfterLast(':')
             } else null
         }
@@ -336,16 +350,18 @@ internal class PersonalAutomation(private val app: DemoApplication) {
         }
     }
 
-    internal fun permitsChat(task: AgentTask): Boolean {
-        if (!policy.value.reportsToChat(task.runId)) return false
-        val original = preferences.getStringSet("route:${task.id}:${task.runId}", null)
-        return original == null || DeliveryChannel.CHAT.name in original
+    internal fun permitsChat(task: AgentTask): Boolean = permitsDelivery(task, DeliveryChannel.CHAT)
+
+    internal fun permitsDelivery(task: AgentTask, channel: DeliveryChannel): Boolean {
+        val config = policy.value
+        if (channel !in config.channels || channel == DeliveryChannel.CHAT && !config.reportsToChat(task.runId)) return false
+        return channel.name in route("route:${task.id}:${task.runId}").orEmpty()
     }
 
     /** Never backfill a previously silent run when a user enables another destination. */
-    suspend fun bindResult(task: AgentTask, channels: Set<DeliveryChannel>): Set<DeliveryChannel> = routeGate.withLock {
+    suspend fun bindResult(task: AgentTask, channels: Set<DeliveryChannel>) = routeGate.withLock {
         val key = "route:${task.id}:${task.runId}"
-        val original = preferences.getStringSet(key, null) ?: channels.mapTo(mutableSetOf()) { it.name }.also { names ->
+        val original = route(key) ?: channels.mapTo(mutableSetOf()) { it.name }.also { names ->
             withContext(Dispatchers.IO) {
                 check(preferences.edit().putStringSet(key, names).commit())
             }
@@ -358,7 +374,6 @@ internal class PersonalAutomation(private val app: DemoApplication) {
                 excludedChat = if (chat || task.runId in it.excludedChat) it.excludedChat else it.excludedChat + task.runId,
             )
         }
-        channels.filterTo(mutableSetOf()) { it.name in original }
     }
 
     suspend fun forget(taskId: String) = reportGate.withLock {

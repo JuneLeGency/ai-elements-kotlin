@@ -12,11 +12,19 @@ import dev.ai.elements.harness.runtime.TaskStore
 internal class DeliveryBoundStore(
     private val delegate: TaskStore,
     private val channels: () -> Set<DeliveryChannel>,
-    private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel>,
+    private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Unit,
 ) : TaskStore {
     private var saved = emptySet<String>()
 
     override suspend fun load(): List<AgentTask> = delegate.load().also { tasks ->
+        // Bind only absent records to silence before the runtime publishes the snapshot.
+        // A coalesced follow-up may also replay a previous attempt's chat receipt.
+        for (task in tasks) {
+            bind(task, emptySet())
+            for (attempt in task.attempts) if (attempt.runId != task.runId) {
+                bind(task.copy(runId = attempt.runId), emptySet())
+            }
+        }
         saved = tasks.mapTo(mutableSetOf()) { it.runId }
     }
 

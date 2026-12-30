@@ -170,6 +170,45 @@ class PersonalAutomationTest {
         }
     }
 
+    @Test fun staleOutboxCannotDeliverMissingMalformedOrNarrowedRoutes() = runBlocking<Unit> {
+        val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
+        val prefs = app.getSharedPreferences("personal-automation", android.content.Context.MODE_PRIVATE)
+        val tasks = List(5) {
+            AgentTask(UUID.randomUUID().toString(), "parent", UUID.randomUUID().toString(), "local",
+                "Private", 1, AgentTaskStatus.COMPLETED, unread = true)
+        }
+        fun key(i: Int) = "route:${tasks[i].id}:${tasks[i].runId}"
+        val sent = mutableListOf<String>()
+        val before = app.personalAutomation.policy.value
+        try {
+            app.personalAutomation.configure(DeliveryPreferences())
+            val queue = TaskOutbox(file)
+            for (task in tasks) queue.enqueue(task, setOf(DeliveryChannel.CHAT, DeliveryChannel.NOTIFY))
+            check(prefs.edit().putString(key(1), "CHAT")
+                .putStringSet(key(2), setOf("CHAT", "UNKNOWN"))
+                .putStringSet(key(3), emptySet())
+                .putStringSet(key(4), setOf("CHAT")).commit())
+            val owner = PersonalAutomation(app)
+            val observer = TaskAlertDelivery(
+                MutableStateFlow(tasks), TaskOutbox(file), owner.policy, cancel = {},
+                post = { item, _, _ -> sent += "alert:${item.runId}"; true },
+                report = { sent += it.runId }, forget = {}, wake = {}, permits = owner::permitsDelivery,
+            )
+            observer.reconcile()
+            assertEquals(listOf(tasks.last().runId), sent)
+            assertFalse(prefs.contains(key(0)))
+            for (task in tasks) owner.bindResult(task, emptySet())
+            val reopened = PersonalAutomation(app)
+            assertEquals(listOf(tasks.last()), tasks.filter(reopened::permitsChat))
+            assertTrue(reopened.policy.value.forDisplay(tasks).none { it.unread })
+            assertEquals("CHAT", prefs.getString(key(1), null))
+        } finally {
+            tasks.forEach { app.personalAutomation.forget(it.id) }
+            app.restoreFixtureDelivery(before)
+            file.delete()
+        }
+    }
+
     @Test fun enablingChatCannotExposeTheProgressOfAnOriginallySilentRun() = runBlocking<Unit> {
         val automation = app.personalAutomation
         val before = automation.policy.value
@@ -201,9 +240,10 @@ class PersonalAutomationTest {
         val config = MutableStateFlow(DeliveryPreferences(emptySet()))
         fun observer(owner: PersonalAutomation) = TaskAlertDelivery(
             tasks, TaskOutbox(file), config, cancel = {}, post = { item, _, _ -> sent += item.runId; true },
-            report = { sent += it.runId }, forget = {}, wake = {}, bind = owner::bindResult,
+            report = { sent += it.runId }, forget = {}, wake = {}, permits = owner::permitsDelivery,
         )
         try {
+            app.personalAutomation.bindResult(task, config.value.channels)
             observer(app.personalAutomation).reconcile()
             config.value = DeliveryPreferences()
             tasks.value = listOf(task.copy(status = AgentTaskStatus.COMPLETED, unread = true))
@@ -212,6 +252,7 @@ class PersonalAutomationTest {
             assertTrue(sent.isEmpty())
             assertFalse(restored.policy.value.forDisplay(tasks.value).single().unread)
             val next = tasks.value.single().copy(runId = UUID.randomUUID().toString())
+            restored.bindResult(next, config.value.channels)
             tasks.value = listOf(next)
             observer(restored).reconcile()
             assertEquals(listOf(next.runId, next.runId), sent)

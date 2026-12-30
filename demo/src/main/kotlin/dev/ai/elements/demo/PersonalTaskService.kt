@@ -212,9 +212,9 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
         currentGrant = runtime::hasParentGrant,
         reports = personalAutomation.reports,
-        permitsChat = personalAutomation::permitsChat,
+        permits = personalAutomation::permitsDelivery,
         retryDelayMillis = 30_000L, busyDelayMillis = 5_000L,
-        bind = personalAutomation::bindResult, briefDeadline = personalAutomation::refreshBriefs,
+        briefDeadline = personalAutomation::refreshBriefs,
         reviewDelivery = { task ->
             reviewBeforeDelivery(
                 task = task,
@@ -254,7 +254,6 @@ internal class TaskAlertDelivery(
     private val report: suspend (AgentTask) -> Unit,
     private val forget: suspend (String) -> Unit,
     private val wake: suspend (Long) -> Unit,
-    private val bind: suspend (AgentTask, Set<DeliveryChannel>) -> Set<DeliveryChannel> = { _, requested -> requested },
     private val briefDeadline: suspend () -> Long? = { null },
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
     private val reviewDelivery: (AgentTask) -> DeliveryVerdict = { task ->
@@ -265,7 +264,7 @@ internal class TaskAlertDelivery(
     private val busyDelayMillis: Long = 0L,
     private val currentGrant: (AgentTask) -> Boolean = { true },
     private val reports: StateFlow<List<TaskReport>> = MutableStateFlow(emptyList()),
-    private val permitsChat: (AgentTask) -> Boolean = { true },
+    private val permits: (AgentTask, DeliveryChannel) -> Boolean = { _, _ -> true },
 ) {
     private val lock = Mutex()
     private val outstanding = MutableStateFlow(0)
@@ -318,13 +317,10 @@ internal class TaskAlertDelivery(
             if (old == null || old.runId != task.runId || old.attempts.size != task.attempts.size) {
                 for (attempt in task.attempts) {
                     val historical = task.previousReport(attempt.runId) ?: continue
-                    outbox.enqueue(historical, bind(historical, config.destinations(historical)))
+                    outbox.enqueue(historical, config.allowedDestinations(historical))
                 }
             }
-            // Capture the full selection on the first observation, while most runs are
-            // still queued. New channels must never receive an older, silent assignment.
-            val allowed = bind(task, config.channels)
-            val channels = config.destinations(task).intersect(allowed)
+            val channels = config.allowedDestinations(task)
             if (task.needsAttention && DeliveryChannel.REQUIRE_ATTENTION !in channels ||
                 !task.needsAttention && (DeliveryChannel.NOTIFY !in channels || old?.needsAttention == true ||
                     task.status == AgentTaskStatus.INTERRUPTED)
@@ -347,7 +343,7 @@ internal class TaskAlertDelivery(
                 else -> null
             } ?: return@flushClassified DeliveryOutcome.ACCEPTED
             if (item.channel !in policy.value.destinations(task)) return@flushClassified DeliveryOutcome.ACCEPTED
-            if (item.channel == DeliveryChannel.CHAT && !permitsChat(task)) return@flushClassified DeliveryOutcome.ACCEPTED
+            if (!permits(task, item.channel)) return@flushClassified DeliveryOutcome.ACCEPTED
             if (!currentGrant(task)) return@flushClassified DeliveryOutcome.AUTHORIZATION_REVOKED
             when (item.channel) {
                 DeliveryChannel.CHAT -> {
@@ -416,7 +412,7 @@ internal class TaskAlertDelivery(
                 val owner = snapshots.value.singleOrNull { it.id == proof.taskId } ?: return false
                 val task = if (owner.runId == proof.runId) owner else owner.previousReport(proof.runId) ?: return false
                 return item.matches(task) && DeliveryChannel.CHAT in policy.value.destinations(task) &&
-                    currentGrant(task) && permitsChat(task)
+                    currentGrant(task) && permits(task, DeliveryChannel.CHAT)
             }
             if (outbox.confirmLocalDelivery(failure, item, ::allowed) {
                     reports.value.singleOrNull { it.taskId == proof.taskId && it.runId == proof.runId } == proof
@@ -424,6 +420,9 @@ internal class TaskAlertDelivery(
         }
         return if (changed) outbox.failures() else failures
     }
+
+    private fun DeliveryPreferences.allowedDestinations(task: AgentTask) =
+        destinations(task).filterTo(mutableSetOf()) { permits(task, it) }
 
     private fun DeliveryPreferences.destinations(task: AgentTask): Set<DeliveryChannel> = when {
         task.needsAttention -> channels.filterTo(mutableSetOf()) { it == DeliveryChannel.REQUIRE_ATTENTION }
