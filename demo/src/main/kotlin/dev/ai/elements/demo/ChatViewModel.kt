@@ -1,5 +1,7 @@
 package dev.ai.elements.demo
 
+import dev.ai.elements.core.provider.withStreamCompletionCheck
+
 import android.app.Application
 import android.net.Uri
 import android.widget.Toast
@@ -519,11 +521,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private var historyOwners = emptyMap<String, String>()
     private var memoryTurnOwners = emptyMap<String, String>()
     private val chat = ChatController(backend = { approver ->
-        val delegate = chatBackend(approver)
+        val delegate = chatBackend(approver).withStreamCompletionCheck()
         ChatBackend { history ->
             delegate.stream(history).catch { error ->
-                if (error !is dev.ai.elements.core.chat.ChatBackendException || !error.isOutputTruncated) throw error
-                emit(ChatEvent.Error(demo.getString(R.string.chat_truncated)))
+                if (error !is dev.ai.elements.core.chat.ChatBackendException) throw error
+                val label = when {
+                    error.isOutputTruncated -> R.string.chat_truncated
+                    error.isStreamIncomplete -> R.string.chat_incomplete
+                    else -> throw error
+                }
+                emit(ChatEvent.Error(demo.getString(label)))
             }
         }
     }, scope = viewModelScope)

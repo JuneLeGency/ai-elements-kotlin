@@ -114,4 +114,7 @@
     <string name="reply_truncated">The model reached its output limit. Check the partial reply in the run details.</string>
     <string name="chat_truncated">The reply was cut short. Try asking for a shorter answer.</string>
     <string name="detail_truncated">Output limit reached. This is a partial reply.</string>
+    <string name="reply_incomplete">The reply ended without a completion signal. Check the run before retrying.</string>
+    <string name="chat_incomplete">The stream ended unexpectedly. The reply may be incomplete.</string>
+    <string name="detail_incomplete">Completion was not confirmed. Check which steps ran before retrying.</string>
 </resources>

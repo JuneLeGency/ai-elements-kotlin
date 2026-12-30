@@ -114,4 +114,7 @@
     <string name="reply_truncated">回复超过模型输出上限，未完整生成。可在执行详情查看片段。</string>
     <string name="chat_truncated">回复达到输出上限，内容不完整。可以要求模型简短回答。</string>
     <string name="detail_truncated">已达到输出上限，以下仅为回复片段。</string>
+    <string name="reply_incomplete">回复意外中断。请先查看执行记录，再决定是否重试。</string>
+    <string name="chat_incomplete">回复意外中断，内容可能不完整。</string>
+    <string name="detail_incomplete">没有收到完成信号。重试前请核对已执行的步骤。</string>
 </resources>

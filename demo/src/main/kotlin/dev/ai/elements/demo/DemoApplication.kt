@@ -1,5 +1,7 @@
 package dev.ai.elements.demo
 
+import dev.ai.elements.core.provider.withStreamCompletionCheck
+
 import android.app.Application
 import dev.ai.elements.scheduler.ScheduledWorkHost
 import dev.ai.elements.scheduler.WorkRun
@@ -89,7 +91,7 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             }) { task -> runtime.hasParentGrant(task) && task.workspaceGrantValid(agents.settings.value) && dependentGoals.valid(task) },
             cancelRemote = runtime::cancelRemote,
             canReconnect = runtime::canReconnect,
-            backend = runtime::taskBackend,
+            backend = { task, approver -> runtime.taskBackend(task, approver).withStreamCompletionCheck() },
         )
     }
 

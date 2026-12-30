@@ -32,6 +32,7 @@ def main():
     parser.add_argument("--chat-ui", type=Path, help="Drive the real chat on a disposable fixture and save evidence here")
     parser.add_argument("--source-relay", action="store_true", help="Allow one TLS tunnel to raw.githubusercontent.com for this test process")
     parser.add_argument("--tomorrow", action="store_true", help="Advance only the chat fixture clock across midnight")
+    parser.add_argument("--disconnect", action="store_true", help="Stop the test relay before a terminal frame in both modes")
     parser.add_argument("--truncate", action="store_true", help="Exercise explicit output-limit stops in task and classic mode")
     parser.add_argument("--explicit", action="store_true", help="With --handoff, test an explicit background command")
     parser.add_argument("--handoff", action="store_true", help="Check direct chat and accepted work before releasing the worker")
@@ -40,8 +41,10 @@ def main():
     parser.add_argument("--automatic", action="store_true", help="Preauthorize the two exact public pages for --scoped")
     parser.add_argument("--scoped", action="store_true", help="Approve two public reads once on the same host")
     args = parser.parse_args()
-    if args.truncate and (not args.chat_ui or args.direct or args.handoff or args.grouped or args.scoped or args.tomorrow or args.source_relay):
-        parser.error("--truncate requires a standalone --chat-ui journey")
+    if args.truncate and args.disconnect:
+        parser.error("Choose one failure mode")
+    if (args.truncate or args.disconnect) and (not args.chat_ui or args.direct or args.handoff or args.grouped or args.scoped or args.tomorrow or args.source_relay):
+        parser.error("--truncate or --disconnect requires a standalone --chat-ui journey")
     if args.explicit and not args.handoff:
         parser.error("--explicit requires --handoff")
     if args.handoff and (args.direct or args.grouped or args.scoped or args.tomorrow or args.source_relay or not args.chat_ui):

@@ -51,9 +51,9 @@ def run_chat(args, device, app, test):
             content = str(body["messages"])
             stage = ("verify" if "INDEPENDENT_CHECK" in content else "review" if "FINAL_REVIEW" in content
                      else "investigate" if "read_task_result" in str(body.get("tools", [])) else "source")
-            if args.truncate:
-                stage = "limited"
-                body["max_tokens"] = 16
+            if args.truncate or args.disconnect:
+                stage = "interrupted" if args.disconnect else "limited"
+                body["max_tokens"] = 80 if args.disconnect else 16
                 body["chat_template_kwargs"] = {"enable_thinking": False}
                 raw = json.dumps(body).encode()
             if args.handoff:
@@ -78,8 +78,20 @@ def run_chat(args, device, app, test):
                 self.send_response(response.status)
                 self.send_header("Content-Type", response.getheader("Content-Type"))
                 self.end_headers()
+                visible = 0
                 for line in response:
+                    if args.disconnect and line.startswith(b"data:"):
+                        data = line[5:].strip()
+                        if data == b"[DONE]":
+                            break
+                        choices = json.loads(data).get("choices", [])
+                        if any(c.get("finish_reason") for c in choices):
+                            break
+                        if any(c.get("delta", {}).get("content") for c in choices):
+                            visible += 1
                     self.wfile.write(line)
+                    if args.disconnect and visible >= 10 and not line.strip():
+                        break
             finally:
                 upstream.close()
 
@@ -93,6 +105,7 @@ def run_chat(args, device, app, test):
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             cmd = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "chatPort", port,
+                         "-e", "disconnect", "yes" if args.disconnect else "no",
                          "-e", "truncate", "yes" if args.truncate else "no",
                          "-e", "explicit", "yes" if args.explicit else "no",
                          "-e", "handoff", "yes" if args.handoff else "no",
@@ -118,13 +131,14 @@ def run_chat(args, device, app, test):
             # A rejected draft can use the second round before reaching verification.
             review_path = [stage for stage in calls if stage in ("review", "verify")]
             passed = ("OK (1 test)" in (out / "device.log").read_text() and
-                      (calls == ["limited", "limited"] if args.truncate else
+                      (calls == ["interrupted", "interrupted"] if args.disconnect else
+                       calls == ["limited", "limited"] if args.truncate else
                        (calls.count("parent") == 1 if args.explicit else calls.count("parent") >= 3)
                        and "worker" in calls if args.handoff else
                        calls.count("source") >= 4 if args.grouped or args.direct else
                        review_path in (["review", "verify"], ["review", "review", "verify"],
                                        ["review", "verify", "review", "verify"])))
-            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:

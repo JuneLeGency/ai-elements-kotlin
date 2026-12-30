@@ -14,6 +14,7 @@ import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.demo.data.ResearchSettings
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.outputTruncated
+import dev.ai.elements.harness.runtime.streamIncomplete
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,7 +42,7 @@ class LiveChatLoopTest {
         val app = resetDemoApp(profile)
         app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
         app.leanAgent()
-        if (!handoff && args.getString("truncate") != "yes") app.agents.update { it.copy(research = ResearchSettings(
+        if (!handoff && args.getString("truncate") != "yes" && args.getString("disconnect") != "yes") app.agents.update { it.copy(research = ResearchSettings(
             web = true, guides = !direct, tasks = !direct, automaticInChat = direct, hosts = setOf("raw.githubusercontent.com"),
             automaticPages = if (direct) setOf(page) else if (automatic) setOf(page, page.replace("PeriodicWorkRequest", "OneTimeWorkRequest")) else emptySet())) }
         app.settings.selectChatMode(!direct)
@@ -135,26 +136,28 @@ class LiveChatLoopTest {
             try {
                 node("prompt-input")
                 shot("home")
-                if (InstrumentationRegistry.getArguments().getString("truncate") == "yes") {
+                val disconnect = InstrumentationRegistry.getArguments().getString("disconnect") == "yes"
+                if (disconnect || InstrumentationRegistry.getArguments().getString("truncate") == "yes") {
                     val prompt = "按顺序写出 1 到 100 的所有整数，不使用工具。"
                     val id = submit(prompt)
                     compose.waitUntil(45000) { !row(id).isActive }
                     val stopped = row(id)
                     assertEquals(AgentTaskStatus.FAILED, stopped.status)
-                    assertTrue(stopped.attempts.single().outputTruncated)
+                    assertEquals(disconnect, stopped.attempts.single().streamIncomplete)
+                    assertEquals(!disconnect, stopped.attempts.single().outputTruncated)
                     assertEquals(0, stopped.attempts.single().toolCalls)
                     assertEquals(dev.ai.elements.core.model.Role.ASSISTANT, stopped.messages.last().role)
                     assertTrue(stopped.messages.last().text.isNotBlank())
                     compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.taskId == id } }
                     assertTrue(app.personalAutomation.reports.value.single { it.taskId == id }.summary.isEmpty())
                     node("chat-report-${stopped.runId}").performScrollTo().assertIsDisplayed()
-                    compose.onNodeWithText(app.getString(R.string.reply_truncated), useUnmergedTree = true).assertIsDisplayed()
+                    compose.onNodeWithText(app.getString(if (disconnect) R.string.reply_incomplete else R.string.reply_truncated), useUnmergedTree = true).assertIsDisplayed()
                     compose.waitForIdle()
                     Thread.sleep(450)
                     shot("cut-task")
                     tap("details-${stopped.runId}")
                     node("run-markdown").performScrollTo().assertIsDisplayed()
-                    compose.onNodeWithText(app.getString(R.string.detail_truncated), useUnmergedTree = true).assertIsDisplayed()
+                    compose.onNodeWithText(app.getString(if (disconnect) R.string.detail_incomplete else R.string.detail_truncated), useUnmergedTree = true).assertIsDisplayed()
                     app.filesDir.resolve("loop-cut-detail.png").outputStream().use {
                         check(node("task-center-panel").captureToImage().asAndroidBitmap()
                             .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
@@ -168,7 +171,7 @@ class LiveChatLoopTest {
                     compose.submitTaskText(prompt)
                     scenario.hideKeyboard()
                     compose.waitUntil(45000) { vm.chatState.value.status == dev.ai.elements.core.model.ChatStatus.ERROR }
-                    assertEquals(app.getString(R.string.chat_truncated), vm.chatState.value.error)
+                    assertEquals(app.getString(if (disconnect) R.string.chat_incomplete else R.string.chat_truncated), vm.chatState.value.error)
                     val partial = vm.chatState.value.messages.last()
                     assertEquals(dev.ai.elements.core.model.Role.ASSISTANT, partial.role)
                     assertTrue(partial.text.isNotBlank())
