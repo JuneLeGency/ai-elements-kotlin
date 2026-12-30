@@ -109,6 +109,91 @@ class PersonalHandoffTest {
         }
     }
 
+    @Test fun modelRetryWithDifferentToolIdsKeepsOneWorkerAndOneReport() = runBlocking<Unit> {
+        val appContext = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(appContext.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        ServerSocket(0, 6, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 30000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            app.settings.setExecutionMode(ExecutionMode.AUTO)
+            val goal = "整理会议纪要"
+            val ack = "我会先把行动项整理出来。"
+            val answer = "请确认下周的会议时间。"
+            val gate = CountDownLatch(1)
+            fun text(value: String) = """{"message":{"role":"assistant","content":"$value"},"done":true}"""
+            fun call(id: String) = """{"id":"$id","function":{"name":"delegate_task","arguments":{"agent_name":"assistant","task":"$goal"}}}"""
+            fun delegate(vararg ids: String) =
+                """{"message":{"role":"assistant","tool_calls":[${ids.joinToString(",") { call(it) }}]},"done":true}"""
+            val replay = async(Dispatchers.IO) {
+                server.ollamaReply(200, delegate("a", "b"))
+                val workers = List(2) {
+                    async(Dispatchers.IO) {
+                        server.serveOllamaRequest(200) { request ->
+                            if ("delegate_task" in request["tools"].toString()) {
+                                check("Already accepted" in request.toString())
+                                text(ack)
+                            } else {
+                                check(gate.await(20, TimeUnit.SECONDS))
+                                text(answer)
+                            }
+                        }
+                    }
+                }.map { it.await() }
+                assertEquals(1, workers.count { "delegate_task" !in it["tools"].toString() })
+                server.ollamaReply(200, delegate("c"))
+                server.serveOllamaRequest(200) { request ->
+                    check("delegate_task" in request["tools"].toString() && "Already accepted" in request.toString())
+                    text("已整理好，结果见上方。")
+                }
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+                    try {
+                        compose.submitTaskText(goal)
+                        scenario.hideKeyboard()
+                        compose.waitUntil(15000) { vm.chatState.value.messages.lastOrNull()?.text == ack && !vm.chatState.value.isBusy }
+                        val worker = rows().single()
+                        val calls = vm.chatState.value.messages.last().parts.filterIsInstance<dev.ai.elements.core.model.ToolPart>()
+                        assertEquals(2, calls.size)
+                        assertTrue(calls.all { worker.runId in it.output.orEmpty() })
+                        vm.chatState.value.messages.assertToolTrace()
+                        gate.countDown()
+                        compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.runId == worker.runId } }
+                        scenario.onActivity { vm.regenerate() }
+                        compose.waitUntil(15000) { vm.chatState.value.messages.lastOrNull()?.text == "已整理好，结果见上方。" && !vm.chatState.value.isBusy }
+                        replay.await()
+                        vm.chatState.value.messages.assertToolTrace()
+                        assertEquals(worker.runId, rows().single().runId)
+                        assertEquals(1, rows().single().attempts.size)
+                        assertEquals(1, app.personalAutomation.reports.value.count { it.taskId == worker.id })
+                        compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${worker.runId}"), 10000)
+                        compose.onAllNodesWithTag("chat-report-${worker.runId}").assertCountEquals(1)
+                        compose.onNodeWithText(answer, useUnmergedTree = true).assertIsDisplayed()
+                    } finally {
+                        gate.countDown()
+                        rows().forEach {
+                            if (it.isActive) app.tasks.cancel(it.id, it.runId)
+                            app.personalAutomation.forget(it.id)
+                        }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                gate.countDown()
+                server.close()
+                replay.cancel()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun directAnswerThenAcknowledgementBeforeWorkerDelivery() = runBlocking<Unit> {
         ServerSocket(0, 8, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 45000

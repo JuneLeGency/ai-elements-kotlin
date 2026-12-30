@@ -87,6 +87,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 在同样的隔离包上使用下列命令。会重置隔离包的会话和设置，需解锁并保持亮屏。输出目录必须尚不存在。测试点击聊天输入框、网页审批、双报告核对、独立复核、下一步建议和澄清表单。检查内置知识库和 AndroidX 源码的工具输出、原始链接、任务轮次及真实模型请求阶段。测试会读取公开网页，输出目录包含测试截图和日志。
 
+当本地中继使用别名时，传入 `--model-label` 指定上游公开模型名，使截图和评测结果标注实际模型。
+
 ```sh
 python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL" --chat-ui "$OUTPUT"
 ```

@@ -91,6 +91,8 @@ Use `--background resolve`, `--background ask` or `--background file` for a sing
 
 Use the same disposable package, unlocked with the screen on. This resets fixture conversations and settings. Choose a new output directory. The test operates the composer, web approval, comparison action, independent review, next-step draft and clarification form. It checks tool results from the bundled guide and AndroidX source, links, task attempts and live model request stages. The directory contains test screenshots and logs.
 
+When a local relay uses an alias, set `--model-label` to the public upstream model ID so the screenshot and evaluation report identify the actual model.
+
 ```sh
 python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$MODEL" --chat-ui "$OUTPUT"
 ```

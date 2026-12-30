@@ -1284,9 +1284,9 @@ class AgentRuntime(
             val roster = routes.distinctBy { it.name }
             val immediate = personalHandoff != null && pinned == null
             val dispatch = if (!immediate) router.capability(conversationId, roster, waitMillis = 2_000)
-            else router.capability(conversationId, roster) { _, _ ->
+            else router.backgroundCapability(conversationId, roster) { _, _ ->
                 // A worker keeps its own admission, recipient and execution checks.
-                if (personalHandoff() && chosenDevice.value == null) 0L else null
+                personalHandoff() && chosenDevice.value == null
             }
             buildList {
                 add(dispatch)

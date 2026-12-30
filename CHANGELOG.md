@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `TaskRouter.backgroundCapability` for immediate model delegation. Retain distinct parallel work while deduplicating exact repeats and rejecting new assignments on replay of the same parent message.
+
 - Opt in to `TaskRouter` background message deduplication. Retried explicit Demo handoffs reuse the initial run and show a single delivered answer.
 
 - Isolate classic chat approvals and forms by turn. Add `ChatController.decideFromSnapshot` and `answerFromSnapshot` to reject stale UI actions. Demo task details also use the original request handle.

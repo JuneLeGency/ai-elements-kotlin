@@ -16,6 +16,10 @@
 
 这不保证之前已经发出的工具或托管操作没有副作用。重试前仍须核对执行记录。缺少终止标记的旧网关不按文本长度猜测截断。
 
+**开发版模型委派去重。** 需要立即接单时，在主 Agent 注册 `router.backgroundCapability(chatId, workers, maxAssignments = 4) { worker, goal -> mayDelegate(worker, goal) }`，并在同一路由器上用 `withTaskContext` 或 `withCoordinatedContext` 包裹完整回复。模型仍调用 `delegate_task(agent_name, task)`。由宿主提供稳定且唯一的用户消息 ID，重试沿用原 ID。授权检查在接单锁内及返回回执前各执行一次，应快速且无副作用。执行权限由工作 Agent 自身策略控制。
+
+首次收集时最多接纳 1–8 个不同任务，默认 8 个。宿主执行者键相同且目标仅首尾空白不同的调用复用首次任务和轮次。原任务仍保留时，另一轮收集同一消息只能恢复既有委派，不能追加改写后的任务。重放只返回接单标识，不带工作结果。新消息可以发起新计划。同一轮内不同措辞的任务仍可能语义重叠。重试期间须保留原任务。独立运行时及外部写入需要各自协调与对账。需要前台等待时继续使用 `capability`。
+
 **开发版显式派单去重。** 使用 `TaskRouter(runtime, scopedReceiptIds = true, deduplicateBackgroundMessages = true)`，按会话和用户消息 ID 关联 `conversationBackend` 的纯文本后台派单。宿主为每次主动发送生成稳定、不含控制字符的 1–256 字符不透明 ID。重新收集同一消息、重开存储或后续追问后，重试仍返回原任务及首次轮次。相同 ID 改换正文或执行者将失败。主动再发一次需使用新 ID。授权仍须有效，未收到回执不代表任务已取消。重试期限内请保留任务及其原始消息。范围限同一运行时及其恢复存储，直接提交、模型工具调用和外部写入仍需各自去重。旧构造函数保留原有独立派单行为。
 
 使用 `TaskRouter(runtime, scopedReceiptIds = true)`，可按回执文本块 ID 关联任务，无需解析回复文案。宿主只传入有权展示的记录，重开时重建 `taskReceiptIndex(conversationId, visibleTasks)`。模型委派时读取嵌套回复的文本块 ID。返回值指向首次轮次，不能改指后续轮次或作为授权依据。未匹配时保留原始回执。旧构造方法继续使用任务 ID，旧消息不改写。

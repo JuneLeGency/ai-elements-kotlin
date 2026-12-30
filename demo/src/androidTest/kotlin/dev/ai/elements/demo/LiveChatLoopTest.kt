@@ -38,7 +38,8 @@ class LiveChatLoopTest {
         val direct = args.getString("direct") == "yes"
         val automatic = args.getString("automatic") == "yes"
         val model = requireNotNull(args.getString("modelId"))
-        val profile = ProviderProfile("live-chat-loop", "Qwen4", ProviderKind.OPENAI, "http://127.0.0.1:$port/v1", model, useTools = true)
+        val label = args.getString("modelLabel")?.takeIf { it.isNotBlank() } ?: model
+        val profile = ProviderProfile("live-chat-loop", label, ProviderKind.OPENAI, "http://127.0.0.1:$port/v1", model, useTools = true)
         val app = resetDemoApp(profile)
         app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
         app.leanAgent()
@@ -220,7 +221,11 @@ class LiveChatLoopTest {
                     check(accepted.id !in parent.text && accepted.runId !in parent.text)
                     shot("handoff")
                     val delivered = report(accepted.id)
-                    check("20" in delivered.summary && rows().size == 1)
+                    val values = Regex("""(?<![0-9.])[0-9]+(?:[.]0+)?(?![0-9]|[.][0-9])""")
+                        .findAll(delivered.summary).map { it.value.substringBefore('.') }.toSet()
+                    check(values.containsAll(setOf("12", "8", "20")) && rows().size == 1)
+                    check(rows().single().attempts.size == 1)
+                    check(app.personalAutomation.reports.value.count { it.runId == accepted.runId } == 1)
                     node("chat-report-${accepted.runId}").performScrollTo().assertIsDisplayed()
                     compose.waitForIdle()
                     Thread.sleep(500)

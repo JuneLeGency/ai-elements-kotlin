@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--uneven-reports", action="store_true", help="Use three pages and one page from a shared budget")
     parser.add_argument("--long-reports", action="store_true", help="Require two pages per background source")
     parser.add_argument("--model", required=True)
+    parser.add_argument("--model-label", help="Actual upstream model for chat screenshots when a relay uses an alias")
     parser.add_argument("--port", required=True, type=int, help="Keyless loopback OpenAI-compatible service")
     parser.add_argument("--conflict", action="store_true", help="Stop the fixture mid-synthesis, resume and compare two reports")
     parser.add_argument("--unattended", choices=("ask", "resolve"), help="Kill the isolated process and wait for OS recovery")
@@ -59,6 +60,8 @@ def main():
         parser.error("--automatic requires --scoped")
     if (args.scoped or args.tomorrow or args.source_relay) and not args.chat_ui:
         parser.error("--scoped, --tomorrow and --source-relay require --chat-ui")
+    if args.model_label and (not args.chat_ui or not re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", args.model_label)):
+        parser.error("--model-label needs --chat-ui and a public model ID")
     if args.chat_ui and (args.unattended or args.background or args.conflict):
         parser.error("--chat-ui runs a separate journey")
     if args.background and (args.unattended or args.conflict):

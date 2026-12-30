@@ -115,6 +115,7 @@ def run_chat(args, device, app, test):
                          "-e", "scoped", "yes" if args.scoped else "no",
                          "-e", "tomorrow", "yes" if args.tomorrow else "no",
                          "-e", "sourceRelay", "yes" if args.source_relay else "no",
+                         "-e", "modelLabel", args.model_label or args.model,
                          "-e", "modelId", args.model, "-e", "class", "dev.ai.elements.demo.LiveChatLoopTest",
                          test + "/androidx.test.runner.AndroidJUnitRunner"]
             with (out / "device.log").open("w") as log, subprocess.Popen(cmd, stdout=log, stderr=log) as proc:
@@ -138,7 +139,7 @@ def run_chat(args, device, app, test):
                        calls.count("source") >= 4 if args.grouped or args.direct else
                        review_path in (["review", "verify"], ["review", "review", "verify"],
                                        ["review", "verify", "review", "verify"])))
-            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model_label or args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:
