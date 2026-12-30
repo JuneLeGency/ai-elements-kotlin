@@ -99,14 +99,32 @@ class TaskAuditFlowTest {
                         // Simulate a late accepted report while the exhausted receipt is still on disk.
                         assertFalse(app.runtime.ownsChatTask(done))
                         check(app.runtime.matchesSelectedParent(done) && app.personalAutomation.permitsChat(done))
+                        val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(owner, listOf(done))
+                        val child = app.tasks.submit(owner, app.runtime.goalRoute(plan, review = false), "根据行程提取下一步")
+                        fun dependent() = app.tasks.tasks.value.single { it.id == child }
+                        app.tasks.restore()
+                        assertEquals(AgentTaskStatus.QUEUED, dependent().status)
+                        assertEquals("goal:receipts", app.dependentGoals.waitingFor(dependent()))
+                        val joined = async(Dispatchers.IO) {
+                            server.ollamaReply(200, """{"message":{"role":"assistant","content":"NEXT_STEP"},"done":true}""")
+                        }
                         app.personalAutomation.report(done)
+                        compose.waitUntil(10000) { automation.alerts.failures.value.none { it.runId == done.runId } }
+                        assertTrue(queue.failures().none { it.runId == done.runId })
                         compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${done.runId}"), 12000)
                         compose.onNodeWithTag(tag).assertDoesNotExist()
                         compose.onAllNodesWithTag("chat-report-${done.runId}").assertCountEquals(1)
                         compose.onNodeWithTag("submitted-${done.runId}").assertIsDisplayed()
                         assertTrue(vm.chatState.value.messages.isEmpty())
+                        compose.waitUntil(20000) { !dependent().isActive }
+                        assertEquals(AgentTaskStatus.COMPLETED, dependent().status)
+                        assertEquals(1, dependent().attempts.size)
+                        assertTrue(joined.await().toString().contains("UNCONFIRMED_BODY"))
+                        compose.waitUntil(10000) { automation.reports.value.any { it.taskId == child && it.summary == "NEXT_STEP" } }
+                        assertEquals(1, automation.reports.value.count { it.taskId == child })
                     } finally {
-                        task()?.let {
+                        app.tasks.tasks.value.filter { it.conversationId == owner }.forEach {
+                            if (it.isActive) app.tasks.cancel(it.id, it.runId)
                             queue.forget(it.id)
                             app.personalAutomation.forget(it.id)
                         }

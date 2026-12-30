@@ -275,8 +275,9 @@ internal class PersonalAutomation(private val app: DemoApplication) {
             val encoded = json.encodeToString(next)
             check(authorized()) { "Report grant revoked before commit" }
             check(preferences.edit().putString("reports", encoded).commit())
+            // A cancelled caller may never resume after the dispatcher handoff.
+            history.value = next
         }
-        history.value = next
     }
 
     suspend fun report(task: AgentTask) = reportGate.withLock {

@@ -1,5 +1,7 @@
 # Roadmap
 
+The Demo can resume waiting dependencies after verifying a late local report. Permanent failures and revoked permissions still block the join.
+
 The Demo now starts short conversations at the top. [Configure alignment](../guides/customizing.md#short-conversations) independently of stream following.
 
 Classified delivery preserves attempts across process exit. Demo chat retries can wake independently during notification quiet hours. See [recovery tests](../develop/testing.md#lost-acknowledgement).

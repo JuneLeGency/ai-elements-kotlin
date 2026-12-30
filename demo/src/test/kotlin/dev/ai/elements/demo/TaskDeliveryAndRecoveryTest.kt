@@ -11,6 +11,9 @@ import dev.ai.elements.demo.ui.recoveryGuidance
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.harness.runtime.DeliveryOutcome
+import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.DependencyState
+import dev.ai.elements.harness.runtime.TaskDependencies
 import dev.ai.elements.harness.runtime.InterruptedTailKind
 import dev.ai.elements.harness.runtime.TaskAttempt
 import dev.ai.elements.harness.runtime.TaskOutbox
@@ -52,6 +55,67 @@ class TaskDeliveryAndRecoveryTest {
         val report = TaskReport("job", "run", "chat", task.status, task.goal, "done", 101L)
         assertTrue(visible(reports = listOf(report)).isEmpty())
         assertEquals(listOf(failure), visible(reports = listOf(report.copy(runId = "old"))))
+    }
+
+    @Test fun transientReceiptWaitsWithoutExposingInputsAndRevocationStillBlocks() {
+        val source = AgentTask("job", "chat", "run", "agent", "goal", 1L, AgentTaskStatus.COMPLETED)
+        val other = source.copy(id = "second", runId = "second-run")
+        val rows = listOf(source, other)
+        val plan = TaskDependencies.capture("chat", rows)
+        val reports = rows.map { TaskReport(it.id, it.runId, it.conversationId, it.status, it.goal, "done", 2L) }
+        val failure = DeliveryFailure("k", source.id, source.runId, DeliveryChannel.CHAT, DeliveryOutcome.TRANSIENT_FAILURE, 2, 3L)
+        fun progress(reason: DeliveryOutcome) =
+            plan.chatProgress(rows, reports, listOf(failure.copy(reason = reason))) { true }
+        val waiting = progress(DeliveryOutcome.TRANSIENT_FAILURE)
+        assertEquals(DependencyState.WAITING, waiting.state)
+        assertTrue(waiting.inputs.isEmpty())
+        assertEquals(DependencyState.BLOCKED, progress(DeliveryOutcome.AUTHORIZATION_REVOKED).state)
+        assertEquals(DependencyState.BLOCKED, progress(DeliveryOutcome.PERMANENT_FAILURE).state)
+        assertEquals(DependencyState.BLOCKED, plan.chatProgress(rows, reports, listOf(failure)) { false }.state)
+        assertEquals(DependencyState.STALE, plan.chatProgress(listOf(source.copy(runId = "new"), other),
+            reports, emptyList()) { true }.state)
+        assertEquals(DependencyState.WAITING, plan.chatProgress(rows, reports.drop(1), emptyList()) { true }.state)
+        assertEquals(plan.required, plan.chatProgress(rows, reports, emptyList()) { true }.inputs)
+    }
+
+    @Test fun committedReportAfterCancelledFlushMustClearTheFailureWithoutRepublishing() = runBlocking<Unit> {
+        val file = temp.root.resolve("cancelled.json")
+        val task = AgentTask("job", "chat", "run", "agent", "goal", 1L, AgentTaskStatus.COMPLETED,
+            messages = listOf(Message("m", Role.ASSISTANT, listOf(TextPart("p", "done")))))
+        val snapshots = MutableStateFlow(listOf(task))
+        val policy = MutableStateFlow(DeliveryPreferences(setOf(DeliveryChannel.CHAT)))
+        val reports = MutableStateFlow(emptyList<TaskReport>())
+        var calls = 0
+        var granted = true
+        fun owner() = TaskAlertDelivery(
+            snapshots, TaskOutbox(file), policy, cancel = {}, post = { _, _, _ -> false },
+            report = {
+                calls++
+                reports.value = listOf(TaskReport(it.id, it.runId, it.conversationId, it.status, it.goal, "done", 10L))
+                throw kotlinx.coroutines.CancellationException("after local commit")
+            }, forget = {}, wake = {}, maxDeliveryAttempts = 1, currentGrant = { granted }, reports = reports,
+        )
+        assertTrue(runCatching { owner().reconcile() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        val failure = TaskOutbox(file).failures().single()
+        assertEquals(DeliveryOutcome.TRANSIENT_FAILURE, failure.reason)
+        val proof = reports.value.single()
+        granted = false
+        owner().reconcile()
+        assertEquals(failure, TaskOutbox(file).failures().single())
+        granted = true
+        for (other in listOf(proof.copy(conversationId = "other"), proof.copy(runId = "later"),
+            proof.copy(taskId = "other"), proof.copy(status = AgentTaskStatus.FAILED))) {
+            reports.value = listOf(other)
+            owner().reconcile()
+            assertEquals(failure, TaskOutbox(file).failures().single())
+        }
+        reports.value = listOf(proof)
+        val resumed = owner()
+        resumed.reconcile()
+        assertTrue(resumed.failures.value.isEmpty())
+        assertTrue(TaskOutbox(file).failures().isEmpty())
+        owner().reconcile()
+        assertEquals(1, calls)
     }
 
     @Test fun crossingQuietHoursDoesNotPostponeChatRetryUntilMorning() = runBlocking<Unit> {

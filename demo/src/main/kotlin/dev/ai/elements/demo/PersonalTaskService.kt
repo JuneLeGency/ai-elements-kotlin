@@ -18,6 +18,7 @@ import dev.ai.elements.harness.runtime.DeliveryFailure
 import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.DeliveryVerdict
 import dev.ai.elements.harness.runtime.TaskOutbox
+import dev.ai.elements.harness.runtime.TaskDelivery
 import dev.ai.elements.harness.runtime.reviewBeforeDelivery
 import dev.ai.elements.harness.runtime.runSnapshot
 import dev.ai.elements.harness.runtime.verifyPostWriteObservation
@@ -210,6 +211,8 @@ internal fun DemoApplication.newTaskAlertDelivery(): TaskAlertDelivery {
         post = { task, retry, key -> deliverAlert(task, retry, key, notifications, manager) },
         report = personalAutomation::report, forget = personalAutomation::forget, wake = personalAutomation::wakeAt,
         currentGrant = runtime::hasParentGrant,
+        reports = personalAutomation.reports,
+        permitsChat = personalAutomation::permitsChat,
         retryDelayMillis = 30_000L, busyDelayMillis = 5_000L,
         bind = personalAutomation::bindResult, briefDeadline = personalAutomation::refreshBriefs,
         reviewDelivery = { task ->
@@ -261,6 +264,8 @@ internal class TaskAlertDelivery(
     private val maxDeliveryAttempts: Int = 5,
     private val busyDelayMillis: Long = 0L,
     private val currentGrant: (AgentTask) -> Boolean = { true },
+    private val reports: StateFlow<List<TaskReport>> = MutableStateFlow(emptyList()),
+    private val permitsChat: (AgentTask) -> Boolean = { true },
 ) {
     private val lock = Mutex()
     private val outstanding = MutableStateFlow(0)
@@ -275,7 +280,7 @@ internal class TaskAlertDelivery(
         val changes = snapshots.map { list ->
             list.map { task -> task.copy(messages = emptyList(), followUps = emptyList()) }
         }.distinctUntilChanged()
-        combine(changes, resumes, policy) { _, _, _ -> Unit }.collect {
+        combine(changes, resumes, policy, reports) { _, _, _, _ -> Unit }.collect {
             try {
                 reconcile()
             } catch (e: CancellationException) {
@@ -369,7 +374,7 @@ internal class TaskAlertDelivery(
                 }
             }
         }
-        blocked.value = outbox.failures()
+        blocked.value = reconcileCommittedReports()
         if (crossedIntoQuietHours > 0) outbox.rescheduleAlerts(crossedIntoQuietHours)
         outstanding.value = left.size
         // Quiet hours only defer alerts. A chat retry may be due long before morning.
@@ -394,6 +399,29 @@ internal class TaskAlertDelivery(
         previous = current
         lastPolicy = config
         deadline
+    }
+
+    /** Reopen only the local receipt, never the model, tools or notification destination. */
+    private suspend fun reconcileCommittedReports(): List<DeliveryFailure> {
+        val failures = outbox.failures()
+        if (failures.isEmpty() || reports.value.isEmpty()) return failures
+        var changed = false
+        for (failure in failures) {
+            if (failure.channel != DeliveryChannel.CHAT || failure.reason != DeliveryOutcome.TRANSIENT_FAILURE) continue
+            val proof = reports.value.singleOrNull { it.taskId == failure.taskId && it.runId == failure.runId } ?: continue
+            val item = TaskDelivery(proof.taskId, proof.runId, proof.conversationId, DeliveryChannel.CHAT,
+                proof.status, requestId = null, attachmentId = null, notBeforeMs = 0L)
+            fun allowed(): Boolean {
+                val owner = snapshots.value.singleOrNull { it.id == proof.taskId } ?: return false
+                val task = if (owner.runId == proof.runId) owner else owner.previousReport(proof.runId) ?: return false
+                return item.matches(task) && DeliveryChannel.CHAT in policy.value.destinations(task) &&
+                    currentGrant(task) && permitsChat(task)
+            }
+            if (outbox.confirmLocalDelivery(failure, item, ::allowed) {
+                    reports.value.singleOrNull { it.taskId == proof.taskId && it.runId == proof.runId } == proof
+                }) changed = true
+        }
+        return if (changed) outbox.failures() else failures
     }
 
     private fun DeliveryPreferences.destinations(task: AgentTask): Set<DeliveryChannel> = when {

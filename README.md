@@ -95,6 +95,8 @@ Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to 
 
 **Development build** · [Attach an exact source to the next turn](docs/guides/elements.md#prompt-references) and present tool summaries without printing raw arguments in a collapsed card.
 
+**Development build** · [Reconcile a local report](docs/guides/personal-agent.md) with `TaskOutbox.confirmLocalDelivery` after an interrupted acknowledgement.
+
 **Development build** · [Align short chats](docs/guides/customizing.md#short-conversations) at the top, center or bottom using `LocalConversationAlignment`.
 
 **Development build** · [Follow a run, inspect a tool call and add a result action](docs/guides/elements.md#agent-timeline) from a UI-only host.

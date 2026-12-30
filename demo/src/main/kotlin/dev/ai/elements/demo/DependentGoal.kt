@@ -6,6 +6,8 @@ import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.DeliveryChannel
+import dev.ai.elements.harness.runtime.DeliveryFailure
+import dev.ai.elements.harness.runtime.DeliveryOutcome
 import dev.ai.elements.harness.runtime.DependencyProgress
 import dev.ai.elements.harness.runtime.DependencyState
 import dev.ai.elements.harness.runtime.TaskDependencies
@@ -45,6 +47,27 @@ internal fun TaskReport.coverage(excerpt: String): String = when {
     summaryTruncated == true || excerpt.length < summary.length -> "excerpt"
     summaryTruncated == null -> "unknown"
     else -> "reported_text"
+}
+
+/** An uncertain acknowledgement pauses a queued join. Revocation and permanent failures still block it. */
+internal fun TaskDependencies.chatProgress(
+    tasks: List<AgentTask>,
+    reports: List<TaskReport>,
+    failures: List<DeliveryFailure>,
+    authorized: (AgentTask) -> Boolean,
+): DependencyProgress {
+    fun report(task: AgentTask) = reports.singleOrNull {
+        it.conversationId == conversationId && it.taskId == task.id && it.runId == task.runId
+    }
+    fun blocked(task: AgentTask) = failures.filter {
+        it.channel == DeliveryChannel.CHAT && it.taskId == task.id && it.runId == task.runId
+    }
+    return evaluate(tasks, authorized = { task ->
+        authorized(task) && report(task)?.summary?.isBlank() != true &&
+            blocked(task).all { it.reason == DeliveryOutcome.TRANSIENT_FAILURE }
+    }, delivered = { task ->
+        blocked(task).isEmpty() && report(task)?.let { it.status == AgentTaskStatus.COMPLETED && it.summary.isNotBlank() } == true
+    })
 }
 
 internal class DependentGoals(private val app: DemoApplication) {
@@ -114,16 +137,9 @@ internal class DependentGoals(private val app: DemoApplication) {
     }
 
     private fun progress(task: AgentTask, plan: TaskDependencies): DependencyProgress {
-        val delivered = automation.reports.value
-        val failures = automation.alerts.failures.value
-        return plan.evaluate(app.tasks.tasks.value, authorized = { upstream ->
-            app.runtime.sameGoalOwner(upstream, task) && automation.permitsChat(upstream) &&
-                delivered.none { it.taskId == upstream.id && it.runId == upstream.runId && it.summary.isBlank() } &&
-                failures.none { it.taskId == upstream.id && it.runId == upstream.runId && it.channel == DeliveryChannel.CHAT }
-        }, delivered = { upstream ->
-            delivered.singleOrNull { it.conversationId == task.conversationId && it.taskId == upstream.id &&
-                it.runId == upstream.runId }?.let { it.status == AgentTaskStatus.COMPLETED && it.summary.isNotBlank() } == true
-        })
+        return plan.chatProgress(app.tasks.tasks.value, automation.reports.value, automation.alerts.failures.value) { upstream ->
+            app.runtime.sameGoalOwner(upstream, task) && automation.permitsChat(upstream) && app.runtime.hasParentGrant(upstream)
+        }
     }
 
     fun waitingFor(task: AgentTask): String? {

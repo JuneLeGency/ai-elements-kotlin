@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add `TaskOutbox.confirmLocalDelivery` for durable local receipts. Demo reconciles matching transient chat failures before releasing queued dependencies.
+
 - Configure short chat alignment through `LocalConversationAlignment`. The Demo starts at the top. Library callers retain bottom alignment by default.
 
 - Link an unconfirmed Demo chat delivery to the original run when the bound recipient still has access. A late report replaces the local notice.
