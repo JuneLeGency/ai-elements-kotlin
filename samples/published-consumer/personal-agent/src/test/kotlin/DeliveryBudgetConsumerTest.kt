@@ -173,7 +173,7 @@ class DeliveryBudgetConsumerTest {
             emit(ChatEvent.ToolOutput("r2", second))
             emit(ChatEvent.Finish)
         } }
-        val chat = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 2) { true }
+        val chat = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 3, maxTotalPages = 2) { true }
         val receipt = chat.stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "check"))))).first()
         assertFalse("private-tail" in receipt.toString())
     }

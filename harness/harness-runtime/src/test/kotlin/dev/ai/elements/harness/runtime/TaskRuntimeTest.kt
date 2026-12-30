@@ -52,6 +52,29 @@ class TaskRuntimeTest {
 
     private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
 
+    @Test fun pageBudgetFailureSurvivesReopenWithoutStartingInference() = runTest {
+        val store = MemoryStore()
+        var starts = 0
+        lateinit var router: TaskRouter
+        lateinit var plan: TaskDependencies
+        fun create() = TaskRuntime(backgroundScope, store) { task, _ ->
+            if (task.agent == "source") ChatBackend { flowOf(ChatEvent.TextDelta("a", "x".repeat(6001))) }
+            else router.withRequiredResultPages(plan, ChatBackend { starts++; flowOf(ChatEvent.Finish) }, 1) { true }
+        }
+        val runtime = create()
+        router = TaskRouter(runtime)
+        val source = router.dispatch("room", "source", "source", 1000)
+        plan = TaskDependencies.capture("room", listOf(source))
+        val failed = router.dispatch("room", "compare", "compare", 1000)
+        val restored = create()
+        restored.restore()
+        val row = restored.task(failed.id)
+        assertEquals(AgentTaskStatus.FAILED, row.status)
+        assertTrue(row.attempts.single().resultPageBudgetExceeded)
+        assertNull(row.attempts.single().readFailureKind)
+        assertEquals(0, starts)
+    }
+
     @Test fun truncatedOutputSurvivesReopenWithoutRunningQueuedWork() = runTest {
         val store = MemoryStore()
         val gate = CompletableDeferred<Unit>()

@@ -70,13 +70,13 @@ private fun String.resultPageEnd(offset: Int): Int {
     return end
 }
 
-private fun String.fitsResultPages(limit: Int): Boolean {
+private fun String.pagesWithin(limit: Int): Int? {
     var offset = 0
-    repeat(limit) {
+    repeat(limit) { index ->
         offset = resultPageEnd(offset)
-        if (offset == length) return true
+        if (offset == length) return index + 1
     }
-    return false
+    return null
 }
 
 /** One collection of the front desk's reply. Parallel tool calls share this collection only. */
@@ -362,7 +362,7 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
      */
     fun withRequiredResults(
         dependencies: TaskDependencies, backend: ChatBackend, permitted: (AgentTask) -> Boolean,
-    ): ChatBackend = requiredResults(dependencies, backend, null, permitted)
+    ): ChatBackend = requiredResults(dependencies, backend, null, null, permitted)
 
     /**
      * Like [withRequiredResults], but require all pages of each selected assistant text.
@@ -374,12 +374,27 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
     fun withRequiredResultPages(
         dependencies: TaskDependencies, backend: ChatBackend, maxPagesPerResult: Int, permitted: (AgentTask) -> Boolean,
     ): ChatBackend {
+        return withRequiredResultPages(dependencies, backend, maxPagesPerResult,
+            maxTotalPages = maxPagesPerResult * dependencies.required.size, permitted = permitted)
+    }
+
+    /**
+     * Share [maxTotalPages] across the pinned sources without exceeding [maxPagesPerResult]
+     * for any source. The turn checks the exact split before inference. A page cannot be
+     * transferred to another turn. A failed preflight sets [resultPageBudgetExceeded].
+     */
+    fun withRequiredResultPages(
+        dependencies: TaskDependencies, backend: ChatBackend, maxPagesPerResult: Int, maxTotalPages: Int,
+        permitted: (AgentTask) -> Boolean,
+    ): ChatBackend {
         require(maxPagesPerResult in 1..4)
-        return requiredResults(dependencies, backend, maxPagesPerResult, permitted)
+        require(maxTotalPages in dependencies.required.size..(maxPagesPerResult * dependencies.required.size))
+        return requiredResults(dependencies, backend, maxPagesPerResult, maxTotalPages, permitted)
     }
 
     private fun requiredResults(
-        dependencies: TaskDependencies, backend: ChatBackend, pageLimit: Int?, permitted: (AgentTask) -> Boolean,
+        dependencies: TaskDependencies, backend: ChatBackend, pageLimit: Int?, totalLimit: Int?,
+        permitted: (AgentTask) -> Boolean,
     ): ChatBackend {
         val refs = dependencies.required
         require(refs.size in 1..2)
@@ -388,12 +403,13 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
             row.status == AgentTaskStatus.COMPLETED && !row.inlinePending && row.followUps.isEmpty() &&
                 refs.any { it.taskId == row.id && it.runId == row.runId } && permitted(row) &&
                 row.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.text.isNotBlank() } == true
-        }, ids, pageLimit)
+        }, ids, pageLimit, totalLimit)
     }
 
     private fun frontDesk(
         conversationId: String, backend: ChatBackend, resultLimit: Int,
-        include: (AgentTask) -> Boolean, required: Set<String> = emptySet(), pageLimit: Int? = null,
+        include: (AgentTask) -> Boolean, required: Set<String> = emptySet(),
+        pageLimit: Int? = null, totalLimit: Int? = null,
     ): ChatBackend = ChatBackend { history ->
         flow {
             val replies = InlineReplies(this@TaskRouter, conversationId, include, pageLimit)
@@ -407,8 +423,14 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
                 }
                 if (required.isNotEmpty() && replies.shown.map { it.id }.toSet() != required)
                     throw ChatBackendException("Required task results are unavailable.")
-                if (pageLimit != null && replies.shown.any { !it.messages.last().text.fitsResultPages(pageLimit) })
-                    throw ChatBackendException("Required task result exceeds the page budget.")
+                if (pageLimit != null) {
+                    var remaining = requireNotNull(totalLimit)
+                    for (source in replies.shown) {
+                        val pages = source.messages.last().text.pagesWithin(minOf(pageLimit, remaining))
+                            ?: throw ChatBackendException("Required task result exceeds the page budget.", ResultPageLimit())
+                        remaining -= pages
+                    }
+                }
                 val checked = if (required.isEmpty()) backend else ChatBackend { messages ->
                     flow {
                         backend.stream(messages).collect { event ->

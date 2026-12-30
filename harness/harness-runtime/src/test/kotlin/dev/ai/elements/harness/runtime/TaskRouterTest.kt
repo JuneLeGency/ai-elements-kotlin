@@ -133,6 +133,42 @@ class TaskRouterTest {
         assertTrue(router.waitingConversations.value.isEmpty())
     }
 
+    @Test fun unevenReportsCanShareFourPagesButNeverBorrowAFifth() = runTest {
+        val runtime = TaskRuntime(this, store) { task, _ ->
+            ChatBackend { flowOf(ChatEvent.TextDelta("a", "x".repeat(task.goal.toInt()) + "end")) }
+        }
+        val router = TaskRouter(runtime)
+        val sources = listOf(12000, 3, 6000).map { router.dispatch("room", "worker", it.toString(), 1000) }
+        val reader = router.resultReader("room") { true }
+        val prompt = listOf(Message("p", Role.USER, listOf(TextPart("p", "check"))))
+        var starts = 0
+        suspend fun run(short: AgentTask): List<ChatEvent> {
+            val selected = listOf(sources[0], short)
+            val plan = TaskDependencies.capture("room", selected)
+            val backend = ChatBackend { flow {
+                starts++
+                for (source in selected) {
+                    val args = buildJsonObject { put("taskId", source.id); put("runId", source.runId) }
+                    var count = 0
+                    do {
+                        val page = Json.parseToJsonElement(reader.execute(args)).jsonObject
+                        count++
+                    } while (page.getValue("resultTruncated").jsonPrimitive.content == "true")
+                    assertEquals(if (source == selected.first()) 3 else 1, count)
+                }
+                assertTrue(router.hasReadResults(plan))
+                emit(ChatEvent.Finish)
+            } }
+            return router.withRequiredResultPages(plan, backend, 3, 4) { true }.stream(prompt).toList()
+        }
+        assertEquals(listOf(ChatEvent.Finish), run(sources[1]))
+        val overflow = runCatching { run(sources[2]) }.exceptionOrNull() as dev.ai.elements.core.chat.ChatBackendException
+        assertTrue(overflow.resultPageBudgetExceeded)
+        assertNull(overflow.classifyReadFailure())
+        assertFalse(dev.ai.elements.core.chat.ChatBackendException(overflow.message.orEmpty()).resultPageBudgetExceeded)
+        assertEquals(1, starts)
+    }
+
     @Test fun completeReadsNeedEveryPageBeforeAnyAnswerAndKeepAllPagesOutOfHistory() = runTest {
         val text = "x".repeat(5999) + "😀private-tail"
         val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", text)) } }

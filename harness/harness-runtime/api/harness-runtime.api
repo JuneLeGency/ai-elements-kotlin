@@ -632,6 +632,8 @@ public final class dev/ai/elements/harness/runtime/ReadFailureKt {
 	public static final fun getOutputTruncated (Ldev/ai/elements/harness/runtime/TaskAttempt;)Z
 	public static final fun getReadFailureKind (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ldev/ai/elements/harness/ProviderErrorKind;
 	public static final fun getReadRetryAfterMillis (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ljava/lang/Long;
+	public static final fun getResultPageBudgetExceeded (Ldev/ai/elements/core/chat/ChatBackendException;)Z
+	public static final fun getResultPageBudgetExceeded (Ldev/ai/elements/harness/runtime/TaskAttempt;)Z
 	public static final fun getStreamIncomplete (Ldev/ai/elements/harness/runtime/TaskAttempt;)Z
 }
 
@@ -1136,6 +1138,7 @@ public final class dev/ai/elements/harness/runtime/TaskRouter {
 	public static synthetic fun route$default (Ldev/ai/elements/harness/runtime/TaskRouter;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun withCoordinatedContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;ILkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withHumanFeedback (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
+	public final fun withRequiredResultPages (Ldev/ai/elements/harness/runtime/TaskDependencies;Ldev/ai/elements/core/chat/ChatBackend;IILkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withRequiredResultPages (Ldev/ai/elements/harness/runtime/TaskDependencies;Ldev/ai/elements/core/chat/ChatBackend;ILkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withRequiredResults (Ldev/ai/elements/harness/runtime/TaskDependencies;Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function1;)Ldev/ai/elements/core/chat/ChatBackend;
 	public final fun withTaskContext (Ljava/lang/String;Ldev/ai/elements/core/chat/ChatBackend;)Ldev/ai/elements/core/chat/ChatBackend;
