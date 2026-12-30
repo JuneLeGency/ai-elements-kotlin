@@ -103,7 +103,7 @@ class DeliveryBudgetConsumerTest {
             override suspend fun load() = emptyList<AgentTask>()
             override suspend fun save(tasks: List<AgentTask>) = Unit
         }
-        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, _ ->
+        val runtime = TaskRuntime(this, store, policy = dev.ai.elements.harness.runtime.finalTextTaskPolicy({ TaskPolicy(allowLocalRestart = true) })) { _, _ ->
             ChatBackend { history -> flow { emit(ChatEvent.TextDelta("text", history.single().text)) } }
         }
         val submitted = runtime.submitFromMessage("chat", "local", "prompt", "sent-1")

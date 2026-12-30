@@ -91,11 +91,27 @@ fun reviewedTaskPolicy(
     return GatedPolicy(policy, existing?.waitingFor ?: { null }, existing?.grant, review)
 }
 
+/**
+ * Require a non-blank text delta after the last tool event for answer-producing tasks.
+ * [required] receives the admitted task and the collected reply, so a host can exempt
+ * file-only or structured outputs. Reinstall on restore. Does not retry a call, verify
+ * claims or replace side-effect reconciliation. Missing answers fail with [RunFailure.EMPTY_REPLY].
+ */
+fun finalTextTaskPolicy(
+    policy: (AgentTask) -> TaskPolicy,
+    required: (AgentTask, Message) -> Boolean = { _, _ -> true },
+): (AgentTask) -> TaskPolicy {
+    val existing = policy as? GatedPolicy
+    require(existing?.requiresFinalText == null)
+    return GatedPolicy(policy, existing?.waitingFor ?: { null }, existing?.grant, requiresFinalText = required)
+}
+
 internal class GatedPolicy(
     val policy: (AgentTask) -> TaskPolicy,
     val waitingFor: (AgentTask) -> String?,
     val grant: ((AgentTask) -> Boolean)?,
     val review: ((AgentTask, ToolPart) -> ReadReview)? = (policy as? GatedPolicy)?.review,
+    val requiresFinalText: ((AgentTask, Message) -> Boolean)? = (policy as? GatedPolicy)?.requiresFinalText,
 ) : (AgentTask) -> TaskPolicy {
     override fun invoke(task: AgentTask): TaskPolicy {
         check(grant?.invoke(task) != false) { "Task authorization changed" }
@@ -1253,6 +1269,10 @@ class TaskRuntime(
         private fun current(): AgentTask = find(task.id, task.runId)?.takeIf { it.isActive }
             ?: throw CancellationException("Task is no longer active")
 
+        // A provider can reuse a text part ID across tool steps. Check event order,
+        // not just the order of parts in the final projection.
+        private var finalText = false
+
         private suspend fun collectReply(): Message {
             val checkpoint = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }
             val history = if (checkpoint == null) task.messages else task.messages.dropLast(1)
@@ -1263,6 +1283,14 @@ class TaskRuntime(
                 val bound = backend(task, this@Run).withDeliveryCheck(budget::verifyGrants)
                 bound.stream(if (checkpoint == null) history.drop(task.historyStart) else emptyList()).collect { event ->
                     budget.observe(event)
+                    when (event) {
+                        is ChatEvent.TextDelta -> if (event.delta.isNotBlank()) finalText = true
+                        is ChatEvent.ToolInputStart, is ChatEvent.ToolInputDelta, is ChatEvent.ToolInputAvailable,
+                        is ChatEvent.ToolOutput, is ChatEvent.ToolError, is ChatEvent.ToolDenied,
+                        is ChatEvent.ToolApprovalRequest, is ChatEvent.ToolApproved, is ChatEvent.SubagentUpdate ->
+                            finalText = false
+                        else -> Unit
+                    }
                     if (event is ChatEvent.Error) throw IllegalStateException(event.message)
                     reply = reply.reduce(event, System.currentTimeMillis())
                     val durable = event is ChatEvent.Metadata || event is ChatEvent.Usage ||
@@ -1287,7 +1315,11 @@ class TaskRuntime(
             var readFailure: ReadFailure? = null
             val failure = try {
                 val reply = limits.timeoutMillis?.let { withTimeout(it) { collectReply() } } ?: collectReply()
-                if (reply.parts.all { it is ReasoningPart || (it is TextPart && it.text.isBlank()) }) {
+                val strict = (policy as? GatedPolicy)?.requiresFinalText?.invoke(task, reply) == true
+                if (strict && (!finalText || reply.parts.filterIsInstance<ToolPart>().any { it.isStreaming || it.preliminary })) {
+                    reason = RunFailure.EMPTY_REPLY
+                    "The provider did not return a final answer."
+                } else if (reply.parts.all { it is ReasoningPart || (it is TextPart && it.text.isBlank()) }) {
                     reason = RunFailure.EMPTY_REPLY
                     "The provider returned an empty response."
                 } else null

@@ -52,6 +52,46 @@ class TaskRuntimeTest {
 
     private fun TaskRuntime.task(id: String) = tasks.value.single { it.id == id }
 
+    @Test fun toolErrorWithOnlyAPreambleCannotFinishAnAnswerTask() = runTest {
+        val runtime = TaskRuntime(backgroundScope, MemoryStore(), policy = finalTextTaskPolicy({ TaskPolicy() })) { _, _ ->
+            ChatBackend { flowOf(
+                ChatEvent.TextDelta("t", "I will check"),
+                ChatEvent.ToolInputAvailable("a", "lookup", "{}"),
+                ChatEvent.ToolError("a", "unavailable"), ChatEvent.Finish,
+            ) }
+        }
+        val id = runtime.submit("chat", "assistant", "check")
+        val run = runtime.tasks.value.single().runId
+        val result = requireNotNull(runtime.await(id, run))
+        assertEquals(AgentTaskStatus.FAILED, result.status)
+        assertEquals("EMPTY_REPLY", result.attempts.single().failure)
+        assertEquals("unavailable", result.runSnapshot(run)!!.messages.single().parts.filterIsInstance<ToolPart>().single().errorText)
+    }
+
+    @Test fun finalTextIsPerRunAndUsesEventOrderWhileLegacyAndFileHostsStillWork() = runTest {
+        val guarded = guardedTaskPolicy(gatedTaskPolicy(finalTextTaskPolicy({ TaskPolicy() }) { _, reply ->
+            reply.parts.none { it is dev.ai.elements.core.model.FilePart }
+        }) { null }) { true }
+        val strict = reviewedTaskPolicy(guarded) { _, _ -> ReadReview.INDIVIDUAL }
+        suspend fun checkResult(expected: AgentTaskStatus, vararg events: ChatEvent, legacy: Boolean = false) {
+            val runtime = TaskRuntime(backgroundScope, MemoryStore(), policy = if (legacy) { _ -> TaskPolicy() } else strict) { _, _ ->
+                ChatBackend { flowOf(*events) }
+            }
+            val id = runtime.submit("chat", "assistant", "ask")
+            val row = requireNotNull(runtime.await(id, runtime.tasks.value.single().runId))
+            assertEquals(expected, row.status)
+        }
+        val start = ChatEvent.ToolInputAvailable("a", "lookup", "{}")
+        val failed = ChatEvent.ToolError("a", "unavailable")
+        val text = ChatEvent.TextDelta("same", "reply")
+        checkResult(AgentTaskStatus.COMPLETED, text, start, failed, text, ChatEvent.Finish)
+        checkResult(AgentTaskStatus.COMPLETED, start, failed, legacy = true)
+        checkResult(AgentTaskStatus.COMPLETED, ChatEvent.File("f", "text/plain", "file:note"))
+        checkResult(AgentTaskStatus.FAILED, start, ChatEvent.ToolOutput("a", "partial", true), text)
+        checkResult(AgentTaskStatus.FAILED, start, failed, ChatEvent.TextDelta("t", "  "), ChatEvent.Finish)
+        checkResult(AgentTaskStatus.FAILED, start, ChatEvent.ToolOutput("a", "42"), ChatEvent.Finish)
+    }
+
     @Test fun admissionKeepsThePromptAndSelectedContextTogetherOrRejectsBoth() = runTest {
         val store = MemoryStore()
         var calls = 0
