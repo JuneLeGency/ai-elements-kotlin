@@ -98,6 +98,13 @@ internal fun DeliveryPreferences.backgroundRuns(conversationId: String, tasks: L
     }
 }
 
+// Correlation for display only. Older direct tasks stored their origin in the route.
+internal fun newComposerMessageId() = "composer:" + java.util.UUID.randomUUID()
+
+internal val AgentTask.fromComposer: Boolean
+    get() = !agent.startsWith("scheduled:") && ("/composed" in agent ||
+        messages.firstOrNull()?.let { it.role == Role.USER && it.id.startsWith("composer:") } == true)
+
 // Presentation only. Never use this projection for replay, authorization or model context.
 internal fun AgentTaskView.forHistoryDisplay() = displayView(includeSummary = false)
 

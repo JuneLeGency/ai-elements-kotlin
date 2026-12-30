@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.fromComposer
+
 import dev.ai.elements.ui.icons.AiIcons
 import dev.ai.elements.demo.investigates
 import dev.ai.elements.demo.stageDeadline
@@ -107,15 +109,15 @@ internal fun timelineTasks(tasks: List<AgentTask>): List<AgentTask> {
 }
 
 /** User bubbles are created only for explicit composer sends, never for an autonomous action. */
-internal fun submittedRows(tasks: List<AgentTask>, visibleRuns: Set<String>): List<ConversationReport> =
+internal fun submittedRows(tasks: List<AgentTask>): List<ConversationReport> =
     tasks.mapNotNull { task ->
         val initial = task.attempts.firstOrNull() ?: return@mapNotNull null
-        if ("/composed" !in task.agent || initial.runId !in visibleRuns) return@mapNotNull null
+        if (!task.fromComposer) return@mapNotNull null
         val prompt = task.messages.firstOrNull()?.takeIf { it.role == Role.USER }?.text
             ?: task.goal.takeIf { task.runId == initial.runId } ?: return@mapNotNull null
         ConversationReport("asked-${initial.runId}", initial.queuedAt) {
             UserMessage(Message("request-${initial.runId}", Role.USER, listOf(TextPart("text", maskText(prompt)))),
-                modifier = Modifier.padding(bottom = 8.dp))
+                modifier = Modifier.testTag("submitted-${initial.runId}").padding(bottom = 8.dp))
         }
     }
 
@@ -222,11 +224,11 @@ internal fun reportsFor(
 ): List<ConversationReport> {
     val owned = tasks.filter { it.conversationId == conversationId }.associateBy { it.id }
     val questions = java.util.TreeSet(promptTimes)
-    owned.values.filter { "/composed" in it.agent }.forEach { questions.add(it.createdAt) }
+    owned.values.filter { it.fromComposer }.forEach { questions.add(it.createdAt) }
     return deliveries.mapNotNull { report ->
         val task = owned[report.taskId] ?: return@mapNotNull null
         if (report.conversationId != conversationId) return@mapNotNull null
-        val composed = "/composed" in task.agent && task.attempts.firstOrNull()?.runId == report.runId
+        val composed = task.fromComposer && task.attempts.firstOrNull()?.runId == report.runId
         val interleaved = questions.higher(task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {

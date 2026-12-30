@@ -90,7 +90,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         tasks.map { task ->
             if (task.isActive) {
                 val prompt = task.messages.lastOrNull { it.role == Role.USER }?.text
-                val origin = task.messages.firstOrNull()?.takeIf { "/composed" in task.agent && it.role == Role.USER }
+                val origin = task.messages.firstOrNull()?.takeIf { task.fromComposer && it.role == Role.USER }
                 task.copy(goal = prompt?.takeIf { it.isNotBlank() } ?: task.goal,
                     messages = listOfNotNull(origin), followUps = emptyList())
             } else task
@@ -418,7 +418,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             onComplete(taskAction {
-                taskRuntime.submit(parent, agent.getOrThrow(), text.trim())
+                taskRuntime.submitFromMessage(parent, agent.getOrThrow(), text.trim(), newComposerMessageId())
                 true
             })
         }
@@ -652,7 +652,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (background) {
             if (attachments.isNotEmpty() || !runtime.canDelegate || runtime.selectedDevice.value != null ||
                 agents.settings.value.onlineOwner.isNotEmpty()) return false
-            taskRuntime.submitWithContext(owner, runtime.chatTaskAgent(), text.trim(), listOf(context))
+            taskRuntime.submitFromMessage(owner, runtime.chatTaskAgent(), text.trim(), newComposerMessageId(), listOf(context))
             return true
         }
         if (chat.state.value.isBusy) return false

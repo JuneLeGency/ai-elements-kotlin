@@ -1,5 +1,7 @@
 package dev.ai.elements.demo.ui
 
+import dev.ai.elements.demo.fromComposer
+
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -377,10 +379,9 @@ private fun ChatPane(
             comparisonPair(conversationId, visibleTasks, deliveries, viewModel.runtime::coordinates)
         } else emptyList()
         val running = policy.backgroundRuns(conversationId, visibleTasks)
-        val visible = running.map { it.runId } + deliveries.filter { it.conversationId == conversationId }.map { it.runId }
-        submittedRows(currentTasks, visible.toSet()) +
+        submittedRows(currentTasks) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
-            currentTasks.filter { "/composed" in it.agent }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(),
+            currentTasks.filter { it.fromComposer }.mapNotNull { it.attempts.firstOrNull()?.runId }.toSet(),
             queuedDeadlines(visibleTasks), respond = { taskId, runId ->
             if (runId in directRuns) {
                     replyFocus.clearFocus()
@@ -491,12 +492,11 @@ private fun ChatPane(
         maybeAskForNotifications()
         if (target == SendTarget.TASK) {
             if (submittingTask != null || text.isBlank()) return
-            // Consume this draft before either Send or the keyboard can submit it a second time.
+            // Only clear an unchanged draft after durable task admission.
             val fromComposer = input == text
             submittingTask = text
-            if (fromComposer) input = ""
             viewModel.delegate(text) { accepted ->
-                if (!accepted && fromComposer && input.isEmpty()) input = text
+                if (accepted && fromComposer && input == text) input = ""
                 submittingTask = null
             }
         } else if (viewModel.send(text, attachments)) {

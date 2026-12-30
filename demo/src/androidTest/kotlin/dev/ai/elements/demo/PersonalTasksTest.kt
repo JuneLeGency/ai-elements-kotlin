@@ -10,10 +10,16 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -312,6 +318,47 @@ class PersonalTasksTest {
                         .forEach { app.tasks.cancel(it.id, it.runId) }
                     app.tasks.forgetConversation(origin)
                 }
+            }
+        }
+    }
+
+    @Test fun composerMessageSurvivesTaskDeliveryAndReopeningWithoutParentGrant() {
+        val app = resetDemoApp(ProviderProfile.Presets.first { it.kind == ProviderKind.MOCK })
+        app.settings.selectChatMode(true)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: ChatViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+            val owner = vm.conversationId.value
+            val prompt = "你能做什么呀"
+            fun task() = app.tasks.tasks.value.singleOrNull { it.conversationId == owner }
+            try {
+                compose.submitTaskText(prompt)
+                scenario.hideKeyboard()
+                compose.waitUntil(30000) { task()?.status == AgentTaskStatus.COMPLETED }
+                val row = requireNotNull(task())
+                assertFalse("/composed" in row.agent)
+                compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.runId == row.runId } }
+                val tag = "submitted-${row.runId}"
+                fun checkPrompt() {
+                    compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(tag))
+                    compose.onNode(hasText(prompt) and hasAnyAncestor(hasTestTag(tag)), true).assertIsDisplayed()
+                    assertTrue(vm.chatState.value.messages.isEmpty())
+                }
+                checkPrompt()
+                scenario.onActivity { vm.newChat() }
+                compose.waitUntil(5000) { vm.conversationId.value != owner }
+                compose.onNodeWithTag(tag).assertDoesNotExist()
+                scenario.onActivity { vm.open(owner) }
+                compose.waitUntil(5000) { vm.conversationId.value == owner }
+                checkPrompt()
+                if (app.packageName.startsWith("dev.ai.elements.demo.recovery.start")) {
+                    app.filesDir.resolve("composer-reopened.png").outputStream().use {
+                        compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                }
+            } finally {
+                runBlocking { app.tasks.forgetConversation(owner) }
+                app.settings.setPersonalMode(false)
             }
         }
     }

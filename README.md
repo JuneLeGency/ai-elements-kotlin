@@ -53,6 +53,8 @@ The development Demo can [plan integer expenses](docs/guides/personal-agent.md#p
 
 The development Demo adds [source checks](docs/guides/personal-agent.md#evidence-task). Search finds candidate links. The task compares a confirmed page with a bundled guide and preserves completed reads across process loss. The checker flags likely copies and differing quoted dates and can request a second page when evidence is weak.
 
+In development builds, [`TaskRuntime.submitFromMessage`](docs/guides/personal-agent.md#run-consent) saves the originating message ID alongside the task. The Demo keeps the user bubble visible across delivery and reopening.
+
 Development builds of `harness-planning` support [recoverable workflows](docs/guides/personal-agent.md#goal-workflow) without a UI or a task runtime dependency.
 
 [Read-only goals](docs/guides/personal-agent.md#interpreted-goal) use a host-approved tool catalog, verified receipts and a separate model assessment.

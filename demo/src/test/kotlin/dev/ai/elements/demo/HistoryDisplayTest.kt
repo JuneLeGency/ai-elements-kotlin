@@ -51,9 +51,14 @@ class HistoryDisplayTest {
         val job = AgentTask("child", "chat", "turn", "direct/parent:owner/composed", "where?", 1,
             attempts = listOf(TaskAttempt("turn", AgentTaskStatus.RUNNING, 1)))
         val rows = dev.ai.elements.demo.ui.submittedRows(
-            listOf(job, job.copy(id = "other", agent = "scheduled:worker")), setOf("turn"))
+            listOf(job, job.copy(id = "other", agent = "scheduled:worker")))
         assertEquals(listOf("asked-turn"), rows.map { it.id })
-        assertTrue(dev.ai.elements.demo.ui.submittedRows(listOf(job), emptySet()).isEmpty())
+        // The prompt outlives progress and result delivery, even with no parent grant.
+        val stored = job.copy(agent = "worker", messages = listOf(
+            Message("composer:123", Role.USER, listOf(TextPart("text", "你能做什么呀")))))
+        for (row in listOf(job, stored, stored.copy(status = AgentTaskStatus.FAILED))) {
+            assertEquals(listOf("asked-turn"), dev.ai.elements.demo.ui.submittedRows(listOf(row)).map { it.id })
+        }
         assertTrue(job.messages.isEmpty())
     }
 

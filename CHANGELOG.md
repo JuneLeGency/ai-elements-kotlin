@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Keep submitted chat prompts visible independently of background progress and delivery. Preserve the first message ID on task admission. Inline question and option schemas for adapters without JSON reference support.
+
 - Add separate opt-in for exact-page reads in direct chat. Refine long messages, Markdown, welcome suggestions and task transcripts.
 
 - Add host-controlled read review, optional exact-page preauthorization and one confirmation for concurrent reads in the same chat.

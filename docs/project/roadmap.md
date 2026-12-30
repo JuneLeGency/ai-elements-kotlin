@@ -1,5 +1,7 @@
 # Roadmap
 
+Composer prompts survive task delivery without requiring parent grants. Question schemas now inline required question and option fields for adapters without reference support.
+
 Optional read review supports exact-page preauthorization and grouped confirmation in one conversation.
 
 ✅ **[Run-scoped approvals](../guides/personal-agent.md#run-consent)** · Both Qwen4 variants read two public files on one host with one approval per run on Xiaomi Mi 9. The second read used a scoped receipt. Chat shows automatic reads and separate goal review results.
