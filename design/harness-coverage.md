@@ -2,6 +2,26 @@
 
 2026-12-20 · 基于 [Mika 5e59d28](https://github.com/wangzan101/Mika/blob/5e59d28732914bfdd0b0ceb4e105c9a541022af1/README.md) 和 [OpenMinis 91901db](https://github.com/OpenMinis/OpenMinis/blob/91901db77349579890c2449d607a19e93caf5274/README.md) 的本机源码快照。仅核对选定机制和本项目的行为证据，未运行两款应用。PhoneUse、无障碍、悬浮窗、厂商通知样式和私有通信协议不计入此对照。
 
+<a id="baseline-20261230"></a>
+
+## 2026-12-30 更新 · 主线快照与首项缺口
+
+历史表保留原提交便于复查。本次对照官方主线，未运行对手产品，不能从代码量推算覆盖百分比或宣布整体超越。
+
+| 参考基线 | 观察 | 本项目取舍 |
+|---|---|---|
+| [Mika 530dbc8b](https://github.com/wangzan101/Mika/tree/530dbc8b28dcad41811c4969579f4498bd8fe04b) | 相比历史基线新增 402 个提交。[DeskTaskPort](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/frontdesk/DeskTaskPort.kt) 区分启动、排队、失败与追加输入。[收尾轮](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/agent/AgentLoopFinish.kt#L152) 拒绝空文本、继续调用和长度截断 | 独立保留用户发言与任务回执。先处理没有最终文本的误报，长度截断尚待统一建模 |
+| [OpenMinis 91901db](https://github.com/OpenMinis/OpenMinis/tree/91901db77349579890c2449d607a19e93caf5274) | 主线与历史快照一致。[父子关联](https://github.com/OpenMinis/OpenMinis/blob/91901db77349579890c2449d607a19e93caf5274/src/android/app/src/main/java/com/openminis/app/agent/jobs/AgentJobRegistry.kt#L72) 保留父会话和调用 ID。[终止分类](https://github.com/OpenMinis/OpenMinis/blob/91901db77349579890c2449d607a19e93caf5274/src/android/app/src/main/java/com/openminis/app/agent/jobs/SubAgentTermination.kt#L313) 在完成之前检查截断 | 当前以原会话、任务和轮次约束投递。下一项补强结构化来源关联和迟到回执 |
+| Pydantic AI [输出验证](https://pydantic.dev/docs/ai/output/) 与 [步骤持久化](https://pydantic.dev/docs/ai/harness/step-persistence/) | 验证输出和持久化副作用各有职责，恢复快照不等于可以重放未知操作 | 任务运行时只验证终态结构。宿主决定何时接受文件或其他输出。没有自动重试、额外模型请求或写权限 |
+
+复现：后端先返回一句前言，随后工具失败，流正常结束。原实现将该轮判为完成。启用 `finalTextTaskPolicy` 后，按事件顺序检查最后一次工具事件之后的非空文本与未完工具；未通过的轮次归为 `EMPTY_REPLY`，保留执行记录并阻止自动追加。对复用文本 ID 的后端，同一文本块的新片段仍可形成最终回答。该规则无法判定事实正确、回答是否被截断或工具副作用是否真实完成。
+
+### 首轮复核记录
+
+- `TaskRuntimeTest.toolErrorWithOnlyAPreambleCannotFinishAnAnswerTask` 先失败，启用策略后通过。测试也覆盖同 ID 后续文本、无结果、文件和旧策略兼容。
+- 小米 9 隔离包使用本机 Ollama 协议回放。工具计算得到 20，后端没有给最终文本。断言工具成功保留、任务失败、摘要不含前言、无重复告警。含经典模式、人工决策、追问、撤权与个人助理委派的十项用例通过。未进行同模型竞品测试，没有成本或速度领先结论。
+- 本地 Maven 消费方、API 基线、Lint 通过。云端基线 058b74a4 在模型筛选后点击时未选中 Gamma。增加坐标稳定检查后小米 9 连续三次通过，云端待复跑。
+
 ## 用户路径和覆盖边界
 
 “可用”表示表内限定流程有实现和测试。“部分”列出差异。“待做”保留明确的验收入口。各项不能相加推断整个产品的覆盖率。0.7.0 之后的更新均为开发版。

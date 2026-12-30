@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add optional final-text checks for background chat workers. Keep partial transcripts available for inspection without presenting a tool receipt as a finished answer.
+
 - Public `PendingReply` supports UI-only hosts. `TaskRouter.capability` can select a wait or decline per dispatch. Personal AUTO mode distinguishes explicit background commands from model-selected delegation.
 
 - Use a tappable typing indicator for a single waiting reply and keep progress controls out of the composer when the same turn is already visible.

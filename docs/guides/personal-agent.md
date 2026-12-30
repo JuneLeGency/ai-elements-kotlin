@@ -8,6 +8,8 @@ Version 0.6.0 exposes up to six distinct web sources for the completed run throu
 
 ## Developer preview · Conversational handoff { #conversational-handoff }
 
+Use `finalTextTaskPolicy(base)` when a task owes a textual answer after its last tool event. Missing output or unsettled tools cause `EMPTY_REPLY` and never trigger automatic replay. The optional predicate receives the admitted task and collected reply. Return false for a separate trusted output contract such as a verified file. Reinstall on restore. This check cannot prove factual correctness or detect every provider truncation.
+
 In the Demo choose **Personal assistant**, then **Let the agent choose** in the mode menu. This is opt-in. Classic chat and explicit background mode keep their original routing. A direct model can answer ordinary questions without a worker. A recognized text command such as `background: compare the reports` takes the host path. The app returns a local acknowledgement only after durable dispatch. In other cases the front desk chooses whether to delegate and writes its reply from the receipt. A receipt never proves completion.
 
 Use the wait callback on `TaskRouter.capability` to decide before each dispatch. Return `null` to decline, `0L` for an immediate receipt or a positive number of milliseconds for a bounded foreground wait. Treat the goal as untrusted input. The registered worker key stays fixed. Enforce revocation with `guardedTaskPolicy` and recheck the audience at delivery. Existing fixed waits work unchanged.
