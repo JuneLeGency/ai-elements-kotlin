@@ -68,6 +68,13 @@ class ConversationReport(val id: String, val createdAt: Long, val content: @Comp
 /** Supply reports belonging to this conversation only. Repeated IDs replace the earlier content. */
 val LocalConversationReports = staticCompositionLocalOf<List<ConversationReport>> { emptyList() }
 
+/**
+ * Vertical alignment when messages and reports fit in the viewport. Defaults to [Alignment.Bottom].
+ * Provide [Alignment.Top] around [Chat], [PersonalAgentChat] or [Conversation] for a top-aligned thread.
+ * This does not change the initial scroll position of long threads or stream following.
+ */
+val LocalConversationAlignment = staticCompositionLocalOf<Alignment.Vertical> { Alignment.Bottom }
+
 /** Insert reports after the preceding message, without giving them language-model actions. */
 private fun LazyListScope.reports(rows: List<ConversationReport>?, width: androidx.compose.ui.unit.Dp) {
     rows?.forEach { report ->
@@ -163,7 +170,7 @@ fun Conversation(
                 LazyColumn(
                     state = listState,
                     contentPadding = contentPadding,
-                    verticalArrangement = Arrangement.Bottom,
+                    verticalArrangement = Arrangement.aligned(LocalConversationAlignment.current),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.fillMaxSize().testTag("conversation"),
                 ) {

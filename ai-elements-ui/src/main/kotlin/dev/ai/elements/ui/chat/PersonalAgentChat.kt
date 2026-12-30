@@ -44,6 +44,8 @@ import kotlinx.coroutines.launch
  *
  * [onDelegate] submits a prompt to the host and returns true once accepted. The host keeps the
  * work alive beyond the composition. The standard Send and Stop buttons operate on [controller].
+ *
+ * See [LocalConversationAlignment] for short conversations.
  */
 @Composable
 fun PersonalAgentChat(

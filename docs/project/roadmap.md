@@ -1,5 +1,7 @@
 # Roadmap
 
+The Demo now starts short conversations at the top. [Configure alignment](../guides/customizing.md#short-conversations) independently of stream following.
+
 Classified delivery preserves attempts across process exit. Demo chat retries can wake independently during notification quiet hours. See [recovery tests](../develop/testing.md#lost-acknowledgement).
 
 The Demo links exhausted chat delivery to the original run. A later report replaces this local notice. Android recovery tests now include revocation and a second interruption after proof is saved.

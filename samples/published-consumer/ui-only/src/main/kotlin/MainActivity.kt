@@ -12,6 +12,8 @@ import dev.ai.elements.ui.chat.AgentTimeline
 import dev.ai.elements.ui.chat.AgentTimelineStep
 import dev.ai.elements.ui.chat.AgentToolInspection
 import dev.ai.elements.ui.chat.LocalToolResultActions
+import dev.ai.elements.ui.chat.LocalConversationAlignment
+import androidx.compose.ui.Alignment
 import dev.ai.elements.ui.chat.ToolResultAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.TextButton
@@ -91,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     } else if (expanded) AgentRunTranscript(task)
                     else CompositionLocalProvider(dev.ai.elements.ui.chat.LocalToolSummary provides { part ->
                         if (part.name == "read_note") dev.ai.elements.ui.chat.ToolSummary("Read note") else null
-                    }, LocalToolResultActions provides mapOf(
+                    }, LocalConversationAlignment provides Alignment.Top, LocalToolResultActions provides mapOf(
                         "read_note" to ToolResultAction { TextButton({ expanded = true }) { Text("View report") } },
                     )) { Chat(chat) }
                 }

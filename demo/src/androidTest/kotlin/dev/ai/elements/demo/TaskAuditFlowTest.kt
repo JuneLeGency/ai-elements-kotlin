@@ -85,7 +85,9 @@ class TaskAuditFlowTest {
                         val tag = "chat-undelivered-${done.runId}"
                         compose.waitUntilAtLeastOneExists(hasTestTag(tag), 12000)
                         compose.onAllNodesWithTag(tag).assertCountEquals(1)
-                        compose.onNodeWithTag("submitted-${done.runId}").assertIsDisplayed()
+                        val prompt = compose.onNodeWithTag("submitted-${done.runId}").assertIsDisplayed().getBoundsInRoot()
+                        val viewport = compose.onNodeWithTag("conversation").getBoundsInRoot()
+                        assertTrue((prompt.top - viewport.top).value in 0f..48f)
                         compose.onNodeWithText("UNCONFIRMED_BODY", substring = true, useUnmergedTree = true).assertDoesNotExist()
                         assertTrue(app.personalAutomation.reports.value.none { it.runId == done.runId })
                         app.filesDir.resolve("audit-undelivered.png").outputStream().use {

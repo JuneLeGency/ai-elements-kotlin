@@ -374,6 +374,7 @@ public final class dev/ai/elements/ui/chat/ConversationControlsKt {
 
 public final class dev/ai/elements/ui/chat/ConversationKt {
 	public static final fun Conversation-qmNWa6M (Ldev/ai/elements/core/chat/ChatState;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;FLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
+	public static final fun getLocalConversationAlignment ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalConversationReports ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 

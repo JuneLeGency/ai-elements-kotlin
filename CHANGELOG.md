@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Configure short chat alignment through `LocalConversationAlignment`. The Demo starts at the top. Library callers retain bottom alignment by default.
+
 - Link an unconfirmed Demo chat delivery to the original run when the bound recipient still has access. A late report replaces the local notice.
 
 - Persist classified delivery attempts before sending. Preserve backoff across cancellation, process exit and quiet-hour edits. Ignore acknowledgements after deletion and keep Demo chat retries independent of silent notifications.

@@ -51,6 +51,8 @@ fun rememberChat(backend: (ToolApprover) -> ChatBackend): ChatController {
  * Replies that browse, run commands or edit files show the agent's computer ([AgentComputerCard],
  * [AgentComputerPanel]): beside the chat when it is wide enough, in a bottom sheet otherwise.
  * With [replay] (e.g. `AgUiEventLog.replayOf`), a run can be replayed from its recorded events.
+ *
+ * See [LocalConversationAlignment] for short conversations.
  */
 @Composable
 fun Chat(

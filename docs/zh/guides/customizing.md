@@ -2,6 +2,14 @@
 
 组件与协议无关：它们渲染聊天模型（`ToolPart.kind` / `source`、数据 part 和消息），不论模型由哪个 backend 生成。可在整个应用中定制渲染，不必 fork `Conversation`。
 
+## 短对话从哪里开始
+
+开发版 `ai-elements-ui` 新增 `dev.ai.elements.ui.chat.LocalConversationAlignment`。库默认保留 `Alignment.Bottom`。用 `Alignment.Top` 可以像 Demo 一样从顶部开始，也可选 `Alignment.CenterVertically` 居中。把配置包在 `Chat`、`PersonalAgentChat` 或 `Conversation` 外层。只有列表未占满可用高度时，消息和任务回报才一起移动。长对话打开时仍定位到最新消息，上滑阅读会暂停跟随流式输出。输入框位置不变。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:chat-alignment"
+```
+
 ## 渲染器
 
 `LocalAiElementsRenderers` 可替换 part 的渲染方式：

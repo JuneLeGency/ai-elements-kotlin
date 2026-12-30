@@ -99,6 +99,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版支持[引用消息、工具结果、任务和文件版本](docs/zh/guides/elements.md#prompt-references)，工具卡可按语义展示摘要。
 
+开发版可用 `LocalConversationAlignment` [设置短对话顶部、居中或底部对齐](docs/zh/guides/customizing.md)。
+
 开发版支持[统一时间线、工具定位和结果操作](docs/zh/guides/elements.md#agent-timeline)。纯 UI 应用可单独接入。
 
 开发版 UI 组件 `InputDraftCard` 支持[在多个待办间切换时保留未提交的回答](docs/zh/guides/human-in-the-loop.md)。

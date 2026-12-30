@@ -4,6 +4,14 @@ Elements are protocol-independent: they render the chat model (`ToolPart.kind` /
 parts, messages), whichever backend produced it. Customize how things render app-wide, without
 forking `Conversation`.
 
+## Short conversations
+
+The development build of `ai-elements-ui` adds `dev.ai.elements.ui.chat.LocalConversationAlignment`. The default is `Alignment.Bottom` for compatibility. Use `Alignment.Top` like the Demo or `Alignment.CenterVertically` for a centered thread. Supply the value around `Chat`, `PersonalAgentChat` or `Conversation`. This moves messages and reports together within the available space. Long conversations still open at the latest message. Scrolling up pauses stream following. The composer stays in place.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:chat-alignment"
+```
+
 ## Renderers
 
 `LocalAiElementsRenderers` replaces how parts render:

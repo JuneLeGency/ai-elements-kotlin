@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import dev.ai.elements.ui.chat.LocalConversationAlignment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,6 +142,15 @@ import java.io.File
 
 // The code shown on the documentation site (docs/, `--8<--` sections) and in the README, compiled
 // with the demo so it cannot rot. Keep each section self-explanatory: it is read out of context.
+
+// --8<-- [start:chat-alignment]
+@Composable
+fun TopAlignedChat(controller: ChatController) {
+    CompositionLocalProvider(LocalConversationAlignment provides Alignment.Top) {
+        Chat(controller)
+    }
+}
+// --8<-- [end:chat-alignment]
 
 // --8<-- [start:style-chat]
 @Composable

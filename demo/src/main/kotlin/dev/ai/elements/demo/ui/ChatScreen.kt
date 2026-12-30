@@ -120,6 +120,7 @@ import dev.ai.elements.ui.chat.AgentComputerState
 import dev.ai.elements.ui.chat.ChatEmptyState
 import dev.ai.elements.ui.chat.Conversation
 import dev.ai.elements.ui.chat.LocalConversationReports
+import dev.ai.elements.ui.chat.LocalConversationAlignment
 import dev.ai.elements.ui.chat.LocalToolResultActions
 import dev.ai.elements.ui.chat.ToolResultAction
 import dev.ai.elements.ui.chat.LocalSuggestionIcon
@@ -660,6 +661,7 @@ private fun ChatPane(
                             } }
                         }
                         CompositionLocalProvider(LocalConversationReports provides combinedReports,
+                            LocalConversationAlignment provides Alignment.Top,
                             LocalReferenceDraft provides references.takeIf { canReference },
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
