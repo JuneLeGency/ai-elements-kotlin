@@ -117,4 +117,6 @@
     <string name="reply_incomplete">応答が中断されました。再試行前に実行履歴を確認してください。</string>
     <string name="chat_incomplete">応答が中断され、内容が欠けている可能性があります。</string>
     <string name="detail_incomplete">完了を確認できません。再試行前に実行済みの手順を確認してください。</string>
+    <string name="reply_read_limit">レポートが長すぎて全文を確認できませんでした。比較したい箇所をそれぞれ送ってください。</string>
+    <string name="detail_read_limit">読み取り上限を超えたため、モデルにはリクエストを送信していません。</string>
 </resources>

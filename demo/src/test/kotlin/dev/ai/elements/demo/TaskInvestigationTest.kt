@@ -47,6 +47,15 @@ class TaskInvestigationTest {
         assertEquals(listOf(usage) + later, collect(before + later))
     }
 
+    @Test fun deliveredInvestigationExcludesProseBeforeTheFormButKeepsTheTrace() {
+        val question = dev.ai.elements.core.model.ToolPart("q", AskUser.TOOL_NAME,
+            dev.ai.elements.core.model.ToolState.OUTPUT_AVAILABLE, "{}", output = "choice")
+        val reply = Message("m", Role.ASSISTANT, listOf(TextPart("start", "preliminary"), question, TextPart("end", "42")))
+        assertEquals("42", reply.investigationAnswer())
+        assertTrue("preliminary" in reply.text)
+        assertTrue(reply.copy(parts = reply.parts.dropLast(1)).investigationAnswer().isEmpty())
+    }
+
     @Test fun ordinaryAnswersAndUnrelatedEventsSurvive() {
         for (events in listOf(listOf(draft), listOf(draft, ChatEvent.Finish),
             listOf(draft, ask, reminder.copy(id = "other")), listOf(draft, ask, ChatEvent.ToolError("q", "error")),
@@ -56,7 +65,7 @@ class TaskInvestigationTest {
         }
     }
 
-    @Test fun repeatedOrUnavailableReadsCannotPromptOrSpendTheDecisionCheck() = runBlocking<Unit> {
+    @Test fun firstValidQuestionAfterEveryReadReachesTheUserExactlyOnce() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()
             override suspend fun save(tasks: List<AgentTask>) = Unit
@@ -101,7 +110,8 @@ class TaskInvestigationTest {
             assertEquals(CHECK_REQUIRED_REPORTS, attempt())
             secondGranted = true
             assertTrue("original-b" in consult(2))
-            assertEquals(CHECK_DECISION, attempt())
+            val question = tools.single { it.name == AskUser.TOOL_NAME }
+            assertTrue(runCatching { question.execute(JsonObject(emptyMap())) }.isFailure)
             assertEquals(0, forms)
             assertEquals(AskUser.DECLINED, attempt())
             assertTrue(attempt().startsWith("No further question"))

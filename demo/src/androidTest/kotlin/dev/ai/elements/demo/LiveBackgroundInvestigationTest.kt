@@ -109,23 +109,35 @@ class LiveBackgroundInvestigationTest {
                 assertEquals(3, rows().size)
                 assertTrue(rows().all { it.attempts.size == 1 })
                 assertEquals(AgentTaskStatus.COMPLETED, report.status)
-                rows().forEach { it.messages.assertToolTrace() }
+                val deferred = task.messages.flatMap { it.parts }.filterIsInstance<ToolPart>().filter {
+                    it.state == dev.ai.elements.core.model.ToolState.OUTPUT_DENIED && it.errorText == CHECK_REQUIRED_REPORTS
+                }
+                assertTrue(deferred.all { file && it.name == "read_file" && it.output == null })
+                sources.forEach { it.messages.assertToolTrace() }
+                task.messages.assertToolTrace(deferred.map { it.state })
                 val attempts = task.messages.last().parts.filterIsInstance<ToolPart>()
                 val paged = args.getString("longReports") == "yes"
                 val reads = attempts.filter { it.name == "read_task_result" }
                 assertTrue(reads.all { it.output == "Task result consulted for this turn." })
                 if (paged) {
                     val order = reads.map { kotlinx.serialization.json.Json.parseToJsonElement(it.input).jsonObject["source"].toString() }
-                    assertEquals(listOf("1", "1", "2", "2"), order.sorted())
-                    assertTrue(sources.all { it.messages.last().text.length > 6000 })
+                    val uneven = args.getString("uneven") == "yes"
+                    val sizes = sources.map { it.messages.last().text.length }
+                    if (uneven) {
+                        assertEquals(listOf("1", "1", "1", "2"), order.sorted())
+                        assertTrue(sizes[0] in 12001..18000 && sizes[1] in 1..6000)
+                    } else {
+                        assertEquals(listOf("1", "1", "2", "2"), order.sorted())
+                        assertTrue(sizes.all { it in 6001..12000 })
+                    }
                 }
-                assertTrue(attempts.count { it.output == CHECK_DECISION } <= 1)
-                val calls = attempts.filterNot { it.output == CHECK_REQUIRED_REPORTS || it.output == CHECK_DECISION }
+                val calls = attempts.filterNot { it.output == CHECK_REQUIRED_REPORTS || it in deferred }
                 assertEquals(List(if (paged) 4 else 2) { "read_task_result" } +
                     (if (ask) listOf("ask_user_question") else if (file) listOf("read_file") else emptyList()), calls.map { it.name })
                 val expected = if (ask) selected else args.getString("joint")!!
                 assertEquals(expected, Regex("[0-9]+").findAll(report.summary).lastOrNull()?.value)
                 inst.sendStatus(2, android.os.Bundle().apply {
+                    putInt("deferredReads", deferred.size)
                     putString("conflictRead", "verified=true exact=${report.summary.trim() == expected}")
                 })
                 assertEquals(expected, report.summary.trim())

@@ -81,7 +81,9 @@ Use `--unattended resolve` or `--unattended ask` instead of `--conflict` on a di
 
 The test then submits a follow-up. Two synthetic reports disagree. The live parent must consult both originals. In the first case they share a final determination. In the second, the parent must ask one structured question and use a simulated user response. `preflight` indicates a question returned for evidence before display. `clarified` indicates receipt of a form answer. This tests the runtime without driving the form UI.
 
-Add `--long-reports` to any of the three background checks below. Each report puts its verification code and decision after the first 6,000 characters. The relay compares each page with the source, checks the run IDs and refuses early answers or actions. The device checks tool outcomes and that only receipts remain in the parent’s tool history.
+Run `python3 tools/replay-early-read.py --serial "$SERIAL"` on the same dedicated fixture to inject an early file request without a model service. The replay expects a denied prerequisite before any user approval, all four pages in order per source, one approved file read and an exact answer without preliminary analysis.
+
+Use `--uneven-reports` to test a three-page source alongside a one-page source. Add `--long-reports` to any of the three background checks below. Each report puts its verification code and decision after the first 6,000 characters. The relay compares each page with the source, checks the run IDs and refuses early answers or actions. The device checks tool outcomes and that only receipts remain in the parent’s tool history.
 
 Use `--background resolve`, `--background ask` or `--background file` for a single submitted verification goal. The fixture clock advances from 23:59 to 09:00 the next day through the normal deadline handler. These trials cover sufficient evidence, a missing decision and an approved synthetic workspace file. Answers and approvals use the original chat interface programmatically. The trials do not exercise overnight OS wake-up or UI clicks.
 

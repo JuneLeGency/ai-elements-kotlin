@@ -6,10 +6,17 @@ import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.TextPart
+import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.harness.runtime.AgentTask
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonObject
+
+/** Keep the full trace for inspection, but deliver only prose after the last investigation tool. */
+internal fun Message.investigationAnswer(): String =
+    parts.drop(parts.indexOfLast { it is ToolPart } + 1).filterIsInstance<TextPart>().joinToString("\n\n") { it.text }
 
 internal const val PARENT_RESULT_LIMIT = 3
 
@@ -32,19 +39,14 @@ internal const val CHECK_REPORTS = "Evidence check required. No question was sho
 
 internal const val CHECK_REQUIRED_REPORTS = "Evidence check required. No question was shown. " +
     "Read the missing original with read_task_result now. Both source 1 and source 2 must succeed. " +
-    "Repeat a source only when hasNextPage is true. If a required result is unavailable, stop without guessing."
-
-internal const val CHECK_DECISION = "Decision check. No question was shown. Compare the two original results " +
-    "against the user's decision rule now. If both support a common final determination, return it directly " +
-    "in the requested format. Do not seek approval for analysis. If a material choice remains unresolved, " +
-    "call ask_user_question again now. Do not repeat reads or guess."
+    "Repeat a source while hasNextPage is true. After the last page, reconsider the next action. " +
+    "If a required result is unavailable, stop without guessing."
 
 /** Decision policy for the personal assistant. Ordinary chat keeps its own clarification policy. */
 internal fun taskInvestigation(
     reader: AgentTool, requiredResultsRead: (suspend () -> Boolean)? = null, hasComparison: () -> Boolean,
 ): StaticCapability {
     val reviewOffered = AtomicBoolean()
-    val decisionChecked = AtomicBoolean()
     val prompted = AtomicBoolean()
     val read = object : AgentTool by reader {
         override suspend fun execute(arguments: JsonObject): String {
@@ -55,7 +57,9 @@ internal fun taskInvestigation(
     }
     val question = object : AgentTool by AskUser.tool {
         override val description = "Ask for a missing user decision. For conflicts, ONLY after reading both " +
-            "original results with read_task_result. Never ask based on truncated summaries."
+            "original results with read_task_result. Never ask based on truncated summaries. " +
+            "If both originals satisfy the decision rule, answer directly. If the rule reserves an " +
+            "unresolved choice for the user, ask now and wait for their answer."
         override suspend fun execute(arguments: JsonObject): String {
             if (requiredResultsRead != null || hasComparison()) {
                 if (requiredResultsRead != null) {
@@ -63,7 +67,6 @@ internal fun taskInvestigation(
                 } else if (reviewOffered.compareAndSet(false, true)) return CHECK_REPORTS
                 // Invalid arguments are not a user interaction. Let the model repair them.
                 dev.ai.elements.core.agent.askUserQuestions(arguments)
-                if (requiredResultsRead != null && decisionChecked.compareAndSet(false, true)) return CHECK_DECISION
                 if (!prompted.compareAndSet(false, true)) return "No further question. Leave the decision unresolved."
             }
             return AskUser.tool.execute(arguments)

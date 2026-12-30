@@ -2,6 +2,10 @@
 
 ## (unreleased)
 
+- Check local tool prerequisites before approval with `ChatBackend.withToolPrerequisite`. The Demo no longer asks the model to repeat a valid decision request. Investigation reports keep only the final answer while the execution trace retains intermediate text.
+
+- Allow a shared page budget for pinned results. Preserve the limit reason across task reloads and show guidance in Demo chat before retrying an oversized comparison.
+
 - Opt in to bounded full-text reads with `TaskRouter.withRequiredResultPages`. Background investigations in the Demo require all pages before asking for a decision or returning an answer.
 
 - Expose `TaskRouter.hasReadResults` for turn-scoped read checks. Demo background investigations defer user questions until both authorized source runs have been read.

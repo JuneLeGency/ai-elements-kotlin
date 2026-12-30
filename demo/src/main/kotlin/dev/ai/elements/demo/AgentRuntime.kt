@@ -22,6 +22,7 @@ import dev.ai.elements.a2a.asSubAgent
 import dev.ai.elements.acp.AcpAgent
 import dev.ai.elements.acp.AcpBackend
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.withToolPrerequisite
 import dev.ai.elements.core.agent.AskUser
 import dev.ai.elements.core.agent.BuiltinTools
 import dev.ai.elements.core.agent.Capability
@@ -1002,14 +1003,17 @@ class AgentRuntime(
                         "decision rule yourself. When both originals support the same qualifying evidence, use it " +
                         "immediately even if preliminary values disagree. Do NOT request confirmation of a resolved " +
                         "draft. Only ask when the decision cannot be made from the available evidence. " +
-                        "Use approved extra sources only when relevant. Never upload private data. " +
+                        "Read every page of BOTH reports before requesting any extra source. Never upload private data. " +
                         "Emit no progress prose. Respect the requested final format exactly.",
                     tools = tools,
                 ))
             })
             val decisions = investigationApprover(task, taskRuntime().tasks, approver)
-            val backend = agent.backend(decisions).reviewFirstQuestion().guardModelRequests(::live)
-            val scoped = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 2, permitted = ::source)
+            val additional = tools.mapTo(mutableSetOf()) { it.name }
+            val backend = agent.backend(decisions).reviewFirstQuestion().withToolPrerequisite { name ->
+                if (name in additional && !router.hasReadResults(plan)) CHECK_REQUIRED_REPORTS else null
+            }.guardModelRequests(::live)
+            val scoped = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 3, maxTotalPages = 4, permitted = ::source)
             emitAll(scoped.stream(listOf(history.last())))
             check(live())
             return@flow

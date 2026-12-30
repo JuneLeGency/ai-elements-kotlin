@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import dev.ai.elements.core.chat.AgentTaskStatus
+import dev.ai.elements.harness.runtime.resultPageBudgetExceeded
 import dev.ai.elements.core.config.ProviderKind
 import dev.ai.elements.core.config.ProviderProfile
 import dev.ai.elements.core.model.Message
@@ -39,6 +40,69 @@ internal fun List<Message>.assertToolTrace(expectedProblems: List<ToolState> = e
 @OptIn(ExperimentalTestApi::class)
 class TaskAuditFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun oversizedInvestigationOffersNarrowingWithoutSendingAPartialComparison() = runBlocking<Unit> {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 25000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            val replay = async(Dispatchers.IO) {
+                for (size in listOf(12001, 6001)) {
+                    val text = "项目记录".repeat(size / 4) + "末尾"
+                    server.ollamaReply(200, """{"message":{"role":"assistant","content":"$text"},"done":true}""")
+                }
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+                    try {
+                        val sources = listOf("甲方记录", "乙方记录").map { label ->
+                            val id = app.tasks.submit(owner, app.runtime.chatTaskAgent(), label)
+                            compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.taskId == id } }
+                            rows().single { it.id == id }
+                        }
+                        replay.await()
+                        val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture(owner, sources)
+                        val id = app.tasks.submit(owner, app.runtime.goalRoute(plan, false, investigateAt = 0L), "核对双方的结论")
+                        compose.waitUntil(15000) { app.personalAutomation.reports.value.any { it.taskId == id } }
+                        val failed = rows().single { it.id == id }
+                        assertEquals(AgentTaskStatus.FAILED, failed.status)
+                        assertTrue(failed.attempts.single().resultPageBudgetExceeded)
+                        assertEquals(0, failed.attempts.single().toolCalls)
+                        assertFalse(failed.restartable)
+                        val tag = "chat-report-${failed.runId}"
+                        compose.onNodeWithTag("conversation").performScrollToNode(hasTestTag(tag))
+                        compose.onNodeWithText(app.getString(R.string.reply_read_limit), useUnmergedTree = true).assertIsDisplayed()
+                        compose.onNodeWithTag("restart-task").assertDoesNotExist()
+                        compose.onNodeWithTag("coord-summary")
+                            .assertContentDescriptionEquals(app.getString(R.string.coord_summary)).assertIsDisplayed()
+                        compose.onNodeWithText(app.getString(R.string.stage_suggest_repair), substring = true,
+                            useUnmergedTree = true).assertDoesNotExist()
+                        app.filesDir.resolve("audit-budget.png").outputStream().use {
+                            check(compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                        compose.onNodeWithTag("details-${failed.runId}").performClick()
+                        compose.waitUntilAtLeastOneExists(hasTestTag("run-detail-${failed.runId}"), 10000)
+                        compose.onNodeWithText(app.getString(R.string.detail_read_limit), useUnmergedTree = true).assertExists()
+                    } finally {
+                        rows().forEach { app.personalAutomation.forget(it.id) }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                server.close()
+                replay.cancel()
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
 
     @Test fun unconfirmedChatDeliveryLinksToOriginalRunWithoutExposingAnswer() = runBlocking<Unit> {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext

@@ -95,7 +95,7 @@ Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to 
 
 **Development build** · [Attach an exact source to the next turn](docs/guides/elements.md#prompt-references) and present tool summaries without printing raw arguments in a collapsed card.
 
-**Development build** · Use [`TaskRouter.hasReadResults`](docs/guides/personal-agent.md) to check the current turn’s authorized reads before requesting a decision. For longer results use `withRequiredResultPages`.
+**Development build** · Use [`TaskRouter.hasReadResults`](docs/guides/personal-agent.md) to check the current turn’s authorized reads before requesting a decision. Use `withRequiredResultPages` with per-source and optional total limits for longer results. Check prerequisites before tool approval with `withToolPrerequisite`.
 
 **Development build** · [Reconcile a local report](docs/guides/personal-agent.md) with `TaskOutbox.confirmLocalDelivery` after an interrupted acknowledgement.
 

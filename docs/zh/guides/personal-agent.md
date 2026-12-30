@@ -437,7 +437,9 @@ Demo 支持精确 ID 或完整任务描述。遇到同名任务时，会弹出�
 
 **开发版。** 在工具执行期间，可先调用 `router.hasReadResults(dependencies)`，再决定是否请用户裁决冲突。接口校验当前回复轮次、路由器、会话、指定任务轮次和实时读取授权。离开本轮、读取授权失效或漏读任一来源均返回 false。重复读取同一个来源不能满足双来源要求。宿主决定继续调查还是提问，读取到的内容可能仍是节选，不能据此断言事实已经核实。
 
-**开发版可选完整读取。** 对同一路由器的 `resultReader` 使用 `router.withRequiredResultPages(dependencies, backend, maxPagesPerResult = 2, permitted = mayRead)`。可指定一到两个轮次，每份允许 1–4 页。每次调用前进一页，最多 6000 个 UTF-16 代码单元，不拆分代理对。提示模型在 `hasNextPage` 为真时用原参数继续读取。多页结果从第 1 页开始，新一轮对话重新计数。每页复核权限。任一来源超过页数上限时，在启动后端之前停止。此模式下 `hasReadResults` 只在全部指定页面读完后才返回真。调用次数和上下文预算需要另行设置。范围仅限最后一条助理消息的正文，不含文件。Demo 后台调查为每份报告预留两页。
+**开发版工具审批前检查。** 在路由器包裹的本地后端上使用 `dev.ai.elements.core.agent.withToolPrerequisite`。返回公开原因可暂缓该调用，返回 null 则继续正常审批。Demo 在追加读取文件、知识库或网页前检查 `router.hasReadResults(plan)`，同时保留满足前置条件所需的原始报告读取工具。暂缓的调用在历史中显示为拒绝，可能占用一次工具调用额度，不会询问用户、执行工具或授予权限。适用于 `runTool` 和 `runToolWithContent`，其他自定义循环需自行检查。
+
+**开发版可选完整读取。** 对同一路由器的 `resultReader` 使用 `router.withRequiredResultPages(dependencies, backend, maxPagesPerResult = 2, permitted = mayRead)`。可指定一到两个轮次，每份允许 1–4 页。每次调用前进一页，最多 6000 个 UTF-16 代码单元，不拆分代理对。提示模型在 `hasNextPage` 为真时用原参数继续读取。多页结果从第 1 页开始，新一轮对话重新计数。每页复核权限。任一来源超过页数上限时，在启动后端之前停止。此模式下 `hasReadResults` 只在全部指定页面读完后才返回真。调用次数和上下文预算需要另行设置。范围仅限最后一条助理消息的正文，不含文件。Demo 后台调查使用 `maxPagesPerResult = 3, maxTotalPages = 4`，三页报告和一页报告也能一起核对。原重载仍逐份限制。可用 `ChatBackendException.resultPageBudgetExceeded` 或持久化的 `TaskAttempt.resultPageBudgetExceeded` 判断是否提示用户缩小范围。页数仅限制文本量，令牌和费用需要分别约束。
 
 当业务明确要求核对原报告时，使用同一个 `TaskRouter` 的 `resultReader` 和 `withRequiredResults(dependencies, backend, permitted)`。前者注册为工具，后者只提供一到两份已固定轮次的索引，不预填结果。宿主负责判断收件人和交付权限。缺少任一轮次、授权变化或未读齐会阻止正常交付；取证前的正文和文件不向下游传递，工具及用量事件继续传递。这个机制能证明读取了哪些回执，不能证明模型的结论正确。
 

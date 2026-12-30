@@ -117,4 +117,6 @@
     <string name="reply_incomplete">The reply ended without a completion signal. Check the run before retrying.</string>
     <string name="chat_incomplete">The stream ended unexpectedly. The reply may be incomplete.</string>
     <string name="detail_incomplete">Completion was not confirmed. Check which steps ran before retrying.</string>
+    <string name="reply_read_limit">These reports are too long to check in full. Send the key sections from each so I can compare them.</string>
+    <string name="detail_read_limit">The reports exceeded the shared reading limit. No model request was sent.</string>
 </resources>

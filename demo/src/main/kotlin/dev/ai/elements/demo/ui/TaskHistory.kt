@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.outputTruncated
+import dev.ai.elements.harness.runtime.resultPageBudgetExceeded
 import dev.ai.elements.harness.runtime.streamIncomplete
 import dev.ai.elements.harness.runtime.splitCoalescedFollowUps
 import dev.ai.elements.harness.runtime.InterruptedTailKind
@@ -325,6 +326,8 @@ internal fun reportsFor(
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {
                 AgentTaskStatus.FAILED -> when {
+                    task.attempts.singleOrNull { it.runId == report.runId }?.resultPageBudgetExceeded == true ->
+                        stringResource(R.string.reply_read_limit)
                     task.attempts.singleOrNull { it.runId == report.runId }?.streamIncomplete == true ->
                         stringResource(R.string.reply_incomplete)
                     task.attempts.singleOrNull { it.runId == report.runId }?.outputTruncated == true ->
@@ -550,6 +553,7 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, 
         if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
         attempt.failure?.takeUnless { it == "INTERRUPTED_AT_APPROVAL" }?.let {
             Text(when {
+                attempt.resultPageBudgetExceeded -> stringResource(R.string.detail_read_limit)
                 attempt.streamIncomplete -> stringResource(R.string.detail_incomplete)
                 attempt.outputTruncated -> stringResource(R.string.detail_truncated)
                 else -> it

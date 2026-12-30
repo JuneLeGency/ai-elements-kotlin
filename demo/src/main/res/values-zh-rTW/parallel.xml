@@ -117,4 +117,6 @@
     <string name="reply_incomplete">回覆意外中斷。請先查看執行紀錄，再決定是否重試。</string>
     <string name="chat_incomplete">回覆意外中斷，內容可能不完整。</string>
     <string name="detail_incomplete">未收到完成訊號。重試前請核對已執行的步驟。</string>
+    <string name="reply_read_limit">兩份報告太長，我沒能完整核對。請提供雙方的關鍵段落，我可以繼續比較。</string>
+    <string name="detail_read_limit">報告超出本次讀取上限，未向模型傳送請求。</string>
 </resources>

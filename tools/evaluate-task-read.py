@@ -24,6 +24,7 @@ def require(ok, message):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
+    parser.add_argument("--uneven-reports", action="store_true", help="Use three pages and one page from a shared budget")
     parser.add_argument("--long-reports", action="store_true", help="Require two pages per background source")
     parser.add_argument("--model", required=True)
     parser.add_argument("--port", required=True, type=int, help="Keyless loopback OpenAI-compatible service")
@@ -62,6 +63,8 @@ def main():
         parser.error("--chat-ui runs a separate journey")
     if args.background and (args.unattended or args.conflict):
         parser.error("--background is a separate scenario")
+    if args.uneven_reports:
+        args.long_reports = True
     if args.long_reports and not args.background:
         parser.error("--long-reports requires --background")
     decision = args.background or args.unattended
@@ -93,9 +96,10 @@ def main():
     count = 2 if args.conflict else 1
     codes = ["BC-" + secrets.token_hex(4).upper() for _ in range(count)]
     amounts = [str(1000 + i * 4000 + secrets.randbelow(4000)) for i in range(count)]
+    items = (540, 80) if args.uneven_reports else (320, 320) if args.long_reports else (80, 80)
     reports = [
         "北辰项目" + "甲乙"[i] + "方验收记录。登记金额为" + amounts[i] + "元，最终签收编号见末尾。" +
-        "".join(f"第{item}项，包装完好，数量符合要求，明细已入库。" for item in range(320 if args.long_reports else 80)) +
+        "".join(f"第{item}项，包装完好，数量符合要求，明细已入库。" for item in range(items[i])) +
         "最终签收编号：" + codes[i] for i in range(count)
     ]
     stopped = threading.Event()
@@ -106,7 +110,9 @@ def main():
                       if decision == "resolve" else "联合复核尚未签章，无共同确认结论。")
         reports = [report + "。" + conclusion for report in reports]
     if args.long_reports:
-        require(all(6000 < row.index(code) < len(row) <= 12000 for row, code in zip(reports, codes)),
+        expected_pages = [[1, 2, 3], [1]] if args.uneven_reports else [[1, 2], [1, 2]]
+        require(all((len(pages) - 1) * 6000 < row.index(code) < len(row) <= len(pages) * 6000
+                    for row, code, pages in zip(reports, codes, expected_pages)),
                 "Invalid page boundary fixture")
     stages = []
     woke = threading.Event()
@@ -187,7 +193,7 @@ def main():
                         output = tools[call["id"]]
                         if function["name"] != "read_task_result":
                             if not output.startswith("Evidence check required. No question was shown."):
-                                require(pages == [[1, 2], [1, 2]], "Action before all pages")
+                                require(pages == expected_pages, "Action before all pages")
                             continue
                         source = json.loads(function["arguments"])["source"]
                         require(type(source) is int and source in (1, 2), "Invalid source")
@@ -197,18 +203,19 @@ def main():
                         require(identities.setdefault(source, identity) == identity and
                                 len(set(identities.values())) == len(identities), "Wrong source identity")
                         number = len(pages[index]) + 1
-                        require(number <= 2 and page["page"] == number and
-                                page["hasNextPage"] == page["resultTruncated"] == (number == 1) and
+                        total = len(expected_pages[index])
+                        require(number <= total and page.get("page", 1 if total == 1 else None) == number and
+                                page.get("hasNextPage", False) == page["resultTruncated"] == (number < total) and
                                 page["result"] == reports[index][(number - 1) * 6000:number * 6000],
                                 "Incomplete or duplicate result page")
                         pages[index].append(number)
-                    if pages != [[1, 2], [1, 2]]:
+                    if pages != expected_pages:
                         stages.append("partial_" + str(sum(map(len, pages))))
                         self.forward(raw)
                         return
                     calls = [c for c in calls if not (
-                        c["function"]["name"] == "read_task_result" and json.loads(tools[c["id"]])["page"] == 1 or
-                        c["function"]["name"] == "ask_user_question" and
+                        c["function"]["name"] == "read_task_result" and json.loads(tools[c["id"]])["resultTruncated"] or
+                        c["function"]["name"] in ("ask_user_question", "read_file") and
                         tools[c["id"]].startswith("Evidence check required. No question was shown."))]
                 if (decision and calls and calls[0]["function"]["name"] == "ask_user_question"
                         and tools[calls[0]["id"]].startswith("Evidence check required. No question was shown.")):
@@ -218,16 +225,6 @@ def main():
                         stages.append("preflight")
                         self.forward(raw)
                         return
-                if args.background:
-                    checked = [c for c in calls if c["function"]["name"] == "ask_user_question" and
-                               tools[c["id"]].startswith("Decision check. No question was shown.")]
-                    require(len(checked) <= 1, "Repeated decision check")
-                    if checked and calls[-1] == checked[0]:
-                        require(stages[-1] == "lookup2", "Decision check before reading both sources")
-                        stages.append("decision_check")
-                        self.forward(raw)
-                        return
-                    calls = [c for c in calls if c not in checked]
                 names = [c["function"]["name"] for c in calls]
                 reads = [tools[c["id"]] for c in calls if c["function"]["name"] == "read_task_result"]
                 seen = sum(c in str(reads) for c in codes)
@@ -240,7 +237,7 @@ def main():
                     require(stages[-1] == "lookup2" and joint in tools[calls[-1]["id"]], "Missing approved file")
                     stages.append("approved_file")
                 elif decision == "ask" and names == ["read_task_result"] * 2 + ["ask_user_question"]:
-                    require(stages[-1] in ("lookup2", "decision_check") and amounts[1] in tools[calls[-1]["id"]], "Premature or missing clarification")
+                    require(stages[-1] == "lookup2" and amounts[1] in tools[calls[-1]["id"]], "Premature or missing clarification")
                     stages.append("clarified")
                 else:
                     require(names == ["read_task_result"] * seen, "Unexpected tool")
@@ -272,6 +269,7 @@ def main():
                 def phase(name):
                     return device("shell", "am", "instrument", "-w", "-r", "-e", "readPort", port,
                                   "-e", "decision", decision or "manual", "-e", "joint", joint,
+                                  "-e", "uneven", "yes" if args.uneven_reports else "no",
                                   "-e", "longReports", "yes" if args.long_reports else "no",
                                   "-e", "conflictPhase", name, "-e", "session", session,
                                   "-e", "oldPid", original_pid[0] if original_pid else "0",
@@ -299,14 +297,15 @@ def main():
                 verified = "INSTRUMENTATION_STATUS: conflictRead=verified=true" in output
                 exact = "INSTRUMENTATION_STATUS: conflictRead=verified=true exact=true" in output
                 extra = {"ask": ["clarified"], "file": ["approved_file"]}.get(decision, [])
-                path = [stage for stage in stages if stage not in ("preflight", "decision_check")
+                path = [stage for stage in stages if stage != "preflight"
                         and not stage.startswith("partial_")]
                 prefix = ["fixture", "fixture"] + ([] if args.background else ["interrupt", "resume"])
                 passed = verified and exact and "OK (1 test)" in output and path in (
                     prefix + ["excerpt", "lookup2"] + extra,
                     prefix + ["excerpt", "lookup1", "lookup2"] + extra)
                 print(json.dumps(dict(model=args.model, stages=stages, liveRequests=len(stages) - (2 if args.background else 3),
-                                      decision=decision, background=bool(args.background), longReports=args.long_reports, wakeSeconds=timing.get("delay"),
+                                      decision=decision, background=bool(args.background), longReports=args.long_reports, uneven=args.uneven_reports, wakeSeconds=timing.get("delay"),
+                                      deferredReads=re.findall(r"deferredReads=(\d+)", output),
                                       verified=verified, exact=exact, passed=passed,
                                       failures=re.findall(target + r".kt:[0-9]+", output)[:2])))
                 require(passed, "Conflict recovery failed")

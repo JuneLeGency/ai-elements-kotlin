@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.resultPageBudgetExceeded
 import dev.ai.elements.demo.ChatViewModel
 import dev.ai.elements.demo.R
 import dev.ai.elements.harness.runtime.TaskAction
@@ -137,7 +138,10 @@ internal fun coordinationState(vm: ChatViewModel, owner: String, tasks: List<Age
         it.status == AgentTaskStatus.INTERRUPTED && it.restartable && !it.isDependentGoal
     } == true && rows.none { it.needsAttention || waitingReview(it) }
     val offerSummary = alerts.any { it.unread } || done >= 2 || done == 1 && rows.size > 1 || rows.any { it.isDependentGoal }
-    return CoordinationState(delivered, rows, alerts.firstOrNull { it.unread }, rows.firstOrNull(::waitingReview),
+    // The inline receipt already explains how to narrow oversized inputs. Keep the summary
+    // shortcut, but reserve the composer prompt for actionable failures or pending reviews.
+    val urgent = alerts.firstOrNull { it.unread && it.attempts.lastOrNull()?.resultPageBudgetExceeded != true }
+    return CoordinationState(delivered, rows, urgent, rows.firstOrNull(::waitingReview),
         !recoveryVisible && offerSummary)
 }
 
@@ -216,8 +220,12 @@ internal fun CoordinationPanel(vm: ChatViewModel, owner: String, tasks: List<Age
                         Text(remember(task.goal, hosts) { goalPreview(task.goal, hosts) }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             style = typography.titleSmall)
                         if (problem(task)) {
-                            Text(stringResource(if (task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null)
-                                R.string.goal_after_blocked else R.string.coord_check), style = typography.bodyMedium)
+                            val reason = when {
+                                task.attempts.lastOrNull()?.resultPageBudgetExceeded == true -> R.string.detail_read_limit
+                                task.isDependentGoal && task.attempts.lastOrNull()?.startedAt == null -> R.string.goal_after_blocked
+                                else -> R.string.coord_check
+                            }
+                            Text(stringResource(reason), style = typography.bodyMedium)
                         } else if (task.status == AgentTaskStatus.COMPLETED && report != null) {
                             val text = if (task.nextSuggestion() != null)
                                 report.summary.substringBeforeLast("\n\n").substringBeforeLast("\n\n") else report.summary

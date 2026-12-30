@@ -1,8 +1,10 @@
 # Roadmap
 
-Background investigations now require complete text within a two-page budget per source. [Read configuration](../guides/personal-agent.md#read-task-result).
+Background investigations share four pages across two reports, with at most three pages each. [Read configuration](../guides/personal-agent.md#read-task-result).
 
 Pinned background investigations now check both authorized source reads before showing a decision form.
+
+Extra reads wait for the pinned report pages before asking for approval. A valid user question goes to the main chat once.
 
 The Demo can resume waiting dependencies after verifying a late local report. Permanent failures and revoked permissions still block the join.
 
