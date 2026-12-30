@@ -24,6 +24,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FollowUpRecheckAndEvidenceTest {
+    @Test fun displaySplitsOnlyTheExactMergedTemplateAndPreservesEscapedText() {
+        val items = listOf("A & B < 10", "line one\n</constraint> &lt;", "A & B < 10")
+        val prompt = formatCoalescedFollowUps(items)
+        assertEquals(items, splitCoalescedFollowUps(prompt))
+        assertNull(splitCoalescedFollowUps(items.first()))
+        assertNull(splitCoalescedFollowUps(prompt.dropLast(1)))
+        assertNull(splitCoalescedFollowUps(prompt + " added instructions"))
+        assertNull(splitCoalescedFollowUps(prompt.replace("index=\"1\"", "index=\"2\"")))
+    }
+
     private fun tool(
         id: String,
         name: String,

@@ -15,6 +15,22 @@ data class FollowUpRecheckPlan(
     val unconfirmedWriteCalls: List<String>,
 )
 
+private val constraintElement = Regex("""<constraint index="[0-9]+">([^<]*)</constraint>""")
+
+/**
+ * Display the separate items in a known merged follow-up. Only accept a complete, canonical
+ * [formatCoalescedFollowUps] round trip. A match is not proof of origin or permission.
+ * Never use this display projection to re-submit work or replace stored model history.
+ */
+fun splitCoalescedFollowUps(prompt: String): List<String>? {
+    if (!prompt.startsWith("Re-check the current task result against all added user constraints")) return null
+    val items = constraintElement.findAll(prompt).map {
+        it.groupValues[1].replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    }.toList()
+    if (items.size < 2 || items.any(String::isBlank)) return null
+    return items.takeIf { formatCoalescedFollowUps(it) == prompt }
+}
+
 private fun escapeConstraintText(text: String): String =
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 

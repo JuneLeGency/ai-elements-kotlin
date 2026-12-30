@@ -342,6 +342,8 @@ class DeliveryBudgetConsumerTest {
         assertEquals(2, plan.mergedFollowUps.size)
         assertTrue(plan.prompt.contains("&lt;edge&gt;"))
         assertTrue(formatCoalescedFollowUps(listOf("One")) == "One")
+        val constraints = listOf("One", "Two & three")
+        assertEquals(constraints, dev.ai.elements.harness.runtime.splitCoalescedFollowUps(formatCoalescedFollowUps(constraints)))
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val seen = mutableListOf<String>()

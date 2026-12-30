@@ -514,6 +514,7 @@ public final class dev/ai/elements/harness/runtime/FollowUpRecheckKt {
 	public static final fun formatCoalescedFollowUps (Ljava/util/List;)Ljava/lang/String;
 	public static final fun planFollowUpRecheck (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
 	public static synthetic fun planFollowUpRecheck$default (Ldev/ai/elements/harness/runtime/AgentTask;Lkotlin/jvm/functions/Function0;Ljava/util/Set;Ljava/util/Set;ILjava/lang/Object;)Ldev/ai/elements/harness/runtime/FollowUpRecheckPlan;
+	public static final fun splitCoalescedFollowUps (Ljava/lang/String;)Ljava/util/List;
 }
 
 public final class dev/ai/elements/harness/runtime/FollowUpRecheckPlan {
