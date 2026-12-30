@@ -9,6 +9,7 @@ import dev.ai.elements.core.model.ToolPart
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.runtime.AgentTask
 import dev.ai.elements.harness.runtime.TaskRouter
+import dev.ai.elements.core.agent.withToolPrerequisite
 import dev.ai.elements.harness.runtime.interactionFor
 import dev.ai.elements.core.chat.InputRequest
 import dev.ai.elements.core.chat.InputResponse
@@ -173,7 +174,10 @@ class DeliveryBudgetConsumerTest {
             emit(ChatEvent.ToolOutput("r2", second))
             emit(ChatEvent.Finish)
         } }
-        val chat = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 3, maxTotalPages = 2) { true }
+        val guarded = backend.withToolPrerequisite { name ->
+            if (name == "read_file" && !router.hasReadResults(plan)) "Read the report first" else null
+        }
+        val chat = router.withRequiredResultPages(plan, guarded, maxPagesPerResult = 3, maxTotalPages = 2) { true }
         val receipt = chat.stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "check"))))).first()
         assertFalse("private-tail" in receipt.toString())
     }

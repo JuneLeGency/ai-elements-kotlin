@@ -92,6 +92,15 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
     val result = try {
         requireNotNull(tool) { "Unknown tool: $name" }
         var arguments = args.getOrElse { throw IllegalArgumentException("Invalid JSON arguments: ${it.message}") }
+        val blocked = currentCoroutineContext()[ToolPrerequisite]?.let { prerequisite ->
+            val reason = prerequisite.reason(name)
+            verifyDelivery()
+            reason
+        }
+        if (blocked != null) {
+            emit(ChatEvent.ToolDenied(id, blocked))
+            return ToolResult(blocked)
+        }
         if (tool.requiresApproval) {
             emit(ChatEvent.ToolApprovalRequest(id))
             verifyDelivery()

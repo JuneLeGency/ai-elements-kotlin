@@ -251,6 +251,10 @@ public final class dev/ai/elements/core/agent/ToolCallContext$Update$Subagent : 
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/core/agent/ToolPrerequisiteKt {
+	public static final fun withToolPrerequisite (Ldev/ai/elements/core/chat/ChatBackend;Lkotlin/jvm/functions/Function2;)Ldev/ai/elements/core/chat/ChatBackend;
+}
+
 public final class dev/ai/elements/core/agent/ToolResult {
 	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
