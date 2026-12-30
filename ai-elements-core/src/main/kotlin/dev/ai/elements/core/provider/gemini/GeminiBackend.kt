@@ -25,6 +25,7 @@ import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import dev.ai.elements.core.provider.StreamEnd
 import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -125,13 +126,24 @@ class GeminiBackend(
         var truncated = false
         val parts = mutableListOf<JsonObject>()
 
-        client.sse(jsonPost(url, body, mapOf("x-goog-api-key" to apiKey))).collect { sse ->
-            val chunk = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
+        val end = StreamEnd.begin()
+        var complete = false
+        end.frames(client.sse(jsonPost(url, body, mapOf("x-goog-api-key" to apiKey)))).collect { sse ->
+            val chunk = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: run {
+                end.malformed()
+                return@collect
+            }
             chunk.obj("error")?.let { throw ChatBackendException(it.errorMessage()) }
             chunk.obj("usageMetadata")?.let { usage = it }
             val candidate = (chunk["candidates"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@collect
             // https://ai.google.dev/api/generate-content#FinishReason (terminal chunks may have no parts)
-            if (candidate.str("finishReason") == "MAX_TOKENS") truncated = true
+            if (complete && candidate.obj("content") != null) end.malformed()
+            when (candidate.str("finishReason")) {
+                "MAX_TOKENS" -> truncated = true
+                "STOP" -> complete = true
+                null, "", "FINISH_REASON_UNSPECIFIED" -> Unit
+                else -> end.malformed()
+            }
             val chunkParts = candidate.obj("content")?.get("parts") as? JsonArray ?: return@collect
             chunkParts.forEach { element ->
                 val part = element.jsonObject
@@ -188,6 +200,7 @@ class GeminiBackend(
             }
         }
         if (truncated) throw ChatBackendException.outputTruncated()
+        end.verify(complete)
         return parts
     }
 

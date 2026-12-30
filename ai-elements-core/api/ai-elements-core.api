@@ -1247,6 +1247,10 @@ public final class dev/ai/elements/core/provider/ModelUsage {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/ai/elements/core/provider/ProviderStreamKt {
+	public static final fun withStreamCompletionCheck (Ldev/ai/elements/core/chat/ChatBackend;)Ldev/ai/elements/core/chat/ChatBackend;
+}
+
 public final class dev/ai/elements/core/provider/ToolStepPolicy : kotlin/coroutines/AbstractCoroutineContextElement {
 	public static final field Key Ldev/ai/elements/core/provider/ToolStepPolicy$Key;
 	public fun <init> (Ljava/util/Set;ILkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;)V

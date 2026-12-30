@@ -81,10 +81,14 @@ internal fun OkHttpClient.sse(request: Request, rawLines: Boolean = false): Flow
 }
 
 /** Newline-delimited JSON (Ollama's native `/api/chat`): one JSON object per line. */
-internal fun OkHttpClient.ndjson(request: Request): Flow<JsonObject> = streamLines(request) { lines ->
+internal fun OkHttpClient.ndjson(request: Request, onMalformed: () -> Unit = {}): Flow<JsonObject> = streamLines(request) { lines ->
     for (line in lines) {
         if (line.isBlank()) continue
-        val obj = runCatching { BackendJson.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
+        val obj = runCatching { BackendJson.parseToJsonElement(line).jsonObject }.getOrNull()
+        if (obj == null) {
+            onMalformed()
+            continue
+        }
         emit(obj)
     }
 }

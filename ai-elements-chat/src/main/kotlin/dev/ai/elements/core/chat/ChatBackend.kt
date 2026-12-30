@@ -163,7 +163,17 @@ class ChatBackendException(
     var isOutputTruncated: Boolean = false
         private set
 
+    /** A checked stream ended without a trustworthy completion signal. */
+    var isStreamIncomplete: Boolean = false
+        private set
+
     companion object {
+        /** Does not establish whether any previously dispatched external effects occurred. */
+        fun incompleteStream(): ChatBackendException =
+            ChatBackendException("The model stream ended without confirmed completion.").apply {
+                isStreamIncomplete = true
+            }
+
         /** Distinguish an output limit from a transport error or a host budget refusal. */
         fun outputTruncated(): ChatBackendException =
             ChatBackendException("The model reached its output limit. The reply is incomplete.").apply {

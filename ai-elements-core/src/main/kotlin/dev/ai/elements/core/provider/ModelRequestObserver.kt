@@ -173,7 +173,8 @@ internal suspend fun <T> FlowCollector<ChatEvent>.modelStep(
     val result = try {
         Result.success(collector.request())
     } catch (failure: dev.ai.elements.core.chat.ChatBackendException) {
-        if (!failure.isOutputTruncated || (!direct.usageReported && !fallback.usageReported)) throw failure
+        if ((!failure.isOutputTruncated && !failure.isStreamIncomplete) ||
+            (!direct.usageReported && !fallback.usageReported)) throw failure
         Result.failure(failure)
     }
     val resolved = if (direct.usageReported) direct else fallback

@@ -13,6 +13,7 @@ import dev.ai.elements.core.model.TextPart
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.flowOn
 import dev.ai.elements.core.provider.ModelRequestObserver
+import dev.ai.elements.core.provider.withStreamCompletionCheck
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -390,6 +391,98 @@ class MoreProtocolsTest {
         assertEquals(listOf(ChatEvent.ToolInputStart("c1", "calculate")), events.filterIsInstance<ChatEvent.ToolInputStart>())
         assertEquals("5", events.filterIsInstance<ChatEvent.ToolOutput>().single().output)
         assertTrue(requests[1], requests[1].contains(""""role":"assistant","content":"Checking math.","tool_calls":"""))
+    }
+
+    @Test fun recordedReplyWithoutItsTerminalFramesCannotFinish() = runBlocking<Unit> {
+        val normal = requireNotNull(javaClass.getResource("/fixtures/providers/qwen4-complete.sse")).readText()
+        val interrupted = normal.substringBeforeLast("data: [DONE]").substringBeforeLast("data:")
+        val legacy = OpenAiChatBackend(base, "m")
+        val backend = legacy.withStreamCompletionCheck()
+        respond(interrupted)
+        assertEquals("12345", legacy.events().text())
+        respond(normal)
+        assertEquals("12345", backend.events().text())
+        respond(interrupted)
+        val events = mutableListOf<ChatEvent>()
+        val failure = runCatching { backend.stream(history).toList(events) }.exceptionOrNull()
+        assertEquals("12345", events.text())
+        assertTrue(failure is ChatBackendException && failure.isStreamIncomplete && !failure.isOutputTruncated)
+        assertTrue(ChatEvent.Finish !in events)
+    }
+
+    @Test fun checkedStepsAcceptProviderSpecificEndSignalsAndRefuseTrailingDamage() {
+        fun sse(frame: String) = "data: $frame\n\n"
+        val chat = OpenAiChatBackend(base, "m").withStreamCompletionCheck()
+        val content = sse("""{"choices":[{"delta":{"content":"ok"}}]}""")
+        val stop = sse("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""")
+        val done = sse("[DONE]")
+        for (suffix in listOf(stop, done, stop + done)) {
+            respond(content + suffix)
+            assertEquals(ChatEvent.Finish, chat.events().last())
+        }
+        for (broken in listOf(content + sse("{broken") + done, stop + content, done + content)) {
+            respond(broken)
+            val failure = runCatching { chat.events() }.exceptionOrNull()
+            assertTrue(failure is ChatBackendException && failure.isStreamIncomplete)
+        }
+        respond(sse("""{"type":"response.completed","response":{"status":"completed"}}"""))
+        assertEquals(ChatEvent.Finish, OpenAiResponsesBackend(base, "m").withStreamCompletionCheck().events().last())
+        respond(sse("""{"type":"message_stop"}"""))
+        assertEquals(ChatEvent.Finish, AnthropicBackend(base, "m", "key").withStreamCompletionCheck().events().last())
+        respond(sse("""{"candidates":[{"finishReason":"STOP"}]}"""))
+        assertEquals(ChatEvent.Finish, GeminiBackend(base, "m", "key").withStreamCompletionCheck().events().last())
+        respond("""{"message":{"content":"ok"},"done":true}""", "application/x-ndjson")
+        assertEquals("ok", OllamaBackend(base, "m").withStreamCompletionCheck().events().text())
+    }
+
+    @Test fun anEarlierCompletedStepCannotAuthorizeAnInterruptedContinuation() {
+        var calls = 0
+        val tool = object : AgentTool {
+            override val name = "save_note"
+            override val description = name
+            override val parameters = buildJsonObject { put("type", "object") }
+            override suspend fun execute(arguments: JsonObject): String { calls++; return "saved" }
+        }
+        val call = """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"save_note","arguments":{}}}]},"done":false}"""
+        respond(call + "\n" + """{"done":true}""", "application/x-ndjson")
+        respond(call, "application/x-ndjson")
+        val failure = runCatching {
+            OllamaBackend(base, "m", tools = listOf(tool), maxSteps = 2).withStreamCompletionCheck().events()
+        }.exceptionOrNull()
+        assertTrue(failure is ChatBackendException && failure.isStreamIncomplete)
+        assertEquals(1, calls)
+        assertEquals(2, requests.size)
+    }
+
+    @Test fun missingTerminalFrameBlocksEveryLocalBatch() = runBlocking<Unit> {
+        var executed = 0
+        val tools = listOf(object : AgentTool {
+            override val name = "save_note"
+            override val description = name
+            override val parameters = buildJsonObject { put("type", "object") }
+            override suspend fun execute(arguments: JsonObject): String { executed++; return "saved" }
+        })
+        fun sse(frame: String) = "data: $frame\n\n"
+        val cases = listOf(
+            OpenAiChatBackend(base, "m", tools = tools, maxSteps = 1) to sse(
+                """{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"save_note","arguments":"{}"}}]}}]}"""),
+            OpenAiResponsesBackend(base, "m", tools = tools, maxSteps = 1) to sse(
+                """{"type":"response.output_item.done","item":{"type":"function_call","id":"f","call_id":"c","name":"save_note","arguments":"{}"}}"""),
+            GeminiBackend(base, "m", "key", tools = tools, maxSteps = 1) to sse(
+                """{"candidates":[{"content":{"parts":[{"functionCall":{"name":"save_note","args":{}}}]}}]}"""),
+            AnthropicBackend(base, "m", "key", tools = tools, maxSteps = 1) to sse(
+                """{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"c","name":"save_note","input":{}}}"""),
+            OllamaBackend(base, "m", tools = tools, maxSteps = 1) to
+                """{"message":{"role":"assistant","tool_calls":[{"function":{"name":"save_note","arguments":{}}}]},"done":false}"""
+        )
+        val blocked = cases.map { (backend, body) ->
+            respond(body, if (backend is OllamaBackend) "application/x-ndjson" else "text/event-stream")
+            val events = mutableListOf<ChatEvent>()
+            val failure = runCatching { backend.withStreamCompletionCheck().stream(history).toList(events) }.exceptionOrNull()
+            failure is ChatBackendException && failure.isStreamIncomplete && events.none { it is ChatEvent.ToolInputAvailable || it is ChatEvent.Finish }
+        }
+        assertEquals(0, executed)
+        assertTrue(blocked.all { it })
     }
 
     // Terminal frames recorded on qwen4-35b-a3b-nvfp4 with max_tokens=1.

@@ -1,0 +1,13 @@
+data: {"choices": [{"index": 0, "delta": {"content": "1"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "2"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "3"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "4"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {"content": "5"}, "finish_reason": null}]}
+
+data: {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: [DONE]

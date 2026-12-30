@@ -24,6 +24,7 @@ import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import dev.ai.elements.core.provider.StreamEnd
 import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -122,8 +123,11 @@ class OllamaBackend(
         val calls = mutableListOf<Call>()
         var truncated = false
 
-        client.ndjson(jsonPost(baseUrl.trimEnd('/') + "/api/chat", body, emptyMap())).collect { chunk ->
+        val end = StreamEnd.begin()
+        var complete = false
+        end.frames(client.ndjson(jsonPost(baseUrl.trimEnd('/') + "/api/chat", body, emptyMap()), onMalformed = end::malformed)).collect { chunk ->
             chunk.str("error")?.let { throw ChatBackendException(it) }
+            if (complete) end.malformed()
             val message = chunk.obj("message")
             message?.str("thinking")?.takeIf { it.isNotEmpty() }?.let {
                 reasoningOpen = true
@@ -146,6 +150,7 @@ class OllamaBackend(
                 emit(ChatEvent.ToolInputStart(call.id, call.name))
             }
             if (chunk["done"] == JsonPrimitive(true)) {
+                complete = true
                 // https://docs.ollama.com/api/chat — done_reason is optional on older servers.
                 if (chunk.str("done_reason") == "length") truncated = true
                 val input = chunk.int("prompt_eval_count")
@@ -159,6 +164,7 @@ class OllamaBackend(
         if (reasoningOpen) emit(ChatEvent.ReasoningEnd(reasoningId))
         if (textOpen) emit(ChatEvent.TextEnd(textId))
         if (truncated) throw ChatBackendException.outputTruncated()
+        end.verify(complete)
         return calls
     }
 }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import dev.ai.elements.core.provider.StreamEnd
 import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -165,10 +166,16 @@ class OpenAiResponsesBackend(
             }).build()
         }
         currentCoroutineContext().ensureActive()
-        transport.sse(outbound).collect { sse ->
-            if (sse.data == "[DONE]" || (native != null && complete)) return@collect
+        val end = StreamEnd.begin()
+        end.frames(transport.sse(outbound)).collect { sse ->
+            if (sse.data == "[DONE]") return@collect
+            if (complete) {
+                end.malformed()
+                if (native != null) return@collect
+            }
             val event = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull()
             if (event == null) {
+                end.malformed()
                 if (native != null) throw ChatBackendException("Malformed native response event.")
                 return@collect
             }
@@ -212,6 +219,7 @@ class OpenAiResponsesBackend(
                     val response = event.obj("response") ?: if (native != null || event.str("type") == "response.incomplete") {
                         throw ChatBackendException("Missing completed response.")
                     } else return@collect
+                    if (response.str("status") !in setOf(null, "completed", "incomplete")) end.malformed()
                     val incomplete = event.str("type") == "response.incomplete" || response.str("status") == "incomplete"
                     if (!incomplete && native != null) {
                         (response["output"] as? JsonArray)?.filterIsInstance<JsonObject>()?.forEach { item ->
@@ -248,6 +256,7 @@ class OpenAiResponsesBackend(
                 "error" -> throw ChatBackendException(event.str("message") ?: event.obj("error")?.errorMessage() ?: "Stream error")
             }
         }
+        end.verify(complete)
         if (native != null && !complete) throw ChatBackendException("Native response ended without completion.")
         openReasoning.forEach { emit(ChatEvent.ReasoningEnd(it)) }
         openText.forEach { emit(ChatEvent.TextEnd(it)) }

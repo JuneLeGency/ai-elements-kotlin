@@ -25,6 +25,7 @@ import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import dev.ai.elements.core.provider.StreamEnd
 import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -167,9 +168,17 @@ class OpenAiChatBackend(
             }
         }
 
-        client.sse(jsonPost(baseUrl.trimEnd('/') + "/chat/completions", body, headers)).collect { sse ->
-            if (sse.data == "[DONE]") return@collect
-            val chunk = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
+        val end = StreamEnd.begin()
+        var complete = false
+        end.frames(client.sse(jsonPost(baseUrl.trimEnd('/') + "/chat/completions", body, headers))).collect { sse ->
+            if (sse.data == "[DONE]") {
+                complete = true
+                return@collect
+            }
+            val chunk = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: run {
+                end.malformed()
+                return@collect
+            }
             chunk["error"]?.let { throw ChatBackendException(it.errorMessage()) }
             chunk.obj("usage")?.let { usage ->
                 val input = usage.int("prompt_tokens")
@@ -189,7 +198,13 @@ class OpenAiChatBackend(
             val choice = (chunk["choices"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return@collect
             // https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events
             // A final empty choices chunk may still carry usage. Never clear an earlier limit.
-            if (choice.str("finish_reason") == "length") truncated = true
+            if (complete && !choice.obj("delta").isNullOrEmpty()) end.malformed()
+            when (choice.str("finish_reason")) {
+                "length" -> truncated = true
+                "stop", "tool_calls", "function_call" -> complete = true
+                null, "" -> Unit
+                else -> end.malformed()
+            }
             val delta = choice.obj("delta") ?: return@collect
 
             val reasoning = delta.str("reasoning_content") ?: delta.str("reasoning")
@@ -233,6 +248,7 @@ class OpenAiChatBackend(
         if (textOpen) emit(ChatEvent.TextEnd(textId))
         val validCalls = calls.values.filter { it.name.isNotEmpty() }
         if (truncated) throw ChatBackendException.outputTruncated()
+        end.verify(complete)
         return StepResult(stepText.toString(), validCalls)
     }
 }

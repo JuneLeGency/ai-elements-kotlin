@@ -25,6 +25,7 @@ import dev.ai.elements.core.provider.recordUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import dev.ai.elements.core.provider.StreamEnd
 import dev.ai.elements.core.provider.providerStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -126,13 +127,20 @@ class AnthropicBackend(
         val blocks = sortedMapOf<Int, Block>()
         var truncated = false
 
-        client.sse(jsonPost(baseUrl.trimEnd('/') + "/v1/messages", body, headers)).collect { sse ->
-            val data = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: return@collect
+        val end = StreamEnd.begin()
+        var complete = false
+        end.frames(client.sse(jsonPost(baseUrl.trimEnd('/') + "/v1/messages", body, headers))).collect { sse ->
+            val data = runCatching { BackendJson.parseToJsonElement(sse.data).jsonObject }.getOrNull() ?: run {
+                end.malformed()
+                return@collect
+            }
             // https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
             if (data.str("type") == "message_delta" && data.obj("delta")?.str("stop_reason") in
                 setOf("max_tokens", "model_context_window_exceeded")) truncated = true
+            if (complete && data.str("type") != "ping") end.malformed()
             val index = data.int("index") ?: -1
             when (data.str("type")) {
+                "message_stop" -> complete = true
                 "message_start" -> data.obj("message")?.obj("usage")?.let { usage ->
                     val input = usage.int("input_tokens")
                     val cacheRead = usage.int("cache_read_input_tokens")
@@ -182,6 +190,7 @@ class AnthropicBackend(
             }
         }
         if (truncated) throw ChatBackendException.outputTruncated()
+        end.verify(complete)
         return blocks.values.toList()
     }
 

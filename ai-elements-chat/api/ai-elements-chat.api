@@ -85,9 +85,11 @@ public final class dev/ai/elements/core/chat/ChatBackendException : java/lang/Ex
 	public final fun getRetryAfterMillis ()Ljava/lang/Long;
 	public final fun getStatusCode ()Ljava/lang/Integer;
 	public final fun isOutputTruncated ()Z
+	public final fun isStreamIncomplete ()Z
 }
 
 public final class dev/ai/elements/core/chat/ChatBackendException$Companion {
+	public final fun incompleteStream ()Ldev/ai/elements/core/chat/ChatBackendException;
 	public final fun outputTruncated ()Ldev/ai/elements/core/chat/ChatBackendException;
 }
 
