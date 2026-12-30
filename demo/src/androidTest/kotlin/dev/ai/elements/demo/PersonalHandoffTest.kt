@@ -226,6 +226,9 @@ class PersonalHandoffTest {
                     }
                 }.map { it.await() }
                 assertTrue("Do not announce a handoff before a receipt" in first.toString())
+                assertTrue("check a calculation" in first.toString())
+                assertTrue("report back in this chat" in first.toString())
+                assertFalse("publish a file" in first.toString())
                 assertTrue(goal in second.toString())
                 val receipt = last.single { "delegate_task" in it["tools"].toString() }.toString()
                 assertTrue("RUNNING" in receipt || "QUEUED" in receipt)

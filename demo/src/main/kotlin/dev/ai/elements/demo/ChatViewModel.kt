@@ -596,6 +596,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val handoff = if (personal && runtime.selectedDevice.value == null) {
                     { current() && settings.executionMode.value == dev.ai.elements.demo.data.ExecutionMode.AUTO }
                 } else null
+                fun desk() = runtime.frontDesk(owner, approver, proposal(owner), handoff,
+                    reportInChat = dev.ai.elements.harness.runtime.DeliveryChannel.CHAT in automation.policy.value.channels)
                 val last = history.lastOrNull()
                 if (handoff != null && runtime.canScheduleLocally && last?.role == Role.USER &&
                     last.parts.all { it is TextPart } && requestsBackground(last.text)) {
@@ -603,12 +605,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     runtime.router.conversationBackend(
                         conversationId = owner, mode = { dev.ai.elements.harness.runtime.ExecutionMode.BACKGROUND },
                         inlineBackend = { runtime.backend(approver) },
-                        routerBackend = { runtime.frontDesk(owner, approver, proposal(owner), handoff) },
+                        routerBackend = ::desk,
                         backgroundAgent = worker,
                         stillAuthorized = { handoff() && worker == runtime.chatTaskAgent(composed = false) },
                         formatReceipt = { _, _ -> demo.getString(R.string.handoff_accepted) },
                     ).stream(history)
-                } else runtime.frontDesk(owner, approver, proposal(owner), handoff).stream(history)
+                } else desk().stream(history)
             }
             grant == null -> flow {
                 var failed = false

@@ -59,6 +59,10 @@ def run_chat(args, device, app, test):
             if args.handoff:
                 stage = "parent" if "delegate_task" in str(body.get("tools", [])) else "worker"
             with lock:
+                if args.overview and "worker" in calls and stage == "worker" and "你可以做什么啊" in content:
+                    stage = "classic" if "calculate" in str(body.get("tools", [])) else "plain"
+                    if stage == "plain" and body.get("tools"):
+                        return self.send_error(400)
                 calls.append(stage)
                 (out / "requests.json").write_text(json.dumps(calls))
             if stage == "worker":
@@ -108,6 +112,7 @@ def run_chat(args, device, app, test):
                          "-e", "disconnect", "yes" if args.disconnect else "no",
                          "-e", "truncate", "yes" if args.truncate else "no",
                          "-e", "explicit", "yes" if args.explicit else "no",
+                         "-e", "overview", "yes" if args.overview else "no",
                          "-e", "handoff", "yes" if args.handoff else "no",
                          "-e", "direct", "yes" if args.direct else "no",
                          "-e", "grouped", "yes" if args.grouped else "no",
@@ -124,7 +129,7 @@ def run_chat(args, device, app, test):
                 except subprocess.TimeoutExpired:
                     device("shell", "am", "force-stop", app)
                     raise
-            for name in ("home", "cut-detail", "cut-chat", "cut-task", "hello", "handoff", "delivery", "group", "approval", "sources", "goal", "waiting", "result", "audit", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
+            for name in ("home", "cut-detail", "cut-chat", "cut-task", "hello", "handoff", "delivery", "classic", "plain", "group", "approval", "sources", "goal", "waiting", "result", "audit", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
                 image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/loop-" + name + ".png"],
                                        capture_output=True, timeout=15).stdout
                 if image.startswith(b"\x89PNG"):
@@ -139,6 +144,8 @@ def run_chat(args, device, app, test):
                        calls.count("source") >= 4 if args.grouped or args.direct else
                        review_path in (["review", "verify"], ["review", "review", "verify"],
                                        ["review", "verify", "review", "verify"])))
+            if args.overview:
+                passed = passed and calls[-2:] == ["classic", "plain"]
             print(json.dumps(dict(model=args.model_label or args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")

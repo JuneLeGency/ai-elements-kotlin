@@ -1,5 +1,7 @@
 # Roadmap
 
+
+The Demo describes capabilities using the current chat mode and a small set of enabled tools. The library default profile and custom system prompts remain unchanged.
 The Demo personal assistant reuses matching model delegations on retry and keeps distinct parallel assignments.
 
 Explicit background messages can reuse a durable receipt on retry. The Demo replaces a plain acknowledgement with the delivered answer.

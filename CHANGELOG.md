@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Ground Demo introductions in the active chat mode, enabled tools and report destination. Add `--overview` to the Android handoff evaluation.
+
 - Add `TaskRouter.backgroundCapability` for immediate model delegation. Retain distinct parallel work while deduplicating exact repeats and rejecting new assignments on replay of the same parent message.
 
 - Opt in to `TaskRouter` background message deduplication. Retried explicit Demo handoffs reuse the initial run and show a single delivered answer.

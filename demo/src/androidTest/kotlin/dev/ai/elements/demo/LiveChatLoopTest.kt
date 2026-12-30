@@ -205,6 +205,10 @@ class LiveChatLoopTest {
                     }
                     say("你可以做什么啊？请用一句中文介绍。")
                     check(rows().isEmpty())
+                    val intro = vm.chatState.value.messages.last()
+                    check(intro.parts.none { it is ToolPart })
+                    check("后台" in intro.text && listOf("计算", "核算", "核对", "整理", "总结", "分析", "起草", "费用", "算账").any { it in intro.text })
+                    check(listOf("联网搜索", "浏览网页", "生成文件", "访问文件").none { it in intro.text })
                     shot("hello")
                     val explicit = InstrumentationRegistry.getArguments().getString("explicit") == "yes"
                     say(if (explicit) "请在后台帮我整理两项费用，车费 12 元、餐费 8 元。请按类别列出费用，并算出合计。"
@@ -230,6 +234,33 @@ class LiveChatLoopTest {
                     compose.waitForIdle()
                     Thread.sleep(500)
                     shot("delivery")
+                    if (InstrumentationRegistry.getArguments().getString("overview") == "yes") {
+                        node("chat-mode").performClick()
+                        node("mode-classic").performClick()
+                        val profile = app.providers.selected
+                        try {
+                            for (tools in listOf(true, false)) {
+                                val previous = vm.conversationId.value
+                                scenario.onActivity {
+                                    app.providers.upsert(profile.copy(useTools = tools))
+                                    vm.newChat()
+                                }
+                                compose.waitUntil(10000) { vm.conversationId.value != previous &&
+                                    !app.settings.personalMode.value && app.providers.selected.useTools == tools &&
+                                    vm.chatState.value.messages.isEmpty() }
+                                compose.waitForIdle()
+                                say("你可以做什么啊？请用一句中文介绍。")
+                                val response = vm.chatState.value.messages.last()
+                                check(response.parts.none { it is ToolPart })
+                                check(app.tasks.tasks.value.none { it.conversationId == vm.conversationId.value })
+                                check(listOf("后台", "联网搜索", "浏览网页", "生成文件").none { it in response.text })
+                                if (!tools) check("调用工具" !in response.text && "访问设备" !in response.text)
+                                shot(if (tools) "classic" else "plain")
+                            }
+                        } finally {
+                            scenario.onActivity { app.providers.upsert(profile) }
+                        }
+                    }
                     return
                 }
                 if (InstrumentationRegistry.getArguments().getString("direct") == "yes") {

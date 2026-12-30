@@ -206,7 +206,8 @@ class AgentRuntime(
 
     private fun nativeSearchModel(profile: ProviderProfile, snapshot: CapabilitySettings, task: Boolean): ModelBinding {
         val settings = snapshot.search
-        return profile.responsesSearchModel(
+        val target = if (task) profile else profile.forChatPresentation()
+        return target.responsesSearchModel(
             providers.apiKey(profile.id),
             ResponsesWebSearch(
                 maxUses = settings.maxUses,
@@ -279,7 +280,7 @@ class AgentRuntime(
 
     private fun routedModel(profile: ProviderProfile, option: ModelFallback, snapshot: CapabilitySettings, task: Boolean): ModelBinding {
         return modelRouter(profile, option).model(
-            profile,
+            if (task) profile else profile.forChatPresentation(),
             stillAuthorized = {
                 val current = agents.settings.value
                 val owner = if (task) providers.profiles.value.any { it == profile } else providers.selected == profile
@@ -309,7 +310,7 @@ class AgentRuntime(
             val model = when {
                 path == SearchMode.NATIVE -> nativeSearchModel(profile, snapshot, task = false)
                 option != null -> routedModel(profile, option, snapshot, task = false)
-                else -> modelOf(profile)
+                else -> modelOf(profile, chat = chatCurrent != null)
             }
             val selected = when {
                 profile.kind.serverSideAgent -> tools.filterNot { it.name in setOf("web_search", "web_fetch", "search_knowledge") }
@@ -335,7 +336,13 @@ class AgentRuntime(
                 research.trustedReader(all, reading)) {
                 chatReadApprover(approver, reading) { chatCurrent() && agents.settings.value.research == reading }
             } else approver
-            val backend = model.withConfiguredHistory(profile, snapshot).backend(all, instructions, reviewer)
+            val guidance = if (chatCurrent == null || profile.kind.serverSideAgent) instructions else {
+                val names = all.filter { it.source == null }.mapTo(mutableSetOf()) { it.name }
+                if (path == SearchMode.NATIVE) names += "web_search"
+                listOf(instructions, assistantOverview(profile, snapshot, names))
+                    .filter { it.isNotBlank() }.joinToString("\n\n")
+            }
+            val backend = model.withConfiguredHistory(profile, snapshot).backend(all, guidance, reviewer)
             if (memoryGrant == null && identity == null) backend else backend.guardModelRequests {
                 (memoryGrant == null || providers.selected == profile && notebooks.valid(profile, memoryGrant)) &&
                     (identity == null || identities.valid(profile, identity) &&
@@ -1235,6 +1242,7 @@ class AgentRuntime(
     fun frontDesk(
         conversationId: String, approver: ToolApprover, proposal: AgentTool? = null,
         personalHandoff: (() -> Boolean)? = null,
+        reportInChat: Boolean = false,
     ): ChatBackend {
         val profile = providers.selected
         if (profile.kind.serverSideAgent) return backend(approver)
@@ -1270,7 +1278,11 @@ class AgentRuntime(
         val pinned = chosenDevice.value
         fun permitted(task: AgentTask) = task.conversationId == conversationId && sameProvider(task) && coordinates(task)
         fun hasComparison() = pendingComparison(taskRuntime().tasks.value, ::permitted)
-        val desk = AgentHarness(modelOf(profile).withConfiguredHistory(profile, agents.settings.value), capabilities = {
+        val immediate = personalHandoff != null && pinned == null
+        val model = modelOf(profile, chat = true, personal = immediate)
+        val desk = AgentHarness(model.withConfiguredHistory(profile, agents.settings.value), capabilities = deskTools@{
+            val snapshot = agents.settings.value
+            if (!profile.useTools) return@deskTools listOf(StaticCapability(instructions = assistantOverview(profile, snapshot)))
             val routes = if (pinned == null) {
                 workers(profile).map { worker ->
                     val key = worker.route.key.withTaskGrants(worker.route.name, worker.profile, worker.recipient, parent = profile)
@@ -1282,7 +1294,6 @@ class AgentRuntime(
                 }.route())
             }
             val roster = routes.distinctBy { it.name }
-            val immediate = personalHandoff != null && pinned == null
             val dispatch = if (!immediate) router.capability(conversationId, roster, waitMillis = 2_000)
             else router.backgroundCapability(conversationId, roster) { _, _ ->
                 // A worker keeps its own admission, recipient and execution checks.
@@ -1291,12 +1302,13 @@ class AgentRuntime(
             buildList {
                 add(dispatch)
                 if (immediate) add(StaticCapability(instructions = """
-                    In personal assistant mode answer greetings, capability questions and simple conversation
-                    directly in the user's language. Give concrete examples using only available capabilities.
+                    ${assistantOverview(profile, snapshot, reportInChat = reportInChat)}
+                    In personal assistant mode answer greetings and simple conversation directly.
                     Delegate independent work with delegate_task. If the user explicitly asks for a worker,
                     delegate once even if the work is simple. Do not announce a handoff before a receipt.
                     For a QUEUED or RUNNING receipt, acknowledge the accepted goal in one short sentence
-                    with the next concrete step. The result will arrive separately. Do not poll or repeat it.
+                    with the next concrete step. ${if (reportInChat) "The result will arrive separately." else "Direct the user to the task center."}
+                    Do not poll or repeat it.
                     If waiting for input or approval, direct the user to the pending choice. Never infer consent.
                     Never print internal task IDs, raw receipts or a claim of success based on dispatch.
                 """.trimIndent()))
@@ -1742,12 +1754,13 @@ class AgentRuntime(
         }
     }
 
-    private fun modelOf(profile: ProviderProfile): ModelBinding {
-        val effort = selectedEffort(profile)
+    private fun modelOf(original: ProviderProfile, chat: Boolean = false, personal: Boolean = false): ModelBinding {
+        val effort = selectedEffort(original)
+        val profile = if (chat) original.forChatPresentation(personal) else original
         return when {
             profile.kind == ProviderKind.A2A -> ModelBinding { _, _, _ -> A2aBackend(a2aAgent(profile.baseUrl)) }
             profile.kind == ProviderKind.ACP -> ModelBinding { _, _, approver -> AcpBackend(acpAgent(profile.baseUrl), approver) }
-            profile.usesTokens -> profile.model(tokens = providers.tokenSource(profile))
+            profile.usesTokens -> profile.model(tokens = providers.tokenSource(original))
             effort != null -> ModelBinding { tools, instructions, approver ->
                 val backend = profile.createBackend(providers.apiKey(profile.id), tools, approver, instructions = instructions)
                 (backend as OpenAiResponsesBackend).withReasoningEffort(effort)

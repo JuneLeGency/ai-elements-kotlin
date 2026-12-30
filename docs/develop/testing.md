@@ -113,6 +113,8 @@ Run `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace` on the
 
 `LiveChatLoopTest` recursively checks for unexpected tool failures, denials and unfinished calls. Declare expected exceptions only in fault scenarios. Invalid draft formats or quotes consume the existing second round. Explicit refusals stop the run and delivery still requires an independent verdict. Keep first failures and inspect `requests.json` and screenshots separately from reruns.
 
+Use `--overview` with `--handoff` to repeat the same Chinese capability question in personal AUTO mode and in two fresh classic conversations with tools on and off. Inspect `hello.png`, `classic.png` and `plain.png`. The test checks that the introductions do not use tools or start tasks, that the relay sees the expected tool exposure, and that the background example is confined to the personal response. The wording checks are specific to this fixture.
+
 Run `--chat-ui OUTPUT --handoff` on the isolated fixture with a local model. Add `--explicit` separately for the host command path. The relay delays worker inference until the acknowledgement screenshot exists. This verifies ordering and delivery counts, not model speed. The loopback `PersonalHandoffTest` covers the same ordering with fixed answers.
 
 Run `--direct` separately to read one preauthorized page in chat and confirm a second page on the same host.
