@@ -106,6 +106,7 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 开发版支持用 `TaskOutbox.confirmLocalDelivery` [核对已写入的本地回报](docs/zh/guides/personal-agent.md)，避免确认中断后重复投递。
 
 开发版可用 `LocalConversationAlignment` [设置短对话顶部、居中或底部对齐](docs/zh/guides/customizing.md)。
+开发版支持[按回执 ID 定位](docs/zh/guides/customizing.md)，宿主无需计算列表行号。
 可信本地编辑工具可使用 `LocalApprovalTextArgument` [在审批卡显示待写入原文](docs/zh/guides/customizing.md)。
 
 开发版可用 `decideFromSnapshot` 与 `answerFromSnapshot` [绑定当前展示的审批与表单](docs/zh/guides/human-in-the-loop.md)。

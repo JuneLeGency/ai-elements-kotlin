@@ -10,6 +10,16 @@
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:approval-text"
 ```
 
+## 定位到回执
+
+开发版 `ai-elements-ui` 支持按 `ConversationReport.id` 定位。为每条会话分别记住一个 `ConversationReportNavigator`，用 `LocalConversationReportNavigator` 包裹 `Chat`、`PersonalAgentChat` 或 `Conversation`。在用户操作后从 UI 协程调用 `reveal`。目标完全可见时保持位置。找不到 ID、列表已卸载或多个列表共用一个导航器时返回 false。后续回执更新不会重复跳转。定位操作不授予任务读取或审批权限。
+
+下面的例子假设宿主已提供 ID 为 `review` 的回执。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:report-navigation"
+```
+
 ## 短对话从哪里开始
 
 开发版 `ai-elements-ui` 新增 `dev.ai.elements.ui.chat.LocalConversationAlignment`。库默认保留 `Alignment.Bottom`。用 `Alignment.Top` 可以像 Demo 一样从顶部开始，也可选 `Alignment.CenterVertically` 居中。把配置包在 `Chat`、`PersonalAgentChat` 或 `Conversation` 外层。只有列表未占满可用高度时，消息和任务回报才一起移动。长对话打开时仍定位到最新消息，上滑阅读会暂停跟随流式输出。输入框位置不变。

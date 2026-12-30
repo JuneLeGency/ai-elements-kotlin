@@ -12,6 +12,16 @@ In the development build, provide `dev.ai.elements.ui.chat.LocalApprovalTextArgu
 --8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:approval-text"
 ```
 
+## Locate a report
+
+The development build of `ai-elements-ui` lets a host locate an existing `ConversationReport` by ID. Remember one `ConversationReportNavigator` per conversation. Supply it through `LocalConversationReportNavigator` around `Chat`, `PersonalAgentChat` or `Conversation`. Call `reveal` on the UI dispatcher after a user action. It leaves a fully visible row alone and returns false for a missing ID, a detached list or a navigator attached to multiple lists. A later report update never replays a previous jump. This grants no right to read or answer a task.
+
+The example assumes the host supplied a report with ID `review`.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:report-navigation"
+```
+
 ## Short conversations
 
 The development build of `ai-elements-ui` adds `dev.ai.elements.ui.chat.LocalConversationAlignment`. The default is `Alignment.Bottom` for compatibility. Use `Alignment.Top` like the Demo or `Alignment.CenterVertically` for a centered thread. Supply the value around `Chat`, `PersonalAgentChat` or `Conversation`. This moves messages and reports together within the available space. Long conversations still open at the latest message. Scrolling up pauses stream following. The composer stays in place.

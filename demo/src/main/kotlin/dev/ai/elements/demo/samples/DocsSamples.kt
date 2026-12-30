@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import dev.ai.elements.ui.chat.ConversationReport
+import dev.ai.elements.ui.chat.ConversationReportNavigator
+import dev.ai.elements.ui.chat.LocalConversationReportNavigator
+import dev.ai.elements.ui.chat.LocalConversationReports
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import dev.ai.elements.ui.chat.LocalConversationAlignment
@@ -165,6 +171,24 @@ fun NoteChat(controller: ChatController) {
     }) { Chat(controller) }
 }
 // --8<-- [end:approval-text]
+
+// --8<-- [start:report-navigation]
+@Composable
+fun ReportChat(controller: ChatController, threadId: String, reports: List<ConversationReport>) {
+    val navigation = remember(threadId) { ConversationReportNavigator() }
+    val scope = rememberCoroutineScope()
+    CompositionLocalProvider(
+        LocalConversationReports provides reports,
+        LocalConversationReportNavigator provides navigation,
+    ) {
+        Chat(controller, toolbar = {
+            TextButton(onClick = { scope.launch { navigation.reveal("review") } }) {
+                Text("Review")
+            }
+        })
+    }
+}
+// --8<-- [end:report-navigation]
 
 // --8<-- [start:chat-alignment]
 @Composable

@@ -12,6 +12,8 @@ import dev.ai.elements.ui.chat.AgentTimeline
 import dev.ai.elements.ui.chat.AgentTimelineStep
 import dev.ai.elements.ui.chat.AgentToolInspection
 import dev.ai.elements.ui.chat.LocalToolResultActions
+import dev.ai.elements.ui.chat.ConversationReportNavigator
+import dev.ai.elements.ui.chat.LocalConversationReportNavigator
 import dev.ai.elements.ui.chat.LocalConversationAlignment
 import dev.ai.elements.ui.chat.LocalApprovalTextArgument
 import androidx.compose.ui.Alignment
@@ -28,6 +30,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.ai.elements.ui.chat.ConversationReport
+import dev.ai.elements.ui.chat.LocalConversationReports
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.ui.chat.Chat
@@ -84,9 +90,13 @@ class MainActivity : ComponentActivity() {
                             expanded = !expanded
                         })
                     }
-                    AgentTimeline(task.runId, task.status, "One tool call", { expanded = true },
-                        steps = listOf(AgentTimelineStep("step", "Read note", ToolState.OUTPUT_AVAILABLE)),
-                        onInspect = { call = it })
+                    val navigation = remember { ConversationReportNavigator() }
+                    val scope = rememberCoroutineScope()
+                    val report = ConversationReport(task.runId, task.createdAt) {
+                        AgentTimeline(task.runId, task.status, "One tool call", { expanded = true },
+                            steps = listOf(AgentTimelineStep("step", "Read note", ToolState.OUTPUT_AVAILABLE)),
+                            onInspect = { call = it })
+                    }
                     val selected = call
                     if (selected != null) {
                         TextButton({ call = null }) { Text("Close step") }
@@ -96,9 +106,17 @@ class MainActivity : ComponentActivity() {
                         if (part.name == "read_note") dev.ai.elements.ui.chat.ToolSummary("Read note") else null
                     }, LocalApprovalTextArgument provides { part ->
                         "text".takeIf { part.name == "write_note" && part.location == "local-note" }
-                    }, LocalConversationAlignment provides Alignment.Top, LocalToolResultActions provides mapOf(
-                        "read_note" to ToolResultAction { TextButton({ expanded = true }) { Text("View report") } },
-                    )) { Chat(chat) }
+                    }, LocalConversationAlignment provides Alignment.Top,
+                        LocalConversationReportNavigator provides navigation,
+                        LocalConversationReports provides listOf(report),
+                        LocalToolResultActions provides mapOf(
+                            "read_note" to ToolResultAction { TextButton({ expanded = true }) { Text("View report") } },
+                        ),
+                    ) {
+                        Chat(chat, toolbar = {
+                            TextButton({ scope.launch { navigation.reveal(task.runId) } }) { Text("Locate report") }
+                        })
+                    }
                 }
             }
         }

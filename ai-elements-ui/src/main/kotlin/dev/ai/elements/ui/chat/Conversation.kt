@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +66,20 @@ import java.util.IdentityHashMap
  * milliseconds for [createdAt]. [content] is independent of the model's message history.
  */
 class ConversationReport(val id: String, val createdAt: Long, val content: @Composable () -> Unit)
+
+/**
+ * Provide one instance per thread via [LocalConversationReportNavigator]. Call [reveal] from
+ * a UI coroutine in response to an explicit user action. No report content is stored here.
+ */
+class ConversationReportNavigator {
+    internal val viewers = mutableSetOf<suspend (String) -> Boolean>()
+
+    /** False if the ID is absent or this navigator is detached or shared by multiple lists. */
+    suspend fun reveal(reportId: String): Boolean = viewers.singleOrNull()?.invoke(reportId) ?: false
+}
+
+/** Optional navigation by [ConversationReport.id] in [Chat], [PersonalAgentChat] or [Conversation]. */
+val LocalConversationReportNavigator = staticCompositionLocalOf<ConversationReportNavigator?> { null }
 
 /** Supply reports belonging to this conversation only. Repeated IDs replace the earlier content. */
 val LocalConversationReports = staticCompositionLocalOf<List<ConversationReport>> { emptyList() }
@@ -149,6 +165,44 @@ fun Conversation(
         val rowsFor: (Message) -> List<AssistantRow> = { m -> rowCache.getOrPut(m) { assistantRows(m) } }
         SideEffect { rowCache.keys.retainAll(state.messages.toSet()) }
 
+        fun checkpoint(index: Int, message: Message) = onRestoreCheckpoint != null &&
+            index < state.messages.lastIndex && message.role == Role.ASSISTANT && !state.isBusy
+
+        fun messageRows(endExclusive: Int): Int {
+            var count = 0
+            for (index in 0 until endExclusive) {
+                val message = state.messages[index]
+                count += if (message.role == Role.USER) 1 else rowsFor(message).size
+                if (checkpoint(index, message)) count++
+            }
+            return count
+        }
+
+        val navigator = LocalConversationReportNavigator.current
+        if (navigator != null) {
+            // Resolve on demand using the same ordering, assistant slices and checkpoints as LazyColumn.
+            val locate by rememberUpdatedState<(String) -> Int?> { id ->
+                val rank = ordered.indexOfFirst { it.id == id }
+                val group = afterMessage.entries.firstOrNull { (_, rows) -> rows.any { it.id == id } }
+                group?.let { rank + messageRows(it.key + 1) }
+            }
+            DisposableEffect(navigator, listState) {
+                val reveal: suspend (String) -> Boolean = show@{ id ->
+                    val index = locate(id) ?: return@show false
+                    val layout = listState.layoutInfo
+                    val visible = layout.visibleItemsInfo.firstOrNull { it.key == "report-$id" }
+                    if (visible == null || visible.offset < 0 ||
+                        visible.offset + visible.size > layout.viewportEndOffset - layout.afterContentPadding) {
+                        // Leave context above a short row, especially its original prompt.
+                        listState.scrollToItem(index, -(layout.viewportSize.height / 4))
+                    }
+                    true
+                }
+                navigator.viewers.add(reveal)
+                onDispose { navigator.viewers.remove(reveal) }
+            }
+        }
+
         // A conversation may be subcomposed while its parent is measuring. Opening a
         // thread and sending a message must request the next layout, never force one here.
         val conversationKey = state.messages.firstOrNull()?.id ?: ordered.firstOrNull()?.id
@@ -157,7 +211,7 @@ fun Conversation(
         SideEffect {
             if (conversationKey != null && !requested[0]) {
                 requested[0] = true
-                val messages = state.messages.sumOf { if (it.role == Role.USER) 1 else rowsFor(it).size }
+                val messages = messageRows(state.messages.size)
                 val forms = if (onInputResponse == null) 0 else state.inputRequests.size
                 val statusRow = if (state.status == ChatStatus.SUBMITTED ||
                     (state.status == ChatStatus.ERROR && state.error != null)) 1 else 0
@@ -177,7 +231,8 @@ fun Conversation(
                     reports(afterMessage[-1], maxContentWidth)
                     state.messages.forEachIndexed { index, message ->
                         // Space between turns; slices of one reply sit closer together.
-                        val turnGap = Modifier.padding(top = if (index == 0) 0.dp else turnSpacing)
+                        val firstRow = index == 0 && afterMessage[-1].isNullOrEmpty()
+                        val turnGap = Modifier.padding(top = if (firstRow) 0.dp else turnSpacing)
                         if (message.role == Role.USER) {
                             item(key = message.id, contentType = "user") {
                                 MessageItem(message, turnGap.widthIn(max = maxContentWidth).fillMaxWidth())
@@ -199,7 +254,7 @@ fun Conversation(
                             }
                         }
                         // A checkpoint after every finished turn that has later messages.
-                        if (onRestoreCheckpoint != null && index < state.messages.lastIndex && message.role == Role.ASSISTANT && !state.isBusy) {
+                        if (onRestoreCheckpoint != null && checkpoint(index, message)) {
                             item(key = "checkpoint-${message.id}", contentType = "checkpoint") {
                                 Checkpoint(
                                     onRestore = { onRestoreCheckpoint(message.id) },

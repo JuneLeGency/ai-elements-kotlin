@@ -375,6 +375,7 @@ public final class dev/ai/elements/ui/chat/ConversationControlsKt {
 public final class dev/ai/elements/ui/chat/ConversationKt {
 	public static final fun Conversation-qmNWa6M (Ldev/ai/elements/core/chat/ChatState;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;FLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;III)V
 	public static final fun getLocalConversationAlignment ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalConversationReportNavigator ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalConversationReports ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
@@ -384,6 +385,12 @@ public final class dev/ai/elements/ui/chat/ConversationReport {
 	public final fun getContent ()Lkotlin/jvm/functions/Function2;
 	public final fun getCreatedAt ()J
 	public final fun getId ()Ljava/lang/String;
+}
+
+public final class dev/ai/elements/ui/chat/ConversationReportNavigator {
+	public static final field $stable I
+	public fun <init> ()V
+	public final fun reveal (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class dev/ai/elements/ui/chat/DataPartsKt {
