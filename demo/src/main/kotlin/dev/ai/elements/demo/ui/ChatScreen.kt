@@ -108,6 +108,7 @@ import dev.ai.elements.demo.DemoApplication
 import dev.ai.elements.demo.R
 import dev.ai.elements.demo.data.Conversation
 import dev.ai.elements.demo.backgroundRuns
+import dev.ai.elements.demo.fromComposer
 import dev.ai.elements.demo.undeliveredChatRuns
 import dev.ai.elements.demo.ChatRouting
 import dev.ai.elements.demo.data.ExecutionMode
@@ -394,7 +395,13 @@ private fun ChatPane(
             (it.runId in acknowledged || it.runId in it.submittedPrompts()) &&
                 viewModel.automation.permitsChat(it) && viewModel.runtime.matchesSelectedParent(it)
         }
-        submittedRows(currentTasks) +
+        val centerLinks = taskCenterRows(conversationId, visibleTasks, deliveries, acknowledged,
+            eligible = { task, run ->
+                !policy.reportsToChat(run) && viewModel.runtime.canOpenHandoff(task)
+            },
+            open = { id, run -> viewModel.openCenterRun(conversationId, id, run) },
+        )
+        submittedRows(currentTasks) + centerLinks +
         undeliveredRows(undelivered, open) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
             currentTasks.flatMap { it.submittedPrompts().keys }.toSet() + acknowledged,
@@ -420,10 +427,10 @@ private fun ChatPane(
         val ids = reports.mapTo(mutableSetOf()) { it.id }
         handoffs.filterValues { it.runId in ids }.keys
     }
-    val deliveredReceipts = remember(handoffs, deliveries, conversationId) {
+    val replacedReceipts = remember(handoffs, deliveries, conversationId, policy) {
         val delivered = deliveries.filter { it.conversationId == conversationId }
             .mapTo(mutableSetOf()) { it.taskId to it.runId }
-        handoffs.filterValues { it.taskId to it.runId in delivered }.keys
+        handoffs.filterValues { !policy.reportsToChat(it.runId) || it.taskId to it.runId in delivered }.keys
     }
     val combinedReports = remember(reports, conversationId, state.messages, state.status, state.inputRequests) {
         reports + inlineTimelines(conversationId, state)
@@ -672,8 +679,8 @@ private fun ChatPane(
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
                             Conversation(
-                                state = remember(state, labels, visibleReceipts, deliveredReceipts) {
-                                    state.forInlineDisplay(labels["web_fetch"], visibleReceipts, deliveredReceipts)
+                                state = remember(state, labels, visibleReceipts, replacedReceipts) {
+                                    state.forInlineDisplay(labels["web_fetch"], visibleReceipts, replacedReceipts)
                                 },
                                 onRegenerate = viewModel::regenerate,
                                 onDismissError = viewModel::dismissError,

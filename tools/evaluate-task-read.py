@@ -38,6 +38,7 @@ def main():
     parser.add_argument("--disconnect", action="store_true", help="Stop the test relay before a terminal frame in both modes")
     parser.add_argument("--truncate", action="store_true", help="Exercise explicit output-limit stops in task and classic mode")
     parser.add_argument("--explicit", action="store_true", help="With --handoff, test an explicit background command")
+    parser.add_argument("--task-center-only", action="store_true", help="Check a user handoff without chat result delivery")
     parser.add_argument("--overview", action="store_true", help="After handoff, compare classic chat with and without tools")
     parser.add_argument("--handoff", action="store_true", help="Check direct chat and accepted work before releasing the worker")
     parser.add_argument("--direct", action="store_true", help="Read a preauthorized page and confirm a sibling in direct chat")
@@ -49,6 +50,8 @@ def main():
         parser.error("Choose one failure mode")
     if (args.truncate or args.disconnect) and (not args.chat_ui or args.direct or args.handoff or args.grouped or args.scoped or args.tomorrow or args.source_relay):
         parser.error("--truncate or --disconnect requires a standalone --chat-ui journey")
+    if args.task_center_only and (not args.handoff or args.overview):
+        parser.error("--task-center-only requires --handoff without --overview")
     if args.overview and not args.handoff:
         parser.error("--overview requires --handoff")
     if args.explicit and not args.handoff:

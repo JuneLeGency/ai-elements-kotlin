@@ -77,9 +77,13 @@ class LiveChatLoopTest {
                 else previous?.select(uri) ?: listOf(java.net.Proxy.NO_PROXY)
             override fun connectFailed(uri: java.net.URI, sa: java.net.SocketAddress, ioe: java.io.IOException) = Unit
         })
+        val originalPolicy = app.personalAutomation.policy.value
+        val centerOnly = args.getString("centerOnly") == "yes"
+        if (centerOnly) app.personalAutomation.configure(DeliveryPreferences(emptySet()))
         try {
             runChatActivity(app, page, ::node, ::tap, ::shot, tomorrow, scoped, automatic)
         } finally {
+            if (centerOnly) app.restoreFixtureDelivery(originalPolicy)
             if (tomorrow) app.dependentGoals.useFixtureClock(null)
             if (tunnel) java.net.ProxySelector.setDefault(previous)
         }
@@ -217,13 +221,35 @@ class LiveChatLoopTest {
                     val parent = vm.chatState.value.messages.last()
                     val dispatched = parent.parts.filterIsInstance<ToolPart>().count { it.name == "delegate_task" }
                     assertEquals(if (explicit) 0 else 1, dispatched)
-                    if (explicit) assertEquals(app.getString(R.string.handoff_accepted), parent.text)
+                    val centerOnly = InstrumentationRegistry.getArguments().getString("centerOnly") == "yes"
+                    if (explicit) assertEquals(app.getString(if (centerOnly) R.string.handoff_center else R.string.handoff_accepted), parent.text)
                     check(accepted.isActive && !accepted.inlinePending)
                     val index = dev.ai.elements.harness.runtime.taskReceiptIndex(owner, rows())
                     val links = dev.ai.elements.demo.ui.acknowledgedHandoffs(vm.chatState.value.messages, index)
                     assertEquals(accepted.runId, links.values.single().runId)
                     check(accepted.id !in parent.text && accepted.runId !in parent.text)
                     shot("handoff")
+                    if (centerOnly) {
+                        val tag = "chat-task-center-${accepted.runId}"
+                        check(!app.personalAutomation.permitsChat(accepted))
+                        node(tag).performScrollTo().assertIsDisplayed()
+                        compose.waitUntil(90000) { !row(accepted.id).isActive }
+                        val finished = row(accepted.id)
+                        check(finished.status == AgentTaskStatus.COMPLETED && finished.attempts.size == 1)
+                        finished.messages.assertToolTrace()
+                        check("20" in finished.messages.last().text)
+                        check(app.personalAutomation.reports.value.none { it.runId == accepted.runId })
+                        check("20" !in parent.text)
+                        check(listOf("发回对话", "发回聊天", "在这里汇报", "在此汇报").none { it in parent.text })
+                        compose.onAllNodesWithTag(tag).assertCountEquals(1)
+                        compose.onNodeWithTag("chat-report-${accepted.runId}").assertDoesNotExist()
+                        node(tag).performScrollTo().assertIsDisplayed()
+                        compose.waitForIdle()
+                        shot("delivery")
+                        node(tag).performClick()
+                        node("run-detail-${accepted.runId}").assertIsDisplayed()
+                        return
+                    }
                     val delivered = report(accepted.id)
                     val values = Regex("""(?<![0-9.])[0-9]+(?:[.]0+)?(?![0-9]|[.][0-9])""")
                         .findAll(delivered.summary).map { it.value.substringBefore('.') }.toSet()

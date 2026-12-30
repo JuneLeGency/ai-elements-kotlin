@@ -119,4 +119,5 @@
     <string name="detail_incomplete">Completion was not confirmed. Check which steps ran before retrying.</string>
     <string name="reply_read_limit">These reports are too long to check in full. Send the key sections from each so I can compare them.</string>
     <string name="detail_read_limit">The reports exceeded the shared reading limit. No model request was sent.</string>
+    <string name="handoff_center">Task details</string>
 </resources>

@@ -128,6 +128,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _taskPanel.value = TaskPanel(taskId, conversationId, runId, fromTask, allowLive && inspectCall == null, inspectCall)
     }
 
+    internal fun openCenterRun(owner: String, taskId: String, runId: String) {
+        if (owner != conversationId.value) return
+        val task = taskRuntime.tasks.value.singleOrNull { it.conversationId == owner && it.id == taskId } ?: return
+        if (!runtime.canOpenHandoff(task) || task.attempts.none { it.runId == runId }) return
+        openRun(owner, taskId, runId, allowLive = true)
+    }
+
     internal fun closeTasks() { _taskPanel.value = null }
 
     private val pendingGoal = MutableStateFlow<GoalDraft?>(null)
@@ -608,7 +615,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         routerBackend = ::desk,
                         backgroundAgent = worker,
                         stillAuthorized = { handoff() && worker == runtime.chatTaskAgent(composed = false) },
-                        formatReceipt = { _, _ -> demo.getString(R.string.handoff_accepted) },
+                        formatReceipt = { _, run ->
+                            demo.getString(if (automation.policy.value.reportsToChat(run)) R.string.handoff_accepted
+                                else R.string.handoff_center)
+                        },
                     ).stream(history)
                 } else desk().stream(history)
             }

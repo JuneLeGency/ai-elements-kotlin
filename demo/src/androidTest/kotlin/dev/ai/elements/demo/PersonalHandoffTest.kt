@@ -26,6 +26,97 @@ import org.junit.Test
 class PersonalHandoffTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun silentHandoffOpensOnlyTheOriginalRunWithoutBackfillingResults() = runBlocking<Unit> {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        org.junit.Assume.assumeTrue(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
+        ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 30000
+            val app = resetDemoApp(ProviderProfile(UUID.randomUUID().toString(), "本机回放", ProviderKind.OLLAMA,
+                "http://127.0.0.1:${server.localPort}", "primary", useTools = true))
+            app.leanAgent()
+            app.settings.selectChatMode(true)
+            app.settings.setExecutionMode(ExecutionMode.AUTO)
+            val old = app.personalAutomation.policy.value
+            app.personalAutomation.configure(DeliveryPreferences(emptySet()))
+            val gate = CountDownLatch(1)
+            val worker = async(Dispatchers.IO) {
+                server.serveOllamaRequest(200) {
+                    check(gate.await(30, TimeUnit.SECONDS))
+                    """{"message":{"role":"assistant","content":"PRIVATE_TASK_RESULT"},"done":true}"""
+                }
+            }
+            try {
+                ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                    lateinit var vm: ChatViewModel
+                    scenario.onActivity { vm = ViewModelProvider(it)[ChatViewModel::class.java] }
+                    val owner = vm.conversationId.value
+                    fun tasks() = app.tasks.tasks.value.filter { it.conversationId == owner }
+                    try {
+                        compose.submitTaskText("后台：整理这次行程")
+                        scenario.hideKeyboard()
+                        compose.waitUntil(12000) { tasks().size == 1 && !vm.chatState.value.isBusy }
+                        val task = tasks().single()
+                        val tag = "chat-task-center-${task.runId}"
+                        check(!app.personalAutomation.permitsChat(task))
+                        assertEquals(app.getString(R.string.handoff_center), vm.chatState.value.messages.last().text)
+                        compose.waitUntilAtLeastOneExists(hasTestTag(tag), 10000)
+                        app.personalAutomation.configure(DeliveryPreferences())
+                        compose.waitForIdle()
+                        compose.onNodeWithTag(tag).assertIsDisplayed()
+                        compose.onNodeWithTag("chat-run-${task.runId}").assertDoesNotExist()
+                        compose.onNodeWithTag(tag).performClick()
+                        compose.waitUntil(10000) { vm.taskPanel.value?.runId == task.runId }
+                        compose.onNodeWithTag("close-tasks").performClick()
+                        gate.countDown()
+                        worker.await()
+                        compose.waitUntil(12000) { tasks().single().status == AgentTaskStatus.COMPLETED }
+                        app.personalAutomation.alerts.reconcile()
+                        val restored = PersonalAutomation(app)
+                        restored.awaitReportHistory()
+                        assertFalse(restored.permitsChat(task))
+                        assertFalse(restored.reports.value.any { it.taskId == task.id })
+                        scenario.onActivity { vm.newChat() }
+                        compose.waitUntil(10000) { vm.conversationId.value != owner }
+                        compose.onNodeWithTag(tag).assertDoesNotExist()
+                        scenario.onActivity { vm.openCenterRun(owner, task.id, task.runId) }
+                        assertNull(vm.taskPanel.value)
+                        scenario.onActivity { vm.open(owner) }
+                        compose.waitUntil(10000) { vm.conversationId.value == owner }
+                        scenario.onActivity { vm.openCenterRun(owner, task.id, "stale") }
+                        assertNull(vm.taskPanel.value)
+                        compose.waitUntilAtLeastOneExists(hasTestTag(tag), 10000)
+                        compose.onAllNodesWithTag(tag).assertCountEquals(1)
+                        compose.onAllNodes(hasText(app.getString(R.string.handoff_center)) and
+                            hasAnyAncestor(hasTestTag("conversation")), true).assertCountEquals(1)
+                        compose.onNodeWithTag("chat-report-${task.runId}").assertDoesNotExist()
+                        compose.onNodeWithText("PRIVATE_TASK_RESULT", substring = true, useUnmergedTree = true).assertDoesNotExist()
+                        assertTrue(vm.chatState.value.messages.none { "PRIVATE_TASK_RESULT" in it.text })
+                        compose.waitForIdle()
+                        app.filesDir.resolve("audit-silent.png").outputStream().use {
+                            check(compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                        compose.onNodeWithTag(tag).performClick()
+                        compose.waitUntilAtLeastOneExists(hasTestTag("run-detail-${task.runId}"), 10000)
+                        compose.onNodeWithText("PRIVATE_TASK_RESULT", substring = true, useUnmergedTree = true).assertIsDisplayed()
+                    } finally {
+                        gate.countDown()
+                        tasks().forEach {
+                            if (it.isActive) app.tasks.cancel(it.id, it.runId)
+                            app.personalAutomation.forget(it.id)
+                        }
+                        app.tasks.forgetConversation(owner)
+                    }
+                }
+            } finally {
+                gate.countDown()
+                server.close()
+                worker.cancel()
+                app.restoreFixtureDelivery(old)
+                app.settings.selectChatMode(false)
+            }
+        }
+    }
+
     @Test fun regeneratingAnExplicitHandoffNeverDispatchesTheSameUserMessageTwice() = runBlocking<Unit> {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         org.junit.Assume.assumeTrue(context.packageName.startsWith("dev.ai.elements.demo.recovery.start"))

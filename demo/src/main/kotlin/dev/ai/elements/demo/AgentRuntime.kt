@@ -882,6 +882,10 @@ class AgentRuntime(
     internal fun matchesSelectedParent(task: AgentTask): Boolean =
         task.parentKey().let { it.isNotEmpty() && it == routeOwner(providers.selected) } && hasParentGrant(task)
 
+    /** Local navigation only. A silent run never grants model access to its contents. */
+    internal fun canOpenHandoff(task: AgentTask): Boolean =
+        matchesSelectedParent(task) || (task.fromComposer && "/parent:" !in task.agent)
+
     internal fun ownsChatTask(task: AgentTask): Boolean = sharesWithRecipient(task, routeOwner(providers.selected))
 
     internal fun sharesWithRecipient(task: AgentTask, recipient: String): Boolean =
@@ -1307,7 +1311,7 @@ class AgentRuntime(
                     Delegate independent work with delegate_task. If the user explicitly asks for a worker,
                     delegate once even if the work is simple. Do not announce a handoff before a receipt.
                     For a QUEUED or RUNNING receipt, acknowledge the accepted goal in one short sentence
-                    with the next concrete step. ${if (reportInChat) "The result will arrive separately." else "Direct the user to the task center."}
+                    with the next concrete step. ${if (reportInChat) "The result will arrive separately." else "The app adds a task center link. Do not repeat it or promise delivery in chat."}
                     Do not poll or repeat it.
                     If waiting for input or approval, direct the user to the pending choice. Never infer consent.
                     Never print internal task IDs, raw receipts or a claim of success based on dispatch.

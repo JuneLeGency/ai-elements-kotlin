@@ -112,6 +112,7 @@ def run_chat(args, device, app, test):
                          "-e", "disconnect", "yes" if args.disconnect else "no",
                          "-e", "truncate", "yes" if args.truncate else "no",
                          "-e", "explicit", "yes" if args.explicit else "no",
+                         "-e", "centerOnly", "yes" if args.task_center_only else "no",
                          "-e", "overview", "yes" if args.overview else "no",
                          "-e", "handoff", "yes" if args.handoff else "no",
                          "-e", "direct", "yes" if args.direct else "no",
@@ -146,7 +147,7 @@ def run_chat(args, device, app, test):
                                        ["review", "verify", "review", "verify"])))
             if args.overview:
                 passed = passed and calls[-2:] == ["classic", "plain"]
-            print(json.dumps(dict(model=args.model_label or args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model_label or args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, disconnect=args.disconnect, truncate=args.truncate, handoff=args.handoff, taskCenterOnly=args.task_center_only, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:

@@ -119,4 +119,5 @@
     <string name="detail_incomplete">未收到完成訊號。重試前請核對已執行的步驟。</string>
     <string name="reply_read_limit">兩份報告太長，我沒能完整核對。請提供雙方的關鍵段落，我可以繼續比較。</string>
     <string name="detail_read_limit">報告超出本次讀取上限，未向模型傳送請求。</string>
+    <string name="handoff_center">任務詳情</string>
 </resources>

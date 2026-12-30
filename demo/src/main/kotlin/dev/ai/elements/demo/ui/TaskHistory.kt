@@ -148,6 +148,40 @@ internal fun AgentTask.submittedPrompts(): Map<String, List<String>> {
     }
 }
 
+/** A static local navigation link, never a status update or a model message. */
+internal fun taskCenterRows(
+    owner: String,
+    tasks: List<AgentTask>,
+    reports: List<TaskReport>,
+    acknowledged: Set<String>,
+    eligible: (AgentTask, String) -> Boolean,
+    open: (String, String) -> Unit,
+): List<ConversationReport> {
+    val delivered = reports.filter { it.conversationId == owner }.mapTo(mutableSetOf()) { it.taskId to it.runId }
+    return tasks.filter { it.conversationId == owner }.flatMap { task ->
+        val prompts = task.submittedPrompts()
+        task.attempts.mapNotNull { attempt ->
+            val run = attempt.runId
+            if (attempt.reportedInline || (task.id to run) in delivered ||
+                (run !in acknowledged && run !in prompts) || !eligible(task, run)) return@mapNotNull null
+            ConversationReport(run, attempt.queuedAt) {
+                Row(
+                    Modifier.testTag("chat-task-center-$run")
+                        .clickable(onClickLabel = stringResource(R.string.route_open_task)) { open(task.id, run) }
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(AiIcons.Subject, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.handoff_center), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(AiIcons.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
 internal fun undeliveredRows(
     failures: List<DeliveryFailure>,
     open: (String, String) -> Unit,

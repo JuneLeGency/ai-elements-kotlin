@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Bind Demo delivery channels before each task admission. Keep a local link to a silent handoff without posting its progress or result when chat delivery is enabled later.
+
 - Ground Demo introductions in the active chat mode, enabled tools and report destination. Add `--overview` to the Android handoff evaluation.
 
 - Add `TaskRouter.backgroundCapability` for immediate model delegation. Retain distinct parallel work while deduplicating exact repeats and rejecting new assignments on replay of the same parent message.
