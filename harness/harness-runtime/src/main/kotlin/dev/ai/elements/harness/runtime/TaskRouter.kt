@@ -156,13 +156,33 @@ private class InlineReplies(
  * Routes explicit assignments and model delegations through the same [runtime].
  * A wait belongs to one parent conversation. Detaching a waiter never stops the task.
  * Use [capability] on the front desk only, leaving worker tools to the host's backend factory.
+ * @param deduplicateBackgroundMessages In [conversationBackend] BACKGROUND mode, replaying a
+ * host-issued message ID within a conversation returns its first retained receipt. Use distinct
+ * opaque IDs (1–256 characters) for intentional new sends. Changed text or worker is rejected.
+ * This does not deduplicate model calls, direct [dispatch], or work after task deletion.
  */
-class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds: Boolean) {
-    /** The original constructor keeps task IDs as receipt text IDs for existing hosts. */
-    constructor(runtime: TaskRuntime) : this(runtime, false)
+class TaskRouter(
+    private val runtime: TaskRuntime,
+    private val scopedReceiptIds: Boolean,
+    private val deduplicateBackgroundMessages: Boolean,
+) {
+    /** Existing hosts keep independent dispatches per collection and their original receipt IDs. */
+    constructor(runtime: TaskRuntime) : this(runtime, false, false)
+    constructor(runtime: TaskRuntime, scopedReceiptIds: Boolean) : this(runtime, scopedReceiptIds, false)
 
-    internal fun receiptPartId(task: AgentTask): String =
-        if (scopedReceiptIds) taskReceiptPartId(task.conversationId, task.id, task.runId) else task.id
+    private fun receiptPartId(task: AgentTask): String =
+        receiptPartId(task.conversationId, TaskDependency(task.id, task.runId))
+
+    internal fun receiptPartId(conversationId: String, ref: TaskDependency): String =
+        if (scopedReceiptIds) taskReceiptPartId(conversationId, ref.taskId, ref.runId) else ref.taskId
+
+    internal suspend fun admitBackground(
+        conversationId: String, agent: String, message: Message, authorized: () -> Boolean,
+    ): TaskDependency? {
+        if (deduplicateBackgroundMessages) return runtime.admitMessage(conversationId, agent, message, authorized)
+        val task = dispatch(conversationId, agent, message.text)
+        return TaskDependency(task.id, task.runId)
+    }
 
     private val waits = mutableMapOf<String, MutableSet<CompletableDeferred<Unit>>>()
     private val waiting = MutableStateFlow<Set<String>>(emptySet())

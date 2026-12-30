@@ -117,14 +117,14 @@ fun TaskRouter.conversationBackend(
                         emit(ChatEvent.Finish)
                         return@flow
                     }
-                    val task = dispatch(
-                        conversationId = conversationId,
-                        agent = backgroundAgent,
-                        goal = checkNotNull(last).text,
-                        waitMillis = 0L,
-                    )
-                    val partId = receiptPartId(task)
-                    emit(ChatEvent.TextDelta(partId, formatReceipt(task.id, task.runId)))
+                    val ref = admitBackground(conversationId, backgroundAgent, checkNotNull(last), stillAuthorized)
+                    if (ref == null || !stillAuthorized()) {
+                        emit(ChatEvent.Error("Task delegation authorization changed."))
+                        emit(ChatEvent.Finish)
+                        return@flow
+                    }
+                    val partId = receiptPartId(conversationId, ref)
+                    emit(ChatEvent.TextDelta(partId, formatReceipt(ref.taskId, ref.runId)))
                     emit(ChatEvent.TextEnd(partId))
                     emit(ChatEvent.Finish)
                 }

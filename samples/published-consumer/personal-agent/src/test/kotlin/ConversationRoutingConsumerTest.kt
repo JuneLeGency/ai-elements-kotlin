@@ -76,7 +76,7 @@ class ConversationRoutingConsumerTest {
             AgentHarness(model).backend { false }
         }
         runtime.setConversationLimit("c1", 1)
-        val router = TaskRouter(runtime, scopedReceiptIds = true)
+        val router = TaskRouter(runtime, scopedReceiptIds = true, deduplicateBackgroundMessages = true)
         val inlineHarness = AgentHarness(model)
         val frontDeskHarness = AgentHarness(
             model = model,
@@ -97,6 +97,8 @@ class ConversationRoutingConsumerTest {
 
         mode = ExecutionMode.BACKGROUND
         val receipt = backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single()
+        val repeated = backend.stream(prompt).toList().filterIsInstance<ChatEvent.TextDelta>().single()
+        assertEquals(receipt, repeated)
         val bg = receipt.delta
         val admitted = runtime.tasks.value.single()
         val links = dev.ai.elements.harness.runtime.taskReceiptIndex(admitted.conversationId, listOf(admitted))

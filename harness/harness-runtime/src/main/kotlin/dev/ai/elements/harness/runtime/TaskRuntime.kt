@@ -395,6 +395,21 @@ class TaskRuntime(
         id
     }
 
+    /** One durable assignment per host message. The initial receipt never follows later runs. */
+    internal suspend fun admitMessage(
+        conversationId: String, agent: String, message: Message, allowed: () -> Boolean,
+    ): TaskDependency? = command {
+        require(message.role == Role.USER && message.parts.all { it is TextPart } && message.text.isNotBlank())
+        require(message.id.isNotBlank() && message.id.length <= 256 && message.id.none(Char::isISOControl))
+        if (!allowed()) return@command null
+        val key = "chat-message-v1:${conversationId.length}:$conversationId${message.id}"
+        val id = UUID.nameUUIDFromBytes(key.toByteArray(Charsets.UTF_8)).toString()
+        val row = enqueue(id, conversationId, agent, message.text)
+        val first = row.messages.firstOrNull()
+        check(first?.role == Role.USER && first.text == message.text) { "Message ID belongs to a different assignment" }
+        TaskDependency(row.id, row.attempts.first().runId)
+    }
+
     /** Register the original turn's receipt before even a synchronous backend may start. */
     internal suspend fun dispatch(
         conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,

@@ -24,6 +24,103 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationRoutingTest {
+    @Test fun retryAfterLostReceiptReusesOriginalAssignmentAcrossConcurrentCollectionAndReload() = runTest {
+        val store = object : TaskStore {
+            var rows = emptyList<AgentTask>()
+            override suspend fun load() = rows
+            override suspend fun save(tasks: List<AgentTask>) { rows = tasks }
+        }
+        var executions = 0
+        fun engine() = TaskRuntime(backgroundScope, store) { _, _ -> ChatBackend { flow {
+            executions++
+            emit(ChatEvent.TextDelta("answer", "done"))
+        } } }
+        val runtime = engine()
+        val history = listOf(Message("origin", Role.USER, listOf(TextPart("t", "same prompt"))))
+        fun backend(owner: TaskRuntime, agent: String = "worker", room: String = "room",
+            receipt: (String, String) -> String = { _, run -> run }) =
+            TaskRouter(owner, scopedReceiptIds = true, deduplicateBackgroundMessages = true).conversationBackend(
+                room, { ExecutionMode.BACKGROUND }, { error("inline") }, { error("router") }, agent,
+                formatReceipt = receipt,
+            )
+        val lost = backend(runtime) { _, _ -> error("receipt lost") }
+        assertTrue(runCatching { lost.stream(history).toList() }.isFailure)
+        val original = runtime.tasks.value.single()
+        val endpoint = backend(runtime)
+        val attempts = List(2) { async { endpoint.stream(history).toList() } }
+        val receipt = attempts.first().await()
+        assertEquals(receipt, attempts.last().await())
+        assertEquals(original.runId, receipt.filterIsInstance<ChatEvent.TextDelta>().single().delta)
+        runtime.await(original.id, original.runId)
+        assertEquals(1, executions)
+        assertTrue(runtime.followUp(original.id, original.runId, "next"))
+        runtime.await(original.id, runtime.tasks.value.single().runId)
+        val restored = engine()
+        assertEquals(receipt, backend(restored).stream(history).toList())
+        assertEquals(2, executions)
+        val changed = history.single().copy(parts = listOf(TextPart("t", "changed")))
+        assertTrue(runCatching { backend(restored).stream(listOf(changed)).toList() }.isFailure)
+        assertTrue(runCatching { backend(restored, agent = "foreign").stream(history).toList() }.isFailure)
+        assertEquals(1, restored.tasks.value.size)
+        backend(restored).stream(listOf(history.single().copy(id = "second"))).toList()
+        backend(restored, room = "other").stream(history).toList()
+        assertEquals(3, restored.tasks.value.size)
+    }
+
+    @Test fun stoppingDuringAdmissionKeepsOneDurableWorkerAndRetryCanRecoverTheReceipt() = runTest {
+        val saving = CompletableDeferred<Unit>()
+        val allowCommit = CompletableDeferred<Unit>()
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                saving.complete(Unit)
+                allowCommit.await()
+            }
+        }
+        var calls = 0
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ -> ChatBackend { flow {
+            calls++
+            emit(ChatEvent.TextDelta("answer", "done"))
+        } } }
+        val router = TaskRouter(runtime, scopedReceiptIds = true, deduplicateBackgroundMessages = true)
+        val history = listOf(Message("request", Role.USER, listOf(TextPart("p", "check"))))
+        val backend = router.conversationBackend("room", { ExecutionMode.BACKGROUND },
+            { error("inline") }, { error("auto") }, "worker")
+        val events = mutableListOf<ChatEvent>()
+        val sending = async { backend.stream(history).toList(events) }
+        saving.await()
+        assertTrue(runtime.tasks.value.isEmpty())
+        assertEquals(0, calls)
+        sending.cancel()
+        allowCommit.complete(Unit)
+        sending.join()
+        assertTrue(events.isEmpty())
+        val receipt = backend.stream(history).toList().filterIsInstance<ChatEvent.TextDelta>().single()
+        val task = runtime.tasks.value.single()
+        assertEquals(task.runId, taskReceiptIndex("room", listOf(task)).getValue(receipt.id).runId)
+        runtime.await(task.id, task.runId)
+        assertEquals(1, calls)
+    }
+
+    @Test fun revocationDuringRestoreRejectsAdmissionAndLegacyCollectionsStayIndependent() = runTest {
+        var allowed = true
+        val store = object : TaskStore {
+            override suspend fun load(): List<AgentTask> { allowed = false; return emptyList() }
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ -> ChatBackend { flow { emit(ChatEvent.Finish) } } }
+        val history = listOf(Message("request", Role.USER, listOf(TextPart("p", "check"))))
+        fun backend(router: TaskRouter) = router.conversationBackend("room", { ExecutionMode.BACKGROUND },
+            { error("inline") }, { error("auto") }, "worker", stillAuthorized = { allowed })
+        val guarded = backend(TaskRouter(runtime, true, true)).stream(history).toList()
+        assertTrue(guarded.first() is ChatEvent.Error)
+        assertTrue(runtime.tasks.value.isEmpty())
+        allowed = true
+        val legacy = backend(TaskRouter(runtime))
+        repeat(2) { legacy.stream(history).toList() }
+        assertEquals(2, runtime.tasks.value.size)
+    }
+
     @Test fun localizedReceiptUsesOneStableScopedIdAndNeverFollowsAReplacement() = runTest {
         val store = object : TaskStore {
             var saved = emptyList<AgentTask>()
