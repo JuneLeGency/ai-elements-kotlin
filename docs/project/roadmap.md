@@ -1,5 +1,7 @@
 # Roadmap
 
+A single pending chat reply now shows a typing indicator. After four seconds it offers a short acknowledgement. Tap either to inspect the run.
+
 Queued follow-ups remain separate through coalescing and reopening. Collapsed tool rows show the newest progress line.
 
 Chat keeps follow-up bubbles and collapsed timelines show tool issues. Device coverage now includes a failed question, correction, follow-up and reopen.

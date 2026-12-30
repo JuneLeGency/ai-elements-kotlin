@@ -107,4 +107,6 @@
     <string name="send_attached">Attachments → In chat</string>
     <string name="send_foreground">Send → In chat</string>
     <string name="goal_read_tools">Calculator · Offline guides with fallback</string>
+    <string name="reply_composing">Preparing a reply</string>
+    <string name="reply_taking_time">You can keep chatting. I’ll reply here.</string>
 </resources>

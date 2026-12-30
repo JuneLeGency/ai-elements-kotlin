@@ -669,6 +669,8 @@ private fun ChatPane(
                     PersonalTaskActions(
                         viewModel = viewModel,
                         currentTasks = currentTasks,
+                        inlineRows = reports,
+                        latestPromptAt = promptTimes.maxOrNull(),
                         canDelegate = canDelegate,
                         canSubmit = submittingTask == null && input.isNotBlank() && routing.alternative != null,
                         background = background,

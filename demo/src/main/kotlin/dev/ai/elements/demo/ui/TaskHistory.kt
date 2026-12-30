@@ -203,7 +203,7 @@ internal fun progressRows(
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
-    ConversationReport(run.runId, run.createdAt) {
+    ConversationReport(run.runId, run.createdAt) content@{
         val projected = activity[run.id to run.runId]
         val tool = projected?.label
         val label = when {
@@ -217,6 +217,11 @@ internal fun progressRows(
             else -> R.string.reply_working
         }
         val open = { onOpen(run.id, run.runId) }
+        if (runs.size == 1 && run.runId in withBubble && run.status == AgentTaskStatus.RUNNING &&
+            projected?.steps.isNullOrEmpty() && label == R.string.reply_working && run.id to run.runId !in deadlines) {
+            PendingReply(run.runId, run.createdAt, open)
+            return@content
+        }
         AgentTimeline(
             run.runId, run.status, deadlines[run.id to run.runId]?.let {
                 stringResource(R.string.stage_time, java.text.DateFormat.getDateTimeInstance(

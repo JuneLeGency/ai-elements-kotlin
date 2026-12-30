@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Use a tappable typing indicator for a single waiting reply and keep progress controls out of the composer when the same turn is already visible.
+
 - Show the latest line of tool progress. Keep queued follow-ups visible across recovery and present merged requests as individual messages without changing the model transcript.
 
 - Keep user follow-ups in the chat timeline and surface failed, denied or unfinished steps even after completion. Reuse the bounded review cycle for invalid draft evidence before independent verification.

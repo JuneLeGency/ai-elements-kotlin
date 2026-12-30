@@ -82,7 +82,19 @@ class TaskAuditFlowTest {
                         scenario.hideKeyboard()
                         compose.waitUntil(15000) { current()?.status == AgentTaskStatus.RUNNING }
                         val initial = requireNotNull(current())
-                        scenario.onActivity { vm.openTasks(initial.id) }
+                        val live = "chat-run-${initial.runId}"
+                        compose.waitUntil(8000) { compose.onAllNodesWithTag(live, true).fetchSemanticsNodes().size == 1 }
+                        node(live).assertIsDisplayed()
+                        node("chat-task-focus").assertDoesNotExist()
+                        node("send-destination").assertDoesNotExist()
+                        compose.onNodeWithText(app.getString(R.string.reply_working), useUnmergedTree = true).assertDoesNotExist()
+                        shot("typing")
+                        compose.waitUntil(10000) { compose.onAllNodesWithTag("ack-${initial.runId}", true).fetchSemanticsNodes().size == 1 }
+                        shot("ack")
+                        assertTrue(vm.chatState.value.messages.isEmpty())
+                        compose.onNodeWithTag("progress-${initial.runId}").performClick()
+                        compose.waitUntilAtLeastOneExists(hasTestTag("open-live-task"), 10000)
+                        node("open-live-task").performClick()
                         compose.waitUntilAtLeastOneExists(hasTestTag("task-followup"), 10000)
                         additions.forEachIndexed { index, item ->
                             compose.submitTaskText(item, action = "task-followup-send", field = "task-followup")
@@ -97,6 +109,8 @@ class TaskAuditFlowTest {
                         compose.waitUntil(20000) { current()?.status == AgentTaskStatus.COMPLETED &&
                             current()?.runId != initial.runId }
                         val done = requireNotNull(current())
+                        node(live).assertDoesNotExist()
+                        node("ack-${initial.runId}").assertDoesNotExist()
                         assertEquals(2, done.attempts.size)
                         assertTrue(done.followUps.isEmpty())
                         done.messages.assertToolTrace()
@@ -113,6 +127,8 @@ class TaskAuditFlowTest {
                         visible("submitted-${done.runId}-1", additions.last())
                         compose.onNodeWithText("follow_up_constraints", substring = true, useUnmergedTree = true).assertDoesNotExist()
                         compose.onNodeWithTag("waiting-${initial.runId}-0", true).assertDoesNotExist()
+                        node("chat-task-focus").assertDoesNotExist()
+                        node("send-destination").assertDoesNotExist()
                         shot("merged")
                         scenario.onActivity { vm.openTasks(done.id) }
                         compose.waitUntilAtLeastOneExists(hasTestTag("task-center-panel"), 10000)

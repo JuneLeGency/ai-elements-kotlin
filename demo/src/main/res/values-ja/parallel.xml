@@ -107,4 +107,6 @@
     <string name="send_attached">添付あり · チャットで実行</string>
     <string name="send_foreground">送信先 · チャット</string>
     <string name="goal_read_tools">計算機 · 内蔵ガイド（再検索可）</string>
+    <string name="reply_composing">返信を準備中</string>
+    <string name="reply_taking_time">もう少し時間がかかります。このまま会話を続けられます。</string>
 </resources>

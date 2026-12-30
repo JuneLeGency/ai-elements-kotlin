@@ -475,6 +475,8 @@ internal fun ParentInteraction(
 internal fun PersonalTaskActions(
     viewModel: ChatViewModel,
     currentTasks: List<AgentTask>,
+    inlineRows: List<dev.ai.elements.ui.chat.ConversationReport>,
+    latestPromptAt: Long?,
     canDelegate: Boolean,
     canSubmit: Boolean,
     background: Boolean,
@@ -498,6 +500,14 @@ internal fun PersonalTaskActions(
             )
         }
         val focus = remember(currentTasks) { taskFocusOrder(currentTasks).firstOrNull() }
+        // A single reply already has a tappable progress entry or result in the latest turn.
+        // Keep the shortcut for concurrent work or after an intervening foreground send.
+        if (background && !canSubmit && !canDetach && focus != null &&
+            (focus.isActive || focus.status == AgentTaskStatus.COMPLETED) &&
+            currentTasks.none { it.isActive && it.id != focus.id } &&
+            (latestPromptAt == null || latestPromptAt <= (focus.attempts.lastOrNull()?.queuedAt ?: focus.createdAt)) &&
+            (!focus.needsAttention || viewModel.runtime.canRespondInChat(focus)) &&
+            inlineRows.any { it.id == focus.runId }) return@Column
         if (!background) Text(routeLabel, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("send-destination"))
         val report = focus?.takeIf { it.needsAttention }

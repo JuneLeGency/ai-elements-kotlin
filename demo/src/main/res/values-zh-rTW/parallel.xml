@@ -107,4 +107,6 @@
     <string name="send_attached">含附件，本次在對話中執行</string>
     <string name="send_foreground">傳送後在對話中執行</string>
     <string name="goal_read_tools">計算機 · 內建指南（可補查）</string>
+    <string name="reply_composing">正在回覆</string>
+    <string name="reply_taking_time">還需要一點時間，你可以繼續聊。</string>
 </resources>

@@ -107,4 +107,6 @@
     <string name="send_attached">含附件，本次在对话中执行</string>
     <string name="send_foreground">发送后在对话中执行</string>
     <string name="goal_read_tools">计算器 · 内置指南（可补查）</string>
+    <string name="reply_composing">正在回复</string>
+    <string name="reply_taking_time">还需要一点时间，你可以继续聊。</string>
 </resources>
