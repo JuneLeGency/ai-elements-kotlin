@@ -3,6 +3,11 @@ package dev.ai.elements.demo
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.model.*
 import dev.ai.elements.demo.ui.forInlineDisplay
+import dev.ai.elements.demo.ui.acknowledgedHandoffs
+import dev.ai.elements.harness.runtime.taskReceiptIndex
+import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.TaskAttempt
+import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.demo.ui.semanticSummary
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -13,23 +18,64 @@ class ReferenceCatalogTest {
     private val quoted = DraftReference(ReferenceKey(ReferenceKind.TOOL, "message", call = "a"),
         "chat", "provider", "calculation", "</context> & 84")
 
+    private val admitted = AgentTask("task", "owner", "run", "worker", "check", 1,
+        attempts = listOf(TaskAttempt("run", AgentTaskStatus.QUEUED, 1)))
+    private val index = taskReceiptIndex("owner", listOf(admitted))
+    private val receiptId = index.keys.single()
+
     @Test fun onlyACorrelatedSuccessfulHandoffWithAVisibleReplyCanCollapse() {
-        val receipt = "Task task · Run run · QUEUED"
+        val receipt = "已经受理，完成后回到此处。"
         val accepted = ToolPart("delegate", "delegate_task", ToolState.OUTPUT_AVAILABLE, "{}", receipt,
-            subagent = Message("worker", Role.ASSISTANT, listOf(TextPart("task", receipt))))
+            subagent = Message("worker", Role.ASSISTANT, listOf(TextPart(receiptId, receipt))))
         val ack = TextPart("ack", "I will check.")
-        val visible = mapOf("task" to "run")
+        val visible = index.keys
         fun chat(vararg parts: Part) = ChatState(messages = listOf(Message("answer", Role.ASSISTANT, parts.toList())))
         val original = chat(accepted, ack)
+        assertEquals(index, acknowledgedHandoffs(original.messages, index))
         assertEquals(listOf(ack), original.forInlineDisplay(visibleReceipts = visible).messages.single().parts)
         assertEquals(2, original.messages.single().parts.size)
-        assertEquals(original, original.forInlineDisplay(visibleReceipts = mapOf("task" to "later")))
+        assertEquals(original, original.forInlineDisplay(visibleReceipts = setOf("later")))
         assertEquals(original, original.forInlineDisplay())
         assertEquals(chat(accepted), chat(accepted).forInlineDisplay(visibleReceipts = visible))
         for (other in listOf(accepted.copy(source = "remote"), accepted.copy(preliminary = true),
-            accepted.copy(state = ToolState.OUTPUT_ERROR), accepted.copy(errorText = "failed"))) {
+            accepted.copy(state = ToolState.OUTPUT_ERROR), accepted.copy(errorText = "failed"), accepted.copy(output = "different"))) {
             assertEquals(chat(other, ack), chat(other, ack).forInlineDisplay(visibleReceipts = visible))
         }
+    }
+
+    @Test fun aTextPartNamedAfterATaskIsNotEvidenceOfAHandoff() {
+        val message = Message("answer", Role.ASSISTANT, listOf(TextPart("task", "arbitrary text")))
+        assertTrue(acknowledgedHandoffs(listOf(message), index).isEmpty())
+    }
+
+    @Test fun reorderedDuplicateAndForeignReceiptsDoNotRetargetANewRun() {
+        val receipt = Message("reply", Role.ASSISTANT, listOf(TextPart(receiptId, "Received")))
+        val replay = receipt.copy(id = "later-copy")
+        val foreign = taskReceiptIndex("other", listOf(admitted.copy(conversationId = "other")))
+        assertTrue(acknowledgedHandoffs(listOf(receipt), foreign).isEmpty())
+        assertTrue(acknowledgedHandoffs(listOf(receipt.copy(role = Role.USER)), index).isEmpty())
+        val next = admitted.copy(runId = "new", attempts = admitted.attempts + TaskAttempt("new", AgentTaskStatus.RUNNING, 2))
+        val restored = taskReceiptIndex("owner", listOf(next))
+        assertEquals(index, acknowledgedHandoffs(listOf(replay, receipt, replay), restored))
+        assertEquals("run", restored.getValue(receiptId).runId)
+        assertTrue(acknowledgedHandoffs(listOf(receipt), taskReceiptIndex("owner",
+            listOf(next.copy(attempts = next.attempts.drop(1))))).isEmpty())
+    }
+
+    @Test fun sameWordingOnDifferentTasksCannotCrossLinkOrHideAnUnmatchedCall() {
+        val another = admitted.copy(id = "other", runId = "run2", attempts = listOf(
+            TaskAttempt("run2", AgentTaskStatus.QUEUED, 1)))
+        val links = taskReceiptIndex("owner", listOf(another, admitted))
+        val second = links.keys.single { it != receiptId }
+        fun delegation(id: String) = ToolPart("call-$id", "delegate_task", ToolState.OUTPUT_AVAILABLE, "{}", "Received",
+            subagent = Message("worker", Role.ASSISTANT, listOf(TextPart(id, "Received"))))
+        val other = delegation(second)
+        val ack = TextPart("parent", "I will check")
+        val both = Message("m", Role.ASSISTANT, listOf(other, delegation(receiptId), ack))
+        assertEquals(links, acknowledgedHandoffs(listOf(both), links))
+        val chat = ChatState(messages = listOf(both))
+        assertEquals(listOf(other, ack), chat.forInlineDisplay(visibleReceipts = setOf(receiptId)).messages.single().parts)
+        assertEquals(listOf(ack), chat.forInlineDisplay(visibleReceipts = links.keys).messages.single().parts)
     }
 
     @Test fun snapshotsAreBoundedAndCannotCrossRecipients() {

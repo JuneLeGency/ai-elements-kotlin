@@ -97,6 +97,9 @@ class PersonalHandoffTest {
                         compose.waitUntil(15000) { vm.chatState.value.messages.lastOrNull()?.text == ack && !vm.chatState.value.isBusy }
                         val task = tasks().single()
                         assertTrue(task.isActive)
+                        val receiptIndex = dev.ai.elements.harness.runtime.taskReceiptIndex(owner, tasks())
+                        val linked = dev.ai.elements.demo.ui.acknowledgedHandoffs(vm.chatState.value.messages, receiptIndex)
+                        assertEquals(task.runId, linked.values.single().runId)
                         assertFalse(task.inlinePending)
                         assertTrue(app.runtime.waitingConversations.value.none { it == owner })
                         compose.onNode(hasText(ack) and hasAnyAncestor(hasTestTag("conversation")), true).assertIsDisplayed()
@@ -111,6 +114,18 @@ class PersonalHandoffTest {
                         compose.waitUntilAtLeastOneExists(hasTestTag("chat-report-${task.runId}"), 10000)
                         compose.onNode(hasText(result) and hasAnyAncestor(hasTestTag("conversation")), true).assertIsDisplayed()
                         shot("delivery")
+                        compose.waitUntil(10000) { vm.conversations.value.any { it.id == owner && it.messages.lastOrNull()?.text == ack } }
+                        scenario.onActivity { vm.newChat() }
+                        compose.waitUntil(5000) { vm.conversationId.value != owner }
+                        scenario.onActivity { vm.open(owner) }
+                        compose.waitUntil(5000) { vm.conversationId.value == owner }
+                        assertEquals(linked, dev.ai.elements.demo.ui.acknowledgedHandoffs(vm.chatState.value.messages,
+                            dev.ai.elements.harness.runtime.taskReceiptIndex(owner, tasks())))
+                        compose.onNodeWithText(task.id, substring = true, useUnmergedTree = true).assertDoesNotExist()
+                        compose.onNode(hasText(result) and hasAnyAncestor(hasTestTag("conversation")), true)
+                            .assertIsDisplayed()
+                        assertEquals(1, app.personalAutomation.reports.value.count { it.runId == task.runId })
+                        shot("handoff-reopened")
                         fake.await()
                     } catch (failure: Throwable) {
                         runCatching { shot("desk-failure") }

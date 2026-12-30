@@ -1199,7 +1199,7 @@ class AgentRuntime(
         return android.util.Base64.encodeToString(digest, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE)
     }
 
-    internal val router by lazy { TaskRouter(taskRuntime()) }
+    internal val router by lazy { TaskRouter(taskRuntime(), scopedReceiptIds = true) }
     val waitingConversations get() = router.waitingConversations
     fun detach(conversationId: String) = router.detach(conversationId)
 
@@ -1251,8 +1251,9 @@ class AgentRuntime(
                     val answer = if (task.status == AgentTaskStatus.COMPLETED)
                         task.messages.last().text.take(1200)
                     else if (prefix.endsWith('：')) "已交给任务中心处理。" else "Sent to the task center."
-                    emit(ChatEvent.TextDelta(task.id, answer))
-                    emit(ChatEvent.TextEnd(task.id))
+                    val receiptId = dev.ai.elements.harness.runtime.taskReceiptIndex(conversationId, listOf(task)).keys.single()
+                    emit(ChatEvent.TextDelta(receiptId, answer))
+                    emit(ChatEvent.TextEnd(receiptId))
                     emit(ChatEvent.Finish)
                 }
             }, ::sameProvider)

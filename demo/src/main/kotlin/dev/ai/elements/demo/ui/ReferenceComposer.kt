@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.core.chat.ChatState
+import dev.ai.elements.harness.runtime.TaskDependency
 import dev.ai.elements.core.model.*
 import dev.ai.elements.demo.*
 import dev.ai.elements.demo.R
@@ -183,41 +184,39 @@ internal fun Message.indexedTools(): Boolean {
 }
 
 /** Presentation only. Neither model prose nor receipt IDs grant access to a task. */
-private fun ToolPart.handoffId(runs: Map<String, String>): String? {
+private fun ToolPart.handoffId(): String? {
     if (name != "delegate_task" || source != null || state != ToolState.OUTPUT_AVAILABLE ||
         preliminary || errorText != null) return null
     val receipt = subagent?.parts?.singleOrNull() as? TextPart ?: return null
-    val run = runs[receipt.id] ?: return null
-    return receipt.id.takeIf { output == receipt.text && receipt.text.startsWith("Task $it · Run $run · ") }
+    return receipt.id.takeIf { !receipt.isStreaming && receipt.text.isNotBlank() && output == receipt.text }
 }
 
 internal fun acknowledgedHandoffs(
-    messages: List<Message>, tasks: List<dev.ai.elements.harness.runtime.AgentTask>,
-): Map<String, String> {
-    if (tasks.isEmpty()) return emptyMap()
-    val runs = tasks.mapNotNull { task -> task.attempts.firstOrNull()?.let { task.id to it.runId } }.toMap()
+    messages: List<Message>, index: Map<String, TaskDependency>,
+): Map<String, TaskDependency> {
+    if (index.isEmpty()) return emptyMap()
     return buildMap {
         for (message in messages) {
             if (message.role != Role.ASSISTANT || message.text.isBlank()) continue
             for (part in message.parts) {
                 val id = when (part) {
-                    is TextPart -> part.id
-                    is ToolPart -> part.handoffId(runs)
+                    is TextPart -> part.id.takeIf { !part.isStreaming && part.text.isNotBlank() }
+                    is ToolPart -> part.handoffId()
                     else -> null
                 } ?: continue
-                runs[id]?.let { put(id, it) }
+                index[id]?.let { put(id, it) }
             }
         }
     }
 }
 
 /** Render one reasoning block and one timeline without changing the controller or its model history. */
-internal fun ChatState.forInlineDisplay(webTitle: String? = null, visibleReceipts: Map<String, String> = emptyMap()): ChatState {
+internal fun ChatState.forInlineDisplay(webTitle: String? = null, visibleReceipts: Set<String> = emptySet()): ChatState {
     var changed = false
     val display = messages.mapIndexed { index, original ->
         val reply = if (original.role == Role.ASSISTANT && original.text.isNotBlank() && visibleReceipts.isNotEmpty()) {
             val parts = original.parts.filterNot { part ->
-                part is ToolPart && part.handoffId(visibleReceipts) != null
+                part is ToolPart && part.handoffId() in visibleReceipts
             }
             if (parts.size == original.parts.size) original else {
                 changed = true

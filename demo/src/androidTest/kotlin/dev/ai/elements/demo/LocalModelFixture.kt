@@ -10,7 +10,9 @@ internal fun ServerSocket.ollamaReply(status: Int, body: String, beforeReply: ()
     serveOllamaRequest(status) { beforeReply(); body }
 
 internal fun ServerSocket.serveOllamaRequest(status: Int, response: (JsonObject) -> String): JsonObject =
-    accept().use { socket ->
+    // Two requests can arrive together. Android may wake both timed accept calls for
+    // one socket, leaving one with EAGAIN. Only serialize accept, never the response.
+    synchronized(this) { accept() }.use { socket ->
         socket.soTimeout = 10_000
         val reader = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val headers = generateSequence { reader.readLine()?.takeIf(String::isNotEmpty) }.toList()
