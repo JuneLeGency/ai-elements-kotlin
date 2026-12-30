@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import dev.ai.elements.ui.chat.LocalConversationAlignment
+import dev.ai.elements.ui.chat.LocalApprovalTextArgument
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -155,6 +156,15 @@ fun ConversationWithDecisions(chat: ChatController) {
     )
 }
 // --8<-- [end:live-decisions]
+
+// --8<-- [start:approval-text]
+@Composable
+fun NoteChat(controller: ChatController) {
+    CompositionLocalProvider(LocalApprovalTextArgument provides { part ->
+        "text".takeIf { part.name == "write_note" && part.location == "local-note" }
+    }) { Chat(controller) }
+}
+// --8<-- [end:approval-text]
 
 // --8<-- [start:chat-alignment]
 @Composable

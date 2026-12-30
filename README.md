@@ -102,6 +102,7 @@ Run the [five local repair scenarios](docs/develop/testing.md#adaptive-eval) to 
 **Development build** · [Reconcile a local report](docs/guides/personal-agent.md) with `TaskOutbox.confirmLocalDelivery` after an interrupted acknowledgement.
 
 **Development build** · [Align short chats](docs/guides/customizing.md#short-conversations) at the top, center or bottom using `LocalConversationAlignment`.
+Trusted single-field edits can [show the exact quoted text in approvals](docs/guides/customizing.md#single-text-approvals) with `LocalApprovalTextArgument`.
 
 **Development build** · [Bind tool decisions and forms to their displayed requests](docs/guides/human-in-the-loop.md) with `decideFromSnapshot` and `answerFromSnapshot`.
 

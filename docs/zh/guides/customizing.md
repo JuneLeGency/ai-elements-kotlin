@@ -2,6 +2,14 @@
 
 组件与协议无关：它们渲染聊天模型（`ToolPart.kind` / `source`、数据 part 和消息），不论模型由哪个 backend 生成。可在整个应用中定制渲染，不必 fork `Conversation`。
 
+## 单个文本参数的审批
+
+开发版可在聊天组件外提供 `dev.ai.elements.ui.chat.LocalApprovalTextArgument`，按工具选择一个参数名。只为标题能明确说明操作和目标的可信本地编辑工具启用。审批卡用引号显示原文，保留首尾空白。原始参数和审批回调保持不变。远程工具、额外字段、重复键及非规范输入沿用默认展示。示例见 `samples/published-consumer/ui-only`。
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:approval-text"
+```
+
 ## 短对话从哪里开始
 
 开发版 `ai-elements-ui` 新增 `dev.ai.elements.ui.chat.LocalConversationAlignment`。库默认保留 `Alignment.Bottom`。用 `Alignment.Top` 可以像 Demo 一样从顶部开始，也可选 `Alignment.CenterVertically` 居中。把配置包在 `Chat`、`PersonalAgentChat` 或 `Conversation` 外层。只有列表未占满可用高度时，消息和任务回报才一起移动。长对话打开时仍定位到最新消息，上滑阅读会暂停跟随流式输出。输入框位置不变。

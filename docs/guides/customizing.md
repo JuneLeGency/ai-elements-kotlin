@@ -4,6 +4,14 @@ Elements are protocol-independent: they render the chat model (`ToolPart.kind` /
 parts, messages), whichever backend produced it. Customize how things render app-wide, without
 forking `Conversation`.
 
+## Single text approvals
+
+In the development build, provide `dev.ai.elements.ui.chat.LocalApprovalTextArgument` around your chat to select a single text field by key. Only opt in trusted local edits whose title names the action and destination. The card quotes the exact string including whitespace. The original arguments and approval callbacks stay intact. Remote tools, extra fields, duplicate keys and noncanonical input keep the standard presentation.
+
+```kotlin
+--8<-- "demo/src/main/kotlin/dev/ai/elements/demo/samples/DocsSamples.kt:approval-text"
+```
+
 ## Short conversations
 
 The development build of `ai-elements-ui` adds `dev.ai.elements.ui.chat.LocalConversationAlignment`. The default is `Alignment.Bottom` for compatibility. Use `Alignment.Top` like the Demo or `Alignment.CenterVertically` for a centered thread. Supply the value around `Chat`, `PersonalAgentChat` or `Conversation`. This moves messages and reports together within the available space. Long conversations still open at the latest message. Scrolling up pauses stream following. The composer stays in place.

@@ -40,6 +40,14 @@ data class ToolSummary(val label: String, val detail: String = "")
 /** Optional presentation only. Never applied to approval prompts or read-only inspection. */
 val LocalToolSummary = staticCompositionLocalOf<((ToolPart) -> ToolSummary?)?> { null }
 
+/**
+ * Opt a trusted edit tool into displaying its single string argument as quoted text for approval.
+ * Return the argument key only when the title fully describes the action and destination.
+ * Additional arguments, ambiguous JSON and remote sources retain the full input display.
+ * The original input and decision callbacks are unchanged.
+ */
+val LocalApprovalTextArgument = staticCompositionLocalOf<((ToolPart) -> String?)?> { null }
+
 /** Renders a fenced code block of one language (```` ```lang ````) in place of the code view. */
 fun interface CodeBlockRenderer {
     /** [complete] is false while the fence is still streaming. */

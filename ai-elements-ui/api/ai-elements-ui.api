@@ -569,6 +569,7 @@ public final class dev/ai/elements/ui/chat/ReasoningKt {
 
 public final class dev/ai/elements/ui/chat/RenderersKt {
 	public static final fun getLocalAiElementsRenderers ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalApprovalTextArgument ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalFileLoader ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalToolResultActions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalToolSummary ()Landroidx/compose/runtime/ProvidableCompositionLocal;

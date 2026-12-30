@@ -166,7 +166,7 @@ private fun ToolCallContent(
             }
             if (!inspect && part.state == ToolState.APPROVAL_REQUESTED) {
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
-                val target = part.approvalTarget()
+                val target = part.approvalTarget() ?: part.quotedApprovalText(LocalApprovalTextArgument.current)
                 ConfirmationContent(
                     title = if (target != null && style?.decorated == true) "" else stringResource(R.string.ai_allow_tool, part.displayName),
                     description = target ?: part.input.compactJson().ifBlank { stringResource(R.string.ai_no_arguments) },
@@ -379,6 +379,17 @@ private fun String.parseJsonOrNull(): JsonElement? =
 
 private fun String.prettyJson(): String =
     parseJsonOrNull()?.let { prettyJson.encodeToString(JsonElement.serializer(), it) } ?: this
+
+internal fun ToolPart.quotedApprovalText(select: ((ToolPart) -> String?)?): String? {
+    if (select == null || category != ToolCategory.EDIT || source != null || title.isNullOrBlank() ||
+        kind !is ToolKind.Function || input.length > 16_384) return null
+    val key = select(this)?.takeIf { it.isNotBlank() } ?: return null
+    val args = input.parseJsonOrNull() as? kotlinx.serialization.json.JsonObject ?: return null
+    // A round trip also rejects duplicate keys silently collapsed by JSON decoders.
+    if (args.size != 1 || args.toString() != input.trim()) return null
+    val text = args[key] as? kotlinx.serialization.json.JsonPrimitive ?: return null
+    return text.takeIf { it.isString }?.toString()
+}
 
 /** Show a complete HTTPS destination only when it accounts for every argument. */
 internal fun ToolPart.approvalTarget(): String? {
