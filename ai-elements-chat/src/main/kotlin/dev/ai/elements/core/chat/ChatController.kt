@@ -4,6 +4,8 @@ import dev.ai.elements.core.model.ChatStatus
 import dev.ai.elements.core.model.DataPart
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import kotlinx.coroutines.CoroutineStart
 import dev.ai.elements.core.model.Message
 import dev.ai.elements.core.model.Role
 import dev.ai.elements.core.model.TextPart
@@ -75,38 +77,101 @@ class ChatController(
     private var job: Job? = null
 
     /** The in-flight reply, including deltas not yet published (read by [stop]). */
-    private var live: Pair<List<Message>, Message>? = null
-    private val pendingApprovals = ConcurrentHashMap<String, CompletableDeferred<ToolDecision>>()
-    private val pendingInputs = ConcurrentHashMap<String, CompletableDeferred<InputResponse>>()
+    @Volatile private var live: Pair<List<Message>, Message>? = null
+    @Volatile private var turn: InteractionTurn? = null
 
     /** Tools (name, source) the user allowed for the rest of this conversation ([ToolDecision.remember]). */
     private val alwaysAllowed = mutableSetOf<Pair<String, String?>>()
 
-    private fun liveToolPart(id: String): ToolPart? =
-        (live?.second ?: _state.value.messages.lastOrNull())?.parts?.filterIsInstance<ToolPart>()?.firstOrNull { it.id == id }
-    private val approver = object : ToolApprover {
-        override suspend fun approve(toolCallId: String) = decide(toolCallId).approved
+    // A cancelled backend can finish its finally clauses after another conversation has started.
+    // Keep all waiters and their cleanup local to a single collection.
+    private inner class InteractionTurn : ToolApprover {
+        private val approvals = ConcurrentHashMap<String, CompletableDeferred<ToolDecision>>()
+        private val claimed = ConcurrentHashMap.newKeySet<String>()
+        private val inputs = ConcurrentHashMap<String, CompletableDeferred<InputResponse>>()
+        private val proposed = ConcurrentHashMap<String, ToolPart>()
+
+        fun present(reply: Message) {
+            for (call in reply.approvals()) {
+                // Arm the card before publishing it, even when the producer waits later.
+                if (proposed.putIfAbsent(call.id, call) == null && call.id !in claimed) {
+                    approvals.putIfAbsent(call.id, CompletableDeferred())
+                }
+            }
+        }
+
+        private fun unchanged(id: String): Boolean {
+            // A custom backend may wait on an ID without publishing a tool card.
+            val expected = proposed[id] ?: return true
+            return live?.second?.approvals()?.singleOrNull { it.id == id } == expected
+        }
+
+        // Remembered authority is scoped to a top-level tool. A child can use the
+        // same tool name and source without inheriting the parent's permission.
+        private fun rememberKey(id: String): Pair<String, String?>? {
+            val expected = proposed[id] ?: return null
+            return if (live?.second?.parts?.any { it === expected } == true) expected.name to expected.source else null
+        }
+
+        fun respond(id: String, decision: ToolDecision): Boolean {
+            if (decision.approved && !unchanged(id)) return false
+            return approvals[id]?.complete(decision) == true
+        }
+
+        fun answer(id: String, response: InputResponse) = inputs[id]?.complete(response) == true
+
+        override suspend fun approve(toolCallId: String): Boolean = decide(toolCallId).approved
 
         override suspend fun decide(toolCallId: String): ToolDecision {
-            val tool = liveToolPart(toolCallId)?.let { it.name to it.source }
-            if (tool != null && synchronized(alwaysAllowed) { tool in alwaysAllowed }) return ToolDecision(approved = true, remember = true)
-            val decision = pendingApprovals.getOrPut(toolCallId) { CompletableDeferred() }
+            if (turn !== this) return ToolDecision(false)
+            val pending = approvals.getOrPut(toolCallId) { CompletableDeferred() }
+            if (!claimed.add(toolCallId)) {
+                pending.complete(ToolDecision(false))
+                return ToolDecision(false)
+            }
             try {
-                return decision.await().also { if (it.approved && it.remember && tool != null) synchronized(alwaysAllowed) { alwaysAllowed += tool } }
+                if (turn !== this) return ToolDecision(false)
+                val tool = rememberKey(toolCallId)
+                if (!pending.isCompleted && tool != null && synchronized(alwaysAllowed) {
+                        turn === this && tool in alwaysAllowed
+                    }) {
+                    return if (unchanged(toolCallId)) ToolDecision(approved = true, remember = true)
+                    else ToolDecision(false)
+                }
+                val decision = pending.await()
+                // A tap can arrive before the provider starts waiting. Re-check before
+                // consuming edits or remembering permission for future calls.
+                if (turn !== this || decision.approved && !unchanged(toolCallId)) return ToolDecision(false)
+                val granted = rememberKey(toolCallId)
+                if (decision.approved && decision.remember && granted != null) synchronized(alwaysAllowed) {
+                    if (turn === this) alwaysAllowed += granted
+                }
+                return decision
             } finally {
-                pendingApprovals.remove(toolCallId)
+                approvals.remove(toolCallId, pending)
             }
         }
 
         override suspend fun input(request: InputRequest): InputResponse {
-            val answer = pendingInputs.getOrPut(request.id) { CompletableDeferred() }
-            _state.update { it.copy(inputRequests = it.inputRequests.filterNot { r -> r.id == request.id } + request) }
+            val pending = CompletableDeferred<InputResponse>()
+            if (turn !== this || inputs.putIfAbsent(request.id, pending) != null) return InputResponse.Cancel
+            val shown = request.copy()
             try {
-                return answer.await()
+                _state.update { if (turn === this) it.copy(inputRequests = it.inputRequests + shown) else it }
+                return if (turn === this) pending.await() else InputResponse.Cancel
             } finally {
-                pendingInputs.remove(request.id)
-                _state.update { it.copy(inputRequests = it.inputRequests.filterNot { r -> r.id == request.id }) }
+                _state.update { it.copy(inputRequests = it.inputRequests.filterNot { row -> row === shown }) }
+                inputs.remove(request.id, pending)
             }
+        }
+
+        fun close() {
+            approvals.values.forEach { it.cancel() }
+            inputs.values.forEach { it.complete(InputResponse.Cancel) }
+            approvals.clear()
+            claimed.clear()
+            inputs.clear()
+            proposed.clear()
         }
     }
 
@@ -138,17 +203,36 @@ class ChatController(
         run(_state.value.messages + userMessage(item.text, item.attachments, item.data))
     }
 
-    /** Answer a tool approval request (AI Elements `<Confirmation>`). */
+    /** Answer a live approval by ID. Prefer [decideFromSnapshot] for delayed UI events. */
     fun respondToApproval(toolCallId: String, approved: Boolean) = respondToApproval(toolCallId, ToolDecision(approved))
 
-    /** Answer a tool approval request with a reason or edited arguments. */
+    /** Answer a live ID only. Use [decideFromSnapshot] for UI callbacks that can outlive a turn. */
     fun respondToApproval(toolCallId: String, decision: ToolDecision) {
-        pendingApprovals.getOrPut(toolCallId) { CompletableDeferred() }.complete(decision)
+        turn?.respond(toolCallId, decision)
     }
 
-    /** Answer one of [ChatState.inputRequests]. */
+    /** Answer a live ID only. Use [answerFromSnapshot] for UI callbacks that can outlive a turn. */
     fun respondToInput(requestId: String, response: InputResponse) {
-        pendingInputs[requestId]?.complete(response)
+        turn?.answer(requestId, response)
+    }
+
+    /**
+     * Answer only the tool shown in [displayed]. Capture the original controller state at render
+     * time. False means the card is stale or already answered. True acknowledges submission only.
+     */
+    fun decideFromSnapshot(displayed: ChatState, toolCallId: String, decision: ToolDecision): Boolean {
+        val shown = displayed.messages.lastOrNull()?.approvals()?.singleOrNull { it.id == toolCallId } ?: return false
+        val current = state.value.messages.lastOrNull()?.approvals()?.singleOrNull { it.id == toolCallId }
+        return shown === current && turn?.respond(toolCallId, decision) == true
+    }
+
+    /**
+     * Submit a form from the original [displayed] snapshot. A late callback cannot answer a new
+     * request with the same ID and schema. Refresh the form on false without replaying the answer.
+     */
+    fun answerFromSnapshot(displayed: ChatState, requestId: String, response: InputResponse): Boolean {
+        val shown = displayed.inputRequests.singleOrNull { it.id == requestId } ?: return false
+        return state.value.inputRequests.any { it === shown } && turn?.answer(requestId, response) == true
     }
 
     /** Ask again; the previous reply is kept as another version of the answer. */
@@ -191,11 +275,10 @@ class ChatController(
     fun stop() {
         val running = job ?: return
         job = null
+        val previous = turn
+        turn = null
         running.cancel()
-        pendingApprovals.values.forEach { it.cancel() }
-        pendingApprovals.clear()
-        pendingInputs.values.forEach { it.complete(InputResponse.Cancel) }
-        pendingInputs.clear()
+        previous?.close()
         _state.update { it.copy(inputRequests = emptyList()) }
         val inFlight = live
         live = null
@@ -231,7 +314,9 @@ class ChatController(
         var assistant = Message(newId(), Role.ASSISTANT, createdAt = clock(), alternatives = previousVersions)
         var inBandError: String? = null
 
-        job = scope.launch {
+        val approver = InteractionTurn()
+        turn = approver
+        job = scope.launch(start = CoroutineStart.LAZY) {
             var dirty = false
             fun publish() {
                 dirty = false
@@ -247,12 +332,15 @@ class ChatController(
             } else null
             try {
                 backend(approver).stream(history).collect { event ->
+                    if (turn !== approver) throw CancellationException("Turn replaced")
                     if (event is ChatEvent.Error) {
                         inBandError = event.message
                         return@collect
                     }
                     assistant = assistant.reduce(event, clock())
                     live = history to assistant
+                    if (event is ChatEvent.ToolApprovalRequest || event is ChatEvent.SubagentUpdate)
+                        approver.present(assistant)
                     val isDelta = event is ChatEvent.TextDelta || event is ChatEvent.ReasoningDelta ||
                         event is ChatEvent.ToolInputDelta || event is ChatEvent.SubagentUpdate ||
                         (event is ChatEvent.ToolOutput && event.preliminary)
@@ -260,18 +348,23 @@ class ChatController(
                     if (flusher == null || !isDelta || _state.value.status == ChatStatus.SUBMITTED) publish() else dirty = true
                 }
                 flusher?.cancel()
-                complete(history, assistant, inBandError)
+                if (turn === approver) complete(history, assistant, inBandError)
             } catch (e: CancellationException) {
+                if (turn === approver) stop()
                 throw e
             } catch (e: Throwable) {
                 flusher?.cancel()
-                complete(history, assistant, e.message ?: e::class.simpleName ?: "Unknown error")
+                if (turn === approver) complete(history, assistant, e.message ?: e::class.simpleName ?: "Unknown error")
             }
         }
+        job?.start()
     }
 
     private fun complete(history: List<Message>, assistant: Message, error: String?) {
         job = null
+        val previous = turn
+        turn = null
+        previous?.close()
         live = null
         val finished = assistant.finishStreaming(clock())
         val failure = error ?: "The provider returned an empty response.".takeIf { finished.parts.isEmpty() }
@@ -284,6 +377,7 @@ class ChatController(
         _state.update { st ->
             st.copy(
                 messages = history + listOfNotNull(reply),
+                inputRequests = emptyList(),
                 status = if (failure == null) ChatStatus.READY else ChatStatus.ERROR,
                 error = failure,
                 queuePaused = failure != null && st.queue.isNotEmpty(),
@@ -301,5 +395,13 @@ class ChatController(
         val last = lastOrNull() ?: return this
         if (last.role != Role.ASSISTANT) return this
         return dropLast(1) + last.finishStreaming(clock())
+    }
+}
+
+private fun Message.approvals(): Sequence<ToolPart> = sequence {
+    if (role != Role.ASSISTANT) return@sequence
+    for (part in parts) if (part is ToolPart) {
+        if (part.state == ToolState.APPROVAL_REQUESTED) yield(part)
+        part.subagent?.let { yieldAll(it.approvals()) }
     }
 }

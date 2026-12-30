@@ -100,6 +100,8 @@ public final class dev/ai/elements/core/chat/ChatBackendKt {
 public final class dev/ai/elements/core/chat/ChatController {
 	public fun <init> (Lkotlin/jvm/functions/Function1;Lkotlinx/coroutines/CoroutineScope;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;J)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;Lkotlinx/coroutines/CoroutineScope;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun answerFromSnapshot (Ldev/ai/elements/core/chat/ChatState;Ljava/lang/String;Ldev/ai/elements/core/chat/InputResponse;)Z
+	public final fun decideFromSnapshot (Ldev/ai/elements/core/chat/ChatState;Ljava/lang/String;Ldev/ai/elements/core/chat/ToolDecision;)Z
 	public final fun dismissError ()V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun load (Ljava/util/List;)V

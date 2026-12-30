@@ -332,6 +332,31 @@ class ReviewSessionTest {
         assertPrivate(root)
     }
 
+    @Test fun classicToolDecisionCannotMoveToAnotherTurn() = runBlocking<Unit> {
+        val decisions = mutableListOf<Boolean>()
+        val chat = ChatController(backend = { human -> ChatBackend { flow {
+            emit(ChatEvent.ToolInputAvailable("same", "lookup", "{}"))
+            emit(ChatEvent.ToolApprovalRequest("same"))
+            decisions += human.approve("same")
+            emit(ChatEvent.ToolDenied("same"))
+        } } }, scope = this)
+        suspend fun card() = withTimeout(5000) {
+            chat.state.first { state ->
+                state.messages.lastOrNull()?.parts?.any { it is dev.ai.elements.core.model.ToolPart &&
+                    it.state == dev.ai.elements.core.model.ToolState.APPROVAL_REQUESTED } == true
+            }
+        }
+        chat.send("one")
+        val old = card()
+        chat.load(emptyList())
+        chat.send("two")
+        val current = card()
+        assertFalse(chat.decideFromSnapshot(old, "same", dev.ai.elements.core.chat.ToolDecision(true)))
+        assertTrue(chat.decideFromSnapshot(current, "same", dev.ai.elements.core.chat.ToolDecision(false)))
+        withTimeout(5000) { chat.state.first { !it.isBusy } }
+        assertEquals(listOf(false), decisions)
+    }
+
     @Test fun classicChatUsesStableGroupKeysEvenWithIdenticalLabelsAndReorderedQuestions() = runBlocking<Unit> {
         val original = Inspection(source.owner, source.conversation).groups()
         val translated = original.reversed().map { Group(it.evidence, it.path, "Same title", it.options.mapValues { "Same" }) }
@@ -348,9 +373,11 @@ class ReviewSessionTest {
         assertTrue(controller.send("check"))
         val pending = withTimeout(5_000) { controller.state.first { it.inputRequests.isNotEmpty() }.inputRequests.single() }
         assertEquals(schema(translated), pending.schema)
-        controller.respondToInput("stale", InputResponse.Cancel)
+        val displayed = controller.state.value
+        assertFalse(controller.answerFromSnapshot(displayed, "stale", InputResponse.Cancel))
         assertFalse(result.isCompleted)
-        controller.respondToInput(pending.id, response)
+        assertTrue(controller.answerFromSnapshot(displayed, pending.id, response))
+        assertFalse(controller.answerFromSnapshot(displayed, pending.id, response))
         assertEquals(response, withTimeout(5_000) { result.await() })
         assertEquals("same", checkedChoices(translated, response)!![original[0].key])
         assertEquals("second", checkedChoices(translated, response)!![original[1].key])
