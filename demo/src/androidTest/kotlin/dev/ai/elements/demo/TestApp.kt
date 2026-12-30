@@ -18,6 +18,11 @@ fun resetDemoApp(profile: ProviderProfile? = null): DemoApplication {
         setSingleChat(null)
         setExecutionMode(dev.ai.elements.demo.data.ExecutionMode.INLINE)
     }
+    // Independent journeys on the disposable recovery fixture must not inherit a prior
+    // task-center-only trial. Cold-start recovery phases do not call resetDemoApp.
+    if (app.packageName.startsWith("dev.ai.elements.demo.recovery.start")) {
+        app.personalAutomation.configure(DeliveryPreferences())
+    }
     // Tests do not answer the system's permission dialogs: count notifications as already asked.
     app.getSharedPreferences("demo-permissions", android.content.Context.MODE_PRIVATE).edit().putBoolean("asked-notifications", true).commit()
     app.providers.profiles.value.forEach { if (it.builtIn) app.providers.reset(it.id) else app.providers.remove(it.id) }
@@ -28,6 +33,12 @@ fun resetDemoApp(profile: ProviderProfile? = null): DemoApplication {
         app.providers.select(it.id)
     }
     return app
+}
+
+/** Instrumentation can exit immediately after finally. Wait for the pending preference writes. */
+internal fun DemoApplication.restoreFixtureDelivery(policy: DeliveryPreferences) {
+    personalAutomation.configure(policy)
+    check(getSharedPreferences("personal-automation", android.content.Context.MODE_PRIVATE).edit().commit())
 }
 
 /** Only the built-in tools (no harness capabilities, skills, MCP or agents): small prompts for small local models. */

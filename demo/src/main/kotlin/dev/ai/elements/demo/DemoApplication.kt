@@ -78,7 +78,11 @@ class DemoApplication : Application(), ScheduledTaskRuntimeHost, ScheduledWorkHo
             runtime.requiresChatAnswer(task, reply)
         }
         TaskRuntime(
-            taskScope, FileTaskStore(filesDir.resolve("personal-tasks.json")),
+            taskScope, DeliveryBoundStore(
+                FileTaskStore(filesDir.resolve("personal-tasks.json")),
+                { personalAutomation.policy.value.channels },
+                { task, channels -> personalAutomation.bindResult(task, channels) },
+            ),
             policy = guardedTaskPolicy(gatedTaskPolicy(reviewedTaskPolicy(completion) { task, call ->
                 val reading = agents.settings.value.research
                 when {

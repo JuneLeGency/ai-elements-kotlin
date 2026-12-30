@@ -32,6 +32,39 @@ import org.junit.rules.TemporaryFolder
 class TaskDeliveryAndRecoveryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun bindBeforeSavingEachRunAndNeverBroadenABatchWhileSaving() = runBlocking<Unit> {
+        val first = AgentTask("a", "chat", "r1", "worker", "goal", 1L)
+        val second = first.copy(id = "b", runId = "r2")
+        val bound = mutableMapOf<String, Set<DeliveryChannel>>()
+        var channels = emptySet<DeliveryChannel>()
+        var writes = 0
+        var fail = true
+        val disk = object : dev.ai.elements.harness.runtime.TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) {
+                check(tasks.all { it.runId in bound })
+                writes++
+            }
+        }
+        val store = DeliveryBoundStore(disk, { channels }) { task, selected ->
+            channels = setOf(DeliveryChannel.CHAT)
+            if (fail) throw java.io.IOException("cannot bind")
+            check(task.runId !in bound)
+            bound[task.runId] = selected
+            selected
+        }
+        assertTrue(runCatching { store.save(listOf(first)) }.isFailure)
+        assertEquals(0, writes)
+        fail = false
+        channels = emptySet()
+        store.save(listOf(first, second))
+        store.save(listOf(first.copy(status = AgentTaskStatus.RUNNING), second))
+        store.save(listOf(first.copy(runId = "next"), second))
+        assertTrue(bound.getValue("r1").isEmpty() && bound.getValue("r2").isEmpty())
+        assertEquals(setOf(DeliveryChannel.CHAT), bound.getValue("next"))
+        assertEquals(3, writes)
+    }
+
     @Test fun onlyCurrentAuthorizedMissingChatReportsGetOneNotice() {
         val task = AgentTask("job", "chat", "run", "worker", "private", 1L, AgentTaskStatus.COMPLETED)
         val failure = dev.ai.elements.harness.runtime.DeliveryFailure("key", "job", "run", DeliveryChannel.CHAT,

@@ -170,6 +170,29 @@ class PersonalAutomationTest {
         }
     }
 
+    @Test fun enablingChatCannotExposeTheProgressOfAnOriginallySilentRun() = runBlocking<Unit> {
+        val automation = app.personalAutomation
+        val before = automation.policy.value
+        val run = UUID.randomUUID().toString()
+        val task = AgentTask(UUID.randomUUID().toString(), "parent", run, "local", "private", 1L,
+            attempts = listOf(TaskAttempt(run, AgentTaskStatus.QUEUED, 1L)))
+        try {
+            automation.configure(DeliveryPreferences(emptySet()))
+            automation.bindResult(task, emptySet())
+            automation.configure(DeliveryPreferences())
+            val reopened = PersonalAutomation(app)
+            for (owner in listOf(automation, reopened)) {
+                assertFalse(owner.permitsChat(task))
+                assertTrue(owner.policy.value.backgroundRuns("parent", listOf(task)).isEmpty())
+                assertTrue(runCatching { owner.report(task.copy(status = AgentTaskStatus.COMPLETED)) }.isFailure)
+                assertTrue(owner.reports.value.none { it.taskId == task.id })
+            }
+        } finally {
+            automation.forget(task.id)
+            app.restoreFixtureDelivery(before)
+        }
+    }
+
     @Test fun silentRunIsNotBackfilledWhenSettingsChangeBeforeCompletionOrAfterRestart() = runBlocking<Unit> {
         val file = app.cacheDir.resolve("outbox-${UUID.randomUUID()}.json")
         val task = AgentTask(UUID.randomUUID().toString(), "parent", UUID.randomUUID().toString(), "local", "Private", 1)

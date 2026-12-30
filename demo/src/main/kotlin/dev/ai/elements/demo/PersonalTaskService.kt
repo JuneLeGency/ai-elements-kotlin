@@ -347,6 +347,7 @@ internal class TaskAlertDelivery(
                 else -> null
             } ?: return@flushClassified DeliveryOutcome.ACCEPTED
             if (item.channel !in policy.value.destinations(task)) return@flushClassified DeliveryOutcome.ACCEPTED
+            if (item.channel == DeliveryChannel.CHAT && !permitsChat(task)) return@flushClassified DeliveryOutcome.ACCEPTED
             if (!currentGrant(task)) return@flushClassified DeliveryOutcome.AUTHORIZATION_REVOKED
             when (item.channel) {
                 DeliveryChannel.CHAT -> {

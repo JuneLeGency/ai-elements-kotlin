@@ -115,7 +115,7 @@ internal fun DeliveryPreferences.undeliveredChatRuns(
 internal fun DeliveryPreferences.backgroundRuns(conversationId: String, tasks: List<AgentTask>): List<AgentTaskView> {
     if (DeliveryChannel.CHAT !in channels) return emptyList()
     return tasks.mapNotNull { task ->
-        if (task.conversationId != conversationId || !task.isActive || task.inlinePending || task.reportedInline) {
+        if (task.conversationId != conversationId || !reportsToChat(task.runId) || !task.isActive || task.inlinePending || task.reportedInline) {
             return@mapNotNull null
         }
         val attempt = task.attempts.lastOrNull()?.takeIf { it.runId == task.runId } ?: return@mapNotNull null
