@@ -4,7 +4,7 @@ Background investigations share four pages across two reports, with at most thre
 
 Pinned background investigations now check both authorized source reads before showing a decision form.
 
-Extra reads wait for the pinned report pages before asking for approval. A valid user question goes to the main chat once.
+Extra reads wait for the pinned report pages before asking for approval and recheck prerequisites at dispatch. A valid user question goes to the main chat once.
 
 The Demo can resume waiting dependencies after verifying a late local report. Permanent failures and revoked permissions still block the join.
 

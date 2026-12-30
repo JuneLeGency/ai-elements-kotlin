@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.flowOn
  * Check prerequisites before [runTool] or [runToolWithContent] requests approval or executes.
  * Return null to continue normal approval, or a nonblank public reason to defer this call.
  * The reason reaches the model and history as a denied call. No user decision is inferred.
- * Checks must be safe for concurrent calls. Outer checks run first. An exception fails closed.
+ * Checks run before asking for approval and again at dispatch, or only at dispatch for tools
+ * without approval. Checks must be side-effect free, repeatable and safe for concurrent calls.
+ * Outer checks run first. An exception fails closed. A positive user decision can therefore be
+ * followed by a denied call without an execution or a [ToolResultObserver] callback.
  * This only narrows the built-in local loop. Keep authorization checks at execution time.
  */
 fun ChatBackend.withToolPrerequisite(check: suspend (toolName: String) -> String?): ChatBackend =

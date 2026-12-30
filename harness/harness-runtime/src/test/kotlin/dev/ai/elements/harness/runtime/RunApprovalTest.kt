@@ -2,6 +2,7 @@ package dev.ai.elements.harness.runtime
 
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.agent.withToolPrerequisite
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ChatBackend
 import dev.ai.elements.core.chat.ChatEvent
@@ -105,6 +106,26 @@ class RunApprovalTest {
         assertEquals(listOf("site/a", "site/b"), effects)
         assertEquals(listOf("AUTO_APPROVED", "APPROVED_SCOPE", "DENIED", "DENIED"),
             row.attempts.single().decisions.map { it.outcome })
+    }
+
+    @Test fun sourceChangeDuringAutomaticApprovalStopsDispatchWithoutErasingTheDecision() = runTest {
+        // The auto-review rule remains valid. Only the prerequisite changes at the checkpoint.
+        revokeOnAutoSave = true
+        val local = backend(listOf("site/a"))
+        val runtime = TaskRuntime(this, store,
+            policy = reviewedTaskPolicy({ TaskPolicy() }) { _, _ -> ReadReview.AUTOMATIC },
+        ) { task, approver ->
+            local(task, approver).withToolPrerequisite { if (authorized) null else "source changed" }
+        }
+        val id = runtime.submit("parent", "worker", "read")
+        val run = runtime.tasks.value.single().runId
+        val row = requireNotNull(runtime.await(id, run))
+        assertTrue(effects.isEmpty())
+        assertEquals("AUTO_APPROVED", row.attempts.single().decisions.single().outcome)
+        val call = saved.single().messages.last().parts.filterIsInstance<ToolPart>().single()
+        assertEquals(ToolState.OUTPUT_DENIED, call.state)
+        assertEquals("source changed", call.errorText)
+        assertNull(call.output)
     }
 
     @Test fun automaticPolicyCannotGrantWrites() = runTest {

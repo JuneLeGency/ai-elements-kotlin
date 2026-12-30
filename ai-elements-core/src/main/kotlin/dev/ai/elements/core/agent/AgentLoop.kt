@@ -17,6 +17,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -92,16 +93,12 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
     val result = try {
         requireNotNull(tool) { "Unknown tool: $name" }
         var arguments = args.getOrElse { throw IllegalArgumentException("Invalid JSON arguments: ${it.message}") }
-        val blocked = currentCoroutineContext()[ToolPrerequisite]?.let { prerequisite ->
-            val reason = prerequisite.reason(name)
-            verifyDelivery()
-            reason
-        }
-        if (blocked != null) {
-            emit(ChatEvent.ToolDenied(id, blocked))
-            return ToolResult(blocked)
-        }
         if (tool.requiresApproval) {
+            val blocked = checkPrerequisite(name)
+            if (blocked != null) {
+                emit(ChatEvent.ToolDenied(id, blocked))
+                return ToolResult(blocked)
+            }
             emit(ChatEvent.ToolApprovalRequest(id))
             verifyDelivery()
             val proposed = ToolPart(id, name, ToolState.APPROVAL_REQUESTED, input.input,
@@ -118,10 +115,9 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
             }
             emit(ChatEvent.ToolApproved(id))
         }
-        executed = arguments
-        executeReporting(tool, arguments, id, approver).also {
+        executeReporting(tool, arguments, id, approver) { executed = arguments }.also {
             verifyDelivery()
-            emit(ChatEvent.ToolOutput(id, it.text))
+            if (executed != null) emit(ChatEvent.ToolOutput(id, it.text))
         }
     } catch (e: CancellationException) {
         throw e
@@ -134,8 +130,17 @@ suspend fun FlowCollector<ChatEvent>.runToolWithContent(
     }
     // Do not turn a deliberate stop into a retryable tool error. Emit the terminal event first.
     verifyDelivery()
-    if (executed != null) currentCoroutineContext()[ToolResultObserver]?.onResult?.invoke(name, executed, result, failed)
+    executed?.let { currentCoroutineContext()[ToolResultObserver]?.onResult?.invoke(name, it, result, failed) }
     return result
+}
+
+private suspend fun checkPrerequisite(name: String): String? {
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    val reason = context[ToolPrerequisite]?.reason(name)
+    context.ensureActive()
+    verifyDelivery()
+    return reason
 }
 
 /**
@@ -148,6 +153,7 @@ private suspend fun FlowCollector<ChatEvent>.executeReporting(
     arguments: JsonObject,
     id: String,
     approver: ToolApprover,
+    onDispatch: () -> Unit,
 ): ToolResult = coroutineScope {
     // Keep one ordered event stream without adding cases to the public sealed Update type.
     val events = Channel<ChatEvent>(Channel.BUFFERED)
@@ -171,7 +177,15 @@ private suspend fun FlowCollector<ChatEvent>.executeReporting(
     }
     val result = async(context) {
         try {
+            // Approval and downstream event delivery can both suspend. The user's choice
+            // remains in the trace, but it cannot preserve an obsolete prerequisite.
             gate?.verify()
+            val blocked = checkPrerequisite(tool.name)
+            if (blocked != null) {
+                events.send(ChatEvent.ToolDenied(id, blocked))
+                return@async blocked
+            }
+            onDispatch()
             tool.execute(arguments)
         } finally {
             events.close()

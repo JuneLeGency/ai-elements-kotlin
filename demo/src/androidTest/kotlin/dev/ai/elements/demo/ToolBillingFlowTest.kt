@@ -1,6 +1,14 @@
 package dev.ai.elements.demo
 
 import dev.ai.elements.core.agent.AgentTool
+import dev.ai.elements.core.agent.runTool
+import dev.ai.elements.core.agent.withToolPrerequisite
+import dev.ai.elements.core.chat.ChatBackend
+import dev.ai.elements.core.chat.ChatEvent
+import dev.ai.elements.core.model.ToolPart
+import dev.ai.elements.core.model.ToolState
+import dev.ai.elements.harness.runtime.interactionFor
+import kotlinx.coroutines.flow.flow
 import dev.ai.elements.core.agent.StaticCapability
 import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.chat.ToolDecision
@@ -41,6 +49,60 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolBillingFlowTest {
+    @Test fun changedSourceAfterParentApprovalDoesNotRunOrChargeTheTool() = runBlocking<Unit> {
+        val app = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = app.cacheDir.resolve("approval-${UUID.randomUUID()}").also { check(it.mkdir()) }
+        val store = FileTaskStore(dir.resolve("tasks"))
+        val ledger = FileToolSpend(dir.resolve("charges"), "fixture")
+        val limits = ToolSpendLimits(BigDecimal("0.10"), BigDecimal("0.05"))
+        val prices = mapOf("paid_lookup" to ToolPrice(BigDecimal("0.015")))
+        var executions = 0
+        var sourceVersion = 1
+        val tool = object : AgentTool {
+            override val name = "paid_lookup"
+            override val description = name
+            override val requiresApproval = true
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject): String { executions++; return "private-result" }
+        }
+        val runtime = TaskRuntime(this, store) { task, approver ->
+            val pinned = sourceVersion
+            val wrapped = ledger.wrap(task, tool, limits, prices, stillAuthorized = { true })
+            ChatBackend { flow {
+                val result = runTool(listOf(wrapped), approver, "read", tool.name, "{}")
+                emit(ChatEvent.TextDelta("answer", if (result == "source changed") "stopped" else "done"))
+                emit(ChatEvent.Finish)
+            } }.withToolPrerequisite { if (sourceVersion == pinned) null else "source changed" }
+        }
+        withTimeout(15000) {
+            for (replace in listOf(true, false)) {
+                val id = runtime.submit("room", "worker", "check")
+                val pending = runtime.tasks.first { rows -> rows.any { it.id == id && it.needsAttention } }.single { it.id == id }
+                val request = requireNotNull(pending.interactionFor("room"))
+                assertFalse(runtime.decideFromParent(request, true) { it.conversationId == "other" })
+                if (replace) sourceVersion++
+                assertTrue(runtime.decideFromParent(request, true) { it.conversationId == "room" })
+                assertFalse(runtime.decideFromParent(request, true) { true })
+                val done = requireNotNull(runtime.await(id, pending.runId))
+                assertEquals(AgentTaskStatus.COMPLETED, done.status)
+                val restored = FileTaskStore(dir.resolve("tasks")).load().single { it.id == id }
+                val call = restored.messages.last().parts.filterIsInstance<ToolPart>().single()
+                val charges = FileToolSpend(dir.resolve("charges"), "fixture").entries(id)
+                if (replace) {
+                    assertEquals(ToolState.OUTPUT_DENIED, call.state)
+                    assertEquals("source changed", call.errorText)
+                    assertFalse("private-result" in restored.messages.toString())
+                    assertEquals(0, executions)
+                    assertTrue(charges.isEmpty())
+                } else {
+                    assertEquals(ToolState.OUTPUT_AVAILABLE, call.state)
+                    assertEquals(1, executions)
+                    assertEquals(ToolSpendStatus.SETTLED, charges.single().status)
+                }
+            }
+        }
+    }
+
     @Test fun demoBackgroundSearchHonorsApprovalAndRetainsBothReceiptsAfterReopening() = runBlocking<Unit> {
         ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 25000
