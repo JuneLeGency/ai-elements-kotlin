@@ -8,6 +8,10 @@
 
 ## 开发版 · 主聊天接单与分流 { #conversational-handoff }
 
+直连后端明确报告输出上限时，`ChatBackendException.isOutputTruncated` 为真。流先交付已收到的文本及已报告的用量，再抛出异常。不能将这些文本当作完整答案。模型路由不会因该异常换模型。任务记录保留 `TaskAttempt.outputTruncated`，未完成的回答仅供检查，不能作为成功结果投递。只读恢复器不会将其按网络瞬断重放。旧记录没有这一标记时不推测。
+
+这不保证之前已经发出的工具或托管操作没有副作用。重试前仍须核对执行记录。缺少终止标记的旧网关不按文本长度猜测截断。
+
 使用 `TaskRouter(runtime, scopedReceiptIds = true)`，可按回执文本块 ID 关联任务，无需解析回复文案。宿主只传入有权展示的记录，重开时重建 `taskReceiptIndex(conversationId, visibleTasks)`。模型委派时读取嵌套回复的文本块 ID。返回值指向首次轮次，不能改指后续轮次或作为授权依据。未匹配时保留原始回执。旧构造方法继续使用任务 ID，旧消息不改写。
 
 需要工具执行后给出文字答复时，用 `finalTextTaskPolicy(base)` 装饰现有策略。缺少最终文本或仍有未完工具时，记录 `EMPTY_REPLY`，不会自动重放。可选回调接收原任务和已收集的回复，已验证的文件交付等独立契约可返回 false。恢复时重新安装策略。它不验证事实，也不能识别所有模型截断。

@@ -75,6 +75,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 ### 验收过程和最终画面
 
+在隔离包运行 `--chat-ui OUTPUT --truncate`。评测中继对两次请求设置 16 个输出 token 上限，不改写回复。验证传统聊天显示错误、个人任务保存截断原因、详情可查且聊天没有发布部分摘要。测试只使用生成数字的合成请求。
+
 运行 `TaskAuditFlowTest.queuedMessagesRemainSeparateWhenOneMergedTurnRuns`。首轮等待期间从任务输入框追加两条要求，确认主聊天分别显示它们。释放首轮后，核对模型只收到一次合并请求，重开会话和任务详情都没有内部模板。
 
 在隔离包运行 `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace`。手机本机的 Ollama 协议回放依次注入空问题、合法选项、用户选择和同任务追问。断言只提交一次答案，第一步错误保留并可打开，重开会话仍有两个用户气泡。检查 `audit-question`、`audit-completed`、`audit-expanded`、`audit-error` 和 `audit-reopened` 五张截图。此回放不证明真实模型会自行修复。

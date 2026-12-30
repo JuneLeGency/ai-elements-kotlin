@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Recognize explicit output limits in the five direct model adapters. Retain partial text and usage, stop before local tool dispatch and preserve the classification on task reload.
+
 - Correlate local handoffs with their original run using optional scoped receipt IDs. The Demo no longer matches receipt prose.
 
 - Add optional final-text checks for background chat workers. Keep partial transcripts available for inspection without presenting a tool receipt as a finished answer.

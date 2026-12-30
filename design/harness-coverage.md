@@ -10,7 +10,7 @@
 
 | 参考基线 | 观察 | 本项目取舍 |
 |---|---|---|
-| [Mika 530dbc8b](https://github.com/wangzan101/Mika/tree/530dbc8b28dcad41811c4969579f4498bd8fe04b) | 相比历史基线新增 402 个提交。[DeskTaskPort](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/frontdesk/DeskTaskPort.kt) 区分启动、排队、失败与追加输入。[收尾轮](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/agent/AgentLoopFinish.kt#L152) 拒绝空文本、继续调用和长度截断 | 独立保留用户发言与任务回执。先处理没有最终文本的误报，长度截断尚待统一建模 |
+| [Mika 530dbc8b](https://github.com/wangzan101/Mika/tree/530dbc8b28dcad41811c4969579f4498bd8fe04b) | 相比历史基线新增 402 个提交。[DeskTaskPort](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/frontdesk/DeskTaskPort.kt) 区分启动、排队、失败与追加输入。[收尾轮](https://github.com/wangzan101/Mika/blob/530dbc8b28dcad41811c4969579f4498bd8fe04b/core/src/main/kotlin/com/wangzan101/mika/core/agent/AgentLoopFinish.kt#L152) 拒绝空文本、继续调用和长度截断 | 独立保留用户发言与任务回执。先处理没有最终文本的误报，已补直连模型的显式截断，缺失终止帧仍待检测 |
 | [OpenMinis 91901db](https://github.com/OpenMinis/OpenMinis/tree/91901db77349579890c2449d607a19e93caf5274) | 主线与历史快照一致。[父子关联](https://github.com/OpenMinis/OpenMinis/blob/91901db77349579890c2449d607a19e93caf5274/src/android/app/src/main/java/com/openminis/app/agent/jobs/AgentJobRegistry.kt#L72) 保留父会话和调用 ID。[终止分类](https://github.com/OpenMinis/OpenMinis/blob/91901db77349579890c2449d607a19e93caf5274/src/android/app/src/main/java/com/openminis/app/agent/jobs/SubAgentTermination.kt#L313) 在完成之前检查截断 | 当前以原会话、任务和轮次约束投递。开发版新增按任务与初始轮次关联的回执索引，跨设备迟到回执仍待实测 |
 | Pydantic AI [输出验证](https://pydantic.dev/docs/ai/output/) 与 [步骤持久化](https://pydantic.dev/docs/ai/harness/step-persistence/) | 验证输出和持久化副作用各有职责，恢复快照不等于可以重放未知操作 | 任务运行时只验证终态结构。宿主决定何时接受文件或其他输出。没有自动重试、额外模型请求或写权限 |
 
@@ -27,6 +27,15 @@
 旧版依赖英文回执前缀，也会把普通文本块的任务 ID 当作接单凭据。先用中文回执与同名文本块复现。开发版由运行时分配稳定的不透明文本块 ID，宿主用 `taskReceiptIndex` 把允许展示的记录映射到 `TaskDependency`。显式后台和模型委派共用该关联，不再读取英文状态文案。仅折叠已成功、主回复有正文、回执和对应记录都可见的重复委派。未知、重复记录或跨会话关联不自动折叠。旧记录不回填，可能继续显示原始委派卡片。关联不具备授权、投递去重或身份认证能力。
 
 回归证据：`ConversationRoutingTest` 检查自定义中文文案、旧构造、重建存储和冲突标识，`ReferenceCatalogTest` 覆盖同文案双任务、乱序、重复、跨会话和未匹配卡片。小米 9 隔离回放首轮发生并发 accept 超时，串行接收连接并保持并行响应后，整组 10 项通过。真实 Qwen4 NVFP4 委派和 SC117 明确后台指令各一次，均创建 1 个任务，计算 12 + 8 并在原会话交付 20。测试人为延后后台请求，不比较时延；未计量模型成本，未做跨设备或竞品同题运行。
+
+### 显式输出截断 · 2026-12-30
+
+[Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events) 的 `length`、[Responses](https://developers.openai.com/api/reference/resources/responses/streaming-events) 的 `response.incomplete` 与输出上限原因、[Claude](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons) 的 `max_tokens` 和上下文上限、[Gemini](https://ai.google.dev/api/generate-content#FinishReason) 的 `MAX_TOKENS`、[Ollama](https://docs.ollama.com/api/chat) 的 `done_reason=length` 均在适配器内识别。Responses 的其他未完成原因不会被误记为长度限制。只有模型明确报告才归类，不推断异常断流。
+
+- `MoreProtocolsTest` 用五种格式构造工具参数已闭合但回复截断的回放。修复前计数工具执行 4 次，修复后为 0。慢接收者用例从 16 个片段全部丢失改为全部保留，不重复记费。保留一份千问四实际终止帧和用量的脱敏回放，其他协议使用合成数据。
+- `TaskRuntimeTest` 核对重开、待处理追问、执行记录与投递判定。独立应用验证文件存储。已开始的写入、托管工具仍须另行对账。任务指标保留 BACKEND 大类，轮次记录使用 OUTPUT_TRUNCATED 细分原因。
+
+小米 9 隔离包以 16 个输出 token 限制运行千问四 NVFP4 和 SC117，每版在传统和后台模式各触发一次。主聊天保留传统回复片段和错误标识，后台摘要为空，原任务详情保留片段。首次真机断言只判断最后一条消息非空，未排除用户消息；强化后检查角色与可见片段。NVFP4 复核最终文案与界面文本匹配，SC117 复核角色和详情。首次一 token 请求只留脱敏终止帧及用量。未对其他商业接口发起付费测试。
 
 ## 用户路径和覆盖边界
 

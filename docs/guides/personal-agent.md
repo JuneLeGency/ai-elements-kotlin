@@ -8,6 +8,10 @@ Version 0.6.0 exposes up to six distinct web sources for the completed run throu
 
 ## Developer preview · Conversational handoff { #conversational-handoff }
 
+Direct adapters expose `ChatBackendException.isOutputTruncated` when a provider explicitly reports an output limit. Already received text and reported usage flow before the exception. Treat partial text as inspection data only. The model router does not switch candidates for this stop. A failed task retains `TaskAttempt.outputTruncated` across reloads. The read-only recovery runner will not retry it as a transient network failure. Older attempts without the marker remain unclassified.
+
+Earlier calls and hosted operations might have side effects. Reconcile them before retrying. Legacy gateways that omit stop reasons are not classified by message length.
+
 To link acknowledgements without parsing assistant prose, construct `TaskRouter(runtime, scopedReceiptIds = true)`. For each authorized conversation, rebuild `taskReceiptIndex(conversationId, visibleTasks)` after restore and look up the receipt text part ID. For delegation, inspect the nested reply. The value identifies the exact initial attempt. Do not retarget a later run, hide unmatched receipts or use this as authorization. Existing constructors keep task IDs as text IDs. Old messages stay unchanged.
 
 Use `finalTextTaskPolicy(base)` when a task owes a textual answer after its last tool event. Missing output or unsettled tools cause `EMPTY_REPLY` and never trigger automatic replay. The optional predicate receives the admitted task and collected reply. Return false for a separate trusted output contract such as a verified file. Reinstall on restore. This check cannot prove factual correctness or detect every provider truncation.
