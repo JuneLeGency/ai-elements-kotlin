@@ -14,6 +14,16 @@ Run these commands from the repository root. Start with local API, unit, recorde
 ./gradlew :harness:harness-runtime:testDebugUnitTest --tests '*EffectProcessTest*' --tests '*TaskReliabilityTest*'
 ```
 
+### Android process loss
+
+Use a dedicated, signed debug pair built with `-I tools/eval-demo.gradle -PrecoveryFixture=start9trial`. Verify both packages on the intended test device before running. This command uses a temporary ADB reverse mapping, kills only the isolated instrumentation process and keeps logs in the printed evidence directory. It does not install packages. Never point it at a regular Demo.
+
+The receiver persists the operation key before signaling the sender to exit without a response. Normal recovery must read status once. Revocation must prevent any lookup. The late case interrupts the app a second time after recording proof and before acknowledging the queue. The next process must require authorization and reuse that proof without another request. A process-crash line is expected only in these designated phases.
+
+```bash
+python3 tools/evaluate-effect-recovery.py --serial "$SERIAL" --package dev.ai.elements.demo.recovery.start9trial
+```
+
 ## Recorded fixtures
 
 Protocol behaviour is tested against responses recorded from real implementations (see

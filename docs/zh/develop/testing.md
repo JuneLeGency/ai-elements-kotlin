@@ -14,6 +14,16 @@
 ./gradlew :harness:harness-runtime:testDebugUnitTest --tests '*EffectProcessTest*' --tests '*TaskReliabilityTest*'
 ```
 
+### Android 进程中断
+
+使用 `-I tools/eval-demo.gradle -PrecoveryFixture=start9trial` 构建专用调试包及其测试包，先核对目标测试机、已安装的两个包和签名。脚本创建临时 ADB 反向映射，只让隔离测试进程自行退出，在打印的证据目录保留日志。脚本不负责安装，不得使用日常 Demo 包。
+
+接收端持久化操作键后通知发送进程退出，不返回响应。正常恢复只查一次，撤权后不能查单。迟到场景在凭证落盘、队列尚未确认时再次中断，下一进程必须核对授权并复用凭证，不能重新请求。只有指定中断阶段预期出现进程退出提示。
+
+```bash
+python3 tools/evaluate-effect-recovery.py --serial "$SERIAL" --package dev.ai.elements.demo.recovery.start9trial
+```
+
 ## 录制 fixture
 
 协议行为使用真实实现录制的响应验证，见 [录制 fixture](reference-server.md#recording-fixtures)：Pydantic AI adapter 的 AI SDK / AG-UI 流、官方 `mcp` SDK 的 elicitation、经官方 `a2ui-core` processor 校验的 A2UI surface，以及重放给官方 ACP Kotlin SDK 的 session。
