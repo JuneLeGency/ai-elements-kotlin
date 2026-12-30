@@ -98,6 +98,20 @@ class DeliveryBudgetConsumerTest {
             links.evaluate(listOf(job.copy(runId = "second")), { true }, { true }).state)
     }
 
+    @Test fun submissionPreservesTheHostMessageId() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val runtime = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, _ ->
+            ChatBackend { history -> flow { emit(ChatEvent.TextDelta("text", history.single().text)) } }
+        }
+        val submitted = runtime.submitFromMessage("chat", "local", "prompt", "sent-1")
+        val row = runtime.tasks.value.single { it.id == submitted }
+        assertEquals("sent-1", row.messages.first().id)
+        runtime.await(row.id, row.runId)
+    }
+
     @Test fun revisedTaskAndScopedSummariesUseRuntimeOnly() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

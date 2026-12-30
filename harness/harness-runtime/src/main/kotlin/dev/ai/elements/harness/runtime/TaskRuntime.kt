@@ -336,6 +336,18 @@ class TaskRuntime(
         command { enqueue(newId(), conversationId, agent, goal).id }
 
     /**
+     * Correlate the first user message with a host-generated ID in the same admission write.
+     * The ID is a display correlation key, never an authorization or deduplication token.
+     * Use a unique opaque ID without personal data. Context follows [submitWithContext].
+     */
+    suspend fun submitFromMessage(
+        conversationId: String, agent: String, goal: String, messageId: String, context: List<DataPart> = emptyList(),
+    ): String = command {
+        require(messageId.isNotBlank() && messageId.length <= 128 && messageId.none(Char::isISOControl))
+        enqueue(newId(), conversationId, agent, goal, context = context.toList(), messageId = messageId).id
+    }
+
+    /**
      * Admit an explicit, host-authorized context snapshot with the first user turn in one save.
      * [goal] stays suitable for display. Context is retained in task history like the prompt.
      * Hosts control source validation, size, redaction and the receiving backend.
@@ -344,8 +356,7 @@ class TaskRuntime(
         conversationId: String, agent: String, goal: String, context: List<DataPart>,
     ): String = command {
         val parts = context.toList()
-        require(parts.isNotEmpty() && parts.all { it.name == DataPart.MODEL_CONTEXT && it.id.isNotBlank() })
-        require(parts.distinctBy { it.id }.size == parts.size)
+        require(parts.isNotEmpty())
         enqueue(newId(), conversationId, agent, goal, context = parts).id
     }
 
@@ -459,8 +470,10 @@ class TaskRuntime(
 
     private suspend fun enqueue(
         id: String, conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,
-        context: List<DataPart> = emptyList(),
+        context: List<DataPart> = emptyList(), messageId: String? = null,
     ): AgentTask {
+        require(context.all { it.name == DataPart.MODEL_CONTEXT && it.id.isNotBlank() })
+        require(context.distinctBy { it.id }.size == context.size)
         require(conversationId.isNotBlank() && agent.isNotBlank() && goal.isNotBlank())
         retained(id, conversationId)?.let {
             // Keep old occurrence IDs stable. A new executor must neither see the old
@@ -473,7 +486,7 @@ class TaskRuntime(
                 "This conversation's task queue is full."
             }
         }
-        val first = userMessage(goal)
+        val first = userMessage(goal).let { if (messageId == null) it else it.copy(id = messageId) }
         val task = newTask(id, conversationId, agent, goal,
             if (context.isEmpty()) first else first.copy(parts = first.parts + context), waitForInline)
         save(snapshots.value + task)

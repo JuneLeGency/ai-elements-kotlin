@@ -69,6 +69,19 @@ class RunApprovalTest {
         } }
     }
 
+    @Test fun userOriginSurvivesStorageAndReopenWithoutChangingWorkerGrants() = runTest {
+        val runtime = TaskRuntime(this, store, backend = backend(emptyList()))
+        val id = runtime.submitFromMessage("chat", "worker", "prompt", "sent-1")
+        val run = runtime.tasks.value.single().runId
+        runtime.await(id, run)
+        val restored = TaskRuntime(this, store, backend = backend(emptyList()))
+        restored.restore()
+        val row = restored.tasks.value.single()
+        assertEquals("worker", row.agent)
+        assertEquals("sent-1", row.messages.first().id)
+        assertEquals("prompt", row.messages.first().text)
+    }
+
     @Test fun approvedPagesDoNotPromptAndIndividualReadsNeverReuseConsent() = runTest {
         val policy = guardedTaskPolicy(reviewedTaskPolicy({ TaskPolicy() }) { _, call ->
             when (call.location) {
