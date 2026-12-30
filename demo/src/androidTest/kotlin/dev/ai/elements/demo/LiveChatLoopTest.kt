@@ -32,6 +32,7 @@ class LiveChatLoopTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         check(inst.targetContext.packageName.startsWith("dev.ai.elements.demo.recovery.start"))
         val page = "https://raw.githubusercontent.com/androidx/androidx/androidx-main/work/work-runtime/src/main/java/androidx/work/PeriodicWorkRequest.kt"
+        val handoff = args.getString("handoff") == "yes"
         val direct = args.getString("direct") == "yes"
         val automatic = args.getString("automatic") == "yes"
         val model = requireNotNull(args.getString("modelId"))
@@ -39,7 +40,7 @@ class LiveChatLoopTest {
         val app = resetDemoApp(profile)
         app.filesDir.listFiles()?.filter { it.name.startsWith("loop-") && it.extension == "png" }?.forEach { it.delete() }
         app.leanAgent()
-        app.agents.update { it.copy(research = ResearchSettings(
+        if (!handoff) app.agents.update { it.copy(research = ResearchSettings(
             web = true, guides = !direct, tasks = !direct, automaticInChat = direct, hosts = setOf("raw.githubusercontent.com"),
             automaticPages = if (direct) setOf(page) else if (automatic) setOf(page, page.replace("PeriodicWorkRequest", "OneTimeWorkRequest")) else emptySet())) }
         app.settings.selectChatMode(!direct)
@@ -133,6 +134,45 @@ class LiveChatLoopTest {
             try {
                 node("prompt-input")
                 shot("home")
+                if (InstrumentationRegistry.getArguments().getString("handoff") == "yes") {
+                    node("chat-mode").performClick()
+                    node("personal-auto").performClick()
+                    fun say(text: String) {
+                        val count = vm.chatState.value.messages.size
+                        compose.submitTaskText(text)
+                        scenario.hideKeyboard()
+                        compose.waitUntil(45000) {
+                            val state = vm.chatState.value
+                            !state.isBusy && state.messages.size >= count + 2
+                        }
+                        val reply = vm.chatState.value.messages.last()
+                        check(reply.text.isNotBlank())
+                        vm.chatState.value.messages.assertToolTrace()
+                        compose.waitForIdle()
+                        Thread.sleep(500)
+                    }
+                    say("你可以做什么啊？请用一句中文介绍。")
+                    check(rows().isEmpty())
+                    shot("hello")
+                    val explicit = InstrumentationRegistry.getArguments().getString("explicit") == "yes"
+                    say(if (explicit) "请在后台帮我整理两项费用，车费 12 元、餐费 8 元。请按类别列出费用，并算出合计。"
+                        else "请交给独立助理整理两项费用，车费 12 元、餐费 8 元。请按类别列出费用，并算出合计。")
+                    val accepted = rows().single()
+                    val parent = vm.chatState.value.messages.last()
+                    val dispatched = parent.parts.filterIsInstance<ToolPart>().count { it.name == "delegate_task" }
+                    assertEquals(if (explicit) 0 else 1, dispatched)
+                    if (explicit) assertEquals(app.getString(R.string.handoff_accepted), parent.text)
+                    check(accepted.isActive && !accepted.inlinePending)
+                    check(accepted.id !in parent.text && accepted.runId !in parent.text)
+                    shot("handoff")
+                    val delivered = report(accepted.id)
+                    check("20" in delivered.summary && rows().size == 1)
+                    node("chat-report-${accepted.runId}").performScrollTo().assertIsDisplayed()
+                    compose.waitForIdle()
+                    Thread.sleep(500)
+                    shot("delivery")
+                    return
+                }
                 if (InstrumentationRegistry.getArguments().getString("direct") == "yes") {
                     fun reads() = vm.chatState.value.messages.flatMap { callsFor -> callsFor.parts.filterIsInstance<ToolPart>() }
                         .filter { it.name == "web_fetch" }

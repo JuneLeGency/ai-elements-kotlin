@@ -85,6 +85,8 @@ Run `TaskAuditFlowTest.repairedQuestionAndFollowUpRetainTheOriginalTrace` on the
 
 `LiveChatLoopTest` recursively checks for unexpected tool failures, denials and unfinished calls. Declare expected exceptions only in fault scenarios. Invalid draft formats or quotes consume the existing second round. Explicit refusals stop the run and delivery still requires an independent verdict. Keep first failures and inspect `requests.json` and screenshots separately from reruns.
 
+Run `--chat-ui OUTPUT --handoff` on the isolated fixture with a local model. Add `--explicit` separately for the host command path. The relay delays worker inference until the acknowledgement screenshot exists. This verifies ordering and delivery counts, not model speed. The loopback `PersonalHandoffTest` covers the same ordering with fixed answers.
+
 Run `--direct` separately to read one preauthorized page in chat and confirm a second page on the same host.
 
 Use `--scoped --automatic` for two preauthorized reads. Separately run `--grouped` for two background tasks sharing one confirmation in chat.

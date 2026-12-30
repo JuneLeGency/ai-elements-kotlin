@@ -1,5 +1,7 @@
 # Roadmap
 
+The development build lets hosts choose a wait per delegation and use [PendingReply independently](../guides/personal-agent.md#conversational-handoff).
+
 A single pending chat reply now shows a typing indicator. After four seconds it offers a short acknowledgement. Tap either to inspect the run.
 
 Queued follow-ups remain separate through coalescing and reopening. Collapsed tool rows show the newest progress line.

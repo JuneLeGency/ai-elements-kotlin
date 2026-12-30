@@ -55,6 +55,8 @@ The development Demo adds [source checks](docs/guides/personal-agent.md#evidence
 
 In development builds, [`TaskRuntime.submitFromMessage`](docs/guides/personal-agent.md#run-consent) saves the originating message ID alongside the task. The Demo keeps the user bubble visible across delivery and reopening. Queued follow-ups stay visible as individual messages.
 
+The development build lets hosts choose a wait per delegation and use [PendingReply independently](docs/guides/personal-agent.md#conversational-handoff).
+
 Development builds of `harness-planning` support [recoverable workflows](docs/guides/personal-agent.md#goal-workflow) without a UI or a task runtime dependency.
 
 [Read-only goals](docs/guides/personal-agent.md#interpreted-goal) use a host-approved tool catalog, verified receipts and a separate model assessment.

@@ -51,8 +51,21 @@ def run_chat(args, device, app, test):
             content = str(body["messages"])
             stage = ("verify" if "INDEPENDENT_CHECK" in content else "review" if "FINAL_REVIEW" in content
                      else "investigate" if "read_task_result" in str(body.get("tools", [])) else "source")
-            calls.append(stage)
-            (out / "requests.json").write_text(json.dumps(calls))
+            if args.handoff:
+                stage = "parent" if "delegate_task" in str(body.get("tools", [])) else "worker"
+            with lock:
+                calls.append(stage)
+                (out / "requests.json").write_text(json.dumps(calls))
+            if stage == "worker":
+                # Delay only the test worker. Both parent and worker responses come from the real model.
+                deadline = time.monotonic() + 40
+                while time.monotonic() < deadline:
+                    if subprocess.run(adb + ["shell", "run-as", app, "test", "-s", "files/loop-handoff.png"],
+                                      capture_output=True, timeout=5).returncode == 0:
+                        break
+                    time.sleep(.25)
+                else:
+                    return self.send_error(504)
             upstream = http.client.HTTPConnection("127.0.0.1", args.port, timeout=90)
             try:
                 upstream.request("POST", self.path, raw, {"Content-Type": "application/json"})
@@ -75,6 +88,8 @@ def run_chat(args, device, app, test):
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             cmd = adb + ["shell", "am", "instrument", "-w", "-r", "-e", "chatPort", port,
+                         "-e", "explicit", "yes" if args.explicit else "no",
+                         "-e", "handoff", "yes" if args.handoff else "no",
                          "-e", "direct", "yes" if args.direct else "no",
                          "-e", "grouped", "yes" if args.grouped else "no",
                          "-e", "automatic", "yes" if args.automatic else "no",
@@ -89,7 +104,7 @@ def run_chat(args, device, app, test):
                 except subprocess.TimeoutExpired:
                     device("shell", "am", "force-stop", app)
                     raise
-            for name in ("home", "group", "approval", "sources", "goal", "waiting", "result", "audit", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
+            for name in ("home", "hello", "handoff", "delivery", "group", "approval", "sources", "goal", "waiting", "result", "audit", "proposal", "overview", "question", "answered", "settings", "dark-settings", "providers", "failure"):
                 image = subprocess.run(adb + ["exec-out", "run-as", app, "cat", "files/loop-" + name + ".png"],
                                        capture_output=True, timeout=15).stdout
                 if image.startswith(b"\x89PNG"):
@@ -97,10 +112,12 @@ def run_chat(args, device, app, test):
             # A rejected draft can use the second round before reaching verification.
             review_path = [stage for stage in calls if stage in ("review", "verify")]
             passed = ("OK (1 test)" in (out / "device.log").read_text() and
-                      (calls.count("source") >= 4 if args.grouped or args.direct else
+                      ((calls.count("parent") == 1 if args.explicit else calls.count("parent") >= 3)
+                       and "worker" in calls if args.handoff else
+                       calls.count("source") >= 4 if args.grouped or args.direct else
                        review_path in (["review", "verify"], ["review", "review", "verify"],
                                        ["review", "verify", "review", "verify"])))
-            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, tomorrow=args.tomorrow, passed=passed)))
+            print(json.dumps(dict(model=args.model, stages=calls, tlsRelay=bool(tunnels), scoped=args.scoped, automatic=args.automatic, grouped=args.grouped, direct=args.direct, handoff=args.handoff, explicit=args.explicit, tomorrow=args.tomorrow, passed=passed)))
             if not passed:
                 raise RuntimeError("Chat journey failed. Check the isolated test report.")
         finally:

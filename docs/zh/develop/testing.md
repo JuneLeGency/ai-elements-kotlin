@@ -81,6 +81,8 @@ python3 tools/evaluate-task-read.py --serial "$SERIAL" --port "$PORT" --model "$
 
 `LiveChatLoopTest` 对正常流程递归检查工具状态。未预期的错误、拒绝或未完成调用会使测试失败。仅在明确注入故障的用例中声明预期状态。跨日验收最多生成两轮，格式或引文无效会占用一次修订机会。明确拒绝不重试，发布前仍须独立验收。失败时保留首轮记录，检查 `requests.json` 和截图，不用成功重跑覆盖原记录。
 
+在隔离包运行 `--chat-ui OUTPUT --handoff`，另加 `--explicit` 单独验证明确后台指令。中继会等接单截图生成后再放行后台模型请求，验证先后关系和投递次数，不评估速度。手机本地回放用例 `PersonalHandoffTest` 使用预设回答验证相同顺序。
+
 单独加 `--direct` 可验证前台聊天读取一个免确认页面，再手动批准同站另一页面。
 
 加 `--scoped --automatic` 检查两次免确认读取。单独用 `--grouped` 检查两个后台任务各读取一页，在主聊天一次确认。

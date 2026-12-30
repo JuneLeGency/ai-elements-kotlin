@@ -55,6 +55,8 @@ Demo 的[记忆中心](docs/zh/guides/harness.md#memory-center)按连接、模�
 
 开发版 [`TaskRuntime.submitFromMessage`](docs/zh/guides/personal-agent.md#run-consent) 将原始消息 ID 与任务一起保存。后台任务完成或重新打开会话后，Demo 仍保留用户气泡。排队追问会单独显示。
 
+开发版允许宿主为每次委派选择等待方式，也可[独立使用等待组件](docs/zh/guides/personal-agent.md#conversational-handoff)。
+
 开发版 `harness-planning` 提供[可恢复工作流](docs/zh/guides/personal-agent.md#goal-workflow)，不依赖 UI 或任务运行时。
 
 [自主只读目标](docs/zh/guides/personal-agent.md#interpreted-goal)使用宿主批准的工具目录、已核对的回执和单独的模型验收。

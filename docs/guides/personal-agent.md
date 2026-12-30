@@ -6,6 +6,24 @@ Let a user hand off a task, keep chatting and come back to approve an action or 
 
 Version 0.6.0 exposes up to six distinct web sources for the completed run through `AgentTask.reportSources()`. Follow-ups do not change previous reports. UI-only apps can supply an assistant message with `SourcePart` links. Install [research tools](harness.md#research-tools) separately from the runtime.
 
+## Developer preview · Conversational handoff { #conversational-handoff }
+
+In the Demo choose **Personal assistant**, then **Let the agent choose** in the mode menu. This is opt-in. Classic chat and explicit background mode keep their original routing. A direct model can answer ordinary questions without a worker. A recognized text command such as `background: compare the reports` takes the host path. The app returns a local acknowledgement only after durable dispatch. In other cases the front desk chooses whether to delegate and writes its reply from the receipt. A receipt never proves completion.
+
+Use the wait callback on `TaskRouter.capability` to decide before each dispatch. Return `null` to decline, `0L` for an immediate receipt or a positive number of milliseconds for a bounded foreground wait. Treat the goal as untrusted input. The registered worker key stays fixed. Enforce revocation with `guardedTaskPolicy` and recheck the audience at delivery. Existing fixed waits work unchanged.
+
+`PendingReply` in `ai-elements-ui` can also run on its own. Pass a stable run ID, optional start time, localized acknowledgement and an optional details callback. Remove the component on actual progress, input or completion. When the parent already acknowledged a task, omit the acknowledgement to avoid duplicates.
+
+```kotlin
+val dispatch = router.capability(conversationId, workers) { worker, _ ->
+    when {
+        !allowed(worker) -> null
+        worker.name == "research" -> 0L
+        else -> 1_500L
+    }
+}
+```
+
 ## Development build · Parallel goals and evidence { #verified-goal }
 
 Give `GoalPlan` the host-approved pending steps and prerequisites. Seed `TaskPlanStore.set` once at goal creation. Supply the same approved definition when reopening. The verifier checks step, execution ID, local evidence reference and current authorization against a fast local snapshot. It runs under the plan lock. Do not make network calls or re-enter the plan store.

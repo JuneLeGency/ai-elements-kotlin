@@ -6,6 +6,24 @@
 
 0.6.0 通过 `AgentTask.reportSources()` 按运行编号提取最多六条去重后的网页来源。追问不会把新链接加进旧报告。任务未完成时不展示已完成报告。仅依赖 UI 的应用可直接提供带 `SourcePart` 的助手消息。[研究工具](harness.md#research-tools)与任务运行时独立安装。
 
+## 开发版 · 主聊天接单与分流 { #conversational-handoff }
+
+在 Demo 选择「个人助理」，再从模式菜单选「由助理决定」。经典聊天和指定后台执行保留原来的路由。普通问题可直接回答。纯文本以「后台：」或「请在后台帮我」等明确指令开头时，宿主在任务保存成功后返回本地接单提示。其他请求由主 Agent 决定是否委派，并依据回执自然回应。接单不代表完成。
+
+`TaskRouter.capability` 的回调在每次委派前运行。返回 `null` 拒绝、`0L` 立即返回回执，或返回正数限定前台等待毫秒数。任务文本不可信，回调不能改派到未注册的执行者。执行期间由 `guardedTaskPolicy` 检查撤权，投递前另行核对接收方。旧版固定等待接口保持兼容。
+
+`ai-elements-ui` 的 `PendingReply` 可以独立使用。传入稳定的运行 ID，可配置开始时间、文案、显示延迟和详情入口。工具开始、需要用户输入或任务结束时移除组件。主 Agent 已经接单时不再传入延迟文案，避免重复。
+
+```kotlin
+val dispatch = router.capability(conversationId, workers) { worker, _ ->
+    when {
+        !allowed(worker) -> null
+        worker.name == "research" -> 0L
+        else -> 1_500L
+    }
+}
+```
+
 ## 开发版 · 并行目标与证据 { #verified-goal }
 
 将经宿主核定的待办步骤和前置关系交给 `GoalPlan`，在新目标创建时用 `TaskPlanStore.set` 写入一次。每次重开时提供相同的目标定义。校验函数使用步骤、执行编号和本地证据引用核对当前授权与实际结果。它在计划锁内执行，只能读取快速的本地快照。不要在其中访问网络或重新调用计划库。
