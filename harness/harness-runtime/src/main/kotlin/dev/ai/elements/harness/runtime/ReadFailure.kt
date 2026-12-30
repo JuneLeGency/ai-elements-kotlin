@@ -36,7 +36,7 @@ internal class ReadFailure(kind: ProviderErrorKind, val delayMs: Long? = null) :
 
 internal fun Throwable.classifyReadFailure(): ReadFailure? {
     val http = this as? ChatBackendException
-    if (http?.isOutputTruncated == true) return null
+    if (http?.isOutputTruncated == true || http?.isStreamIncomplete == true) return null
     http?.statusCode?.let { return ReadFailure(ProviderEndpoint.classifyHttp(it), http.retryAfterMillis) }
     val cause = http?.cause ?: this
     if (cause is ProviderCallFailure) return ReadFailure(cause.kind, cause.retryAfterMs)
@@ -52,7 +52,17 @@ internal fun Throwable.classifyReadFailure(): ReadFailure? {
     return ReadFailure(kind)
 }
 
-internal const val OUTPUT_TRUNCATED = "OUTPUT_TRUNCATED"
+internal enum class ProviderStop { OUTPUT_TRUNCATED, STREAM_INCOMPLETE }
+
+internal fun Exception.providerStop(): ProviderStop? = when {
+    this !is ChatBackendException -> null
+    isOutputTruncated -> ProviderStop.OUTPUT_TRUNCATED
+    isStreamIncomplete -> ProviderStop.STREAM_INCOMPLETE
+    else -> null
+}
 
 /** True only for a model-declared output limit. Not a transport retry signal. */
-val TaskAttempt.outputTruncated: Boolean get() = failure == OUTPUT_TRUNCATED
+val TaskAttempt.outputTruncated: Boolean get() = failure == ProviderStop.OUTPUT_TRUNCATED.name
+
+/** A checked stream was not confirmed complete. Do not replay prior tool effects on reconnect. */
+val TaskAttempt.streamIncomplete: Boolean get() = failure == ProviderStop.STREAM_INCOMPLETE.name

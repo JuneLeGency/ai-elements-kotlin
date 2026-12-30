@@ -16,6 +16,8 @@ import dev.ai.elements.harness.runtime.TaskRouter
 import dev.ai.elements.harness.runtime.TaskRuntime
 import dev.ai.elements.harness.runtime.conversationBackend
 import dev.ai.elements.harness.runtime.outputTruncated
+import dev.ai.elements.harness.runtime.streamIncomplete
+import dev.ai.elements.core.provider.withStreamCompletionCheck
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,21 @@ import org.junit.rules.TemporaryFolder
 
 class ConversationRoutingConsumerTest {
     @get:Rule val directory = TemporaryFolder()
+
+    @Test fun unconfirmedResponseKeepsItsOwnFailureCode() = runBlocking<Unit> {
+        val store = FileTaskStore(directory.root.resolve("interrupted.json"))
+        fun create() = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flow { throw dev.ai.elements.core.chat.ChatBackendException.incompleteStream() } }
+                .withStreamCompletionCheck()
+        }
+        val engine = create()
+        val id = engine.submit("chat", "worker", "test")
+        engine.await(id, engine.tasks.value.single().runId)
+        val restored = create()
+        restored.restore()
+        val attempt = restored.tasks.value.single().attempts.single()
+        assertTrue(attempt.streamIncomplete && !attempt.outputTruncated)
+    }
 
     @Test fun truncationIsAReadableFailureAcrossStorage() = runBlocking<Unit> {
         val file = directory.root.resolve("truncated.json")

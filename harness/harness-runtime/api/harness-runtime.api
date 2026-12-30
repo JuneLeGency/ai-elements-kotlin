@@ -632,6 +632,7 @@ public final class dev/ai/elements/harness/runtime/ReadFailureKt {
 	public static final fun getOutputTruncated (Ldev/ai/elements/harness/runtime/TaskAttempt;)Z
 	public static final fun getReadFailureKind (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ldev/ai/elements/harness/ProviderErrorKind;
 	public static final fun getReadRetryAfterMillis (Ldev/ai/elements/harness/runtime/TaskAttempt;)Ljava/lang/Long;
+	public static final fun getStreamIncomplete (Ldev/ai/elements/harness/runtime/TaskAttempt;)Z
 }
 
 public final class dev/ai/elements/harness/runtime/ReadOnlyTaskRunner {

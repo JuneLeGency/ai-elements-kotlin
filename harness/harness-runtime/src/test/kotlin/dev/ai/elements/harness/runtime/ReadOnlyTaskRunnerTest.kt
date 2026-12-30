@@ -137,6 +137,30 @@ class ReadOnlyTaskRunnerTest {
         assertEquals(2, runner.runtime.tasks.value.single().attempts.size)
     }
 
+    @Test fun unconfirmedStreamIsNotANetworkRetryAndRetainsItsPartialResult() = runTest {
+        val store = Store()
+        var requests = 0
+        fun owner() = ReadOnlyTaskRunner(this, store, { policy }, { ReadRecoverySignal.TRANSIENT_FAILURE }) { _, _ ->
+            ChatBackend { flow {
+                requests++
+                emit(ChatEvent.TextDelta("t", "partial"))
+                throw ChatBackendException.incompleteStream()
+            } }
+        }
+        val first = owner()
+        val id = first.runtime.submit("chat", "worker", "read")
+        runCurrent()
+        val restored = owner()
+        restored.runtime.restore()
+        val row = restored.runtime.tasks.value.single()
+        assertTrue(row.attempts.single().streamIncomplete)
+        assertFalse(row.attempts.single().outputTruncated)
+        assertEquals("partial", row.runSnapshot(row.runId)!!.messages.single().text)
+        assertFalse(reviewBeforeDelivery(row, { true }).mayDeliver)
+        assertEquals(ReadRecoveryResult.POLICY_BLOCKED, restored.recover(id, row.runId))
+        assertEquals(1, requests)
+    }
+
     @Test fun truncationCannotBeRetriedAsATransientNetworkFailureAfterReopen() = runTest {
         val store = Store()
         var requests = 0

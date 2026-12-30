@@ -330,6 +330,43 @@ class TaskRecoveryTest {
         assertEquals(2, attempts.size)
     }
 
+    @Test fun interruptedModelContinuationCannotReplayAPreviouslyDispatchedWrite() = runTest {
+        val store = Store()
+        var mutations = 0
+        val tool = object : AgentTool {
+            override val name = "commit"
+            override val description = name
+            override val parameters = JsonObject(emptyMap())
+            override suspend fun execute(arguments: JsonObject): String {
+                assertFalse(store.saved.single().restartable)
+                mutations++
+                return "confirmed"
+            }
+        }
+        fun owner() = TaskRuntime(this, store, policy = { TaskPolicy(allowLocalRestart = true) }) { _, _ ->
+            ChatBackend { flow {
+                val caps = selectedCapabilities(setOf("write"), mapOf("write" to { StaticCapability(tools = listOf(tool)) }))
+                emit(ChatEvent.ToolInputAvailable("call", tool.name, "{}", category = dev.ai.elements.core.model.ToolCategory.EDIT))
+                val output = collectTools(caps).single().execute(JsonObject(emptyMap()))
+                emit(ChatEvent.ToolOutput("call", output))
+                emit(ChatEvent.TextDelta("t", "partial"))
+                throw dev.ai.elements.core.chat.ChatBackendException.incompleteStream()
+            } }
+        }
+        val runtime = owner()
+        val id = runtime.submit("room", "worker", "change")
+        runCurrent()
+        val restored = owner()
+        restored.restore()
+        val row = restored.tasks.value.single()
+        assertEquals(AgentTaskStatus.FAILED, row.status)
+        assertTrue(row.attempts.single().streamIncomplete)
+        assertFalse(row.restartable)
+        assertFalse(reviewBeforeDelivery(row, { true }).mayDeliver)
+        assertFalse(restored.restart(id, row.runId))
+        assertEquals(1, mutations)
+    }
+
     @Test
     fun unapprovedMutationStillClosesRestartWindowBeforeToolBody() = runTest {
         val store = Store()

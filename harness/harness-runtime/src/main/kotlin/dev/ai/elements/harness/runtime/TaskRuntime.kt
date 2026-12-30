@@ -1313,7 +1313,7 @@ class TaskRuntime(
 
         suspend fun execute() {
             var readFailure: ReadFailure? = null
-            var truncated = false
+            var providerStop: ProviderStop? = null
             val failure = try {
                 val reply = limits.timeoutMillis?.let { withTimeout(it) { collectReply() } } ?: collectReply()
                 val strict = (policy as? GatedPolicy)?.requiresFinalText?.invoke(task, reply) == true
@@ -1337,7 +1337,7 @@ class TaskRuntime(
                 if (e !is CancellationException) {
                     reason = RunFailure.BACKEND
                     readFailure = e as? ReadFailure
-                    truncated = e is dev.ai.elements.core.chat.ChatBackendException && e.isOutputTruncated
+                    providerStop = e.providerStop()
                 }
                 e.description()
             }
@@ -1365,7 +1365,7 @@ class TaskRuntime(
                     }
                     val accounted = current.accounted()
                     val ended = (if (pauseFollowUps || revoked) accounted.copy(restartable = false) else accounted)
-                        .ended(status, reason, readFailure, truncated).copy(error = if (revoked) "Task authorization changed" else failure.takeUnless { interrupted })
+                        .ended(status, reason, readFailure, providerStop).copy(error = if (revoked) "Task authorization changed" else failure.takeUnless { interrupted })
                     terminal = status
                     val next = if (status == AgentTaskStatus.COMPLETED && current.followUps.isNotEmpty()) {
                         if (coalesceFollowUpsEnabled && current.followUps.size > 1) {
@@ -1421,7 +1421,7 @@ class TaskRuntime(
         status: AgentTaskStatus,
         failure: RunFailure? = null,
         readFailure: ReadFailure? = null,
-        truncated: Boolean = false,
+        providerStop: ProviderStop? = null,
     ): AgentTask {
         val finished = System.currentTimeMillis()
         val completed = status == AgentTaskStatus.COMPLETED
@@ -1435,7 +1435,7 @@ class TaskRuntime(
             status = status, finishedAt = finished,
             // finishStreaming closes the live tool. Keep the wait phase, never the approval handle.
             failure = if (status == AgentTaskStatus.INTERRUPTED && this.status == AgentTaskStatus.WAITING_APPROVAL)
-                INTERRUPTED_AT_APPROVAL else if (truncated) OUTPUT_TRUNCATED else readFailure?.code ?: failure?.name,
+                INTERRUPTED_AT_APPROVAL else providerStop?.name ?: readFailure?.code ?: failure?.name,
             reportMessageId = if (completed || localPartial) reply?.id else null,
             continued = completed && followUps.isNotEmpty(),
         )

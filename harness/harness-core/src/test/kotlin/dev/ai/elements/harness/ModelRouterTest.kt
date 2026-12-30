@@ -3,6 +3,7 @@ package dev.ai.elements.harness
 import com.sun.net.httpserver.HttpServer
 import dev.ai.elements.core.agent.AgentTool
 import dev.ai.elements.core.chat.ChatBackendException
+import dev.ai.elements.core.provider.withStreamCompletionCheck
 import dev.ai.elements.core.chat.ChatEvent
 import dev.ai.elements.core.chat.ToolApprover
 import dev.ai.elements.core.config.ProviderKind
@@ -110,6 +111,14 @@ class ModelRouterTest {
         assertNull(ex!!.cause)
         assertFalse(ex.stackTraceToString().contains("private-"))
         return ex as ChatBackendException
+    }
+
+    @Test fun anUnconfirmedReplyNeverSelectsTheNextProvider() = runBlocking<Unit> {
+        replies.add(Reply(200, finish.replace("true", "false")))
+        val backend = router.model(profile, { true }).backend(emptyList(), "", ToolApprover.AlwaysApprove)
+        val error = runCatching { backend.withStreamCompletionCheck().stream(history).toList() }.exceptionOrNull()
+        assertTrue(error is ChatBackendException && error.isStreamIncomplete)
+        assertEquals(listOf("first"), models)
     }
 
     @Test fun explicitOutputLimitNeverFallsBackOrLosesItsType() = runBlocking<Unit> {
