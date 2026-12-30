@@ -111,4 +111,7 @@
     <string name="reply_taking_time">You can keep chatting. I’ll reply here.</string>
     <string name="handoff_accepted">I’ve started a background task. You can keep chatting here.</string>
     <string name="reply_missing_answer">No final answer was received. Check the run before retrying.</string>
+    <string name="reply_truncated">The model reached its output limit. Check the partial reply in the run details.</string>
+    <string name="chat_truncated">The reply was cut short. Try asking for a shorter answer.</string>
+    <string name="detail_truncated">Output limit reached. This is a partial reply.</string>
 </resources>

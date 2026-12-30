@@ -21,6 +21,7 @@ import dev.ai.elements.core.model.Role
 import dev.ai.elements.harness.ConversationSearch
 import dev.ai.elements.harness.HistoryScope
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.catch
 import dev.ai.elements.core.chat.ChatState
 import dev.ai.elements.core.chat.InputResponse
 import dev.ai.elements.harness.runtime.conversationBackend
@@ -517,7 +518,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     private var historyOwners = emptyMap<String, String>()
     private var memoryTurnOwners = emptyMap<String, String>()
-    private val chat = ChatController(backend = ::chatBackend, scope = viewModelScope)
+    private val chat = ChatController(backend = { approver ->
+        val delegate = chatBackend(approver)
+        ChatBackend { history ->
+            delegate.stream(history).catch { error ->
+                if (error !is dev.ai.elements.core.chat.ChatBackendException || !error.isOutputTruncated) throw error
+                emit(ChatEvent.Error(demo.getString(R.string.chat_truncated)))
+            }
+        }
+    }, scope = viewModelScope)
 
     internal fun memoryTurns(profile: ProviderProfile): List<dev.ai.elements.harness.HistoryTurn> {
         val conversation = conversationId.value

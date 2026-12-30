@@ -5,6 +5,7 @@ import dev.ai.elements.core.chat.AgentTaskStatus
 import dev.ai.elements.core.model.ToolState
 import dev.ai.elements.harness.runtime.runProgress
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.outputTruncated
 import dev.ai.elements.harness.runtime.DeliveryChannel
 import dev.ai.elements.core.model.FilePart
 import dev.ai.elements.core.model.Message
@@ -107,7 +108,8 @@ internal val AgentTask.fromComposer: Boolean
 
 internal fun AgentTask.missingAnswer(run: String = runId): Boolean =
     attempts.singleOrNull { it.runId == run }?.let {
-        it.status == AgentTaskStatus.FAILED && it.failure == dev.ai.elements.harness.runtime.RunFailure.EMPTY_REPLY.name
+        it.status == AgentTaskStatus.FAILED &&
+            (it.outputTruncated || it.failure == dev.ai.elements.harness.runtime.RunFailure.EMPTY_REPLY.name)
     } == true
 
 internal fun String.followUpDisplayText(): String =

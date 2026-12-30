@@ -111,4 +111,7 @@
     <string name="reply_taking_time">還需要一點時間，你可以繼續聊。</string>
     <string name="handoff_accepted">我已接下這項任務，你可以繼續聊。</string>
     <string name="reply_missing_answer">未收到最終答覆。請先查看執行紀錄，再決定是否重試。</string>
+    <string name="reply_truncated">回覆超過模型輸出上限，未完整產生。可在執行詳情查看片段。</string>
+    <string name="chat_truncated">回覆達到輸出上限，內容不完整。可以要求模型簡短回答。</string>
+    <string name="detail_truncated">已達輸出上限，以下僅為回覆片段。</string>
 </resources>

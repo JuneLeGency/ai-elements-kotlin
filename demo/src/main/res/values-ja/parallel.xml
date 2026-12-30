@@ -111,4 +111,7 @@
     <string name="reply_taking_time">もう少し時間がかかります。このまま会話を続けられます。</string>
     <string name="handoff_accepted">依頼を受け付けました。このまま会話を続けられます。</string>
     <string name="reply_missing_answer">最終回答を受信できませんでした。再試行の前に実行履歴を確認してください。</string>
+    <string name="reply_truncated">出力上限に達しました。実行詳細で途中までの回答を確認できます。</string>
+    <string name="chat_truncated">出力上限で回答が途切れました。短い回答を依頼してください。</string>
+    <string name="detail_truncated">出力上限に達しました。以下は回答の一部です。</string>
 </resources>

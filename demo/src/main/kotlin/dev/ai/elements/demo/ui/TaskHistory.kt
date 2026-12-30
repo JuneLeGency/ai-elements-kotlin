@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.ai.elements.harness.runtime.AgentTask
+import dev.ai.elements.harness.runtime.outputTruncated
 import dev.ai.elements.harness.runtime.splitCoalescedFollowUps
 import dev.ai.elements.harness.runtime.InterruptedTailKind
 import dev.ai.elements.harness.runtime.InterruptedTailReport
@@ -297,10 +298,13 @@ internal fun reportsFor(
         val interleaved = questions.higher(submittedAt[report.runId] ?: task.createdAt)?.let { it <= report.finishedAt } == true
         ConversationReport(report.runId, report.finishedAt) {
             val answer = when (report.status) {
-                AgentTaskStatus.FAILED -> if (task.missingAnswer(report.runId))
-                    stringResource(R.string.reply_missing_answer)
-                else stringResource(R.string.reply_failed) + " " +
-                    httpStatus(task.error.takeIf { task.runId == report.runId }).orEmpty().removeSuffix(" · ")
+                AgentTaskStatus.FAILED -> when {
+                    task.attempts.singleOrNull { it.runId == report.runId }?.outputTruncated == true ->
+                        stringResource(R.string.reply_truncated)
+                    task.missingAnswer(report.runId) -> stringResource(R.string.reply_missing_answer)
+                    else -> stringResource(R.string.reply_failed) + " " +
+                        httpStatus(task.error.takeIf { task.runId == report.runId }).orEmpty().removeSuffix(" · ")
+                }
                 AgentTaskStatus.INTERRUPTED -> stringResource(R.string.reply_interrupted)
                 else -> maskText(report.summary).ifBlank { stringResource(R.string.reply_empty) }
                     .let { if (task.isFinalStage) reportProse(it).replace(Regex("(?<!\\n)\\n(?!\\n)"), "\n\n") else it }
@@ -516,7 +520,10 @@ internal fun AttemptSummary(attempt: TaskAttempt, spend: List<TaskSpendEntry>?, 
         SpendSummary(spend?.filter { it.runId == attempt.runId }, attempt.runId)
         attempt.restartedFrom?.let { Text(stringResource(R.string.route_restarted, it.take(8))) }
         if (attempt.reportedInline) Text(stringResource(R.string.route_inline))
-        attempt.failure?.takeUnless { it == "INTERRUPTED_AT_APPROVAL" }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        attempt.failure?.takeUnless { it == "INTERRUPTED_AT_APPROVAL" }?.let {
+            Text(if (attempt.outputTruncated) stringResource(R.string.detail_truncated) else it,
+                color = MaterialTheme.colorScheme.error)
+        }
         for (decision in attempt.decisions) {
             Text(date.format(Date(decision.at)) + " · " + stringResource(decisionLabel(decision.outcome)))
         }
