@@ -60,6 +60,8 @@ class TaskRoute internal constructor(
     val choices: List<AgentTask> = emptyList(),
 )
 
+internal const val MAX_DELEGATIONS = 8
+
 private const val UNAVAILABLE = "Result unavailable. Do not retry or delegate. Ask the user to clarify."
 
 private const val RESULT_PAGE_SIZE = 6000
@@ -85,9 +87,12 @@ private class InlineReplies(
     val conversationId: String,
     val include: (AgentTask) -> Boolean,
     private val pageLimit: Int?,
+    val origin: Message?,
 ) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<InlineReplies>
 
+    // Only TaskRuntime mutates this set under the admission lock.
+    val admitted = mutableSetOf<String>()
     var shown: List<AgentTask> = emptyList()
     private class Read {
         val outputs = mutableListOf<String>()
@@ -432,7 +437,8 @@ class TaskRouter(
         pageLimit: Int? = null, totalLimit: Int? = null,
     ): ChatBackend = ChatBackend { history ->
         flow {
-            val replies = InlineReplies(this@TaskRouter, conversationId, include, pageLimit)
+            val origin = history.lastOrNull()?.takeIf { required.isEmpty() && it.role == Role.USER }
+            val replies = InlineReplies(this@TaskRouter, conversationId, include, pageLimit, origin)
             var failed = false
             var completed = false
             try {
@@ -530,6 +536,50 @@ class TaskRouter(
     fun capability(
         conversationId: String, agents: List<TaskAgent>,
         waitFor: (agent: TaskAgent, goal: String) -> Long?,
+    ): Capability = delegates(conversationId, agents) { agent, goal ->
+        val waitMillis = checkNotNull(waitFor(agent, goal)) { "Delegation unavailable" }
+        val task = dispatch(conversationId, agent.key, goal, waitMillis)
+        val partId = receiptPartId(task)
+        emit(ChatEvent.TextDelta(partId, receipt(task)))
+        emit(ChatEvent.TextEnd(partId))
+        for (source in task.reportSources()) {
+            emit(ChatEvent.SourceUrl(source.id, source.url, source.title))
+        }
+        val details = task.reportSourceDetails()
+        if (details.isNotEmpty()) emit(ChatEvent.Metadata(SourceDetails.metadata(details)))
+    }
+
+    /**
+     * Fire-and-forget delegate_task calls bound to a host-issued user message ID (1–256 chars).
+     * Wrap each parent turn with [withTaskContext] or [withCoordinatedContext] on this router.
+     * Within the first collection, dispatch up to [maxAssignments] (1–8) distinct worker-key
+     * and trimmed-goal pairs. Repeated pairs reuse the first receipt without exposing results.
+     * A later collection may only recover existing assignments while the tasks are retained.
+     * Use a new message ID for new work. [allowed] must be a fast, repeatable live grant check.
+     */
+    fun backgroundCapability(
+        conversationId: String, agents: List<TaskAgent>, maxAssignments: Int = MAX_DELEGATIONS,
+        allowed: (agent: TaskAgent, goal: String) -> Boolean,
+    ): Capability {
+        require(maxAssignments in 1..MAX_DELEGATIONS)
+        return delegates(conversationId, agents) { agent, text ->
+            val turn = currentCoroutineContext()[InlineReplies]
+            val origin = checkNotNull(turn?.takeIf { it.owner === this@TaskRouter &&
+                it.conversationId == conversationId }?.origin) { "No matching parent turn" }
+            val goal = text.trim()
+            val (ref, repeated) = runtime.admitDelegation(conversationId, origin, turn.admitted,
+                agent.key, goal, maxAssignments) { allowed(agent, goal) }
+            check(allowed(agent, goal)) { "Delegation unavailable" }
+            val partId = receiptPartId(conversationId, ref)
+            val status = if (repeated) "Already accepted. Do not resubmit. Check the original run for status." else "QUEUED"
+            emit(ChatEvent.TextDelta(partId, "Task ${ref.taskId} · Run ${ref.runId} · $status"))
+            emit(ChatEvent.TextEnd(partId))
+        }
+    }
+
+    private fun delegates(
+        conversationId: String, agents: List<TaskAgent>,
+        admit: suspend kotlinx.coroutines.flow.FlowCollector<ChatEvent>.(TaskAgent, String) -> Unit,
     ): Capability {
         require(conversationId.isNotBlank() && agents.isNotEmpty())
         val delegates = SubAgents(agents.map { agent ->
@@ -537,17 +587,7 @@ class TaskRouter(
             SubAgent(agent.name, agent.description) {
                 ChatBackend { history ->
                     flow {
-                        val goal = history.last { it.role == Role.USER }.text
-                        val waitMillis = checkNotNull(waitFor(agent, goal)) { "Delegation unavailable" }
-                        val task = dispatch(conversationId, agent.key, goal, waitMillis)
-                        val partId = receiptPartId(task)
-                        emit(ChatEvent.TextDelta(partId, receipt(task)))
-                        emit(ChatEvent.TextEnd(partId))
-                        for (source in task.reportSources()) {
-                            emit(ChatEvent.SourceUrl(source.id, source.url, source.title))
-                        }
-                        val details = task.reportSourceDetails()
-                        if (details.isNotEmpty()) emit(ChatEvent.Metadata(SourceDetails.metadata(details)))
+                        admit(agent, history.last { it.role == Role.USER }.text)
                         emit(ChatEvent.Finish)
                     }
                 }

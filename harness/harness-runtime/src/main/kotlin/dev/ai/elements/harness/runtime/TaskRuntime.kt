@@ -410,6 +410,36 @@ class TaskRuntime(
         TaskDependency(row.id, row.attempts.first().runId)
     }
 
+    /** Serialize sibling admission and retries with the same snapshot that starts workers. */
+    internal suspend fun admitDelegation(
+        conversationId: String, origin: Message, siblings: MutableSet<String>,
+        agent: String, goal: String, limit: Int, allowed: () -> Boolean,
+    ): Pair<TaskDependency, Boolean> = command {
+        require(origin.role == Role.USER && origin.id.isNotBlank() && origin.id.length <= 256 &&
+            origin.id.none(Char::isISOControl))
+        check(allowed()) { "Delegation unavailable" }
+        // Slot identity is independent of tool-call IDs, call order on retry and private goal text.
+        val prefix = "model-delegation-v1:${conversationId.length}:$conversationId${origin.id.length}:${origin.id}:"
+        val slots = List(MAX_DELEGATIONS) { UUID.nameUUIDFromBytes("$prefix$it".toByteArray()).toString() }
+        val existing = snapshots.value.filter { it.id in slots }
+        check(existing.all { it.conversationId == conversationId }) { "Delegation unavailable" }
+        val same = existing.filter { row ->
+            row.agent == agent && row.messages.firstOrNull()?.let { it.role == Role.USER && it.text == goal } == true
+        }
+        if (same.isNotEmpty()) {
+            val previous = same.single()
+            retained(previous.id, conversationId)
+            return@command TaskDependency(previous.id, previous.attempts.first().runId) to true
+        }
+        // A new collection cannot add a paraphrased or rerouted operation to a retained plan.
+        check(existing.all { it.id in siblings }) { "Assignment changed. Ask for a new user message." }
+        check(siblings.size < limit) { "Delegation limit reached." }
+        val id = slots.first { it !in siblings && existing.none { row -> row.id == it } }
+        val task = enqueue(id, conversationId, agent, goal)
+        siblings += id
+        TaskDependency(task.id, task.runId) to false
+    }
+
     /** Register the original turn's receipt before even a synchronous backend may start. */
     internal suspend fun dispatch(
         conversationId: String, agent: String, goal: String, waitForInline: Boolean = false,

@@ -34,6 +34,126 @@ class TaskRouterTest {
         override suspend fun save(tasks: List<AgentTask>) = Unit
     }
 
+    @Test fun backgroundDelegationReplaysExactAssignmentsAndFreezesThePlanAcrossTurns() = runTest {
+        var executions = 0
+        val saved = object : TaskStore {
+            var data = emptyList<AgentTask>()
+            override suspend fun load() = data
+            override suspend fun save(tasks: List<AgentTask>) { data = tasks }
+        }
+        fun engine() = TaskRuntime(backgroundScope, saved) { _, _ -> ChatBackend { flow {
+            executions++
+            emit(ChatEvent.TextDelta("a", "private output"))
+        } } }
+        var runtime = engine()
+        fun router() = TaskRouter(runtime, scopedReceiptIds = true)
+        var parent = router()
+        var authorized = true
+        var worker = TaskAgent("worker", "Check", "private-route")
+        val ids = mutableListOf<String>()
+        fun inputs(goal: String) = buildJsonObject { put("agent_name", "worker"); put("task", goal) }
+        suspend fun send(messageId: String, goals: List<String>) {
+            val tool = parent.backgroundCapability("room", listOf(worker)) { _, _ -> authorized }.tools().single()
+            val backend = ChatBackend { flow {
+                kotlinx.coroutines.coroutineScope {
+                    goals.map { goal -> async { tool.execute(inputs(goal)) } }.forEach {
+                        val output = it.await()
+                        assertFalse("private" in output)
+                        ids += output.substringBefore(" · ")
+                    }
+                }
+                emit(ChatEvent.Finish)
+            } }
+            parent.withTaskContext("room", backend) { false }
+                .stream(listOf(Message(messageId, Role.USER, listOf(TextPart("p", "compare"))))).toList()
+        }
+        send("m", listOf("first", "first", "second"))
+        assertEquals(2, runtime.tasks.value.size)
+        assertEquals(ids.first(), ids[1])
+        assertNotEquals(ids.first(), ids[2])
+        runtime.tasks.value.forEach { runtime.await(it.id, it.runId) }
+        assertEquals(2, executions)
+        runtime = engine()
+        parent = router()
+        send("m", listOf("second", "first"))
+        assertEquals(ids[2], ids[3])
+        assertEquals(ids[0], ids[4])
+        assertTrue(runCatching { send("m", listOf("rewritten")) }.isFailure)
+        worker = worker.copy(key = "replacement")
+        assertTrue(runCatching { send("m", listOf("first")) }.isFailure)
+        authorized = false
+        assertTrue(runCatching { send("m", listOf("first")) }.isFailure)
+        assertEquals(2, runtime.tasks.value.size)
+        assertEquals(2, executions)
+        authorized = true
+        send("m2", listOf("first"))
+        assertEquals(3, runtime.tasks.value.size)
+    }
+
+    @Test fun replaySafeDelegationRequiresItsOwnParentAndHonorsTheDistinctAssignmentLimit() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ -> ChatBackend { flowOf(ChatEvent.Finish) } }
+        val router = TaskRouter(runtime)
+        val agents = listOf(TaskAgent("worker", "Check"))
+        val tool = router.backgroundCapability("chat", agents, maxAssignments = 1) { _, _ -> true }.tools().single()
+        suspend fun invoke(text: String) = tool.execute(buildJsonObject {
+            put("agent_name", "worker")
+            put("task", text)
+        })
+        assertTrue(runCatching { invoke("A") }.isFailure)
+        val history = listOf(Message("origin", Role.USER, listOf(TextPart("part", "request"))))
+        val wrong = ChatBackend { flow { invoke("A"); emit(ChatEvent.Finish) } }
+        assertTrue(runCatching { router.withTaskContext("foreign", wrong).stream(history).toList() }.isFailure)
+        assertTrue(runCatching { TaskRouter(runtime).withTaskContext("chat", wrong).stream(history).toList() }.isFailure)
+        assertTrue(runtime.tasks.value.isEmpty())
+        val parent = ChatBackend { flow {
+            val original = invoke("A")
+            assertTrue("Already accepted" in invoke(" A "))
+            assertTrue("QUEUED" in original)
+            assertTrue(runCatching { invoke("B") }.isFailure)
+            emit(ChatEvent.Finish)
+        } }
+        router.withTaskContext("chat", parent).stream(history).toList()
+        assertEquals("A", runtime.tasks.value.single().goal)
+    }
+
+    @Test fun competingParentCannotExtendAnInFlightPlanOrClaimItsFollowUp() = runTest {
+        val runtime = TaskRuntime(backgroundScope, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "done")) } }
+        val router = TaskRouter(runtime, scopedReceiptIds = true)
+        val tool = router.backgroundCapability("room", listOf(TaskAgent("worker", "Read"))) { _, _ -> true }.tools().single()
+        suspend fun delegate(goal: String) = tool.execute(buildJsonObject {
+            put("agent_name", "worker")
+            put("task", goal)
+        })
+        val admitted = CompletableDeferred<Unit>()
+        val continuePlan = CompletableDeferred<Unit>()
+        val history = listOf(Message("same", Role.USER, listOf(TextPart("p", "compare"))))
+        val first = async {
+            router.withTaskContext("room", ChatBackend { flow {
+                delegate("A")
+                admitted.complete(Unit)
+                continuePlan.await()
+                delegate("B")
+                emit(ChatEvent.Finish)
+            } }).stream(history).toList()
+        }
+        admitted.await()
+        val original = runtime.tasks.value.single()
+        runtime.await(original.id, original.runId)
+        assertTrue(runtime.followUp(original.id, original.runId, "follow-up"))
+        val later = runtime.tasks.value.single()
+        runtime.await(later.id, later.runId)
+        router.withTaskContext("room", ChatBackend { flow {
+            val receipt = delegate("A")
+            assertTrue(original.runId in receipt)
+            assertFalse(later.runId in receipt)
+            assertTrue(runCatching { delegate("C") }.isFailure)
+            emit(ChatEvent.Finish)
+        } }).stream(history).toList()
+        continuePlan.complete(Unit)
+        first.await()
+        assertEquals(listOf("A", "B"), runtime.tasks.value.map { it.messages.first().text })
+    }
+
     @Test fun detachStopsOnlyTheRightWaitAndNeverRestartsTheWorker() = runTest {
         val release = CompletableDeferred<Unit>()
         var executions = 0

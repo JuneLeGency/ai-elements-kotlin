@@ -61,6 +61,33 @@ class ConversationRoutingConsumerTest {
         assertTrue(restored.tasks.value.single().attempts.single().outputTruncated)
     }
 
+    @Test fun backgroundAgentReusesThePinnedFirstReceiptOnReplay() = runBlocking<Unit> {
+        val file = directory.root.resolve("delegation.json")
+        var executions = 0
+        repeat(2) {
+            val runtime = TaskRuntime(this, FileTaskStore(file)) { _, _ -> ChatBackend { flow {
+                executions++
+                emit(ChatEvent.TextDelta("text", "private result"))
+            } } }
+            val router = TaskRouter(runtime, scopedReceiptIds = true)
+            val tool = router.backgroundCapability("room", listOf(TaskAgent("read", "Read"))) { _, _ -> true }
+                .tools().single()
+            val backend = ChatBackend { flow {
+                val result = tool.execute(kotlinx.serialization.json.buildJsonObject {
+                    put("agent_name", kotlinx.serialization.json.JsonPrimitive("read"))
+                    put("task", kotlinx.serialization.json.JsonPrimitive("compare"))
+                })
+                assertTrue("private result" !in result)
+                emit(ChatEvent.Finish)
+            } }
+            router.withTaskContext("room", backend) { false }
+                .stream(listOf(Message("same", Role.USER, listOf(TextPart("text", "compare"))))).toList()
+            val task = runtime.tasks.value.single()
+            runtime.await(task.id, task.runId)
+        }
+        assertEquals(1, executions)
+    }
+
     @Test fun singleHarnessSwitchesCleanlyAcrossInlineBackgroundAndAutoModes() = runBlocking<Unit> {
         val model = ModelBinding { tools, _, _ ->
             ChatBackend { history ->
