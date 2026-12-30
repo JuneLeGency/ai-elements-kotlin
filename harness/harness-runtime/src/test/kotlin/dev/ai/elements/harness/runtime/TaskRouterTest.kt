@@ -133,6 +133,74 @@ class TaskRouterTest {
         assertTrue(router.waitingConversations.value.isEmpty())
     }
 
+    @Test fun completeReadsNeedEveryPageBeforeAnyAnswerAndKeepAllPagesOutOfHistory() = runTest {
+        val text = "x".repeat(5999) + "😀private-tail"
+        val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", text)) } }
+        val router = TaskRouter(runtime)
+        val task = router.dispatch("room", "worker", "long", 1000)
+        val plan = TaskDependencies.capture("room", listOf(task))
+        val reader = router.resultReader("room") { true }
+        val args = buildJsonObject { put("taskId", task.id); put("runId", task.runId) }
+        val prompt = listOf(Message("p", Role.USER, listOf(TextPart("p", "check"))))
+        fun run(all: Boolean) = router.withRequiredResultPages(plan, ChatBackend { flow {
+            val first = reader.execute(args)
+            emit(ChatEvent.ToolOutput("r1", first))
+            assertFalse(router.hasReadResults(plan))
+            emit(ChatEvent.TextDelta("x", "guess"))
+            if (all) {
+                val last = reader.execute(args)
+                emit(ChatEvent.ToolOutput("r2", last))
+                val pages = listOf(first, last).map { Json.parseToJsonElement(it).jsonObject }
+                assertEquals(text, pages.joinToString("") { it.getValue("result").jsonPrimitive.content })
+                assertEquals(listOf("true", "false"), pages.map { it.getValue("resultTruncated").jsonPrimitive.content })
+                assertTrue(router.hasReadResults(plan))
+                assertTrue("unavailable" in reader.execute(args))
+                emit(ChatEvent.TextDelta("x", "verified"))
+            }
+            emit(ChatEvent.Finish)
+        } }, maxPagesPerResult = 2) { true }.stream(prompt)
+        val events = mutableListOf<ChatEvent>()
+        assertTrue(runCatching { run(false).toList(events) }.exceptionOrNull() is dev.ai.elements.core.chat.ChatBackendException)
+        assertEquals(1, events.size)
+        val oversized = router.withRequiredResultPages(plan, ChatBackend { error("unexpected inference") }, 1) { true }
+        assertTrue(runCatching { oversized.stream(prompt).toList() }.exceptionOrNull() is dev.ai.elements.core.chat.ChatBackendException)
+        val complete = run(true).toList()
+        assertEquals(listOf(ChatEvent.TextDelta("x", "verified")), complete.filterIsInstance<ChatEvent.TextDelta>())
+        assertEquals(2, complete.filterIsInstance<ChatEvent.ToolOutput>().size)
+        assertFalse("private-tail" in complete.toString() || "xxxx" in complete.toString())
+    }
+
+    @Test fun secondPageRequiresTheSameLiveGrantAndCannotAppearAfterRevocation() = runTest {
+        val runtime = TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flowOf(ChatEvent.TextDelta("a", "x".repeat(6000) + "private-tail")) }
+        }
+        val router = TaskRouter(runtime)
+        val task = router.dispatch("room", "worker", "long", 1000)
+        val plan = TaskDependencies.capture("room", listOf(task))
+        val args = buildJsonObject { put("taskId", task.id); put("runId", task.runId) }
+        var granted = true
+        val reader = router.resultReader("room") { granted }
+        var refused = false
+        val backend = ChatBackend { flow {
+            val first = reader.execute(args)
+            assertFalse("private-tail" in first)
+            granted = false
+            refused = "unavailable" in reader.execute(args)
+            assertFalse(router.hasReadResults(plan))
+            emit(ChatEvent.TextDelta("a", "guess"))
+            emit(ChatEvent.Finish)
+        } }
+        for (limit in listOf(0, 5)) assertTrue(runCatching {
+            router.withRequiredResultPages(plan, backend, limit) { true }
+        }.exceptionOrNull() is IllegalArgumentException)
+        val results = mutableListOf<ChatEvent>()
+        val stream = router.withRequiredResultPages(plan, backend, 2) { true }
+        assertTrue(runCatching { stream.stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "check")))))
+            .toList(results) }.isFailure)
+        assertTrue(refused)
+        assertTrue(results.isEmpty())
+    }
+
     @Test fun readEvidenceIsTurnScopedAndRequiresDistinctLivePinnedRuns() = runTest {
         val runtime = TaskRuntime(this, store) { _, _ -> ChatBackend { flowOf(ChatEvent.TextDelta("a", "answer")) } }
         val router = TaskRouter(runtime)

@@ -148,6 +148,36 @@ class DeliveryBudgetConsumerTest {
             .stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "status"))))).first()
     }
 
+    @Test fun evidenceCanSpanPagesWithoutPersistingRawToolOutput() = runBlocking<Unit> {
+        val store = object : TaskStore {
+            override suspend fun load() = emptyList<AgentTask>()
+            override suspend fun save(tasks: List<AgentTask>) = Unit
+        }
+        val router = TaskRouter(TaskRuntime(this, store) { _, _ ->
+            ChatBackend { flow { emit(ChatEvent.TextDelta("text", "a".repeat(6000) + "private-tail")) } }
+        })
+        val source = router.dispatch("room", "worker", "report", 5000)
+        val plan = dev.ai.elements.harness.runtime.TaskDependencies.capture("room", listOf(source))
+        val reader = router.resultReader("room") { true }
+        val args = kotlinx.serialization.json.buildJsonObject {
+            put("taskId", kotlinx.serialization.json.JsonPrimitive(source.id))
+            put("runId", kotlinx.serialization.json.JsonPrimitive(source.runId))
+        }
+        val backend = ChatBackend { flow {
+            val first = reader.execute(args)
+            assertFalse(router.hasReadResults(plan))
+            assertFalse("private-tail" in first)
+            val second = reader.execute(args)
+            assertTrue("private-tail" in second)
+            assertTrue(router.hasReadResults(plan))
+            emit(ChatEvent.ToolOutput("r2", second))
+            emit(ChatEvent.Finish)
+        } }
+        val chat = router.withRequiredResultPages(plan, backend, maxPagesPerResult = 2) { true }
+        val receipt = chat.stream(listOf(Message("u", Role.USER, listOf(TextPart("p", "check"))))).first()
+        assertFalse("private-tail" in receipt.toString())
+    }
+
     @Test fun parentCanDeliverOnlyToItsOwnLiveInteraction() = runBlocking<Unit> {
         val store = object : TaskStore {
             override suspend fun load() = emptyList<AgentTask>()

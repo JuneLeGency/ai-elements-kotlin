@@ -62,37 +62,77 @@ class TaskRoute internal constructor(
 
 private const val UNAVAILABLE = "Result unavailable. Do not retry or delegate. Ask the user to clarify."
 
+private const val RESULT_PAGE_SIZE = 6000
+
+private fun String.resultPageEnd(offset: Int): Int {
+    var end = offset + minOf(length - offset, RESULT_PAGE_SIZE)
+    if (end > offset && this[end - 1].isHighSurrogate()) end--
+    return end
+}
+
+private fun String.fitsResultPages(limit: Int): Boolean {
+    var offset = 0
+    repeat(limit) {
+        offset = resultPageEnd(offset)
+        if (offset == length) return true
+    }
+    return false
+}
+
 /** One collection of the front desk's reply. Parallel tool calls share this collection only. */
-private class InlineReplies(val owner: TaskRouter, val conversationId: String, val include: (AgentTask) -> Boolean) : AbstractCoroutineContextElement(Key) {
+private class InlineReplies(
+    val owner: TaskRouter,
+    val conversationId: String,
+    val include: (AgentTask) -> Boolean,
+    private val pageLimit: Int?,
+) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<InlineReplies>
 
     var shown: List<AgentTask> = emptyList()
-    private val reads = mutableMapOf<String, Pair<String, () -> Boolean>>()
+    private class Read {
+        val outputs = mutableListOf<String>()
+        val grants = mutableListOf<() -> Boolean>()
+        var offset = 0
+        var complete = false
+    }
+    private val reads = mutableMapOf<String, Read>()
 
     @Synchronized
     fun read(task: AgentTask, valid: () -> Boolean): String {
-        if (reads.size >= 2 || task.id in reads || !valid()) return UNAVAILABLE
+        val previous = reads[task.id]
+        if (previous == null && reads.size >= 2) return UNAVAILABLE
+        val read = previous ?: Read()
+        if (read.complete || read.outputs.size >= (pageLimit ?: 1) || !valid() || !validReads()) return UNAVAILABLE
         val text = task.messages.lastOrNull()?.takeIf { it.role == Role.ASSISTANT }?.text ?: return UNAVAILABLE
-        val excerpt = text.excerpt(6000)
+        val end = text.resultPageEnd(read.offset)
+        val more = end < text.length
         val output = buildJsonObject {
             put("taskId", task.id)
             put("runId", task.runId)
-            put("result", excerpt)
-            put("resultTruncated", excerpt.length < text.length)
+            put("result", text.substring(read.offset, end))
+            put("resultTruncated", more)
+            if (pageLimit != null && (more || read.offset > 0)) {
+                put("page", read.outputs.size + 1)
+                put("hasNextPage", more)
+            }
         }.toString()
-        reads[task.id] = output to valid
+        read.outputs.add(output)
+        read.grants.add(valid)
+        read.offset = end
+        read.complete = pageLimit == null || !more
+        reads[task.id] = read
         return output
     }
 
     @Synchronized
-    fun readAll(expected: Set<String>) = reads.keys.containsAll(expected)
+    fun readAll(expected: Set<String>) = expected.all { reads[it]?.complete == true }
 
     @Synchronized
-    fun validReads() = reads.values.all { it.second() }
+    fun validReads() = reads.values.all { read -> read.grants.all { it() } }
 
     @Synchronized
     fun forHistory(event: ChatEvent): ChatEvent =
-        if (event is ChatEvent.ToolOutput && reads.values.any { it.first == event.output })
+        if (event is ChatEvent.ToolOutput && reads.values.any { event.output in it.outputs })
             event.copy(output = "Task result consulted for this turn.") else event
 
     private val pending = mutableMapOf<Pair<String, String>, Boolean>()
@@ -131,7 +171,9 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
     /**
      * Optional read-only tool for [withCoordinatedContext]. Only the current board's completed
      * runs are eligible. Supply a live host grant check, including recipient and account version.
-     * Two distinct reads per turn, at most 6000 UTF-16 units each. The built-in model loops
+     * Two distinct results per turn, at most 6000 UTF-16 units each by default.
+     * With [withRequiredResultPages], repeat the same selector while hasNextPage is true.
+     * The built-in model loops
      * receive the excerpt but the parent transcript keeps a receipt. The model may quote it.
      */
     fun resultReader(conversationId: String, allowed: (AgentTask) -> Boolean): AgentTool = object : AgentTool {
@@ -320,6 +362,24 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
      */
     fun withRequiredResults(
         dependencies: TaskDependencies, backend: ChatBackend, permitted: (AgentTask) -> Boolean,
+    ): ChatBackend = requiredResults(dependencies, backend, null, permitted)
+
+    /**
+     * Like [withRequiredResults], but require all pages of each selected assistant text.
+     * Each [resultReader] call advances that source by up to 6000 UTF-16 units. Instruct the
+     * model to repeat the same arguments while hasNextPage is true. The turn starts from page
+     * one and fails before running [backend] if any source exceeds [maxPagesPerResult] (1..4).
+     * Reserve enough tool calls separately. Files and factual validation remain host concerns.
+     */
+    fun withRequiredResultPages(
+        dependencies: TaskDependencies, backend: ChatBackend, maxPagesPerResult: Int, permitted: (AgentTask) -> Boolean,
+    ): ChatBackend {
+        require(maxPagesPerResult in 1..4)
+        return requiredResults(dependencies, backend, maxPagesPerResult, permitted)
+    }
+
+    private fun requiredResults(
+        dependencies: TaskDependencies, backend: ChatBackend, pageLimit: Int?, permitted: (AgentTask) -> Boolean,
     ): ChatBackend {
         val refs = dependencies.required
         require(refs.size in 1..2)
@@ -328,15 +388,15 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
             row.status == AgentTaskStatus.COMPLETED && !row.inlinePending && row.followUps.isEmpty() &&
                 refs.any { it.taskId == row.id && it.runId == row.runId } && permitted(row) &&
                 row.messages.lastOrNull()?.let { it.role == Role.ASSISTANT && it.text.isNotBlank() } == true
-        }, ids)
+        }, ids, pageLimit)
     }
 
     private fun frontDesk(
         conversationId: String, backend: ChatBackend, resultLimit: Int,
-        include: (AgentTask) -> Boolean, required: Set<String> = emptySet(),
+        include: (AgentTask) -> Boolean, required: Set<String> = emptySet(), pageLimit: Int? = null,
     ): ChatBackend = ChatBackend { history ->
         flow {
-            val replies = InlineReplies(this@TaskRouter, conversationId, include)
+            val replies = InlineReplies(this@TaskRouter, conversationId, include, pageLimit)
             var failed = false
             var completed = false
             try {
@@ -347,6 +407,8 @@ class TaskRouter(private val runtime: TaskRuntime, private val scopedReceiptIds:
                 }
                 if (required.isNotEmpty() && replies.shown.map { it.id }.toSet() != required)
                     throw ChatBackendException("Required task results are unavailable.")
+                if (pageLimit != null && replies.shown.any { !it.messages.last().text.fitsResultPages(pageLimit) })
+                    throw ChatBackendException("Required task result exceeds the page budget.")
                 val checked = if (required.isEmpty()) backend else ChatBackend { messages ->
                     flow {
                         backend.stream(messages).collect { event ->
