@@ -1,5 +1,7 @@
 # 路线图
 
+Demo 高亮当前审批。点审批标题或切换到下一项即可定位。只接入 UI 也可[按回执 ID 定位](../guides/customizing.md)。
+
 开发版按同一轮中的具体问题区分审批通知。[查看投递标识和授权边界](../guides/personal-agent.md#effect-delivery)。
 
 Demo 时间线区分审批中断和工具执行失败。重试在主聊天重新申请授权。[配置单个文本参数的审批展示](../guides/customizing.md)。

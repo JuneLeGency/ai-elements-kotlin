@@ -1,5 +1,7 @@
 # Roadmap
 
+The Demo highlights the selected approval. Tap the request title or switch to the next request to locate it. [Report navigation](../guides/customizing.md#locate-a-report) also works with UI alone.
+
 The development build scopes attention notifications to the original question within a run. See [delivery identity](../guides/personal-agent.md#effect-delivery).
 
 The Demo distinguishes an interrupted approval from a failed tool. The restarted run requests a fresh decision in chat. [Opt in to quoted text for simple edits](../guides/customizing.md).

@@ -43,6 +43,7 @@
     <string name="coord_empty">当前会话暂无可汇总的任务</string>
     <string name="coord_check">请先检查原执行记录，未自动重试。</string>
     <string name="parent_respond">在此处理</string>
+    <string name="parent_locate">定位到这条请求</string>
     <string name="parent_next">下一项 · %1$d/%2$d</string>
     <string name="task_focus_attention">需要你处理</string>
     <string name="task_focus_result">查看新结果</string>

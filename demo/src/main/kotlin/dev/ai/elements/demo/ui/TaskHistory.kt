@@ -82,6 +82,9 @@ import dev.ai.elements.demo.extendedReply
 import dev.ai.elements.demo.readableExcerpt
 import dev.ai.elements.demo.isRevisionRequest
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
 import dev.ai.elements.ui.chat.ConversationReport
 import dev.ai.elements.harness.runtime.DeliveryFailure
@@ -265,6 +268,7 @@ internal fun progressRows(
     withBubble: Set<String>,
     deadlines: Map<Pair<String, String>, Long>,
     acknowledged: Set<String>,
+    focusedRun: String?,
     respond: (String, String) -> Unit,
 ): List<ConversationReport> = runs.map { run ->
     val receipt = feedback.singleOrNull { it.taskId == run.id && it.runId == run.runId && it.status == run.status }
@@ -292,13 +296,19 @@ internal fun progressRows(
             )
             return@content
         }
+        val selectable = directRuns.size > 1 && run.runId in directRuns
+        val focused = selectable && run.runId == focusedRun
+        val selection = if (focused) Modifier.border(
+            1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium,
+        ) else Modifier
         AgentTimeline(
             run.runId, run.status, deadlines[run.id to run.runId]?.let {
                 stringResource(R.string.stage_time, java.text.DateFormat.getDateTimeInstance(
                     java.text.DateFormat.SHORT, java.text.DateFormat.SHORT,
                 ).format(java.util.Date(it)))
             } ?: stringResource(label), open,
-            Modifier.testTag("chat-run-${run.runId}").clickable(onClick = open),
+            Modifier.testTag("chat-run-${run.runId}").then(selection)
+                .semantics { if (selectable) selected = focused }.clickable(onClick = open),
             steps = projected?.steps.orEmpty().timelineRows(),
             context = run.goal.takeIf { runs.size > 1 && run.runId !in withBubble },
             onInspect = { inspect(run.id, run.runId, it) },

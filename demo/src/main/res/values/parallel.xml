@@ -43,6 +43,7 @@
     <string name="coord_empty">No tasks available in this chat</string>
     <string name="coord_check">Check the original run before retrying. No automatic retry.</string>
     <string name="parent_respond">Respond here</string>
+    <string name="parent_locate">Show this request in chat</string>
     <string name="parent_next">Next · %1$d/%2$d</string>
     <string name="task_focus_attention">Needs you</string>
     <string name="task_focus_result">New result</string>

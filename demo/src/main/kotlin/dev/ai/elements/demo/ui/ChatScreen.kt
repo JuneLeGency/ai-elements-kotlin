@@ -120,6 +120,8 @@ import dev.ai.elements.ui.chat.AgentComputerScaffold
 import dev.ai.elements.ui.chat.AgentComputerState
 import dev.ai.elements.ui.chat.ChatEmptyState
 import dev.ai.elements.ui.chat.Conversation
+import dev.ai.elements.ui.chat.ConversationReportNavigator
+import dev.ai.elements.ui.chat.LocalConversationReportNavigator
 import dev.ai.elements.ui.chat.LocalConversationReports
 import dev.ai.elements.ui.chat.LocalConversationAlignment
 import dev.ai.elements.ui.chat.LocalToolResultActions
@@ -365,6 +367,8 @@ private fun ChatPane(
     val activity by remember(viewModel, conversationId) {
         viewModel.toolActivity(conversationId)
     }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val reportNavigator = remember(conversationId) { ConversationReportNavigator() }
+    val focusedRun = requests.firstOrNull { it.runId == selectedRun }?.runId ?: requests.firstOrNull()?.runId
     val directRuns = requests.mapTo(mutableSetOf()) { it.runId }
     // Keep a single prominent prompt. Other recoverable attempts stay with their own receipts.
     val interrupted = if (requests.isNotEmpty()) null else currentTasks.lastOrNull { task ->
@@ -381,7 +385,7 @@ private fun ChatPane(
         acknowledgedHandoffs(state.messages, receiptIndex)
     }
     val acknowledged = remember(handoffs) { handoffs.values.map { it.runId }.toSet() }
-    val reports = remember(deliveryFailures, acknowledged, replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
+    val reports = remember(focusedRun, deliveryFailures, acknowledged, replyFocus, conversationId, interrupted, activity, currentTasks, deliveries, policy, feedback, briefs, directRuns, personal, profiles, selectedId, tokenVersion, promptTimes) {
         val open = { taskId: String, runId: String -> viewModel.openRun(conversationId, taskId, runId) }
         val inspect = { taskId: String, runId: String, callId: String ->
             viewModel.openRun(conversationId, taskId, runId, inspectCall = callId)
@@ -405,7 +409,7 @@ private fun ChatPane(
         undeliveredRows(undelivered, open) +
         progressRows(running, feedback, open, directRuns, activity, inspect,
             currentTasks.flatMap { it.submittedPrompts().keys }.toSet() + acknowledged,
-            queuedDeadlines(visibleTasks), acknowledged = acknowledged, respond = { taskId, runId ->
+            queuedDeadlines(visibleTasks), acknowledged = acknowledged, focusedRun = focusedRun, respond = { taskId, runId ->
             if (runId in directRuns) {
                     replyFocus.clearFocus()
                     selectedRun = runId
@@ -676,6 +680,7 @@ private fun ChatPane(
                         }
                         CompositionLocalProvider(LocalConversationReports provides combinedReports,
                             LocalConversationAlignment provides Alignment.Top,
+                            LocalConversationReportNavigator provides reportNavigator,
                             LocalReferenceDraft provides references.takeIf { canReference },
                             LocalToolSummary provides summary,
                             LocalToolResultActions provides resultActions) {
@@ -704,8 +709,11 @@ private fun ChatPane(
                     modifier = Modifier.widthIn(max = 840.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                 )
                 if (coordination != null) CoordinationPanel(viewModel, conversationId, currentTasks, deliveries, coordination)
-                ParentInteraction(viewModel, conversationId, interrupted, requests, selectedRun,
-                    { selectedRun = it }, compactHeight || WindowInsets.isImeVisible)
+                ParentInteraction(viewModel, conversationId, interrupted, requests, focusedRun,
+                    { run ->
+                        selectedRun = run
+                        scope.launch { reportNavigator.reveal(run) }
+                    }, compactHeight || WindowInsets.isImeVisible)
                 if (routing.showTaskControls) {
                     PersonalTaskActions(
                         viewModel = viewModel,

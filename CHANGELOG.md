@@ -2,6 +2,8 @@
 
 ## (unreleased)
 
+- Add UI-only report navigation by ID and account for checkpoint rows when opening a thread. Highlight the selected request in the Demo and let users jump to its original prompt.
+
 - Expose `AgentTask.deliveryFor` in harness-runtime. Scope Demo attention notifications to individual questions so an older link cannot open a later approval.
 
 - Add optional `LocalApprovalTextArgument` for a single quoted edit argument. Show a stopped approval as unfinished in the Demo timeline and retain its original trace. Verify approval recovery with a two-process Android fixture.

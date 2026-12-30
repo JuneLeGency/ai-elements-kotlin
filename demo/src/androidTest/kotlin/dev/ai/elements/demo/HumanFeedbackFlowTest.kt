@@ -11,6 +11,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import dev.ai.elements.core.model.Message
+import dev.ai.elements.core.model.Role
+import dev.ai.elements.core.model.TextPart
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import dev.ai.elements.core.chat.AgentTaskStatus
@@ -101,9 +110,16 @@ class HumanFeedbackFlowTest {
         val first = requireNotNull(notice(north))
         val second = requireNotNull(notice(south))
         assertNotEquals(first, second)
+        fun card(id: String) = compose.onNodeWithTag("chat-run-${rows().single { it.id == id }.runId}", true)
         visible("north")
+        card(north).assertIsSelected()
+        card(south).assertIsNotSelected()
         tap("parent-next")
         visible("south")
+        tap("parent-locate")
+        compose.mainClock.advanceTimeBy(400)
+        card(south).assertIsSelected().assertIsDisplayed()
+        card(north).assertIsNotSelected()
         app.filesDir.resolve("parallel-approval.png").outputStream().use {
             check(compose.onRoot().captureToImage().asAndroidBitmap()
                 .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
@@ -129,6 +145,56 @@ class HumanFeedbackFlowTest {
         assertTrue("south" in requests[2] && "north" !in requests[2])
         assertTrue("north" in requests[3] && "south" !in requests[3])
     }
+
+    @Test fun locatingParallelApprovalsAcrossLongHistoryKeepsTheOriginalPrompt() =
+        withApprovals(true) { app, _, scenario, vm, owner, calls ->
+            fun rows() = app.tasks.tasks.value.filter { it.conversationId == owner }
+            fun submit(draft: String): String {
+                val prompt = "Copy $draft to the clipboard"
+                compose.submitTaskText(prompt)
+                scenario.hideKeyboard()
+                compose.waitUntil(15_000) { rows().any { it.goal == prompt && it.needsAttention } }
+                return rows().single { it.goal == prompt }.runId
+            }
+            val first = submit("north")
+            // A deterministic local history between two real, concurrent tool requests.
+            scenario.onActivity {
+                val now = System.currentTimeMillis()
+                vm.controller.load((1..40).map { i ->
+                    Message("history-$i", if (i % 2 == 0) Role.ASSISTANT else Role.USER,
+                        listOf(TextPart("part-$i", "History $i")), createdAt = now)
+                })
+            }
+            compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasText("History 40"), 10_000)
+            val second = submit("south")
+            fun card(run: String) = compose.onNodeWithTag("chat-run-$run", true)
+            compose.waitUntilAtLeastOneExists(hasTestTag("parent-locate"), 10_000)
+            card(first).assertIsNotDisplayed()
+            tap("parent-locate")
+            compose.waitForIdle()
+            card(first).assertIsSelected().assertIsDisplayed()
+            compose.onNode(hasText("Copy north to the clipboard") and hasAnyAncestor(hasTestTag("conversation")),
+                useUnmergedTree = true).assertIsDisplayed()
+            compose.onNodeWithText("\"north\"").assertIsDisplayed()
+            card(second).assertIsNotDisplayed()
+            compose.mainClock.advanceTimeBy(400)
+            app.filesDir.resolve("long-approval.png").outputStream().use {
+                check(compose.onRoot().captureToImage().asAndroidBitmap()
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+            tap("parent-next")
+            compose.waitForIdle()
+            card(second).assertIsSelected().assertIsDisplayed()
+            compose.onNodeWithText("\"south\"").assertIsDisplayed()
+            card(first).assertIsNotDisplayed()
+            tap("deny")
+            compose.waitUntil(15_000) { rows().single { it.runId == second }.status == AgentTaskStatus.COMPLETED }
+            assertTrue(rows().single { it.runId == first }.needsAttention)
+            tap("deny")
+            compose.waitUntil(15_000) { rows().all { it.status == AgentTaskStatus.COMPLETED } }
+            rows().forEach { it.messages.assertToolTrace(listOf(dev.ai.elements.core.model.ToolState.OUTPUT_DENIED)) }
+            assertEquals(4, calls.await().size)
+        }
 
     private fun withApprovals(
         parallel: Boolean,
